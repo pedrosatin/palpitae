@@ -2,17 +2,13 @@ import { describe, expect, it } from 'vitest'
 import {
   buildMilestoneShareCardData,
   drawMilestoneShareCard,
-  layoutFooterLink,
   milestoneShareFileName,
   milestoneShareText,
-  MILESTONE_FOOTER_MAX_WIDTH,
-  splitFooterLink,
 } from './milestoneShareCard'
 import { FONT, LIME, SHARE_CARD_HEIGHT, SHARE_CARD_WIDTH } from './shareCardParts'
 
 const PUBLIC_GROUP_LINK =
   'https://palpitae.com.br/grupo/abcdef0123456789abcdef0123456789'
-const PUBLIC_GROUP_LABEL = 'palpitae.com.br/grupo/abcdef0123456789abcdef0123456789'
 
 function proportionalWidth(text: string, fontSize: number): number {
   return text.length * fontSize * 0.62
@@ -132,34 +128,5 @@ describe('drawMilestoneShareCard', () => {
     expect(drawn).toContain('palpitae.com.br/grupo/')
     expect(drawn).toContain('abcdef0123456789abcdef0123456789')
     expect(drawn.every((t) => !t.includes('…'))).toBe(true)
-  })
-})
-
-describe('layoutFooterLink', () => {
-  it('parte o link público em duas linhas que cabem na largura útil', () => {
-    expect(proportionalWidth(PUBLIC_GROUP_LABEL, 36)).toBeGreaterThan(MILESTONE_FOOTER_MAX_WIDTH)
-
-    const layout = layoutFooterLink(proportionalWidth, PUBLIC_GROUP_LABEL)
-    expect(layout.lines.length).toBe(2)
-    expect(layout.lines.join('')).toBe(PUBLIC_GROUP_LABEL)
-    for (const line of layout.lines) {
-      expect(proportionalWidth(line, layout.fontSize)).toBeLessThanOrEqual(
-        MILESTONE_FOOTER_MAX_WIDTH,
-      )
-    }
-    expect(layout.fontSize).toBeGreaterThanOrEqual(22)
-    expect(layout.fontSize).toBeLessThanOrEqual(36)
-  })
-
-  it('mantém uma linha quando o texto já cabe', () => {
-    const layout = layoutFooterLink(proportionalWidth, 'palpitae.com.br')
-    expect(layout).toEqual({ fontSize: 36, lines: ['palpitae.com.br'] })
-  })
-
-  it('prefere quebrar depois de uma barra', () => {
-    expect(splitFooterLink(PUBLIC_GROUP_LABEL)).toEqual([
-      'palpitae.com.br/grupo/',
-      'abcdef0123456789abcdef0123456789',
-    ])
   })
 })

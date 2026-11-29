@@ -46,7 +46,6 @@ import { signJwt } from './auth/jwt'
 import {
   DAILY_EXPORT_CRON,
   FIXTURE_DISCOVERY_CRON,
-  LEGACY_RESULT_POLLER_CRON,
   POLLER_AND_DRAIN_CRON,
   PROVIDER_WORK_DRAIN_MINUTES,
   RESULT_POLLER_MINUTES,
@@ -350,20 +349,6 @@ describe('scheduled handler routing', () => {
     expect(pollActiveMatches).not.toHaveBeenCalled()
     expect(runProviderDrains).not.toHaveBeenCalled()
   })
-
-  it.each([
-    [0, 0],
-    [14, 30],
-  ])(
-    'na transição, o cron antigo do poller (minuto %i:%i) ainda roda só o poller',
-    async (hour, minute) => {
-      await run(LEGACY_RESULT_POLLER_CRON, Date.UTC(2026, 9, 12, hour, minute, 0))
-
-      expect(pollActiveMatches).toHaveBeenCalledTimes(1)
-      expect(runProviderDrains).not.toHaveBeenCalled()
-      expect(events(env)).not.toContainEqual(['scheduled_unknown_cron', LEGACY_RESULT_POLLER_CRON])
-    },
-  )
 
   it('a expressão antiga do dreno (nunca registrada) não roda nada e vira cron desconhecido', async () => {
     const cron = '5,10,20,25,35,40,50,55 * * * *'

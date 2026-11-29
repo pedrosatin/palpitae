@@ -7,7 +7,6 @@ import {
 } from '../lib/groupMembers'
 
 export type { GroupMember }
-export { parseGroupMembers } from '../lib/groupMembers'
 
 /** Shared loader for GET /groups/:id/members (LeaderboardTab + MembersTab). */
 export function useGroupMembers(groupId: string) {

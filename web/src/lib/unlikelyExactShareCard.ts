@@ -22,10 +22,7 @@ import {
   renderCardBlob,
   stripScheme,
 } from './shareCardParts'
-import {
-  layoutFooterLink,
-  MILESTONE_FOOTER_MAX_WIDTH,
-} from './milestoneShareCard'
+import { drawGroupLinkFooter } from './groupLinkFooter'
 
 export interface UnlikelyExactShareCardData {
   groupName: string
@@ -60,39 +57,6 @@ export function unlikelyExactShareText(
 
 export function unlikelyExactShareFileName(): string {
   return 'palpitae-placar-improvavel.png'
-}
-
-function footerLinkLabel(data: UnlikelyExactShareCardData): string {
-  if (data.groupLink) return stripScheme(data.groupLink)
-  return data.domain
-}
-
-function drawUnlikelyFooter(ctx: CanvasRenderingContext2D, data: UnlikelyExactShareCardData): void {
-  const W = SHARE_CARD_WIDTH
-  const H = SHARE_CARD_HEIGHT
-  const label = footerLinkLabel(data)
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'alphabetic'
-  ctx.fillStyle = ASH
-  ctx.font = `500 30px ${FONT}`
-  ctx.fillText('traga a galera pro bolão', W / 2, H - 120)
-
-  const layout = layoutFooterLink(
-    (text, fontSize) => {
-      ctx.font = `700 ${fontSize}px ${FONT}`
-      return ctx.measureText(text).width
-    },
-    label,
-    MILESTONE_FOOTER_MAX_WIDTH,
-  )
-  ctx.fillStyle = LIME
-  ctx.font = `700 ${layout.fontSize}px ${FONT}`
-  if (layout.lines.length === 1) {
-    ctx.fillText(layout.lines[0], W / 2, H - 55)
-  } else {
-    ctx.fillText(layout.lines[0], W / 2, H - 78)
-    ctx.fillText(layout.lines[1], W / 2, H - 42)
-  }
 }
 
 export function drawUnlikelyExactShareCard(
@@ -133,7 +97,7 @@ export function drawUnlikelyExactShareCard(
   ctx.font = `600 40px ${FONT}`
   ctx.fillText('o mesmo placar exato', W / 2, heroY + 260)
 
-  drawUnlikelyFooter(ctx, data)
+  drawGroupLinkFooter(ctx, data)
 }
 
 export function renderUnlikelyExactShareCardBlob(
