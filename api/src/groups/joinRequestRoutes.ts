@@ -123,6 +123,121 @@ async function finalizeClaimAsRejected(
     .run()
 }
 
+const INSERT_JOIN_REQUEST_IF_ALLOWED_SQL = `
+  INSERT INTO group_join_requests (id, group_id, user_id, status)
+  SELECT ?, g.id, ?, 'pending'
+    FROM groups g
+   WHERE g.id = ? AND g.deleted_at IS NULL AND g.join_requests_enabled = 1
+     AND NOT EXISTS (SELECT 1 FROM group_bans b WHERE b.group_id = g.id AND b.user_id = ?)
+     AND NOT EXISTS (SELECT 1 FROM group_members m WHERE m.group_id = g.id AND m.user_id = ?)
+     AND NOT EXISTS (
+       SELECT 1 FROM group_join_requests r
+        WHERE r.group_id = g.id AND r.user_id = ?
+          AND (r.status = 'pending'
+               OR (r.status = 'rejected' AND r.decided_at > datetime('now', ?))))
+     AND (SELECT COUNT(*) FROM group_join_requests d
+           WHERE d.user_id = ? AND d.created_at >= datetime('now', 'start of day')) < ?
+     AND (SELECT COUNT(*) FROM group_members m WHERE m.group_id = g.id) < g.max_members
+     AND (SELECT COUNT(*) FROM group_join_requests p
+           WHERE p.group_id = g.id AND p.status = 'pending') < g.max_members
+     AND ${ACTIVE_MEMBERSHIPS_COUNT_SQL} < ?
+  ON CONFLICT DO NOTHING`
+
+type JoinRequestRefusal = {
+  error: string
+  status: 403 | 404 | 409 | 429
+  extra?: { group_id: string }
+}
+
+async function findJoinRequestRefusal(
+  db: D1Database,
+  groupId: string,
+  userId: string,
+): Promise<JoinRequestRefusal> {
+  const group = await db
+    .prepare(
+      'SELECT max_members, join_requests_enabled FROM groups WHERE id = ? AND deleted_at IS NULL',
+    )
+    .bind(groupId)
+    .first<{ max_members: number; join_requests_enabled: number }>()
+  if (!group) return { error: JOIN_REQUEST_REFUSED, status: 404 }
+  if (!group.join_requests_enabled) return { error: JOIN_REQUESTS_DISABLED, status: 403 }
+
+  const banned = await db
+    .prepare('SELECT user_id FROM group_bans WHERE group_id = ? AND user_id = ?')
+    .bind(groupId, userId)
+    .first()
+  if (banned) return { error: JOIN_REQUEST_REFUSED, status: 403 }
+
+  const member = await db
+    .prepare('SELECT id FROM group_members WHERE group_id = ? AND user_id = ?')
+    .bind(groupId, userId)
+    .first()
+  if (member) {
+    return { error: JOIN_REQUEST_ALREADY_MEMBER, status: 409, extra: { group_id: groupId } }
+  }
+
+  const pending = await db
+    .prepare(
+      `SELECT id FROM group_join_requests
+       WHERE group_id = ? AND user_id = ? AND status = 'pending'`,
+    )
+    .bind(groupId, userId)
+    .first()
+  if (pending) return { error: JOIN_REQUEST_ALREADY_PENDING, status: 409 }
+
+  const recentReject = await db
+    .prepare(
+      `SELECT id FROM group_join_requests
+       WHERE group_id = ? AND user_id = ? AND status = 'rejected'
+         AND decided_at > datetime('now', ?)
+       ORDER BY decided_at DESC LIMIT 1`,
+    )
+    .bind(groupId, userId, `-${JOIN_REQUEST_REJECT_COOLDOWN_DAYS} days`)
+    .first()
+  if (recentReject) return { error: JOIN_REQUEST_COOLDOWN, status: 429 }
+
+  const todayCount = await db
+    .prepare(
+      `SELECT COUNT(*) AS n FROM group_join_requests
+       WHERE user_id = ? AND created_at >= datetime('now', 'start of day')`,
+    )
+    .bind(userId)
+    .first<{ n: number }>()
+  if ((todayCount?.n ?? 0) >= JOIN_REQUESTS_PER_USER_PER_DAY) {
+    return { error: JOIN_REQUEST_DAILY_LIMIT, status: 429 }
+  }
+
+  const memberCount = await db
+    .prepare('SELECT COUNT(*) AS n FROM group_members WHERE group_id = ?')
+    .bind(groupId)
+    .first<{ n: number }>()
+  if ((memberCount?.n ?? 0) >= group.max_members) {
+    return { error: JOIN_REQUEST_GROUP_FULL, status: 409 }
+  }
+
+  const pendingCount = await db
+    .prepare(
+      `SELECT COUNT(*) AS n FROM group_join_requests
+       WHERE group_id = ? AND status = 'pending'`,
+    )
+    .bind(groupId)
+    .first<{ n: number }>()
+  if ((pendingCount?.n ?? 0) >= group.max_members) {
+    return { error: JOIN_REQUEST_GROUP_PENDING_CAP, status: 429 }
+  }
+
+  const memberships = await db
+    .prepare(`SELECT ${ACTIVE_MEMBERSHIPS_COUNT_SQL} AS n`)
+    .bind(userId)
+    .first<{ n: number }>()
+  if ((memberships?.n ?? 0) >= MAX_ACTIVE_MEMBERSHIPS) {
+    return { error: JOIN_MEMBERSHIP_CAP_ERROR, status: 409 }
+  }
+
+  return { error: JOIN_REQUEST_REFUSED, status: 409 }
+}
+
 /**
  * GET /groups/join-requests/me?public_id=
  *
@@ -187,20 +302,13 @@ async function createJoinRequest(
   const db = c.env.DB
   const group = await db
     .prepare(
-      `SELECT g.id, g.name, g.max_members, g.join_requests_enabled,
-              c.visibility AS competition_visibility
+      `SELECT g.id, c.visibility AS competition_visibility
        FROM groups g
        LEFT JOIN competitions c ON g.competition_id = c.id
        WHERE g.public_id = ? AND g.deleted_at IS NULL`,
     )
     .bind(publicId)
-    .first<{
-      id: string
-      name: string
-      max_members: number
-      join_requests_enabled: number
-      competition_visibility?: string | null
-    }>()
+    .first<{ id: string; competition_visibility?: string | null }>()
 
   if (
     !group ||
@@ -209,96 +317,27 @@ async function createJoinRequest(
     return c.json({ error: JOIN_REQUEST_REFUSED }, 404)
   }
 
-  if (!group.join_requests_enabled) {
-    return c.json({ error: JOIN_REQUESTS_DISABLED }, 403)
-  }
-
-  const banned = await db
-    .prepare('SELECT user_id FROM group_bans WHERE group_id = ? AND user_id = ?')
-    .bind(group.id, userId)
-    .first()
-  if (banned) return c.json({ error: JOIN_REQUEST_REFUSED }, 403)
-
-  const member = await db
-    .prepare('SELECT id FROM group_members WHERE group_id = ? AND user_id = ?')
-    .bind(group.id, userId)
-    .first()
-  if (member) {
-    return c.json({ error: JOIN_REQUEST_ALREADY_MEMBER, group_id: group.id }, 409)
-  }
-
-  const pending = await db
-    .prepare(
-      `SELECT id FROM group_join_requests
-       WHERE group_id = ? AND user_id = ? AND status = 'pending'`,
-    )
-    .bind(group.id, userId)
-    .first()
-  if (pending) return c.json({ error: JOIN_REQUEST_ALREADY_PENDING }, 409)
-
-  const recentReject = await db
-    .prepare(
-      `SELECT id FROM group_join_requests
-       WHERE group_id = ? AND user_id = ? AND status = 'rejected'
-         AND decided_at > datetime('now', ?)
-       ORDER BY decided_at DESC LIMIT 1`,
-    )
-    .bind(group.id, userId, `-${JOIN_REQUEST_REJECT_COOLDOWN_DAYS} days`)
-    .first()
-  if (recentReject) return c.json({ error: JOIN_REQUEST_COOLDOWN }, 429)
-
-  const todayCount = await db
-    .prepare(
-      `SELECT COUNT(*) AS n FROM group_join_requests
-       WHERE user_id = ? AND created_at >= datetime('now', 'start of day')`,
-    )
-    .bind(userId)
-    .first<{ n: number }>()
-  if ((todayCount?.n ?? 0) >= JOIN_REQUESTS_PER_USER_PER_DAY) {
-    return c.json({ error: JOIN_REQUEST_DAILY_LIMIT }, 429)
-  }
-
-  const memberCount = await db
-    .prepare('SELECT COUNT(*) AS n FROM group_members WHERE group_id = ?')
-    .bind(group.id)
-    .first<{ n: number }>()
-  if ((memberCount?.n ?? 0) >= group.max_members) {
-    return c.json({ error: JOIN_REQUEST_GROUP_FULL }, 409)
-  }
-
-  const pendingCount = await db
-    .prepare(
-      `SELECT COUNT(*) AS n FROM group_join_requests
-       WHERE group_id = ? AND status = 'pending'`,
-    )
-    .bind(group.id)
-    .first<{ n: number }>()
-  if ((pendingCount?.n ?? 0) >= group.max_members) {
-    return c.json({ error: JOIN_REQUEST_GROUP_PENDING_CAP }, 429)
-  }
-
-  const memberships = await db
-    .prepare(`SELECT ${ACTIVE_MEMBERSHIPS_COUNT_SQL} AS n`)
-    .bind(userId)
-    .first<{ n: number }>()
-  if ((memberships?.n ?? 0) >= MAX_ACTIVE_MEMBERSHIPS) {
-    return c.json({ error: JOIN_MEMBERSHIP_CAP_ERROR }, 409)
-  }
-
   const requestId = crypto.randomUUID()
-  try {
-    await db
-      .prepare(
-        `INSERT INTO group_join_requests (id, group_id, user_id, status)
-         VALUES (?, ?, ?, 'pending')`,
-      )
-      .bind(requestId, group.id, userId)
-      .run()
-  } catch (error) {
-    if (isUniqueViolation(error)) {
-      return c.json({ error: JOIN_REQUEST_ALREADY_PENDING }, 409)
-    }
-    throw error
+  const inserted = await db
+    .prepare(INSERT_JOIN_REQUEST_IF_ALLOWED_SQL)
+    .bind(
+      requestId,
+      userId,
+      group.id,
+      userId,
+      userId,
+      userId,
+      `-${JOIN_REQUEST_REJECT_COOLDOWN_DAYS} days`,
+      userId,
+      JOIN_REQUESTS_PER_USER_PER_DAY,
+      userId,
+      MAX_ACTIVE_MEMBERSHIPS,
+    )
+    .run()
+
+  if (!inserted.meta.changes) {
+    const refusal = await findJoinRequestRefusal(db, group.id, userId)
+    return c.json({ error: refusal.error, ...refusal.extra }, refusal.status)
   }
 
   logEvent(c.env.AE, 'join_request', {
