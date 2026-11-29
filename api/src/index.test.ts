@@ -63,6 +63,7 @@ import { exportRecentDays } from './observability/export'
 import { checkQuotaUsage } from './observability/quotaUsage'
 import type { Env } from './types'
 
+import { DEFAULT_CACHE_CONTROL } from './security/cacheControl'
 import { clearExpiredSecurityRecords } from './security/limits'
 import { logError } from './observability/events'
 
@@ -484,4 +485,55 @@ describe('erros em JSON', () => {
     expect(res.headers.get('Content-Type')).toContain('application/json')
     expect(await res.json()).toEqual({ error: 'Erro interno. Tente novamente.' })
   })
+})
+
+describe('GHSA-h7mg-cq63-vhpq: caminho com terminador de linha codificado passa pelos middlewares de *', () => {
+  const terminators = ['%0A', '%0D', '%E2%80%A8', '%E2%80%A9']
+
+  it.each(terminators)('o 404 de /rota%s passa por cache, headers e CORS', async (terminator) => {
+    const res = await worker.fetch(
+      new Request(`http://localhost/rota-que-nao-existe${terminator}`, {
+        headers: { Origin: env.FRONTEND_URL },
+      }),
+      env,
+      ctx,
+    )
+
+    expect(res.status).toBe(404)
+    expect(await res.json()).toEqual({ error: 'Rota não encontrada' })
+    expect(res.headers.get('Cache-Control')).toBe(DEFAULT_CACHE_CONTROL)
+    expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff')
+    expect(res.headers.get('Access-Control-Allow-Origin')).toBe(env.FRONTEND_URL)
+  })
+
+  it.each(terminators)('POST em /health%s esbarra no limite de corpo', async (terminator) => {
+    const res = await worker.fetch(
+      new Request(`http://localhost/health${terminator}`, {
+        method: 'POST',
+        body: 'x'.repeat(64 * 1024 + 1),
+      }),
+      env,
+      ctx,
+    )
+
+    expect(res.status).toBe(413)
+    expect(await res.json()).toEqual({ error: 'Body excede o limite de 64 KiB' })
+  })
+
+  it.each(terminators)(
+    'POST de outra origem em /health%s esbarra no limitador',
+    async (terminator) => {
+      const res = await worker.fetch(
+        new Request(`http://localhost/health${terminator}`, {
+          method: 'POST',
+          headers: { Origin: 'https://outro.example' },
+        }),
+        env,
+        ctx,
+      )
+
+      expect(res.status).toBe(403)
+      expect(await res.json()).toEqual({ error: 'Origem não autorizada' })
+    },
+  )
 })
