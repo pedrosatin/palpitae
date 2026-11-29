@@ -876,14 +876,16 @@ ${head(path, g.title, g.description, jsonLd, gaId, 'article', `${SITE_URL}/og/gu
     <div class="wrap">
       ${siteHeader(`guia_${g.slug}_header`, g.competitionSlug)}
       <nav class="crumbs"><a href="/">Início</a> › <a href="/guias/">Guias</a> › ${escapeHtml(g.title)}</nav>
-      <article>
-        <h1>${escapeHtml(g.title)}</h1>
-        <p class="intro">${escapeHtml(g.intro)}</p>${g.cta ? `\n        ${ctaHtml}` : ''}
-        ${sections}
-        ${faqHtml}
-      </article>
-      ${ctaHtml}
-      ${relatedHtml}
+      <main>
+        <article>
+          <h1>${escapeHtml(g.title)}</h1>
+          <p class="intro">${escapeHtml(g.intro)}</p>${g.cta ? `\n          ${ctaHtml}` : ''}
+          ${sections}
+          ${faqHtml}
+        </article>
+        ${ctaHtml}
+        ${relatedHtml}
+      </main>
       ${SITE_FOOTER}
     </div>
     ${consentBanner(gaId)}
@@ -920,7 +922,7 @@ export function renderIndex(gaId = ''): string {
       (g) =>
         `<li><a class="card" href="${guidePath(g.slug)}"><span class="card-title">${escapeHtml(g.title)}</span><span class="card-teaser">${escapeHtml(g.teaser)}</span><span class="card-go">Ler guia →</span></a></li>`,
     )
-    .join('\n        ')
+    .join('\n          ')
   return `<!doctype html>
 <html lang="pt-BR">
   <head>
@@ -930,11 +932,13 @@ ${head(path, 'Guias de bolão de futebol', 'Guias para organizar bolão de futeb
     <div class="wrap">
       ${siteHeader('guias_header')}
       <nav class="crumbs"><a href="/">Início</a> › Guias</nav>
-      <h1>Guias de bolão de futebol</h1>
-      <p class="intro">Tudo o que você precisa para organizar e disputar bolões com os amigos.</p>
-      <ul class="guides">
-        ${items}
-      </ul>
+      <main>
+        <h1>Guias de bolão de futebol</h1>
+        <p class="intro">Tudo o que você precisa para organizar e disputar bolões com os amigos.</p>
+        <ul class="guides">
+          ${items}
+        </ul>
+      </main>
       ${SITE_FOOTER}
     </div>
     ${consentBanner(gaId)}
@@ -983,12 +987,14 @@ ${head(PRIVACY_PATH, p.title, p.description, jsonLd, gaId, 'website')}
     <div class="wrap">
       ${siteHeader('privacidade_header')}
       <nav class="crumbs"><a href="/">Início</a> › ${escapeHtml(p.title)}</nav>
-      <article>
-        <h1>${escapeHtml(p.title)}</h1>
-        <p class="intro">${escapeHtml(p.intro)}</p>
-        <p>Última atualização: ${longDate(p.updated)}.</p>
-        ${sections}
-      </article>
+      <main>
+        <article>
+          <h1>${escapeHtml(p.title)}</h1>
+          <p class="intro">${escapeHtml(p.intro)}</p>
+          <p>Última atualização: ${longDate(p.updated)}.</p>
+          ${sections}
+        </article>
+      </main>
       ${SITE_FOOTER}
     </div>
     ${consentBanner(gaId)}
@@ -1054,7 +1060,7 @@ ${guideLines}
 `
 }
 
-function render404(): string {
+export function render404(): string {
   return `<!doctype html>
 <html lang="pt-BR">
   <head>
@@ -1071,11 +1077,13 @@ function render404(): string {
   <body>
     <div class="wrap">
       ${siteHeader('404_header')}
-      <article class="not-found">
-        <h1>Página não encontrada</h1>
-        <p class="intro">A página que você procura não existe ou foi movida.</p>
-        <p><a href="/">← Voltar ao início</a> &nbsp;·&nbsp; <a href="/guias/">Ver os guias</a></p>
-      </article>
+      <main>
+        <article class="not-found">
+          <h1>Página não encontrada</h1>
+          <p class="intro">A página que você procura não existe ou foi movida.</p>
+          <p><a href="/">← Voltar ao início</a> &nbsp;·&nbsp; <a href="/guias/">Ver os guias</a></p>
+        </article>
+      </main>
       ${SITE_FOOTER}
     </div>
   </body>

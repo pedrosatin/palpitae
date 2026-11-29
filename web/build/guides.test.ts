@@ -10,6 +10,7 @@ import {
   renderGuide,
   renderIndex,
   renderLlmsTxt,
+  render404,
   renderPrivacy,
   sitemapUrls,
 } from './guides'
@@ -635,5 +636,35 @@ describe('página de privacidade', () => {
       ...[...doc.querySelectorAll('script[type="application/ld+json"]')].map((s) => s.textContent),
     ].join('\n')
     expect(head).not.toMatch(PENDING_MARKER)
+  })
+})
+
+describe('marco <main> nas páginas geradas', () => {
+  const pages: [string, string][] = [
+    ['/guias/', renderIndex(GA_ID)],
+    ...guides.map((g): [string, string] => [`/guias/${g.slug}/`, renderGuide(g, GA_ID)]),
+    ['/privacidade', renderPrivacy(GA_ID)],
+    ['404', render404()],
+  ]
+
+  it.each(pages)('%s tem um único <main> com o conteúdo e sem cabeçalho, trilha e rodapé', (_path, html) => {
+    const doc = new DOMParser().parseFromString(html, 'text/html')
+    const mains = doc.querySelectorAll('main')
+    expect(mains).toHaveLength(1)
+    const main = mains[0]!
+    expect(main.querySelector('h1')).not.toBeNull()
+    expect(doc.querySelectorAll('h1')).toHaveLength(1)
+    for (const selector of ['header.site', 'nav.crumbs', 'footer.site', '#cookie-consent']) {
+      expect(main.querySelector(selector), selector).toBeNull()
+    }
+    expect(doc.querySelector('header.site')).not.toBeNull()
+    expect(doc.querySelector('footer.site')).not.toBeNull()
+  })
+
+  it('põe os dois CTAs e os guias relacionados dentro do <main> do guia', () => {
+    const doc = new DOMParser().parseFromString(renderGuide(guides[0]), 'text/html')
+    const main = doc.querySelector('main')!
+    expect(main.querySelector('nav.related')).not.toBeNull()
+    expect(main.querySelectorAll('.cta')).toHaveLength(doc.querySelectorAll('.cta').length)
   })
 })
