@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-11-22T02:35:43.088Z",
-  "totalBanableLines": 3333,
+  "generatedAt": "2026-11-29T14:05:18.692Z",
+  "totalBanableLines": 3326,
   "files": {
     "api/migrations/0006_soft_delete_groups.sql": 2,
     "api/migrations/0007_add_email_unsubscribe.sql": 2,
@@ -224,7 +224,6 @@
     "web/src/analytics/signupOrigin.ts": 4,
     "web/src/App.tsx": 1,
     "web/src/components/GroupCard/GroupCard.tsx": 6,
-    "web/src/components/MatchCard/useMatchCard.ts": 7,
     "web/src/components/PredictionsTab/usePredictionsTab.ts": 5,
     "web/src/components/ShareButtons/ShareButtons.tsx": 1,
     "web/src/components/ShareGroupModal/ShareGroupModal.tsx": 1,
