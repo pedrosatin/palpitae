@@ -2,7 +2,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   CLIENT_IP_HEADER,
+  INVITE_CORR_HEADER,
   INVITE_OPEN_HEADER,
+  INVITE_SESSION_HEADER,
   onRequest,
   PROXY_SECRET_HEADER,
 } from '../../functions/api/[[path]]'
@@ -34,9 +36,16 @@ describe('API proxy', () => {
   it('never forwards the invite-open marker sent by the visitor', async () => {
     const fetchMock = vi.fn(async () => new Response('ok'))
     vi.stubGlobal('fetch', fetchMock)
-    const request = visitorRequest({ [INVITE_OPEN_HEADER]: '1' })
+    const request = visitorRequest({
+      [INVITE_OPEN_HEADER]: '1',
+      [INVITE_CORR_HEADER]: '0123456789abcdef',
+      [INVITE_SESSION_HEADER]: '1',
+    })
     await onRequest({ request, env: { PROXY_SHARED_SECRET: 's3cret' } })
-    expect(forwardedHeaders(fetchMock).get(INVITE_OPEN_HEADER)).toBeNull()
+    const headers = forwardedHeaders(fetchMock)
+    expect(headers.get(INVITE_OPEN_HEADER)).toBeNull()
+    expect(headers.get(INVITE_CORR_HEADER)).toBeNull()
+    expect(headers.get(INVITE_SESSION_HEADER)).toBeNull()
   })
 
   it('overwrites proxy headers sent by the visitor', async () => {

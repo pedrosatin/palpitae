@@ -31,6 +31,10 @@ export const CLIENT_IP_HEADER = 'X-Palpitae-Client-IP'
 export const PROXY_SECRET_HEADER = 'X-Palpitae-Proxy-Secret'
 /** Só a Function de convite envia; o proxy público remove (web/functions/api/[[path]].ts). */
 export const INVITE_OPEN_HEADER = 'X-Palpitae-Invite-Open'
+/** Hash anônimo da correlação de 24 h; o proxy público também remove. */
+export const INVITE_CORR_HEADER = 'X-Palpitae-Invite-Corr'
+/** Marca abertura com sessão já presente; o proxy público também remove. */
+export const INVITE_SESSION_HEADER = 'X-Palpitae-Invite-Session'
 
 const WORKER_EGRESS_IP = '2a06:98c0:3600::103'
 

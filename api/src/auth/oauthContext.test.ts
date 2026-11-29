@@ -51,6 +51,7 @@ beforeEach(() => {
 function browser() {
   const { sqlite, db } = createSqliteD1()
   handles.push(sqlite)
+  const points: Array<{ indexes: string[]; blobs: string[]; doubles: number[] }> = []
   const env = {
     JWT_SECRET: 'test-secret-oauth-context',
     GOOGLE_CLIENT_ID: 'cid',
@@ -58,7 +59,11 @@ function browser() {
     BASE_URL: 'http://localhost:8787',
     FRONTEND_URL,
     DB: db,
-    AE: { writeDataPoint() {} },
+    AE: {
+      writeDataPoint(point: { indexes: string[]; blobs: string[]; doubles: number[] }) {
+        points.push(point)
+      },
+    },
   } as unknown as Env
   const app = new Hono<AppContext>()
   app.route('/auth', authRouter)
@@ -87,7 +92,8 @@ function browser() {
   }
 
   const oauthCookies = () => [...jar.keys()].filter((name) => name.startsWith('oauth_'))
-  return { jar, startLogin, returnFromGoogle, oauthCookies }
+  const events = (type: string) => points.filter((p) => p.indexes[0] === type)
+  return { jar, startLogin, returnFromGoogle, oauthCookies, events }
 }
 
 describe('contexto OAuth de cada tentativa de login', () => {
@@ -211,5 +217,72 @@ describe('contexto OAuth de cada tentativa de login', () => {
     const res = await b.returnFromGoogle(`state=${state}&code=abc`)
 
     expect(res.headers.get('Location')).toBe(FRONTEND_URL)
+  })
+})
+
+describe('correlação do funil de convite no OAuth', () => {
+  it('login com cookie vigente grava o hash no login_success', async () => {
+    const { formatInviteFunnelCookie, hashInviteCorrToken, mintInviteFunnelToken } =
+      await import('../observability/inviteOAuthFunnel')
+    const b = browser()
+    const token = mintInviteFunnelToken()
+    b.jar.set('invite_funnel', formatInviteFunnelCookie(token, Math.floor(Date.now() / 1000)))
+
+    const state = await b.startLogin()
+    await b.returnFromGoogle(`state=${state}&code=abc`)
+
+    const success = b.events('login_success')
+    expect(success).toHaveLength(1)
+    expect(success[0].blobs[2]).toBe(await hashInviteCorrToken(token))
+  })
+
+  it('cookie vencido não correlaciona; cancelamento vigente grava oauth_error com hash', async () => {
+    const {
+      formatInviteFunnelCookie,
+      hashInviteCorrToken,
+      INVITE_FUNNEL_TTL_SECONDS,
+    } = await import('../observability/inviteOAuthFunnel')
+    const b = browser()
+    const expiredToken = 'b'.repeat(32)
+    b.jar.set(
+      'invite_funnel',
+      formatInviteFunnelCookie(
+        expiredToken,
+        Math.floor(Date.now() / 1000) - INVITE_FUNNEL_TTL_SECONDS - 10,
+      ),
+    )
+
+    await b.startLogin()
+    await b.returnFromGoogle('error=access_denied')
+    expect(b.events('oauth_error')[0].blobs).toEqual(['oauth_error', 'access_denied', ''])
+
+    const fresh = 'c'.repeat(32)
+    b.jar.set('invite_funnel', formatInviteFunnelCookie(fresh, Math.floor(Date.now() / 1000)))
+    await b.startLogin()
+    await b.returnFromGoogle('error=access_denied')
+    const withCorr = b.events('oauth_error').at(-1)
+    expect(withCorr?.blobs[2]).toBe(await hashInviteCorrToken(fresh))
+  })
+
+  it('falha de troca com correlação vigente grava login_failure com hash', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.mocked(googleAuth.exchangeCode).mockRejectedValueOnce(new Error('Google fora'))
+    const { formatInviteFunnelCookie, hashInviteCorrToken } = await import(
+      '../observability/inviteOAuthFunnel'
+    )
+    const b = browser()
+    const token = 'd'.repeat(32)
+    b.jar.set('invite_funnel', formatInviteFunnelCookie(token, Math.floor(Date.now() / 1000)))
+
+    const state = await b.startLogin()
+    await b.returnFromGoogle(`state=${state}&code=abc`)
+
+    const failure = b.events('login_failure')
+    expect(failure).toHaveLength(1)
+    expect(failure[0].blobs).toEqual([
+      'login_failure',
+      'exchange_failed',
+      await hashInviteCorrToken(token),
+    ])
   })
 })

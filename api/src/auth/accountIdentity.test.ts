@@ -149,7 +149,7 @@ describe('e-mail da conta Google no login', () => {
       expect(sessionToken(response)).toBeUndefined()
       expect(sqlite.prepare("SELECT id FROM users WHERE provider_id = 'g3'").get()).toBeUndefined()
       expect(emailOf('u2')).toBe('ocupado@example.com')
-      expect(events).toContainEqual(['login_failure', 'email_conflict'])
+      expect(events).toContainEqual(['login_failure', 'email_conflict', ''])
     },
   )
 
@@ -164,7 +164,7 @@ describe('e-mail da conta Google no login', () => {
     expect(sessionToken(response)).toBeUndefined()
     expect(emailOf('u1')).toBe('antigo@example.com')
     expect(emailOf('u2')).toBe('ocupado@example.com')
-    expect(events).toContainEqual(['login_failure', 'email_conflict'])
+    expect(events).toContainEqual(['login_failure', 'email_conflict', ''])
   })
 })
 

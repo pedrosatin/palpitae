@@ -1,4 +1,13 @@
 
+import {
+  INVITE_CORR_HEADER,
+  INVITE_FUNNEL_COOKIE,
+  INVITE_SESSION_HEADER,
+  SESSION_COOKIE,
+  buildInviteFunnelSetCookie,
+  readRequestCookie,
+  resolveInviteFunnelCookie,
+} from '../_inviteFunnelCorr'
 import { withSecurityHeaders } from '../_securityHeaders'
 import { CLIENT_IP_HEADER, INVITE_OPEN_HEADER, PROXY_SECRET_HEADER } from '../api/[[path]]'
 
@@ -287,37 +296,63 @@ export function isInviteOpen(request: Request, code: string | null, crawler: boo
   return BROWSER_UA_RE.test(request.headers.get('User-Agent') ?? '')
 }
 
+export interface InviteOpenReport {
+  corrHash: string
+  cookieValue: string
+  alreadyAuthed: boolean
+}
+
 /** Avisa a API da abertura, sem corpo e sem o código. A falha nunca chega à página. */
 export async function postInviteOpen(
   apiUrl: string,
   forward: ForwardedClient,
+  report: Pick<InviteOpenReport, 'corrHash' | 'alreadyAuthed'>,
   fetchImpl: typeof fetch = fetch,
 ): Promise<void> {
   try {
+    const headers: Record<string, string> = {
+      [CLIENT_IP_HEADER]: forward.clientIp,
+      [PROXY_SECRET_HEADER]: forward.secret,
+      [INVITE_OPEN_HEADER]: '1',
+      [INVITE_CORR_HEADER]: report.corrHash,
+    }
+    if (report.alreadyAuthed) headers[INVITE_SESSION_HEADER] = '1'
     await fetchImpl(`${apiUrl.replace(/\/+$/, '')}/public/invite-opens`, {
       method: 'POST',
-      headers: {
-        [CLIENT_IP_HEADER]: forward.clientIp,
-        [PROXY_SECRET_HEADER]: forward.secret,
-        [INVITE_OPEN_HEADER]: '1',
-      },
+      headers,
       signal: AbortSignal.timeout(API_TIMEOUT_MS),
     })
   } catch {
   }
 }
 
+/**
+ * Monta a correlação de 24 h e agenda o aviso à API. Devolve o cookie a gravar
+ * na resposta HTML; crawler e abertura inválida não correlacionam.
+ */
+export async function prepareInviteOpenReport(
+  request: Request,
+  code: string | null,
+  crawler: boolean,
+  nowMs: number = Date.now(),
+): Promise<InviteOpenReport | null> {
+  if (!isInviteOpen(request, code, crawler)) return null
+  const existing = readRequestCookie(request, INVITE_FUNNEL_COOKIE)
+  const { value, corrHash } = await resolveInviteFunnelCookie(existing, nowMs)
+  const alreadyAuthed = Boolean(readRequestCookie(request, SESSION_COOKIE))
+  return { corrHash, cookieValue: value, alreadyAuthed }
+}
+
 /** Registra a abertura em segundo plano, sem segurar a resposta do HTML. */
 export function reportInviteOpen(
   context: PagesContext,
-  code: string | null,
-  crawler: boolean,
+  report: InviteOpenReport,
   fetchImpl: typeof fetch = fetch,
 ): void {
   const forward = forwardedClient(context.env, context.request)
-  if (!forward || !isInviteOpen(context.request, code, crawler)) return
+  if (!forward) return
   context.waitUntil(
-    postInviteOpen(context.env.API_URL || DEFAULT_API_URL, forward, fetchImpl),
+    postInviteOpen(context.env.API_URL || DEFAULT_API_URL, forward, report, fetchImpl),
   )
 }
 
@@ -371,10 +406,15 @@ async function respond(context: PagesContext): Promise<Response> {
   try {
     const code = normalizeInviteCode(params.code)
     const crawler = isPreviewCrawler(request.headers.get('User-Agent'))
-    reportInviteOpen(context, code, crawler)
+    const openReport = await prepareInviteOpenReport(request, code, crawler)
+    if (openReport) reportInviteOpen(context, openReport)
     const preview = await loadInvitePreview(code, crawler, env, request)
     const { meta, pageUrl, embed } = planInviteRewrite(code, preview, crawler)
-    return rewriteInviteHtml(shell, meta, pageUrl, embed)
+    const html = rewriteInviteHtml(shell, meta, pageUrl, embed)
+    if (!openReport) return html
+    const headers = new Headers(html.headers)
+    headers.append('Set-Cookie', buildInviteFunnelSetCookie(openReport.cookieValue, request.url))
+    return new Response(html.body, { status: html.status, statusText: html.statusText, headers })
   } catch {
     return shell
   }

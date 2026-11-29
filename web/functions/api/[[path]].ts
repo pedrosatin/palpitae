@@ -9,6 +9,8 @@ export const PROXY_SECRET_HEADER = 'X-Palpitae-Proxy-Secret'
  * prova que o pedido veio da Function.
  */
 export const INVITE_OPEN_HEADER = 'X-Palpitae-Invite-Open'
+export const INVITE_CORR_HEADER = 'X-Palpitae-Invite-Corr'
+export const INVITE_SESSION_HEADER = 'X-Palpitae-Invite-Session'
 
 export interface Env {
   PROXY_SHARED_SECRET?: string
@@ -25,6 +27,8 @@ export async function onRequest(context: { request: Request; env?: Env }): Promi
   headers.delete(CLIENT_IP_HEADER)
   headers.delete(PROXY_SECRET_HEADER)
   headers.delete(INVITE_OPEN_HEADER)
+  headers.delete(INVITE_CORR_HEADER)
+  headers.delete(INVITE_SESSION_HEADER)
   const secret = context.env?.PROXY_SHARED_SECRET
   const clientIp = context.request.headers.get('CF-Connecting-IP')
   if (secret && clientIp) {
