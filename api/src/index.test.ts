@@ -19,6 +19,10 @@ vi.mock('./notifications/roundReminder', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./notifications/roundReminder')>()),
   sendRoundReminders: vi.fn(async () => {}),
 }))
+vi.mock('./notifications/pauseReturnReminder', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./notifications/pauseReturnReminder')>()),
+  sendPauseReturnReminders: vi.fn(async () => ({ fetchUsed: 0 })),
+}))
 vi.mock('./observability/export', () => ({
   exportRecentDays: vi.fn(async () => {}),
 }))
@@ -57,6 +61,7 @@ import { espnDrain } from './matches/espnWork'
 import { footballDataDrain } from './matches/fdWork'
 import { discoverFixtures } from './matches/fixtureDiscovery'
 import { pollActiveMatches } from './matches/poller'
+import { sendPauseReturnReminders } from './notifications/pauseReturnReminder'
 import { sendRoundReminders } from './notifications/roundReminder'
 import { exportRecentDays } from './observability/export'
 import { checkQuotaUsage } from './observability/quotaUsage'
@@ -127,10 +132,24 @@ describe('scheduled handler routing', () => {
     vi.clearAllMocks()
   })
 
-  it('routes the round-reminder cron to sendRoundReminders only', async () => {
+  it('routes the round-reminder cron to pause-return then daily reminders', async () => {
     await run('0 10 * * *')
 
+    expect(sendPauseReturnReminders).toHaveBeenCalledTimes(1)
     expect(sendRoundReminders).toHaveBeenCalledTimes(1)
+    const pauseOpts = vi.mocked(sendPauseReturnReminders).mock.calls[0]![6]
+    const roundOpts = vi.mocked(sendRoundReminders).mock.calls[0]![6]
+    expect(pauseOpts?.fetchBudgetState).toEqual({ used: 0, max: 45 })
+    expect(roundOpts?.fetchBudgetState).toBe(pauseOpts?.fetchBudgetState)
+    expect(sendPauseReturnReminders).toHaveBeenCalledWith(
+      env.DB,
+      'rk',
+      env.AE,
+      'http://localhost:5173',
+      { secret: 'jwt-secret', apiBaseUrl: 'https://api.palpitae.com.br' },
+      undefined,
+      expect.objectContaining({ pilotAccess: env, mailjet: undefined }),
+    )
     expect(sendRoundReminders).toHaveBeenCalledWith(
       env.DB,
       'rk',
@@ -138,14 +157,14 @@ describe('scheduled handler routing', () => {
       'http://localhost:5173',
       { secret: 'jwt-secret', apiBaseUrl: 'https://api.palpitae.com.br' },
       undefined,
-      { fetchBudget: 45, pilotAccess: env, mailjet: undefined },
+      expect.objectContaining({ pilotAccess: env, mailjet: undefined }),
     )
     expect(exportRecentDays).not.toHaveBeenCalled()
     expect(pollActiveMatches).not.toHaveBeenCalled()
     expect(discoverFixtures).not.toHaveBeenCalled()
   })
 
-  it('passes the configured reminder budget and pilot list to sendRoundReminders', async () => {
+  it('passes the configured reminder budget and pilot list to both reminder sends', async () => {
     const reminderEnv = {
       ...env,
       REMINDER_FETCH_BUDGET: '120',
@@ -155,14 +174,11 @@ describe('scheduled handler routing', () => {
 
     await run('0 10 * * *', Date.now(), reminderEnv)
 
-    expect(sendRoundReminders).toHaveBeenCalledWith(
-      env.DB,
-      'rk',
-      env.AE,
-      'http://localhost:5173',
-      { secret: 'jwt-secret', apiBaseUrl: 'https://api.palpitae.com.br' },
-      undefined,
-      { fetchBudget: 120, pilotAccess: reminderEnv, mailjet: undefined },
+    const pauseOpts = vi.mocked(sendPauseReturnReminders).mock.calls[0]![6]
+    expect(pauseOpts?.fetchBudgetState).toEqual({ used: 0, max: 120 })
+    expect(pauseOpts?.pilotAccess).toBe(reminderEnv)
+    expect(vi.mocked(sendRoundReminders).mock.calls[0]![6]?.fetchBudgetState).toBe(
+      pauseOpts?.fetchBudgetState,
     )
   })
 
@@ -171,14 +187,24 @@ describe('scheduled handler routing', () => {
 
     await run('0 10 * * *', Date.now(), reminderEnv)
 
+    const unsub = { secret: 'unsub-secret', apiBaseUrl: 'https://api.palpitae.com.br' }
+    expect(sendPauseReturnReminders).toHaveBeenCalledWith(
+      env.DB,
+      'rk',
+      env.AE,
+      'http://localhost:5173',
+      unsub,
+      undefined,
+      expect.objectContaining({ pilotAccess: reminderEnv }),
+    )
     expect(sendRoundReminders).toHaveBeenCalledWith(
       env.DB,
       'rk',
       env.AE,
       'http://localhost:5173',
-      { secret: 'unsub-secret', apiBaseUrl: 'https://api.palpitae.com.br' },
+      unsub,
       undefined,
-      { fetchBudget: 45, pilotAccess: reminderEnv, mailjet: undefined },
+      expect.objectContaining({ pilotAccess: reminderEnv }),
     )
   })
 
@@ -187,14 +213,24 @@ describe('scheduled handler routing', () => {
 
     await run('0 10 * * *', Date.now(), reminderEnv)
 
+    const unsub = { secret: 'jwt-secret', apiBaseUrl: 'https://api.palpitae.com.br' }
+    expect(sendPauseReturnReminders).toHaveBeenCalledWith(
+      env.DB,
+      'rk',
+      env.AE,
+      'http://localhost:5173',
+      unsub,
+      undefined,
+      expect.objectContaining({ pilotAccess: reminderEnv }),
+    )
     expect(sendRoundReminders).toHaveBeenCalledWith(
       env.DB,
       'rk',
       env.AE,
       'http://localhost:5173',
-      { secret: 'jwt-secret', apiBaseUrl: 'https://api.palpitae.com.br' },
+      unsub,
       undefined,
-      { fetchBudget: 45, pilotAccess: reminderEnv, mailjet: undefined },
+      expect.objectContaining({ pilotAccess: reminderEnv }),
     )
   })
 
@@ -207,6 +243,20 @@ describe('scheduled handler routing', () => {
 
     await run('0 10 * * *', Date.now(), reminderEnv)
 
+    const mailjet = { apiKey: 'mj-public', apiSecret: 'mj-private' }
+    expect(sendPauseReturnReminders).toHaveBeenCalledWith(
+      env.DB,
+      'rk',
+      env.AE,
+      'http://localhost:5173',
+      { secret: 'jwt-secret', apiBaseUrl: 'https://api.palpitae.com.br' },
+      undefined,
+      expect.objectContaining({
+        fetchBudgetState: { used: 0, max: 45 },
+        pilotAccess: reminderEnv,
+        mailjet,
+      }),
+    )
     expect(sendRoundReminders).toHaveBeenCalledWith(
       env.DB,
       'rk',
@@ -214,11 +264,11 @@ describe('scheduled handler routing', () => {
       'http://localhost:5173',
       { secret: 'jwt-secret', apiBaseUrl: 'https://api.palpitae.com.br' },
       undefined,
-      {
-        fetchBudget: 45,
+      expect.objectContaining({
+        fetchBudgetState: { used: 0, max: 45 },
         pilotAccess: reminderEnv,
-        mailjet: { apiKey: 'mj-public', apiSecret: 'mj-private' },
-      },
+        mailjet,
+      }),
     )
   })
 
@@ -234,7 +284,11 @@ describe('scheduled handler routing', () => {
       'http://localhost:5173',
       { secret: 'jwt-secret', apiBaseUrl: 'https://api.palpitae.com.br' },
       undefined,
-      { fetchBudget: 45, pilotAccess: reminderEnv, mailjet: undefined },
+      expect.objectContaining({
+        fetchBudgetState: { used: 0, max: 45 },
+        pilotAccess: reminderEnv,
+        mailjet: undefined,
+      }),
     )
   })
 

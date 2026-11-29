@@ -76,7 +76,7 @@ async function withD1Retry<T>(
   }
 }
 
-type FetchBudget = { used: number; max: number }
+export type FetchBudget = { used: number; max: number }
 
 class SubrequestBudgetError extends Error {
   constructor() {
@@ -587,6 +587,7 @@ type DispatchOptions = {
   ae: AnalyticsEngineDataset | undefined
   day: ReminderDay
   fetchBudget?: number
+  fetchBudgetState?: FetchBudget
   pendingClaims: Set<string>
   claimStartedAt: number
   /**
@@ -645,12 +646,13 @@ async function dispatchDigests(
     ae,
     day,
     fetchBudget = RESEND_FETCH_BUDGET,
+    fetchBudgetState,
     pendingClaims,
     claimStartedAt,
     mailjet,
   }: DispatchOptions,
 ): Promise<DispatchResult> {
-  const budget: FetchBudget = { used: 0, max: fetchBudget }
+  const budget: FetchBudget = fetchBudgetState ?? { used: 0, max: fetchBudget }
   const guard = new UnsubGuard(
     db,
     digests.map((digest) => digest.userId),
@@ -830,6 +832,7 @@ async function dispatchDigests(
 type PilotAccess = Pick<Env, 'ADMIN_EMAIL' | 'ADMIN_GOOGLE_SUB' | 'PILOT_EMAILS'>
 
 export type ReminderOptions = {
+  fetchBudgetState?: FetchBudget
   fetchBudget?: number
   pilotAccess?: PilotAccess
   /**
@@ -859,7 +862,7 @@ export async function sendRoundReminders(
   appUrl: string = APP_URL,
   unsub?: UnsubConfig,
   nowMs: number = Date.now(),
-  { fetchBudget, pilotAccess = {}, mailjet }: ReminderOptions = {},
+  { fetchBudgetState, fetchBudget, pilotAccess = {}, mailjet }: ReminderOptions = {},
 ): Promise<void> {
   const startedAt = Date.now()
 
@@ -894,6 +897,7 @@ export async function sendRoundReminders(
   try {
     recipients = digests.filter((digest) => claimed.has(digest.userId)).sort(byQueueOrder)
     const apiBaseUrl = unsub?.apiBaseUrl ? unsub.apiBaseUrl.replace(/\/+$/, '') : undefined
+    const resolvedBudget = fetchBudgetState?.max ?? fetchBudget ?? RESEND_FETCH_BUDGET
     result = await dispatchDigests(recipients, {
       db,
       resendApiKey,
@@ -902,7 +906,8 @@ export async function sendRoundReminders(
       unsub,
       ae,
       day,
-      fetchBudget,
+      fetchBudget: resolvedBudget,
+      fetchBudgetState,
       pendingClaims: claimed,
       claimStartedAt,
       mailjet,

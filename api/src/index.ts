@@ -24,6 +24,7 @@ import { pollActiveMatches } from './matches/poller'
 import { matchesRouter } from './matches/router'
 import { notificationsRouter } from './notifications/router'
 import { mailjetCredentials } from './notifications/mailjet'
+import { sendPauseReturnReminders } from './notifications/pauseReturnReminder'
 import { reminderFetchBudget, sendRoundReminders } from './notifications/roundReminder'
 import { unsubSigningSecret } from './notifications/unsubscribeToken'
 import { logError, tryLogEvent } from './observability/events'
@@ -135,19 +136,39 @@ export default {
 
     if (controller.cron === ROUND_REMINDER_CRON) {
       ctx.waitUntil(
-        sendRoundReminders(
-          env.DB,
-          env.RESEND_API_KEY ?? '',
-          env.AE,
-          env.FRONTEND_URL,
-          env.BASE_URL ? { secret: unsubSigningSecret(env), apiBaseUrl: env.BASE_URL } : undefined,
-          undefined,
-          {
-            fetchBudget: reminderFetchBudget(env.REMINDER_FETCH_BUDGET),
+        (async () => {
+          const unsub = env.BASE_URL
+            ? { secret: unsubSigningSecret(env), apiBaseUrl: env.BASE_URL }
+            : undefined
+          const mailjet = mailjetCredentials(env.MAILJET_API_KEY, env.MAILJET_API_SECRET)
+          const fetchBudgetState = {
+            used: 0,
+            max: reminderFetchBudget(env.REMINDER_FETCH_BUDGET),
+          }
+          const common = {
+            fetchBudgetState,
             pilotAccess: env,
-            mailjet: mailjetCredentials(env.MAILJET_API_KEY, env.MAILJET_API_SECRET),
-          },
-        ),
+            mailjet,
+          }
+          await sendPauseReturnReminders(
+            env.DB,
+            env.RESEND_API_KEY ?? '',
+            env.AE,
+            env.FRONTEND_URL,
+            unsub,
+            undefined,
+            common,
+          )
+          await sendRoundReminders(
+            env.DB,
+            env.RESEND_API_KEY ?? '',
+            env.AE,
+            env.FRONTEND_URL,
+            unsub,
+            undefined,
+            common,
+          )
+        })(),
       )
       return
     }
