@@ -2,7 +2,14 @@ import { Hono } from 'hono'
 import { competitionStatusSql } from '../groups/competitionStatus'
 import { normalizePublicId } from '../groups/joinRequests'
 import { logEvent } from '../observability'
-import { INVITE_OPEN_HEADER, PROXY_SECRET_HEADER, sameSecret } from '../security/limits'
+import { parseInviteCorrHash } from '../observability/inviteOAuthFunnel'
+import {
+  INVITE_CORR_HEADER,
+  INVITE_OPEN_HEADER,
+  INVITE_SESSION_HEADER,
+  PROXY_SECRET_HEADER,
+  sameSecret,
+} from '../security/limits'
 import type { AppContext } from '../types'
 
 const router = new Hono<AppContext>()
@@ -195,9 +202,9 @@ router.get('/competitions', async (c) => {
  * `X-Palpitae-Invite-Open`, que o proxy público remove, barra quem passa por
  * `/api/*`. Sem o segredo configurado, a rota fica fechada.
  *
- * O pedido não carrega código nem dado de quem abriu, e o evento grava só o tipo.
- * A contagem não mora em `GET /public/invites/:code` porque essa rota passa pelo
- * cache do edge, serve crawlers e a SPA também pode chamá-la.
+ * O pedido não carrega código nem dado de quem abriu. O evento grava o tipo, o
+ * hash anônimo da correlação de 24 h (`X-Palpitae-Invite-Corr`) e, se a Function
+ * viu cookie de sessão, a marca `ja_autenticado`.
  *
  * Response 204: abertura registrada. Response 403: marca ausente, ou segredo ausente ou errado.
  */
@@ -209,7 +216,11 @@ router.post('/invite-opens', async (c) => {
     return c.json({ error: 'Forbidden' }, 403)
   }
 
-  logEvent(c.env.AE, 'invite_opened')
+  const corr = parseInviteCorrHash(c.req.header(INVITE_CORR_HEADER))
+  const alreadyAuthed = c.req.header(INVITE_SESSION_HEADER) === '1'
+  logEvent(c.env.AE, 'invite_opened', {
+    blobs: [corr, alreadyAuthed ? 'ja_autenticado' : ''],
+  })
   return c.body(null, 204)
 })
 

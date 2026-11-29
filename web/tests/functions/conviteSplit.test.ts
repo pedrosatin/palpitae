@@ -10,10 +10,12 @@ import {
   onRequest,
   planInviteRewrite,
   postInviteOpen,
+  prepareInviteOpenReport,
   reportInviteOpen,
   type Env,
   type InvitePreview,
 } from '../../functions/convite/[code]'
+import { INVITE_FUNNEL_COOKIE } from '../../functions/_inviteFunnelCorr'
 
 const PREVIEW: InvitePreview = {
   groupName: 'Os Craques',
@@ -229,7 +231,12 @@ describe('postInviteOpen', () => {
   it('não leva o código nem corpo, e repassa IP e segredo', async () => {
     const fetchImpl = vi.fn(async () => new Response(null, { status: 204 }))
 
-    await postInviteOpen('https://api.test/', { clientIp: '203.0.113.9', secret: 's3' }, fetchImpl)
+    await postInviteOpen(
+      'https://api.test/',
+      { clientIp: '203.0.113.9', secret: 's3' },
+      { corrHash: '0123456789abcdef', alreadyAuthed: true },
+      fetchImpl,
+    )
 
     expect(fetchImpl).toHaveBeenCalledTimes(1)
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit]
@@ -241,6 +248,8 @@ describe('postInviteOpen', () => {
       'X-Palpitae-Client-IP': '203.0.113.9',
       'X-Palpitae-Proxy-Secret': 's3',
       'X-Palpitae-Invite-Open': '1',
+      'X-Palpitae-Invite-Corr': '0123456789abcdef',
+      'X-Palpitae-Invite-Session': '1',
     })
   })
 
@@ -250,8 +259,46 @@ describe('postInviteOpen', () => {
     })
 
     await expect(
-      postInviteOpen('https://api.test', { clientIp: '1.1.1.1', secret: 's' }, fetchImpl),
+      postInviteOpen(
+        'https://api.test',
+        { clientIp: '1.1.1.1', secret: 's' },
+        { corrHash: '0123456789abcdef', alreadyAuthed: false },
+        fetchImpl,
+      ),
     ).resolves.toBeUndefined()
+  })
+})
+
+describe('prepareInviteOpenReport', () => {
+  const nav = { 'User-Agent': BROWSER_UA, 'CF-Connecting-IP': '203.0.113.9' }
+
+  it('não correlaciona crawler', async () => {
+    const report = await prepareInviteOpenReport(
+      request({ ...nav, 'User-Agent': 'WhatsApp/2.23' }),
+      CODE,
+      true,
+    )
+    expect(report).toBeNull()
+  })
+
+  it('reusa o cookie vigente e marca sessão preexistente', async () => {
+    const now = Date.parse('2026-11-29T12:00:00Z')
+    const first = await prepareInviteOpenReport(request(nav), CODE, false, now)
+    expect(first).not.toBeNull()
+    expect(first!.alreadyAuthed).toBe(false)
+
+    const again = await prepareInviteOpenReport(
+      request({
+        ...nav,
+        Cookie: `${INVITE_FUNNEL_COOKIE}=${first!.cookieValue}; session=jwt-aqui`,
+      }),
+      CODE,
+      false,
+      now + 60_000,
+    )
+    expect(again!.corrHash).toBe(first!.corrHash)
+    expect(again!.cookieValue).toBe(first!.cookieValue)
+    expect(again!.alreadyAuthed).toBe(true)
   })
 })
 
@@ -271,8 +318,13 @@ describe('reportInviteOpen', () => {
   it('registra uma abertura em segundo plano', async () => {
     const context = ctx({ PROXY_SHARED_SECRET: 's3' })
     const fetchImpl = vi.fn(async () => new Response(null, { status: 204 }))
+    const report = {
+      corrHash: '0123456789abcdef',
+      cookieValue: 'v1.' + 'a'.repeat(32) + '.1',
+      alreadyAuthed: false,
+    }
 
-    reportInviteOpen(context, CODE, false, fetchImpl)
+    reportInviteOpen(context, report, fetchImpl)
 
     expect(context.waitUntil).toHaveBeenCalledTimes(1)
     await context.waitUntil.mock.calls[0][0]
@@ -282,18 +334,13 @@ describe('reportInviteOpen', () => {
   it('não registra sem o segredo do proxy', () => {
     const context = ctx({})
     const fetchImpl = vi.fn()
+    const report = {
+      corrHash: '0123456789abcdef',
+      cookieValue: 'v1.' + 'a'.repeat(32) + '.1',
+      alreadyAuthed: false,
+    }
 
-    reportInviteOpen(context, CODE, false, fetchImpl)
-
-    expect(context.waitUntil).not.toHaveBeenCalled()
-    expect(fetchImpl).not.toHaveBeenCalled()
-  })
-
-  it('não registra crawler', () => {
-    const context = ctx({ PROXY_SHARED_SECRET: 's3' })
-    const fetchImpl = vi.fn()
-
-    reportInviteOpen(context, CODE, true, fetchImpl)
+    reportInviteOpen(context, report, fetchImpl)
 
     expect(context.waitUntil).not.toHaveBeenCalled()
     expect(fetchImpl).not.toHaveBeenCalled()
@@ -334,18 +381,24 @@ describe('onRequest: funil de convite', () => {
     waitUntil: vi.fn(),
   })
 
-  it('uma navegação gera exatamente um aviso de abertura', async () => {
+  it('uma navegação gera exatamente um aviso de abertura e o cookie de 24 h', async () => {
     rewriterStub()
     const calls = stubApi()
     const context = navigation(BROWSER_UA)
 
-    await onRequest(context)
+    const res = await onRequest(context)
     await Promise.all(context.waitUntil.mock.calls.map(([promise]) => promise))
 
     expect(calls.filter((url) => url.endsWith('/public/invite-opens'))).toHaveLength(1)
     expect(calls.filter((url) => url.includes(CODE))).toEqual([
       `https://api.test/public/invites/${CODE}`,
     ])
+    const setCookie = res.headers.getSetCookie()
+    const funnel = setCookie.find((c) => c.startsWith(`${INVITE_FUNNEL_COOKIE}=`))
+    expect(funnel).toMatch(new RegExp(`^${INVITE_FUNNEL_COOKIE}=v1\\.[0-9a-f]{32}\\.\\d+`))
+    expect(funnel).toContain('Max-Age=86400')
+    expect(funnel).toContain('Domain=.palpitae.com.br')
+    expect(funnel).not.toContain(CODE)
   })
 
   it('crawler recebe o preview e não conta abertura', async () => {
@@ -353,10 +406,11 @@ describe('onRequest: funil de convite', () => {
     const calls = stubApi()
     const context = navigation('WhatsApp/2.23.20.0 A')
 
-    await onRequest(context)
+    const res = await onRequest(context)
 
     expect(context.waitUntil).not.toHaveBeenCalled()
     expect(calls.some((url) => url.endsWith('/public/invite-opens'))).toBe(false)
+    expect(res.headers.getSetCookie()).toEqual([])
   })
 
   it('devolve a página mesmo com a API de eventos fora do ar', async () => {

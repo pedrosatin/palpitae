@@ -228,7 +228,8 @@ visitante vê a página de convite e quem tem sessão vai para `/?convite=<CODE>
 `GET /public/invites/:code`, cacheada no edge por 5 min no 200 e por 1 min no 404. No GA4 a abertura
 do link continua sem evento, e quem aceita o convite aparece em `click_login_google` e `join_group`.
 A abertura é medida no servidor, com o evento `invite_opened`, uma por navegação e sem crawlers de
-preview (ver "Funil de convite" em [`observability.md`](observability.md)).
+preview (ver "Funil de convite" e "Funil convite → OAuth" em [`observability.md`](observability.md)).
+A correlação anônima de 24 h entre abertura e desfecho do OAuth também é só no servidor.
 
 Dashboard admin de métricas (`/admin/metricas`, AdminMetricsPage):
 

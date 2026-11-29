@@ -15,6 +15,10 @@ import { signJwt } from './jwt'
 import { requireAuth, resolveSession } from './middleware'
 import { revokeAllSessions, revokeSession, SessionStorageError } from './session'
 import { hashUserId, logError, logEvent, tryLogEvent } from '../observability'
+import {
+  INVITE_FUNNEL_COOKIE,
+  readInviteCorrFromCookie,
+} from '../observability/inviteOAuthFunnel'
 import { parseSignupOrigin } from '../observability/signupOrigin'
 import type { AppContext } from '../types'
 
@@ -99,9 +103,13 @@ function takeOAuthContext(c: Context<AppContext>) {
 
 type LoginFailure = 'session_expired' | 'state_mismatch' | 'email_conflict' | 'exchange_failed'
 
+async function inviteCorrFromRequest(c: Context<AppContext>): Promise<string> {
+  return readInviteCorrFromCookie(getCookie(c, INVITE_FUNNEL_COOKIE))
+}
+
 /** Registra a falha do login e devolve o usuário ao frontend com o motivo. */
-function failLogin(c: Context<AppContext>, reason: LoginFailure) {
-  logEvent(c.env.AE, 'login_failure', { blobs: [reason] })
+async function failLogin(c: Context<AppContext>, reason: LoginFailure, inviteCorr = '') {
+  logEvent(c.env.AE, 'login_failure', { blobs: [reason, inviteCorr] })
   return c.redirect(`${c.env.FRONTEND_URL}?auth_error=${reason}`)
 }
 
@@ -142,21 +150,22 @@ authRouter.get('/google', async (c) => {
 authRouter.get('/callback', async (c) => {
   const { code, state, error } = c.req.query()
   const oauth = takeOAuthContext(c)
+  const inviteCorr = await inviteCorrFromRequest(c)
 
   if (error) {
     const errorCode = KNOWN_OAUTH_ERRORS.has(error) ? error : 'other'
-    logEvent(c.env.AE, 'oauth_error', { blobs: [errorCode] })
+    logEvent(c.env.AE, 'oauth_error', { blobs: [errorCode, inviteCorr] })
     return c.redirect(`${c.env.FRONTEND_URL}?auth_error=${encodeURIComponent(errorCode)}`)
   }
 
   const { state: storedState, nonce: storedNonce, verifier: codeVerifier, signupOrigin } = oauth
 
   if (!storedState || !storedNonce || !codeVerifier) {
-    return failLogin(c, 'session_expired')
+    return failLogin(c, 'session_expired', inviteCorr)
   }
 
   if (state !== storedState) {
-    return failLogin(c, 'state_mismatch')
+    return failLogin(c, 'state_mismatch', inviteCorr)
   }
 
   try {
@@ -197,17 +206,19 @@ authRouter.get('/callback', async (c) => {
 
     setCookie(c, SESSION_COOKIE, sessionToken, cookieOptions(c.env.BASE_URL, SESSION_TTL))
 
-    tryLogEvent(c.env.AE, 'login_success', { blobs: [await hashUserId(user.id)] })
+    tryLogEvent(c.env.AE, 'login_success', {
+      blobs: [await hashUserId(user.id), inviteCorr],
+    })
 
     const destination = sameOriginDestination(oauth.redirect, c.env.FRONTEND_URL)
     return c.redirect(destination?.toString() ?? c.env.FRONTEND_URL)
   } catch (err) {
     // E-mail de outra conta: motivo próprio, sem sessão e sem mexer nas contas.
     if (err instanceof EmailConflictError) {
-      return failLogin(c, 'email_conflict')
+      return failLogin(c, 'email_conflict', inviteCorr)
     }
     console.error('OAuth callback failed:', err)
-    return failLogin(c, 'exchange_failed')
+    return failLogin(c, 'exchange_failed', inviteCorr)
   }
 })
 

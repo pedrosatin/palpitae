@@ -11,6 +11,10 @@ import type { AppContext } from '../types'
 import { runAeSql } from './aeSql'
 import { MAX_QUERY_SPAN_DAYS, daysInRange, queryArchive } from './archiveQuery'
 import { countInviteJoinsInD1, summarizeInviteEvents } from './inviteFunnel'
+import {
+  INVITE_FUNNEL_TTL_SECONDS,
+  summarizeInviteOAuthFunnel,
+} from './inviteOAuthFunnel'
 import { FREE_DAILY_QUOTAS, QUOTA_METRICS, quotaPercent, quotaThreshold } from './quotaUsage'
 import { countSignupsInD1, summarizeSignupOrigins } from './signupOrigin'
 
@@ -816,6 +820,62 @@ metricsRouter.get('/invite-funnel', async (c) => {
   } catch (err) {
     console.error('[metrics] falha ao montar o funil de convite:', err)
     return c.json({ error: 'Falha ao consultar o funil de convite' }, 502)
+  }
+})
+
+const INVITE_OAUTH_OPEN_EVENTS = `('invite_opened')`
+const INVITE_OAUTH_OUTCOME_EVENTS = `('login_success', 'login_failure', 'oauth_error')`
+
+metricsRouter.get('/invite-oauth-funnel', async (c) => {
+  const ae = aeWindow(c)
+  if (ae instanceof Response) return ae
+  const { days, since } = ae
+
+  try {
+    const [openRows, outcomeRows, corrSinceRows, samplingRows] = await Promise.all([
+      runAeSql(
+        c.env,
+        `SELECT blob2 AS corr, blob3 AS auth_flag, SUM(_sample_interval) AS events ` +
+          `FROM ${DATASET} WHERE blob1 IN ${INVITE_OAUTH_OPEN_EVENTS} AND ${since} ` +
+          `GROUP BY corr, auth_flag LIMIT 2000`,
+      ),
+      runAeSql(
+        c.env,
+        `SELECT blob1 AS event_type, blob3 AS corr, SUM(_sample_interval) AS events ` +
+          `FROM ${DATASET} WHERE blob1 IN ${INVITE_OAUTH_OUTCOME_EVENTS} ` +
+          `AND blob3 != '' AND ${since} ` +
+          `GROUP BY event_type, corr LIMIT 2000`,
+      ),
+      runAeSql(
+        c.env,
+        `SELECT blob1 AS event_type, MIN(timestamp) AS first_at ` +
+          `FROM ${DATASET} WHERE blob1 = 'invite_opened' AND blob2 != '' ` +
+          `GROUP BY event_type`,
+      ),
+      runAeSql(
+        c.env,
+        `SELECT AVG(_sample_interval) AS avg_sample_interval ` +
+          `FROM ${DATASET} WHERE blob1 IN ${INVITE_OAUTH_OPEN_EVENTS} AND ${since}`,
+      ),
+    ])
+
+    return c.json({
+      days,
+      ...summarizeInviteOAuthFunnel(openRows, outcomeRows),
+      attributionWindowHours: INVITE_FUNNEL_TTL_SECONDS / 3600,
+      correlationSince: firstAt(corrSinceRows),
+      avgSampleInterval: sampleInterval(samplingRows),
+      limits: {
+        maxOpenGroups: 2000,
+        maxOutcomeGroups: 2000,
+        note:
+          'Atribuição só com hash anônimo do cookie de 24 h. Logins globais sem ' +
+          'correlação não entram. Sem evidência o desfecho é unknown.',
+      },
+    })
+  } catch (err) {
+    console.error('[metrics] falha ao montar o funil convite → OAuth:', err)
+    return c.json({ error: 'Falha ao consultar o funil convite → OAuth' }, 502)
   }
 })
 

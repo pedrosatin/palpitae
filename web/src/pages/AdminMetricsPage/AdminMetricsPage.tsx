@@ -27,6 +27,9 @@ import CompetitionActivitySection, {
 } from './CompetitionActivitySection'
 import HeatmapSection, { type HeatmapResponse } from './HeatmapSection'
 import InviteFunnelSection, { type InviteFunnelResponse } from './InviteFunnelSection'
+import InviteOAuthFunnelSection, {
+  type InviteOAuthFunnelResponse,
+} from './InviteOAuthFunnelSection'
 import SignupOriginsSection, { type SignupOriginsResponse } from './SignupOriginsSection'
 import QuotaUsageSection, { type QuotaUsageResponse } from './QuotaUsageSection'
 import ProviderOpsSection, { type CompetitionNames, type OpsResponse } from './ProviderOpsSection'
@@ -481,6 +484,7 @@ interface MetricsSnapshot {
   activity: CompetitionActivityResponse | null
   heatmap: HeatmapResponse | null
   inviteFunnel: InviteFunnelResponse | null
+  inviteOAuthFunnel: InviteOAuthFunnelResponse | null
   signupOrigins: SignupOriginsResponse | null
   quota: QuotaUsageResponse | null
 }
@@ -493,6 +497,7 @@ const NO_METRICS: { [K in keyof MetricsSnapshot]: null } = {
   activity: null,
   heatmap: null,
   inviteFunnel: null,
+  inviteOAuthFunnel: null,
   signupOrigins: null,
   quota: null,
 }
@@ -503,18 +508,29 @@ async function loadMetrics(
 ): Promise<AdminLoad<MetricsSnapshot>> {
   const params = new URLSearchParams({ days: String(days) })
   try {
-    const [ovRes, bizRes, arRes, opsRes, activityRes, heatmapRes, funnelRes, originsRes, quotaRes] =
-      await Promise.all([
-        apiFetch(buildApiUrl('/metrics/overview', params), { signal }),
-        apiFetch(buildApiUrl('/metrics/business', params), { signal }),
-        apiFetch(buildApiUrl('/metrics/archive'), { signal }),
-        apiFetch(buildApiUrl('/metrics/ops', params), { signal }).catch(() => null),
-        apiFetch(buildApiUrl('/metrics/competition-activity', params), { signal }).catch(() => null),
-        apiFetch(buildApiUrl('/metrics/heatmap', params), { signal }).catch(() => null),
-        apiFetch(buildApiUrl('/metrics/invite-funnel', params), { signal }).catch(() => null),
-        apiFetch(buildApiUrl('/metrics/signup-origins', params), { signal }).catch(() => null),
-        apiFetch(buildApiUrl('/metrics/quota'), { signal }).catch(() => null),
-      ])
+    const [
+      ovRes,
+      bizRes,
+      arRes,
+      opsRes,
+      activityRes,
+      heatmapRes,
+      funnelRes,
+      oauthFunnelRes,
+      originsRes,
+      quotaRes,
+    ] = await Promise.all([
+      apiFetch(buildApiUrl('/metrics/overview', params), { signal }),
+      apiFetch(buildApiUrl('/metrics/business', params), { signal }),
+      apiFetch(buildApiUrl('/metrics/archive'), { signal }),
+      apiFetch(buildApiUrl('/metrics/ops', params), { signal }).catch(() => null),
+      apiFetch(buildApiUrl('/metrics/competition-activity', params), { signal }).catch(() => null),
+      apiFetch(buildApiUrl('/metrics/heatmap', params), { signal }).catch(() => null),
+      apiFetch(buildApiUrl('/metrics/invite-funnel', params), { signal }).catch(() => null),
+      apiFetch(buildApiUrl('/metrics/invite-oauth-funnel', params), { signal }).catch(() => null),
+      apiFetch(buildApiUrl('/metrics/signup-origins', params), { signal }).catch(() => null),
+      apiFetch(buildApiUrl('/metrics/quota'), { signal }).catch(() => null),
+    ])
     if (ovRes.status === 403) return { kind: 'forbidden' }
     if (!ovRes.ok) return { kind: 'failed' }
     return {
@@ -527,6 +543,7 @@ async function loadMetrics(
         activity: await optionalJson<CompetitionActivityResponse>(activityRes),
         heatmap: await optionalJson<HeatmapResponse>(heatmapRes),
         inviteFunnel: await optionalJson<InviteFunnelResponse>(funnelRes),
+        inviteOAuthFunnel: await optionalJson<InviteOAuthFunnelResponse>(oauthFunnelRes),
         signupOrigins: await optionalJson<SignupOriginsResponse>(originsRes),
         quota: await optionalJson<QuotaUsageResponse>(quotaRes),
       },
@@ -549,6 +566,7 @@ export default function AdminMetricsPage() {
     activity,
     heatmap,
     inviteFunnel,
+    inviteOAuthFunnel,
     signupOrigins,
     quota,
   } = data ?? NO_METRICS
@@ -635,6 +653,8 @@ export default function AdminMetricsPage() {
             {business && <BusinessSection business={business} />}
 
             <InviteFunnelSection data={inviteFunnel} />
+
+            <InviteOAuthFunnelSection data={inviteOAuthFunnel} />
 
             <SignupOriginsSection data={signupOrigins} />
 

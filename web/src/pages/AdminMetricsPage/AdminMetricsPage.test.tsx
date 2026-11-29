@@ -103,6 +103,9 @@ function mockFetch(
         ? { ok: false, status: 404, json: async () => ({ error: 'not found' }) }
         : { ok: true, status: 200, json: async () => signupOriginsBody }
     }
+    if (url.includes('/metrics/invite-oauth-funnel')) {
+      return { ok: false, status: 404, json: async () => ({ error: 'not found' }) }
+    }
     if (url.includes('/metrics/invite-funnel')) {
       return funnelBody === null
         ? { ok: false, status: 404, json: async () => ({ error: 'not found' }) }

@@ -270,7 +270,7 @@ describe('POST /public/invite-opens', () => {
     return { writeDataPoint, ae: { writeDataPoint } as unknown as AnalyticsEngineDataset }
   }
 
-  it('grava só o tipo do evento: sem código, grupo, e-mail, IP ou user-agent', async () => {
+  it('grava tipo, hash anônimo e marca de sessão: sem código, grupo, e-mail, IP ou user-agent', async () => {
     const { ae, writeDataPoint } = aeMock()
 
     const res = await post(
@@ -279,6 +279,8 @@ describe('POST /public/invite-opens', () => {
         'X-Palpitae-Proxy-Secret': SECRET,
         'X-Palpitae-Client-IP': '203.0.113.9',
         'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64)',
+        'X-Palpitae-Invite-Corr': '0123456789abcdef',
+        'X-Palpitae-Invite-Session': '1',
       },
     )
 
@@ -286,7 +288,30 @@ describe('POST /public/invite-opens', () => {
     expect(writeDataPoint).toHaveBeenCalledTimes(1)
     expect(writeDataPoint).toHaveBeenCalledWith({
       indexes: ['invite_opened'],
-      blobs: ['invite_opened'],
+      blobs: ['invite_opened', '0123456789abcdef', 'ja_autenticado'],
+      doubles: [],
+    })
+    const payload = JSON.stringify(writeDataPoint.mock.calls[0][0])
+    expect(payload).not.toContain('@')
+    expect(payload).not.toContain('ABCD')
+    expect(payload).not.toContain('203.0.113.9')
+  })
+
+  it('ignora hash inválido e sessão ausente', async () => {
+    const { ae, writeDataPoint } = aeMock()
+
+    const res = await post(
+      { PROXY_SHARED_SECRET: SECRET, AE: ae },
+      {
+        'X-Palpitae-Proxy-Secret': SECRET,
+        'X-Palpitae-Invite-Corr': 'CODIGO-CONVITE',
+      },
+    )
+
+    expect(res.status).toBe(204)
+    expect(writeDataPoint).toHaveBeenCalledWith({
+      indexes: ['invite_opened'],
+      blobs: ['invite_opened', '', ''],
       doubles: [],
     })
   })

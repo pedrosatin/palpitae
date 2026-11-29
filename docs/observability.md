@@ -217,16 +217,16 @@ sentido com ela. Ao adicionar/alterar um evento, atualize aqui.
 | `prediction_saved` | `group_id` | `round` (vazio em bulk/import/replicate — múltiplas rodadas) | `user_hash` | `kind` (`single`/`bulk`/`import`/`replicate`) em blob5; `competition_id` (UUID) em blob6, ausente em eventos anteriores ao deploy do enriquecimento; `double1`=count (nº de palpites salvos) |
 | `group_created` | `group_id` | `competition_id` | `user_hash` | `predictions_visibility` (`hidden`/`public`) em blob5; `double1`=points_exact, `double2`=points_winner, `double3`=points_penalty |
 | `group_joined` | `group_id` | `user_hash` | `method` (`convite_link`/`convite_antigo`/`codigo`; vazio se o cliente não informou) | `recent_signup` em blob5 (`1` = conta criada há menos de 1 h, `0` = mais antiga, vazio se não foi possível ler); os dois campos estão ausentes em eventos anteriores ao deploy da medição |
-| `invite_opened` | — | — | — | — (só o tipo; ver "Funil de convite") |
+| `invite_opened` | `corr_hash` (hash anônimo do cookie de 24 h; vazio em eventos anteriores à correlação OAuth) | `auth_flag` (`ja_autenticado` quando a abertura já tinha sessão; vazio caso contrário) | — | — (ver "Funil de convite" e "Funil convite → OAuth") |
 | `group_renamed` | `group_id` | `user_hash` | — | — |
 | `group_invite_rotated` | `group_id` | `user_hash` | — | — |
 | `group_deleted` | `group_id` | `user_hash` | `competition_id` (UUID; ausente em eventos anteriores ao deploy do enriquecimento) | — |
 | `member_removed` | `group_id` | `user_hash` (do removido) | `reason` (`self`=saiu sozinho / `admin`=removido pelo dono) | — |
-| `login_success` | `user_hash` | — | — | — |
+| `login_success` | `user_hash` | `invite_corr_hash` (hash do cookie `invite_funnel` ainda dentro de 24 h; vazio fora do funil ou em eventos anteriores) | — | — |
 | `account_created` | `origin` (`convite`/`guia`/`busca`/`direto`/`desconhecida`) | `guide_slug` (só em `guia`, slug de guia publicado; vazio no índice dos guias e nas outras origens) | — | — (sem `user_hash`; ver "Origem do cadastro") |
 | `logout_all` | `user_hash` | — | — | — |
-| `login_failure` | `reason` (`session_expired`/`state_mismatch`/`exchange_failed`/`email_conflict`) | — | — | — |
-| `oauth_error` | `error_code` | — | — | — |
+| `login_failure` | `reason` (`session_expired`/`state_mismatch`/`exchange_failed`/`email_conflict`) | `invite_corr_hash` (mesmo contrato de `login_success`) | — | — |
+| `oauth_error` | `error_code` | `invite_corr_hash` (mesmo contrato de `login_success`) | — | — |
 | `matches_cache` | `result` (`hit`/`miss`) | `competition_id` | — | — |
 | `security_storage_error` | `source` (`request_limits`/`logout`/`logout_all`/`cleanup`) | `category` (`read`/`write`/`oauth`) em `request_limits`; `error_message` nos demais | `error_message` (só em `request_limits`) | — |
 | `request_perf` | `route` (`GET /matches`, ...) | `status` (HTTP, string) | — | `double1`=total_ms, `double2`=db_ms (0 se ausente), `double3`=rows (0 se ausente) |
@@ -570,9 +570,75 @@ Por que evento e D1 podem divergir:
   a página avisa enquanto ela for mais nova que o período;
 - sob sampling do Analytics Engine as contagens de evento são estimativas.
 
-**Privacidade.** `invite_opened` grava só o tipo do evento: nenhum código, nome de grupo, id, e-mail,
-IP ou User-Agent. O pedido da Function não leva o código. O IP do visitante viaja em
-`X-Palpitae-Client-IP` só para a quota por IP, como em toda chamada do proxy, e não entra no evento.
+**Privacidade.** `invite_opened` não grava código, nome de grupo, id, e-mail, IP ou User-Agent. O
+pedido da Function não leva o código. Depois da correlação OAuth, grava só o hash anônimo do cookie
+efêmero e, se couber, a marca `ja_autenticado`. O IP do visitante viaja em `X-Palpitae-Client-IP` só
+para a quota por IP, como em toda chamada do proxy, e não entra no evento.
+
+### Funil convite → OAuth (24 h)
+
+Responde quantas aberturas de convite chegaram a um login (ou a uma falha técnica do OAuth) dentro
+de uma janela explícita de 24 h, sem misturar logins globais e sem afirmar abandono por falta de
+conta Google.
+
+**Correlação.** Na abertura válida, a Pages Function emite (ou reusa) o cookie HttpOnly
+`invite_funnel` no formato `v1.<token>.<unixIssued>`, com `Max-Age` de 24 h e Domain
+`.palpitae.com.br` em produção. O token é aleatório: não contém código de convite, nome de grupo,
+e-mail nem token OAuth. A Function envia só o SHA-256 truncado (16 hex) em
+`X-Palpitae-Invite-Corr` para `POST /public/invite-opens`. Se já houver cookie `session`, envia
+também `X-Palpitae-Invite-Session: 1` e o evento grava `ja_autenticado`. Aberturas repetidas na
+mesma janela reusam o cookie (primeiro toque). Crawlers e pré-buscas continuam fora da contagem e
+não recebem o cookie.
+
+**Desfecho.** No callback do Google, a API lê o cookie `invite_funnel`, confere a idade de 24 h e,
+se válido, grava o mesmo hash em `login_success`, `login_failure` ou `oauth_error` (blob3). Cookie
+vencido ou ausente não correlaciona: o login segue normal, só sem entrar neste funil.
+
+**Painel.** `GET /metrics/invite-oauth-funnel?days=` alimenta a seção **Funil convite → OAuth**,
+separada do `/invite-funnel` e do `/overview`. Para cada hash de abertura no período:
+
+- `ja_autenticado` — a abertura já tinha sessão (não espera OAuth);
+- `login_success` — houve `login_success` com o mesmo hash;
+- `oauth_technical_failure` — houve `oauth_error` ou `login_failure` com o hash e nenhum sucesso;
+- `unknown` — sem evidência de sucesso nem de falha técnica (motivo desconhecido; **não** é
+  abandono por falta de conta Google).
+
+Denominadores no payload: `opens`, `opensWithCorrelation`, `uniqueCorrelations`,
+`alreadyAuthedOpens`, `correlatedLogins`, `technicalFailures`, `unknownExits`,
+`attributionWindowHours` (24) e `limits` (teto de grupos na SQL API e a nota de atribuição).
+`correlationSince` marca o primeiro `invite_opened` com hash, para separar zero de "ainda não
+coletado". Logins sem hash **não** entram: a taxa não subtrai logins globais como se fossem do
+convite.
+
+**Consulta reproduzível (SQL API do Analytics Engine).** Com `CF_ACCOUNT_ID` e `AE_SQL_TOKEN`, ou
+pelo endpoint admin autenticado:
+
+```sql
+-- Aberturas com correlação (ajuste o INTERVAL)
+SELECT blob2 AS corr, blob3 AS auth_flag, SUM(_sample_interval) AS events
+FROM palpitae_events
+WHERE blob1 = 'invite_opened' AND timestamp > NOW() - INTERVAL '30' DAY
+GROUP BY corr, auth_flag
+LIMIT 2000;
+
+-- Desfechos OAuth que carregam o mesmo hash
+SELECT blob1 AS event_type, blob3 AS corr, SUM(_sample_interval) AS events
+FROM palpitae_events
+WHERE blob1 IN ('login_success', 'login_failure', 'oauth_error')
+  AND blob3 != ''
+  AND timestamp > NOW() - INTERVAL '30' DAY
+GROUP BY event_type, corr
+LIMIT 2000;
+```
+
+A API cruza as duas consultas em memória (`summarizeInviteOAuthFunnel`). Equivalente HTTP:
+`GET /metrics/invite-oauth-funnel?days=30` (admin). Sem amostra em produção, registrar insuficiência
+na próxima revisão do ticket; o percentual sugerido pela lente de produto **não** autoriza outro
+login além do Google.
+
+**Privacidade.** Só o hash do token efêmero e a marca `ja_autenticado`. Sem código, nome, e-mail,
+IP, User-Agent ou tokens OAuth. O proxy público remove `X-Palpitae-Invite-Corr` e
+`X-Palpitae-Invite-Session` de `/api/*`, como a marca de abertura.
 
 ### Origem do cadastro (`account_created`)
 
@@ -956,6 +1022,9 @@ contagem. Web nova com API anterior à série mostra a tabela e "série diária 
 Do Analytics Engine e do D1, `GET /metrics/invite-funnel?days=` alimenta a seção **Funil de
 convite**; o desenho está em "Funil de convite", acima.
 
+Do Analytics Engine, `GET /metrics/invite-oauth-funnel?days=` alimenta a seção **Funil convite →
+OAuth**; o desenho está em "Funil convite → OAuth", acima.
+
 Do Analytics Engine e do D1, `GET /metrics/signup-origins?days=` alimenta a seção **Cadastros por
 origem**; o desenho está em "Origem do cadastro", acima.
 
@@ -1043,6 +1112,7 @@ reversível por dicionário.
 - `api/src/observability/metricsRouter.ts` — endpoints `/metrics/*` do dashboard admin.
 - `api/src/observability/providerHttp.ts` — observer das tentativas HTTP (amostra, peso, contexto).
 - `api/src/observability/inviteFunnel.ts` — regras do funil de convite (método, cadastro recente, totais).
+- `api/src/observability/inviteOAuthFunnel.ts` — correlação anônima de 24 h entre abertura e OAuth.
 - `api/src/observability/signupOrigin.ts` — origem do cadastro (categorias, guias aceitos, totais, contagem do D1).
 - `web/src/analytics/signupOrigin.ts` — chegada da aba e valor enviado ao iniciar o OAuth.
 - `web/functions/convite/[code].ts` — decide o que é abertura de convite (`isInviteOpen`).

@@ -2375,6 +2375,106 @@ describe('GET /metrics/invite-funnel', () => {
   })
 })
 
+describe('GET /metrics/invite-oauth-funnel', () => {
+  function stubOAuthAe(
+    rows: Partial<Record<'opens' | 'outcomes' | 'corrSince' | 'sampling', unknown[]>>,
+  ) {
+    const queries: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: { body: string }) => {
+        const sql = init.body
+        queries.push(sql)
+        let data: unknown[]
+        if (sql.includes('auth_flag')) data = rows.opens ?? []
+        else if (sql.includes(`blob3 != ''`)) data = rows.outcomes ?? []
+        else if (sql.includes(`blob2 != ''`)) data = rows.corrSince ?? []
+        else data = rows.sampling ?? []
+        return { ok: true, json: async () => ({ data }) }
+      }),
+    )
+    return queries
+  }
+
+  async function get(env: Partial<Env> = {}, query = '') {
+    return makeApp().request(
+      `/metrics/invite-oauth-funnel${query}`,
+      { headers: await authHeaders(ADMIN) },
+      makeEnv(env),
+    )
+  }
+
+  it('cruza aberturas e desfechos OAuth sem contar login global', async () => {
+    const queries = stubOAuthAe({
+      opens: [
+        { corr: 'aaaaaaaaaaaaaaaa', auth_flag: '', events: '2' },
+        { corr: 'bbbbbbbbbbbbbbbb', auth_flag: '', events: 1 },
+        { corr: 'cccccccccccccccc', auth_flag: 'ja_autenticado', events: 1 },
+        { corr: '', auth_flag: '', events: 4 },
+      ],
+      outcomes: [
+        { event_type: 'login_success', corr: 'aaaaaaaaaaaaaaaa', events: 1 },
+        { event_type: 'oauth_error', corr: 'bbbbbbbbbbbbbbbb', events: 1 },
+        { event_type: 'login_success', corr: '', events: 50 },
+      ],
+      corrSince: [{ event_type: 'invite_opened', first_at: '2026-11-29 10:00:00' }],
+      sampling: [{ avg_sample_interval: '1' }],
+    })
+
+    const res = await get()
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({
+      days: 30,
+      opens: 8,
+      opensWithCorrelation: 4,
+      alreadyAuthedOpens: 1,
+      correlatedLogins: 1,
+      technicalFailures: 1,
+      unknownExits: 0,
+      uniqueCorrelations: 3,
+      attributionWindowHours: 24,
+      correlationSince: '2026-11-29 10:00:00',
+      avgSampleInterval: 1,
+      limits: {
+        maxOpenGroups: 2000,
+        maxOutcomeGroups: 2000,
+        note:
+          'Atribuição só com hash anônimo do cookie de 24 h. Logins globais sem ' +
+          'correlação não entram. Sem evidência o desfecho é unknown.',
+      },
+    })
+    expect(queries[0]).toContain(`blob1 IN ('invite_opened')`)
+    expect(queries[1]).toContain(`blob1 IN ('login_success', 'login_failure', 'oauth_error')`)
+  })
+
+  it('marca unknown quando falta evidência de sucesso ou falha técnica', async () => {
+    stubOAuthAe({
+      opens: [{ corr: 'dddddddddddddddd', auth_flag: '', events: 1 }],
+      outcomes: [],
+      sampling: [{ avg_sample_interval: '1' }],
+    })
+
+    const body = (await (await get()).json()) as {
+      unknownExits: number
+      correlatedLogins: number
+      technicalFailures: number
+    }
+    expect(body.unknownExits).toBe(1)
+    expect(body.correlatedLogins).toBe(0)
+    expect(body.technicalFailures).toBe(0)
+  })
+
+  it('503 sem a SQL API e 403 fora do admin', async () => {
+    expect((await get({ CF_ACCOUNT_ID: undefined })).status).toBe(503)
+    const forbidden = await makeApp().request(
+      '/metrics/invite-oauth-funnel',
+      { headers: await authHeaders('outra@pessoa.com') },
+      makeEnv(),
+    )
+    expect(forbidden.status).toBe(403)
+  })
+})
+
 describe('GET /metrics/signup-origins', () => {
   function signupsD1() {
     const { sqlite, db } = createSqliteD1()
