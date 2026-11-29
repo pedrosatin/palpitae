@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Card from '../../components/Card'
 import ErrorState from '../../components/ErrorState'
+import GoogleDataNotice from '../../components/GoogleDataNotice'
 import GoogleLoginButton from '../../components/GoogleLoginButton'
 import { trackEvent } from '../../analytics/ga'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
@@ -23,7 +24,7 @@ function consumeLoginNotice(): string | null {
  * Login page — entry point for unauthenticated users.
  *
  * Layout: full-viewport centered card containing the logo, a short
- * tagline, and a single "Sign in with Google" CTA.
+ * tagline, the Google data notice, and a single "Sign in with Google" CTA.
  *
  * The button navigates to the backend's /auth/google endpoint, which
  * initiates the PKCE OAuth2 flow. No credentials are handled client-side.
@@ -45,6 +46,8 @@ export default function LoginPage() {
           <p className={styles.subtitle}>Bolões de futebol com seus amigos</p>
         </div>
 
+        <GoogleDataNotice />
+
         <GoogleLoginButton />
 
         <Link
@@ -54,10 +57,6 @@ export default function LoginPage() {
         >
           ← Conheça o Palpitae
         </Link>
-
-        <a href="/privacidade" className={styles.privacyLink}>
-          Política de privacidade
-        </a>
       </Card>
     </main>
   )

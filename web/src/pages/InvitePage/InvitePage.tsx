@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import Card from '../../components/Card'
+import GoogleDataNotice from '../../components/GoogleDataNotice'
 import GoogleLoginButton from '../../components/GoogleLoginButton'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { markInviteAccepted, normalizeInviteCode } from '../../lib/invite'
@@ -58,6 +59,7 @@ function InviteContent({ code }: { code: string | null }) {
       {state.status !== 'loading' && (
         <>
           <p className={styles.free}>Grátis, sem apostas</p>
+          <GoogleDataNotice />
           <GoogleLoginButton
             label="Entrar com Google e participar"
             redirect={`?convite=${encodeURIComponent(code)}`}

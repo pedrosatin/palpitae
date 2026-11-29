@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import * as ga from '../../analytics/ga'
+import indexHtml from '../../../index.html?raw'
 import LandingPage from './LandingPage'
 import { LANDING_GUIDE_LINKS } from './guideLinks'
 import { catalogEyebrow, catalogFaqAnswer, groupCatalog } from './competitionCatalog'
@@ -55,6 +56,23 @@ describe('LandingPage – analytics', () => {
     renderPage()
     await userEvent.click(screen.getByRole('link', { name: 'Palpitae' }))
     expect(mockTrackEvent).toHaveBeenCalledWith('click_landing_brand')
+  })
+})
+
+describe('LandingPage – herói', () => {
+  it('diz no subtítulo que é grátis, sem apostas e entre amigos', () => {
+    renderPage()
+    const subtitle = screen.getByText(/^Grátis, sem apostas, entre amigos\./)
+    expect(subtitle.tagName).toBe('P')
+    expect(subtitle).toHaveTextContent('Crie grupos privados')
+  })
+
+  it('preserva o title e a meta description da home', () => {
+    const doc = new DOMParser().parseFromString(indexHtml, 'text/html')
+    expect(doc.title).toBe('Palpitae | Bolão de futebol online grátis com os amigos')
+    expect(doc.querySelector('meta[name="description"]')?.getAttribute('content')).toBe(
+      'Bolão de futebol online e grátis. Crie um grupo privado com os amigos, dê palpites no Brasileirão e veja a classificação atualizada a cada jogo.',
+    )
   })
 })
 
