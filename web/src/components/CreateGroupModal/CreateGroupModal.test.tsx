@@ -359,6 +359,72 @@ describe('CreateGroupModal com a competição pedida pelo link', () => {
   )
 })
 
+describe('CreateGroupModal aviso em teste', () => {
+  const notice = 'Esta competição está em teste. O piloto e a pontuação ainda estão sendo conferidos.'
+
+  beforeEach(() => {
+    vi.restoreAllMocks()
+    defaultProps.onClose.mockClear()
+  })
+
+  function mockList(list: unknown[]) {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ competitions: list }),
+    } as Response)
+  }
+
+  it('mostra o aviso na competição antecipada sinalizada', async () => {
+    mockList([
+      {
+        id: 'copa-2027',
+        name: 'Copa do Brasil',
+        slug: 'copa-do-brasil-2027',
+        season: '2027',
+        status: 'upcoming',
+        testing_notice: true,
+      },
+    ])
+    renderWithQuery(<CreateGroupModal {...defaultProps} />)
+    expect(await screen.findByText(notice)).toBeInTheDocument()
+    expect(screen.getByLabelText('Competição')).toHaveAccessibleDescription(
+      expect.stringContaining('em teste'),
+    )
+  })
+
+  it('não mostra aviso na competição validada', async () => {
+    mockList([
+      {
+        id: 'bsa-2026',
+        name: 'Brasileirão Série A',
+        slug: 'campeonato-brasileiro-serie-a-2026',
+        season: '2026',
+        status: 'ongoing',
+        testing_notice: false,
+      },
+    ])
+    renderWithQuery(<CreateGroupModal {...defaultProps} />)
+    await screen.findByLabelText('Competição')
+    expect(screen.queryByText(notice)).not.toBeInTheDocument()
+  })
+
+  it('não mostra aviso na estreante sem marcador', async () => {
+    mockList([
+      {
+        id: 'paulista-2027',
+        name: 'Paulista',
+        slug: 'paulista-2027',
+        season: '2027',
+        status: 'upcoming',
+        testing_notice: false,
+      },
+    ])
+    renderWithQuery(<CreateGroupModal {...defaultProps} />)
+    await screen.findByLabelText('Competição')
+    expect(screen.queryByText(notice)).not.toBeInTheDocument()
+  })
+})
+
 describe('CreateGroupModal – analytics', () => {
   beforeEach(() => {
     vi.restoreAllMocks()

@@ -35,6 +35,7 @@ import { missingPenalties } from './missingPenalties'
 import { fetchDeadlineMatches, groupsListBinds, groupsListSql, type DeadlineMatch } from './groupsList'
 import { fetchLiveMatchesByCompetition } from './liveMatches'
 import { competitionStatusSql } from './competitionStatus'
+import { toTestingNoticeFlag } from '../competitions/testingNotice'
 import { getRoundStandings } from './roundStandings'
 import { notBannedSql, rankingOrderSql, userPositionSql } from './ranking'
 import { tryInsertGroupMember } from './joinMember'
@@ -662,6 +663,7 @@ router.get('/:id', requireAuth, async (c) => {
          c.name AS competition_name,
          c.type AS competition_type,
          c.external_id AS competition_code,
+         c.testing_notice AS competition_testing_notice,
          ${competitionStatusSql('g', 'c')} AS competition_status,
          g.owner_user_id AS admin_id,
          g.invite_code,
@@ -691,6 +693,7 @@ router.get('/:id', requireAuth, async (c) => {
       GroupRow & {
         public_id: string | null
         join_requests_enabled: number
+        competition_testing_notice: number | null
         points_exact: number
         points_winner: number
         points_penalty: number
@@ -717,6 +720,7 @@ router.get('/:id', requireAuth, async (c) => {
       competition_name: group.competition_name,
       competition_type: group.competition_type ?? null,
       competition_code: group.competition_code ?? null,
+      competition_testing_notice: toTestingNoticeFlag(group.competition_testing_notice),
       competition_status: group.competition_status ?? null,
       is_admin: isAdmin,
       invite_code: isAdmin ? group.invite_code : null,

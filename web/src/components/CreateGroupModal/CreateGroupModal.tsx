@@ -7,6 +7,10 @@ import CreateGroupSuccessView from './components/CreateGroupSuccessView'
 import ScoringRulesField from './components/ScoringRulesField'
 import VisibilityField from './components/VisibilityField'
 import { useCreateGroupForm } from './hooks/useCreateGroupForm'
+import {
+  COMPETITION_TESTING_NOTICE_TEXT,
+  showsCompetitionTestingNotice,
+} from '../../lib/competitionTestingNotice'
 import type { Competition, CreatedGroup } from './types'
 
 interface CreateGroupModalProps {
@@ -18,6 +22,7 @@ interface CreateGroupModalProps {
 
 const UNAVAILABLE_HINT_ID = 'group-competition-unavailable'
 const ONGOING_HINT_ID = 'group-competition-ongoing'
+const TESTING_HINT_ID = 'group-competition-testing'
 
 export default function CreateGroupModal({
   isOpen,
@@ -58,10 +63,12 @@ export default function CreateGroupModal({
   const hasBothGroups = ongoing.length > 0 && upcoming.length > 0
   const selected = competitions.find((c) => c.id === competitionId)
   const selectedOngoing = selected?.status === 'ongoing'
+  const selectedTesting = showsCompetitionTestingNotice(selected)
   const describedBy =
     [
       preferredCompetitionUnavailable && UNAVAILABLE_HINT_ID,
       selectedOngoing && ONGOING_HINT_ID,
+      selectedTesting && TESTING_HINT_ID,
     ]
       .filter(Boolean)
       .join(' ') || undefined
@@ -141,6 +148,11 @@ export default function CreateGroupModal({
               <p id={ONGOING_HINT_ID} role="status" className={styles.statusHint}>
                 Esse campeonato já começou — dá para criar o grupo e palpitar as rodadas que
                 faltam.
+              </p>
+            )}
+            {selectedTesting && (
+              <p id={TESTING_HINT_ID} role="status" className={styles.statusHint}>
+                {COMPETITION_TESTING_NOTICE_TEXT}
               </p>
             )}
           </div>

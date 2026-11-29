@@ -1,6 +1,10 @@
 import { useState, useRef } from 'react'
 import { trackEvent } from '../../analytics/ga'
 import { useOutsideClick } from '../../hooks/useOutsideClick'
+import {
+  COMPETITION_TESTING_NOTICE_TEXT,
+  showsCompetitionTestingNotice,
+} from '../../lib/competitionTestingNotice'
 import { positionLabel } from '../../lib/groupPosition'
 import styles from './GroupDetailPage.module.css'
 
@@ -9,6 +13,7 @@ interface GroupHeaderProps {
     name: string
     competition_id: string
     competition_name: string | null
+    competition_testing_notice?: boolean
     member_count: number
     user_position: number | null
     user_points: number
@@ -120,6 +125,7 @@ function GroupMenu({
 }
 
 export function GroupHeader({ group, ...menuProps }: GroupHeaderProps) {
+  const showTestingNotice = showsCompetitionTestingNotice(group)
   return (
     <div className={styles.groupHeader}>
       <div className={styles.groupMeta}>
@@ -128,6 +134,11 @@ export function GroupHeader({ group, ...menuProps }: GroupHeaderProps) {
           <h1 className={styles.groupName}>{group.name}</h1>
           <GroupMenu {...menuProps} />
         </div>
+        {showTestingNotice && (
+          <p className={styles.testingNotice} role="status">
+            {COMPETITION_TESTING_NOTICE_TEXT}
+          </p>
+        )}
       </div>
       <div className={styles.groupActions}>
         <div className={styles.stats}>

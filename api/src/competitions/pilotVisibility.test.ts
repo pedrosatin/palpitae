@@ -288,6 +288,7 @@ describe('visibilidade de piloto no grupo fechado', () => {
         id: 'comp-pilot',
         slug: 'champions-league-2025-26',
         visibility: 'public',
+        testing_notice: false,
       },
     })
 

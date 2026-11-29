@@ -2054,3 +2054,30 @@ Passagem de limpeza de comentários em `web/`. Decisões não óbvias saem do fo
 
 - Racional da UI e do build fica na ADR; o ratchet impede comentário novo sem baixar o baseline.
 - Detalhe fino de teste que não é decisão ficou em `leftInPlace` para a próxima passagem da skill `delete-comment`.
+
+---
+
+## ADR-032: Marcador `testing_notice` para abertura antecipada
+
+**Status:** Accepted
+**Date:** 2026-11-29
+
+### Context
+
+O consenso A1 (auditoria 28–29/11/2026) permite abrir em 2027 competições equivalentes às validadas em 2026 após fonte e carga (portões 1 e 2), com piloto e pontuação em paralelo. O organizador precisa reconhecer essa fase sem confundir com piloto fechado (`visibility = pilot`) nem com competição já validada.
+
+Derivar o aviso de uma data fixa (calendário CBF/CONMEBOL) falharia: a data de referência não prova feed disponível nem autoriza sync, e a retirada do aviso depende de conferência operacional, não do calendário.
+
+### Decision
+
+- Coluna `competitions.testing_notice INTEGER NOT NULL DEFAULT 0 CHECK (IN (0, 1))`.
+- API expõe boolean `testing_notice` em `GET /competitions` e `competition_testing_notice` em `GET /groups/:id`.
+- `POST /competitions/:id/promote` com `{ "early_testing": true }` promove a `public` e liga o marcador; promote sem o flag grava `testing_notice = 0`.
+- `POST /competitions/:id/clear-testing-notice` retira o aviso após piloto e pontuação conferidos.
+- `POST /competitions/:id/demote` volta a `pilot` e limpa o marcador.
+- A UI lê só o marcador estruturado nas superfícies de escolha da competição e de acesso ao grupo.
+
+### Consequences
+
+- Abertura antecipada e piloto fechado ficam ortogonais: uma competição pública pode estar “em teste”; uma em piloto continua restrita a admin/`PILOT_EMAILS`.
+- Roteiro operacional: `docs/operations/temporadas-espn-2027.md`.

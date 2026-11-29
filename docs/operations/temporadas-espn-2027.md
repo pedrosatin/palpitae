@@ -4,6 +4,44 @@ Este roteiro descreve a carga, a configuração, o piloto e a promoção das tem
 
 O documento registra critérios e evidência esperada. Ele não executa a abertura, não cadastra temporada, não altera cron e não promove competição. A execução operacional e a decisão de promote ficam com o admin, com relatório próprio por slug.
 
+Tickets operacionais donos da execução real: `.scratch/novos-campeonatos/issues/08-temporada-2027-abertura.md` e `.scratch/ops-validacao/issues/03-checklist-abertura-2027.md`. A preparação de docs/UI do aviso “em teste” vive em `.scratch/auditoria-2026-11-29/issues/01-abertura-antecipada-2027.md`.
+
+## Abertura antecipada (consenso A1 — 2026-11-29)
+
+Competição **validada em 2026**, com o **mesmo provedor e formato**, pode abrir em 2027 após os portões 1 e 2 (fonte publicada e carga íntegra), com piloto e pontuação conferidos **em paralelo** e o aviso “em teste” ligado. Estreante (sem equivalência comprovada) mantém todos os portões, inclusive regulamento e piloto, antes do promote público. Mudança de provedor ou de formato exige portão completo, como estreante.
+
+Datas de referência do consenso (calendário, não prova de feed nem autorização de sync):
+
+| Competição | Data de referência 2027 |
+|---|---|
+| Copa do Brasil | 06/01 |
+| Brasileirão Série A (BSA) | 27/01 |
+| Brasileirão Série B | 20/03 |
+
+### Evidência de validação 2026 por competição
+
+Registrar equivalência **por competição**. Não assumir que um piloto de outra liga libera outra.
+
+| Competição | Provedor / formato 2026 | Evidência observada | Abertura antecipada 2027 |
+|---|---|---|---|
+| Série A BSA | football-data `BSA` / `league` | Migração do bolão validada em produção (`docs/bolao-migration/README.md`): 773 palpites recalculados, 0 divergências; temporada pública completa em 2026 | Elegível após portões 1 e 2 do provedor BSA, com aviso “em teste” |
+| Copa do Brasil | ESPN `bra.copa_do_brazil` / `cup` | Piloto 2026 com jogos reais; `ops-validacao/01` e relatório de 23/11/2026: classificado nas semis com ranking = regra (14 pontos, agregado e pênaltis); follow-up de 18/10 com palpites/agregado | Elegível após portões 1 e 2 ESPN, com aviso “em teste” |
+| Série B | ESPN `bra.2` / `league` | Spike e cadastro piloto 2026 concluídos; `docs/operations/promocao-lote2.md` e STATUS ainda a listam em piloto sem promote; **não há** relatório equivalente de piloto/pontuação encerrados em 2026 | **Sem exceção nesta passagem** — exige portão completo até haver prova equivalente |
+
+Libertadores e Sul-Americana tiveram piloto parcial em 2026 (salvamento/releitura em 18/10). A pontuação de classificado com resultado real ficou documentada de ponta a ponta na Copa do Brasil (`ops-validacao/01`). Tratar cada uma com evidência própria antes de aplicar a exceção.
+
+### Marcador `testing_notice` (contrato do aviso “em teste”)
+
+O aviso **não** deriva de data fixa nem do calendário de referência. Ele obedece ao marcador estruturado `competitions.testing_notice` (0/1), exposto na API como boolean:
+
+- `GET /competitions` → `testing_notice`
+- `GET /groups/:id` → `competition_testing_notice`
+- `POST /competitions/:id/promote` com corpo opcional `{ "early_testing": true }` promove a `public` e liga o marcador
+- `POST /competitions/:id/clear-testing-notice` retira o aviso depois que piloto e pontuação foram conferidos
+- `POST /competitions/:id/demote` reverte para `visibility = pilot` e limpa o marcador (reversão)
+
+A UI mostra o texto nas superfícies de escolha da competição (criar grupo) e de acesso ao grupo quando o marcador está ligado. Condição de retirada: piloto e pontuação conferidos → `clear-testing-notice`.
+
 Competições do lote 1 já presentes em `ESPN_PRIMARY_COMPETITIONS` (`api/src/matches/espnSync.ts` em `main`):
 
 | Competição | Código ESPN | `slugPrefix` (sem ano) | Slug após sync 2027 | `type` |
@@ -159,15 +197,16 @@ npx wrangler d1 execute palpitae --local --config ./wrangler.toml --command \
 
 Calendário CBF, licenciamento FPF ou notícia de acesso **não** substituem o REC de disputa para este portão.
 
-### Portão 4. Piloto validado (libera a promoção)
+### Portão 4. Piloto validado (libera a promoção plena ou a retirada do aviso)
 
 Evidência esperada:
 
 1. Grupo fechado do admin / `PILOT_EMAILS` com palpites na primeira rodada real.
 2. Ao menos uma rodada encerrada com placares do poller e pontos no ranking iguais ao cálculo manual.
 3. Copas: se a primeira fase eliminatória for ida e volta, validar ponto de classificado; senão registrar adiamento explícito e decidir se promove antes dessa validação.
-4. Usuário comum ainda não enxerga a competição.
-5. Tabelas (quando elegíveis), ver seção "Tabelas regionais" abaixo.
+4. Em caminho **estreante** ou sem equivalência 2026: usuário comum ainda não enxerga a competição.
+5. Em caminho **antecipado** (equivalente 2026 após portões 1 e 2): a competição já pode estar pública com `testing_notice = 1`; este portão libera `POST …/clear-testing-notice`, não bloqueia a abertura inicial.
+6. Tabelas (quando elegíveis), ver seção "Tabelas regionais" abaixo.
 
 O radar marca competição cadastrada como suportada mesmo com zero grupos; esse indicador não comprova temporada 2027 disponível nem liberação pública.
 
@@ -178,8 +217,9 @@ O cron diário das 06:15 UTC inclui temporadas `upcoming` e `ongoing` de provide
 Evidência esperada:
 
 1. `POST /competitions/:id/promote` (o parâmetro aceita id ou slug) para um slug por vez.
-2. `GET /competitions` com usuário comum mostra a competição promovida.
-3. Relatório atualizado com data e responsável.
+2. Abertura antecipada equivalente: mesmo endpoint com `{ "early_testing": true }` e conferência de que a UI exibe o aviso.
+3. `GET /competitions` com usuário comum mostra a competição promovida.
+4. Relatório atualizado com data e responsável. Em caso de problema no piloto paralelo, `POST …/demote` reverte.
 
 ```bash
 curl --fail-with-body --request POST \
@@ -187,7 +227,33 @@ curl --fail-with-body --request POST \
   --cookie "$PALPITAE_ADMIN_COOKIE"
 ```
 
-O endpoint é decisão administrativa explícita e **não** confere calendário, conclusão do piloto ou data de abertura. A conferência dos portões 1 a 4 é pré-requisito do admin.
+Abertura antecipada (equivalente validada em 2026, após portões 1 e 2):
+
+```bash
+curl --fail-with-body --request POST \
+  "$PALPITAE_API_URL/competitions/$PALPITAE_SLUG_CONFIRMADO/promote" \
+  --cookie "$PALPITAE_ADMIN_COOKIE" \
+  --header 'Content-Type: application/json' \
+  --data '{"early_testing":true}'
+```
+
+Retirada do aviso após piloto e pontuação conferidos:
+
+```bash
+curl --fail-with-body --request POST \
+  "$PALPITAE_API_URL/competitions/$PALPITAE_SLUG_CONFIRMADO/clear-testing-notice" \
+  --cookie "$PALPITAE_ADMIN_COOKIE"
+```
+
+Reversão (despromoção):
+
+```bash
+curl --fail-with-body --request POST \
+  "$PALPITAE_API_URL/competitions/$PALPITAE_SLUG_CONFIRMADO/demote" \
+  --cookie "$PALPITAE_ADMIN_COOKIE"
+```
+
+O endpoint de promote é decisão administrativa explícita e **não** confere calendário, conclusão do piloto ou data de abertura. A conferência dos portões aplicáveis (1–2 na antecipada; 1–4 na estreante) é pré-requisito do admin.
 
 ## Tabelas regionais (StandingsTab)
 

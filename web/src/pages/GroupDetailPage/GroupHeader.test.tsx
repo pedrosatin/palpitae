@@ -49,6 +49,31 @@ describe('GroupHeader', () => {
     expect(screen.getByText('comp1')).toBeInTheDocument()
   })
 
+  it('mostra aviso em teste quando a competição antecipada está sinalizada', () => {
+    render(
+      <GroupHeader
+        {...defaultProps}
+        group={{ ...defaultGroup, competition_testing_notice: true }}
+      />,
+    )
+    expect(
+      screen.getByText(/Esta competição está em teste\. O piloto e a pontuação ainda estão sendo conferidos\./),
+    ).toBeInTheDocument()
+  })
+
+  it('omite o aviso em competição validada ou estreante sem marcador', () => {
+    const { rerender } = render(
+      <GroupHeader
+        {...defaultProps}
+        group={{ ...defaultGroup, competition_testing_notice: false }}
+      />,
+    )
+    expect(screen.queryByText(/está em teste/)).not.toBeInTheDocument()
+
+    rerender(<GroupHeader {...defaultProps} group={{ ...defaultGroup }} />)
+    expect(screen.queryByText(/está em teste/)).not.toBeInTheDocument()
+  })
+
   describe('GroupMenu - Non-Admin', () => {
     it('shows only leave group option', async () => {
       const user = userEvent.setup({ delay: null })
