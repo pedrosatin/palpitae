@@ -1,6 +1,7 @@
 import { trackEvent } from '../../analytics/ga'
 import { useRoundNav } from '../../hooks/useRoundNav'
 import { groupConsecutiveBy } from '../../lib/groupConsecutiveBy'
+import { streakLabel, STREAK_HELP } from '../../lib/roundSummary'
 import Modal from '../Modal'
 import RoundHeader from '../RoundHeader/RoundHeader'
 import styles from './LeaderboardTab.module.css'
@@ -11,6 +12,8 @@ import { PredictionItem } from './components/PredictionItem'
 interface PredictionsModalProps {
   member: Member
   groupId: string
+  streak?: number
+  referenceRound?: string | null
   onClose: () => void
 }
 
@@ -18,7 +21,13 @@ export function groupedByGroupName(ms: UserPrediction[]): [string | null, UserPr
   return groupConsecutiveBy(ms, (m) => m.group_name ?? null)
 }
 
-export default function PredictionsModal({ member, groupId, onClose }: PredictionsModalProps) {
+export default function PredictionsModal({
+  member,
+  groupId,
+  onClose,
+  streak,
+  referenceRound,
+}: PredictionsModalProps) {
   const { modalPredictions, modalLoading, modalError, modalRoundIndex, setModalRoundIndex } =
     useMemberPredictions(groupId, member.user_id)
 
@@ -45,6 +54,11 @@ export default function PredictionsModal({ member, groupId, onClose }: Predictio
       title={`Palpites de ${member.display_name}`}
       analyticsId="palpites_membro"
     >
+      {referenceRound && streak !== undefined && (
+        <p title={STREAK_HELP}>
+          {streakLabel(streak)} (até a rodada {referenceRound}).
+        </p>
+      )}
       {modalLoading && <p className={styles.modalLoading}>Carregando palpites...</p>}
       {modalError && <p className={styles.modalError}>{modalError}</p>}
       {!modalLoading && !modalError && modalPredictions.length === 0 && (

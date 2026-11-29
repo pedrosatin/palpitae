@@ -9,10 +9,8 @@ import {
   highestExactMilestoneFromHits,
   type ExactMilestone,
 } from '../../lib/exactMilestones'
-import {
-  UNLIKELY_EXACT_BADGE_LABEL,
-  unlikelyExactBadgeTitle,
-} from '../../lib/unlikelyExact'
+import { UNLIKELY_EXACT_BADGE_LABEL, unlikelyExactBadgeTitle } from '../../lib/unlikelyExact'
+import { streakLabel } from '../../lib/roundSummary'
 import Avatar from '../Avatar'
 import ErrorState from '../ErrorState'
 import MemberBadge from '../MemberBadge'
@@ -58,7 +56,6 @@ function MemberBadges({
   if (!isOwner && !isSelf && !isKing && !showStreak && !exactMilestone && !unlikelyExact) {
     return null
   }
-  const streakLabel = `${streak} rodadas seguidas com todos os jogos palpitados`
   const milestoneTitle = exactMilestone
     ? exactMilestonesTitle(achievedExactMilestones(exactHits))
     : ''
@@ -69,9 +66,9 @@ function MemberBadges({
       {isSelf && <MemberBadge variant="self" className={styles.memberBadge} />}
       {isKing && <span className={styles.kingBadge}>rei da rodada</span>}
       {showStreak && (
-        <span className={styles.streakBadge} title={streakLabel}>
+        <span className={styles.streakBadge} title={streakLabel(streak)}>
           <span aria-hidden="true">{`${streak} seguidas`}</span>
-          <span className="sr-only">{streakLabel}</span>
+          <span className="sr-only">{streakLabel(streak)}</span>
         </span>
       )}
       {exactMilestone && (
@@ -274,7 +271,13 @@ export default function LeaderboardTab({
       )}
 
       {selectedMember && (
-        <PredictionsModal member={selectedMember} groupId={groupId} onClose={closeModal} />
+        <PredictionsModal
+          member={selectedMember}
+          groupId={groupId}
+          onClose={closeModal}
+          streak={standingByUser.get(selectedMember.user_id)?.streak}
+          referenceRound={round}
+        />
       )}
     </>
   )

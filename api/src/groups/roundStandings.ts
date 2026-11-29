@@ -35,7 +35,7 @@ export interface RoundStanding {
   round_points: number
   /** Posição anterior menos a atual. Positivo é subiu. `null` quando ninguém tinha ponto antes. */
   position_change: number | null
-  /** Rodadas encerradas seguidas, da referência para trás, com todos os jogos palpitados. */
+  /** Rodadas encerradas seguidas, da referência para trás, com pelo menos 80% dos jogos exigidos palpitados. */
   streak: number
   /** Placares exatos acumulados do membro no grupo (mesmo total do ranking). */
   exact_hits: number
@@ -232,7 +232,7 @@ export interface MemberRoundPicks {
  *
  * Percorre as rodadas encerradas da maior para a menor, e a maior é a referência.
  * Rodada aberta fica fora da lista, então não conta e não quebra a sequência. A
- * sequência para na primeira rodada com menos palpites que jogos pontuados.
+ * sequência para na primeira rodada com menos de ceil(0,8 × jogos pontuados) palpites.
  */
 export function computeStreaks(
   phases: RoundPhaseRow[],
@@ -248,7 +248,7 @@ export function computeStreaks(
   const streaks = new Map<string, number>()
   for (const [userId, byRound] of picksByUser) {
     const firstMissing = rounds.findIndex(
-      (round) => (byRound.get(round.round) ?? 0) < round.finished,
+      (round) => (byRound.get(round.round) ?? 0) < Math.ceil(0.8 * round.finished),
     )
     streaks.set(userId, firstMissing === -1 ? rounds.length : firstMissing)
   }

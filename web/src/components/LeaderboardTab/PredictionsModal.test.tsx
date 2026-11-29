@@ -77,6 +77,24 @@ function mockFetch(responseType: 'success' | 'empty' | 'error' = 'success') {
 }
 
 describe('PredictionsModal', () => {
+  it('exibe a sequência recebida do ranking com a rodada de referência e a regra', () => {
+    mockFetch()
+    renderWithQuery(
+      <PredictionsModal
+        member={member}
+        groupId="g1"
+        onClose={() => {}}
+        streak={8}
+        referenceRound="34"
+      />,
+    )
+    expect(
+      screen.getByText(
+        '8 rodadas seguidas com pelo menos 80% dos jogos exigidos palpitados (até a rodada 34).',
+      ),
+    ).toHaveAttribute('title', expect.stringContaining('arredondado para cima'))
+  })
+
   beforeEach(() => {
     vi.restoreAllMocks()
     mockTrackEvent.mockClear()

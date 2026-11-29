@@ -137,6 +137,15 @@ function recordingContext() {
 }
 
 describe('drawRoundShareCard', () => {
+  it.each([0, 1, 8])('desenha e compartilha a sequência %i sem recalcular', (streak) => {
+    const { ctx, draws } = recordingContext()
+    const data = build({ streak })
+    const label = `${streak} ${streak === 1 ? 'rodada seguida' : 'rodadas seguidas'} com pelo menos 80% dos jogos exigidos palpitados`
+    drawRoundShareCard(ctx, data)
+    expect(draws.map((d) => d.text)).toEqual(expect.arrayContaining(label.split(' com ')))
+    expect(roundShareText(data)).toContain(label)
+  })
+
   it('desenha o título do líder em lime, entre o divisor do topo e o nome da rodada', () => {
     const { ctx, draws } = recordingContext()
     drawRoundShareCard(ctx, build(leaderInput))

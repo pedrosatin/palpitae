@@ -661,6 +661,22 @@ describe('computeStreaks', () => {
 
   const threeRounds = [roundRow({ round: '1' }), roundRow({ round: '2' }), roundRow({ round: '3' })]
 
+  it.each([
+    [10, 8, 2],
+    [10, 7, 0],
+    [5, 4, 2],
+    [5, 3, 0],
+    [6, 4, 0],
+    [6, 5, 2],
+  ])('%i jogos e %i palpites resultam em sequência %i', (finished, picks, expected) => {
+    const phases = [roundRow({ round: '1' }), roundRow({ round: '2', finished })]
+    expect(streak(phases, [...picked('ana', ['1']), ...picked('ana', ['2'], picks)])).toBe(expected)
+  })
+
+  it('zero jogos exigidos não cria sequência, mesmo com palpites', () => {
+    expect(streak([roundRow({ round: '1', finished: 0 })], picked('ana', ['1']))).toBe(0)
+  })
+
   it('conta 3 rodadas seguidas da referência para trás', () => {
     expect(streak(threeRounds, picked('ana', ['1', '2', '3']))).toBe(3)
   })
@@ -1787,6 +1803,37 @@ describe('GET /groups/:id/round-standings com sequência', () => {
   function streaks(body: { standings: { user_id: string; streak: number }[] }) {
     return Object.fromEntries(body.standings.map((s) => [s.user_id, s.streak]))
   }
+
+  it.each([
+    [10, 8, 2],
+    [10, 7, 0],
+    [5, 4, 2],
+    [5, 3, 0],
+  ])(
+    'recalcula histórico de %i jogos com %i palpites sem migração',
+    async (total, picked, expected) => {
+      const { sqlite, standings, addMatch, addPick, setBoard } = await createFixture()
+      addPick('alice', addMatch({ round: '1' }), {})
+      setBoard('alice', 30, 10)
+      setBoard('bob', 20, 5)
+      const matches = Array.from({ length: total }, () => addMatch({ round: '2' }))
+      for (const match of matches.slice(0, picked)) addPick('alice', match, {})
+      const before = sqlite.prepare('SELECT * FROM leaderboard ORDER BY user_id').all()
+      const schema = sqlite.prepare('SELECT sql FROM sqlite_schema ORDER BY name').all()
+      const first = await standings()
+      expect(streaks(first).alice).toBe(expected)
+      expect(await standings()).toEqual(first)
+      expect(sqlite.prepare('SELECT * FROM leaderboard ORDER BY user_id').all()).toEqual(before)
+      expect(sqlite.prepare('SELECT sql FROM sqlite_schema ORDER BY name').all()).toEqual(schema)
+      expect(first.standings.map((s) => s.user_id)).toEqual(['alice', 'bob', 'carol'])
+    },
+  )
+
+  it('não cria sequência com zero jogos exigidos', async () => {
+    const { standings, addMatch } = await createFixture()
+    addMatch({ round: '1', status: 'scheduled', postponed: 1 })
+    expect(await standings()).toEqual({ round: null, standings: [] })
+  })
 
   it('conta 3 rodadas seguidas e devolve streak em todas as linhas', async () => {
     const { standings, addMatch, addPick } = await createFixture()

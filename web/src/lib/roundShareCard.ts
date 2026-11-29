@@ -29,6 +29,7 @@ import {
 } from './shareCardParts'
 import {
   pointsLabel,
+  streakLabel,
   postponedNotice,
   roundLeaders,
   type RoundStanding,
@@ -37,6 +38,7 @@ import {
 
 export interface RoundShareCardData {
   groupName: string
+  streak?: number
   roundLabel: string
   points: number
   position: number
@@ -60,6 +62,7 @@ export function cardName(display: string): string {
 /** Traduz a classificação da rodada no dado do cartão. Puro, sem canvas. */
 export function buildRoundShareCardData(input: {
   groupName: string
+  streak?: number
   roundLabel: string
   standings: RoundStanding[]
   self: RoundTally & { position: number }
@@ -75,6 +78,7 @@ export function buildRoundShareCardData(input: {
   }))
   return {
     groupName: input.groupName,
+    streak: input.streak,
     roundLabel: input.roundLabel,
     points: self.points,
     position: self.position,
@@ -97,8 +101,9 @@ function statsLine(data: RoundShareCardData): string {
 
 /** Texto que acompanha a imagem no compartilhamento. */
 export function roundShareText(data: RoundShareCardData): string {
+  const sequence = data.streak !== undefined ? ` ${streakLabel(data.streak)}.` : ''
   const title = data.isRoundLeader ? ' Levei o título de rei da rodada.' : ''
-  return `Fiz ${pointsLabel(data.points)} na ${data.roundLabel.toLowerCase()} do bolão "${data.groupName}" no Palpitae. Fiquei em ${data.position}º de ${data.total}.${title} ${data.domain}`
+  return `Fiz ${pointsLabel(data.points)} na ${data.roundLabel.toLowerCase()} do bolão "${data.groupName}" no Palpitae. Fiquei em ${data.position}º de ${data.total}.${title}${sequence} ${data.domain}`
 }
 
 export function roundShareFileName(roundLabel: string): string {
@@ -151,6 +156,13 @@ export function drawRoundShareCard(ctx: CanvasRenderingContext2D, data: RoundSha
   ctx.fillStyle = ASH
   ctx.font = `500 34px ${FONT}`
   ctx.fillText(statsLine(data), W / 2, heroY + 392)
+
+  if (data.streak !== undefined) {
+    ctx.font = `500 26px ${FONT}`
+    const [sequence, rule] = streakLabel(data.streak).split(' com ')
+    ctx.fillText(sequence, W / 2, 922)
+    ctx.fillText(rule, W / 2, 952)
+  }
 
   ctx.strokeStyle = BORDER
   ctx.lineWidth = 2

@@ -1,4 +1,5 @@
 import Modal from '../Modal'
+import { STREAK_HELP } from '../../lib/roundSummary'
 import { buildGroupRules, type GroupRulesInput } from '../../lib/groupRules'
 import styles from './GroupRulesModal.module.css'
 
@@ -29,6 +30,7 @@ export default function GroupRulesModal({ isOpen, onClose, group }: GroupRulesMo
     <Modal isOpen={isOpen} onClose={onClose} title="Regras do grupo" analyticsId="regras_grupo">
       <Section title="Pontuação" lines={rules.scoring} />
       <Section title="Bônus do mata-mata" lines={rules.bonuses} />
+      <Section title="Sequência de rodadas" lines={[STREAK_HELP]} />
       <Section title="Prazo" lines={[rules.lock]} />
       <Section title="Palpites dos outros" lines={[rules.visibility]} />
       <Section title="Tempo de jogo" lines={[rules.period]} />

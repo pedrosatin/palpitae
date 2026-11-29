@@ -953,7 +953,7 @@ router.get('/:id/members', requireAuth, async (c) => {
  * GET /groups/:id/round-standings
  *
  * Pontos de cada membro na última rodada encerrada, a variação de posição e a sequência
- * de rodadas com todos os jogos palpitados (ADR-021).
+ * de rodadas com pelo menos 80% dos jogos exigidos palpitados (ADR-021).
  * Mesmo acesso de GET /groups/:id/members.
  *
  * Response:
