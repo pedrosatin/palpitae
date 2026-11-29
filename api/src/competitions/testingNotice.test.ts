@@ -1,13 +1,27 @@
 import { describe, expect, it } from 'vitest'
-import { earlyTestingFromBody, toTestingNoticeFlag } from './testingNotice'
+import { parsePromoteBody, toTestingNoticeFlag } from './testingNotice'
 
 describe('testingNotice contract', () => {
-  it('marca antecipada só com early_testing true no corpo', () => {
-    expect(earlyTestingFromBody({ early_testing: true })).toBe(true)
-    expect(earlyTestingFromBody({ early_testing: false })).toBe(false)
-    expect(earlyTestingFromBody({})).toBe(false)
-    expect(earlyTestingFromBody(null)).toBe(false)
-    expect(earlyTestingFromBody('2027-01-06')).toBe(false)
+  it('aceita corpo vazio ou JSON válido e rejeita corpo inválido', () => {
+    expect(parsePromoteBody('', undefined)).toEqual({ ok: true, earlyTesting: false })
+    expect(parsePromoteBody('   ', 'text/plain')).toEqual({ ok: true, earlyTesting: false })
+    expect(parsePromoteBody('{}', 'application/json')).toEqual({ ok: true, earlyTesting: false })
+    expect(parsePromoteBody('{"early_testing":false}', 'application/json')).toEqual({
+      ok: true,
+      earlyTesting: false,
+    })
+    expect(parsePromoteBody('{"early_testing":true}', 'application/json; charset=utf-8')).toEqual({
+      ok: true,
+      earlyTesting: true,
+    })
+
+    expect(parsePromoteBody('{"early_testing":', 'application/json').ok).toBe(false)
+    expect(parsePromoteBody('{"early_testing":"true"}', 'application/json').ok).toBe(false)
+    expect(parsePromoteBody('{"early_testing":1}', 'application/json').ok).toBe(false)
+    expect(parsePromoteBody('[]', 'application/json').ok).toBe(false)
+    expect(parsePromoteBody('"2027-01-06"', 'application/json').ok).toBe(false)
+    expect(parsePromoteBody('{"early_testing":true}', 'text/plain').ok).toBe(false)
+    expect(parsePromoteBody('early_testing=true', undefined).ok).toBe(false)
   })
 
   it('converte o marcador persistido para boolean sem derivar de data', () => {

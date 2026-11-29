@@ -4,7 +4,7 @@ import { hasPilotAccess, isAdminUser } from '../auth/permissions'
 import { competitionStatusSql } from '../groups/competitionStatus'
 import { parsePenaltyPhases } from '../matches/penalties'
 import type { AppContext } from '../types'
-import { earlyTestingFromBody, toTestingNoticeFlag } from './testingNotice'
+import { parsePromoteBody, toTestingNoticeFlag } from './testingNotice'
 
 const router = new Hono<AppContext>()
 
@@ -58,18 +58,6 @@ router.get('/', requireAuth, async (c) => {
   }
 })
 
-async function readPromoteBody(c: {
-  req: { header: (name: string) => string | undefined; json: () => Promise<unknown> }
-}): Promise<unknown> {
-  const contentType = c.req.header('content-type') ?? ''
-  if (!contentType.includes('application/json')) return null
-  try {
-    return await c.req.json()
-  } catch {
-    return null
-  }
-}
-
 /**
  * POST /competitions/:id/promote
  *
@@ -81,9 +69,14 @@ router.post('/:id/promote', requireAuth, async (c) => {
     return c.json({ error: 'Apenas o administrador pode promover competições' }, 403)
   }
 
+  const parsedBody = parsePromoteBody(await c.req.text(), c.req.header('content-type'))
+  if (!parsedBody.ok) {
+    return c.json({ error: parsedBody.error }, 400)
+  }
+
   const idOrSlug = c.req.param('id')
   const db = c.env.DB
-  const earlyTesting = earlyTestingFromBody(await readPromoteBody(c))
+  const { earlyTesting } = parsedBody
 
   try {
     const existing = await db

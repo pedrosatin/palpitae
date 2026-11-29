@@ -178,7 +178,9 @@ Evidência esperada:
 
 Valem para **todas** as competições deste roteiro, inclusive a Série B. O tipo `league` não autoriza afirmar ausência de pênaltis. O calendário CBF 2027 cita playoffs de acesso da Série B; se o REC 2027 confirmar fases de pênaltis nesses playoffs, liste apenas essas fases. Se o REC não publicar fases de pênaltis, mantenha `[]`.
 
-Não existe endpoint de edição de `penalty_phases`. Atualização D1 deve selecionar exatamente um slug e temporada e manter `visibility = pilot` durante a validação:
+Não existe endpoint de edição de `penalty_phases`. Atualização D1 deve selecionar exatamente um slug e temporada.
+
+No caminho **estreante** (ou antes da primeira promoção antecipada, enquanto `visibility = 'pilot'`):
 
 ```sql
 UPDATE competitions
@@ -186,11 +188,18 @@ SET penalty_phases = '<JSON_DAS_FASES_CONFIRMADAS>'
 WHERE slug = '<SLUG_DA_COMPETICAO_2027>' AND season = '2027' AND visibility = 'pilot';
 ```
 
-Conferência local (a partir de `api/`):
+No caminho **antecipado** (competição já promovida após os portões 1 e 2, portanto com `visibility = 'public'` e `testing_notice = 1`), o `WHERE visibility = 'pilot'` acima não altera nenhuma linha e manteria `penalty_phases = []`. Se o REC sair depois da abertura antecipada, execute a sequência completa:
+
+1. Despromova temporariamente com `POST /competitions/<SLUG>/demote` (retorna `visibility = 'pilot'`).
+2. Aplique o `UPDATE` acima filtrando por `slug`, `season = '2027'` e `visibility = 'pilot'`.
+3. Confira que exatamente 1 linha foi atualizada e valide `visibility`, `testing_notice` e `penalty_phases` no `SELECT` abaixo.
+4. Promova novamente com `POST /competitions/<SLUG>/promote` enviando `{ "early_testing": true }` (ou sem `early_testing` se o Portão 4 já estiver encerrado).
+
+Conferência local (a partir de `api/`), obrigatória após qualquer `UPDATE` de `penalty_phases`:
 
 ```bash
 npx wrangler d1 execute palpitae --local --config ./wrangler.toml --command \
-  "SELECT slug, external_id, provider, season, status, type, visibility, penalty_phases FROM competitions WHERE season = '2027' ORDER BY slug"
+  "SELECT slug, external_id, provider, season, status, type, visibility, testing_notice, penalty_phases FROM competitions WHERE season = '2027' ORDER BY slug"
 npx wrangler d1 execute palpitae --local --config ./wrangler.toml --command \
   "SELECT c.slug, COUNT(m.id) AS jogos FROM competitions c LEFT JOIN matches m ON m.competition_id = c.id WHERE c.season = '2027' GROUP BY c.slug"
 ```

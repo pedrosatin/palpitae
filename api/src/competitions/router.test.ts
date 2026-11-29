@@ -516,6 +516,39 @@ describe('competitions router', () => {
       })
       expect(updateBind).toHaveBeenCalledWith('public', 1, 'copa-2027')
     })
+
+    it.each([
+      ['JSON malformado', 'application/json', '{"early_testing":'],
+      ['tipo inválido para early_testing', 'application/json', '{"early_testing":"true"}'],
+      ['Content-Type incompatível com corpo', 'text/plain', '{"early_testing":true}'],
+    ])('retorna 400 sem alterar o banco quando o corpo tem %s', async (_label, contentType, body) => {
+      const app = new Hono<AppContext>()
+      app.route('/competitions', competitionsRouter)
+      const { db, updateRun } = createPromoteDbMock({
+        id: 'copa-2027',
+        slug: 'copa-do-brasil-2027',
+      })
+
+      const token = await signJwt(
+        { sub: 'u-admin', email: 'admin@palpitae.com.br' },
+        'secret',
+        3600,
+      )
+      const res = await app.fetch(
+        new Request('http://localhost/competitions/copa-do-brasil-2027/promote', {
+          method: 'POST',
+          headers: {
+            Cookie: `session=${token}`,
+            'Content-Type': contentType,
+          },
+          body,
+        }),
+        fakeEnv(db, { ADMIN_EMAIL: 'admin@palpitae.com.br' }),
+      )
+
+      expect(res.status).toBe(400)
+      expect(updateRun).not.toHaveBeenCalled()
+    })
   })
 
   describe('POST /competitions/:id/clear-testing-notice e demote', () => {
@@ -606,6 +639,134 @@ describe('competitions router', () => {
         },
       })
       expect(updateBind).toHaveBeenCalledWith('copa-2027')
+    })
+
+    it.each(['clear-testing-notice', 'demote'])('rejeita sem sessão, convidado piloto e usuário comum em %s', async (action) => {
+      const app = new Hono<AppContext>()
+      app.route('/competitions', competitionsRouter)
+      const { db, updateRun } = createAdminDbMock({
+        id: 'copa-2027',
+        slug: 'copa-do-brasil-2027',
+        testing_notice: 1,
+      })
+
+      const unauthRes = await app.fetch(
+        new Request(`http://localhost/competitions/copa-do-brasil-2027/${action}`, {
+          method: 'POST',
+        }),
+        fakeEnv(db, { ADMIN_EMAIL: 'admin@palpitae.com.br' }),
+      )
+      expect(unauthRes.status).toBe(401)
+
+      const guestToken = await signJwt(
+        { sub: 'u-guest', email: 'convidado@example.com' },
+        'secret',
+        3600,
+      )
+      const guestRes = await app.fetch(
+        new Request(`http://localhost/competitions/copa-do-brasil-2027/${action}`, {
+          method: 'POST',
+          headers: { Cookie: `session=${guestToken}` },
+        }),
+        fakeEnv(db, {
+          ADMIN_EMAIL: 'admin@palpitae.com.br',
+          PILOT_EMAILS: 'convidado@example.com',
+        }),
+      )
+      expect(guestRes.status).toBe(403)
+
+      const userToken = await signJwt(
+        { sub: 'u-ordinary', email: 'comum@example.com' },
+        'secret',
+        3600,
+      )
+      const userRes = await app.fetch(
+        new Request(`http://localhost/competitions/copa-do-brasil-2027/${action}`, {
+          method: 'POST',
+          headers: { Cookie: `session=${userToken}` },
+        }),
+        fakeEnv(db, { ADMIN_EMAIL: 'admin@palpitae.com.br' }),
+      )
+      expect(userRes.status).toBe(403)
+      expect(updateRun).not.toHaveBeenCalled()
+    })
+
+    it.each(['clear-testing-notice', 'demote'])('retorna 404 para competição inexistente em %s', async (action) => {
+      const app = new Hono<AppContext>()
+      app.route('/competitions', competitionsRouter)
+      const { db, updateRun } = createAdminDbMock(null)
+      const token = await signJwt(
+        { sub: 'u-admin', email: 'admin@palpitae.com.br' },
+        'secret',
+        3600,
+      )
+      const res = await app.fetch(
+        new Request(`http://localhost/competitions/nao-existe/${action}`, {
+          method: 'POST',
+          headers: { Cookie: `session=${token}` },
+        }),
+        fakeEnv(db, { ADMIN_EMAIL: 'admin@palpitae.com.br' }),
+      )
+      expect(res.status).toBe(404)
+      expect(updateRun).not.toHaveBeenCalled()
+    })
+
+    it('permite repetir clear-testing-notice e demote com idempotência e preserva visibilidade piloto ao retirar aviso', async () => {
+      const app = new Hono<AppContext>()
+      app.route('/competitions', competitionsRouter)
+      const executedSql: string[] = []
+      const baseDb = createAdminDbMock({
+        id: 'copa-2027',
+        slug: 'copa-do-brasil-2027',
+        testing_notice: 0,
+      })
+      const db = {
+        prepare: vi.fn((sql: string) => {
+          executedSql.push(sql)
+          return baseDb.db.prepare(sql)
+        }),
+      } as unknown as D1Database
+
+      const token = await signJwt(
+        { sub: 'u-admin', email: 'admin@palpitae.com.br' },
+        'secret',
+        3600,
+      )
+      const clear1 = await app.fetch(
+        new Request('http://localhost/competitions/copa-do-brasil-2027/clear-testing-notice', {
+          method: 'POST',
+          headers: { Cookie: `session=${token}` },
+        }),
+        fakeEnv(db, { ADMIN_EMAIL: 'admin@palpitae.com.br' }),
+      )
+      const clear2 = await app.fetch(
+        new Request('http://localhost/competitions/copa-do-brasil-2027/clear-testing-notice', {
+          method: 'POST',
+          headers: { Cookie: `session=${token}` },
+        }),
+        fakeEnv(db, { ADMIN_EMAIL: 'admin@palpitae.com.br' }),
+      )
+      expect(clear1.status).toBe(200)
+      expect(clear2.status).toBe(200)
+      const clearUpdates = executedSql.filter((s) => s.includes('UPDATE competitions'))
+      expect(clearUpdates.every((s) => !s.includes('visibility'))).toBe(true)
+
+      const demote1 = await app.fetch(
+        new Request('http://localhost/competitions/copa-do-brasil-2027/demote', {
+          method: 'POST',
+          headers: { Cookie: `session=${token}` },
+        }),
+        fakeEnv(db, { ADMIN_EMAIL: 'admin@palpitae.com.br' }),
+      )
+      const demote2 = await app.fetch(
+        new Request('http://localhost/competitions/copa-do-brasil-2027/demote', {
+          method: 'POST',
+          headers: { Cookie: `session=${token}` },
+        }),
+        fakeEnv(db, { ADMIN_EMAIL: 'admin@palpitae.com.br' }),
+      )
+      expect(demote1.status).toBe(200)
+      expect(demote2.status).toBe(200)
     })
   })
 })
