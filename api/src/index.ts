@@ -11,7 +11,6 @@ import {
   DAILY_EXPORT_CRON,
   FIXTURE_DISCOVERY_CRON,
   isResultPollerTick,
-  LEGACY_RESULT_POLLER_CRON,
   POLLER_AND_DRAIN_CRON,
   ROUND_REMINDER_CRON,
 } from './crons'
@@ -148,19 +147,6 @@ export default {
             pilotAccess: env,
             mailjet: mailjetCredentials(env.MAILJET_API_KEY, env.MAILJET_API_SECRET),
           },
-        ),
-      )
-      return
-    }
-
-    if (controller.cron === LEGACY_RESULT_POLLER_CRON) {
-      ctx.waitUntil(
-        pollActiveMatches(
-          env.DB,
-          env.FOOTBALL_API_KEY ?? '',
-          env.AE,
-          controller.scheduledTime,
-          env,
         ),
       )
       return

@@ -43,16 +43,6 @@ export const ROUND_REMINDER_CRON = '0 10 * * *'
 /** Descoberta de jogos: 06:15 UTC (03:15 BRT), fora dos minutos do poller e do drenador. */
 export const FIXTURE_DISCOVERY_CRON = '15 6 * * *'
 
-/**
- * Expressão antiga do poller (`0,30 * * * *`), de antes da fusão. Fora do
- * wrangler.toml e de `SCHEDULED_CRONS`: existe só para a transição. A Cloudflare
- * propaga a troca de triggers em até 15 min, e nesse intervalo o Worker novo
- * ainda pode receber o agendamento antigo; sem este alias o tick viraria
- * `scheduled_unknown_cron` e o poller deixaria de buscar resultados. O handler a
- * trata como poller puro. Pode sair numa limpeza posterior, depois do deploy.
- */
-export const LEGACY_RESULT_POLLER_CRON = '0,30 * * * *'
-
 export const SCHEDULED_CRONS = [
   POLLER_AND_DRAIN_CRON,
   DAILY_EXPORT_CRON,
