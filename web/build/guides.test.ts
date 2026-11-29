@@ -641,6 +641,11 @@ describe('página de privacidade', () => {
       )
       expect(link?.getAttribute('href')).toBe('https://pedrosatin.com')
       expect(link?.previousElementSibling?.tagName).toBe('BR')
+      const contact = [...footer.querySelectorAll('a')].find(
+        (a) => a.textContent === 'privacidade@palpitae.com.br',
+      )
+      expect(contact?.getAttribute('href')).toBe('mailto:privacidade@palpitae.com.br')
+      expect(footer.textContent).toContain('Contato: privacidade@palpitae.com.br')
     }
   })
 

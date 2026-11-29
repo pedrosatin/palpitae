@@ -1,3 +1,5 @@
+import { CONTACT_EMAIL } from '../src/lib/contact'
+
 /**
  * Texto da página pública /privacidade, gerada no build como os guias
  * (renderPrivacy em build/guides.ts).
@@ -28,8 +30,6 @@ export const PRIVACY_PATH = '/privacidade'
 /** Marcador de dado que o operador ainda precisa informar. */
 export const PENDING_MARKER = /A CONFIRMAR/
 
-const CONTATO = 'privacidade@palpitae.com.br'
-
 export const privacyPolicy: PrivacyPolicy = {
   title: 'Política de privacidade',
   description:
@@ -42,7 +42,7 @@ export const privacyPolicy: PrivacyPolicy = {
       heading: 'Responsável e contato',
       body: [
         'O Palpitae é o responsável pelo tratamento dos dados descritos nesta página.',
-        `Para dúvidas sobre privacidade e pedidos sobre os seus dados, escreva para ${CONTATO}.`,
+        `Para dúvidas sobre privacidade e pedidos sobre os seus dados, escreva para ${CONTACT_EMAIL}.`,
       ],
     },
     {
@@ -121,7 +121,7 @@ export const privacyPolicy: PrivacyPolicy = {
       heading: 'Seus direitos e como exercê-los',
       body: [
         'Pela LGPD (art. 18), você pode pedir a confirmação de que tratamos os seus dados, o acesso a eles, a correção de dados incompletos ou errados, a anonimização, o bloqueio ou a eliminação de dados desnecessários, excessivos ou tratados em desacordo com a lei, a portabilidade, a eliminação dos dados tratados com o seu consentimento, a lista de com quem compartilhamos os dados e a revogação do consentimento.',
-        `Para fazer um pedido, escreva para ${CONTATO} a partir do e-mail da sua conta. O site não tem botão para excluir a conta. Para excluir, peça por e-mail.`,
+        `Para fazer um pedido, escreva para ${CONTACT_EMAIL} a partir do e-mail da sua conta. O site não tem botão para excluir a conta. Para excluir, peça por e-mail.`,
         'No próprio site, você pode revogar o aceite do Google Analytics pelo botão Preferências de cookies, cancelar os lembretes pelo link do e-mail ou em Configurações e encerrar as sessões com Sair de todos os dispositivos.',
         'Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD).',
       ],

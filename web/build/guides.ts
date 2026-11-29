@@ -16,6 +16,7 @@ import { execSync } from 'node:child_process'
 import type { Connect, Plugin } from 'vite'
 import { analyticsHead, consentBanner, CONSENT_CSS, normalizeGaId } from './analytics'
 import { PRIVACY_PATH, privacyPolicy } from './privacy'
+import { CONTACT_EMAIL } from '../src/lib/contact'
 
 const SITE_URL = 'https://palpitae.com.br'
 const OG_IMAGE_URL = `${SITE_URL}/og-image-brasileirao-2026.png`
@@ -727,7 +728,7 @@ header.site{display:flex;align-items:center;justify-content:space-between;gap:16
 header.site .brand img{height:24px;width:auto;opacity:.9}
 header.site .navcta{display:inline-flex;align-items:center;flex-shrink:0;min-height:44px;padding:8px 20px;border-radius:9999px;background:#49f21b;color:#000;font-size:.875rem;font-weight:600;line-height:1.25;transition:background-color 120ms ease}
 header.site .navcta:hover{background:#3dd617;text-decoration:none}
-header.site a:focus-visible,nav.crumbs a:focus-visible{outline:2px solid #49f21b;outline-offset:2px}
+header.site a:focus-visible,nav.crumbs a:focus-visible,footer.site a:focus-visible{outline:2px solid #49f21b;outline-offset:2px}
 nav.crumbs{font-size:.875rem;color:#a3a3a3;padding:20px 0 8px}
 nav.crumbs a{color:#a3a3a3}
 h1{font-size:1.875rem;line-height:1.25;margin:12px 0 16px}
@@ -807,7 +808,7 @@ function crumbs(parents: [name: string, href: string][], current: string): strin
 function siteHeader(from: string, competitionSlug?: string): string {
   return `<header class="site"><a class="brand" href="/" aria-label="Ir para a página inicial"><img src="/logo-text.svg" alt="Palpitae" width="94" height="24" /></a><a class="navcta" href="${escapeHtml(loginHref(from, competitionSlug))}">Entrar</a></header>`
 }
-const SITE_FOOTER = `<footer class="site">Palpitae — bolões de futebol online e gratuitos. <a href="/">Voltar ao início</a> · <a href="${PRIVACY_PATH}">Política de privacidade</a><br><a href="https://pedrosatin.com" target="_blank" rel="noreferrer">Feito por Pedro Satin</a></footer>`
+const SITE_FOOTER = `<footer class="site">Palpitae — bolões de futebol online e gratuitos. <a href="/">Voltar ao início</a> · <a href="${PRIVACY_PATH}">Política de privacidade</a><br><a href="https://pedrosatin.com" target="_blank" rel="noreferrer">Feito por Pedro Satin</a> · Contato: <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a></footer>`
 
 const breadcrumb = (path: string, name: string) => ({
   '@context': 'https://schema.org',
