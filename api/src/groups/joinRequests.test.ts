@@ -24,7 +24,7 @@ import {
   JOIN_REQUESTS_PER_USER_PER_DAY,
   JOIN_REQUEST_REJECT_COOLDOWN_DAYS,
 } from './joinRequests'
-import { MAX_ACTIVE_MEMBERSHIPS } from './groupCaps'
+import { JOIN_MEMBERSHIP_CAP_ERROR, MAX_ACTIVE_MEMBERSHIPS } from './groupCaps'
 import { tryInsertGroupMember } from './joinMember'
 
 vi.mock('./joinMember', async (importOriginal) => {
@@ -47,7 +47,48 @@ afterEach(() => {
   vi.mocked(tryInsertGroupMember).mockClear()
 })
 
-async function fixture(opts: { maxMembers?: number; joinRequestsEnabled?: number } = {}) {
+function holdJoinRequestInsert(db: D1Database, hook: () => void | Promise<void>): D1Database {
+  return {
+    ...db,
+    prepare(sql: string) {
+      const statement = db.prepare(sql)
+      if (!/^\s*INSERT INTO group_join_requests/i.test(sql)) return statement
+      return {
+        bind(...args: unknown[]) {
+          const bound = statement.bind(...args)
+          return {
+            ...bound,
+            async run() {
+              await hook()
+              return bound.run()
+            },
+          }
+        },
+      }
+    },
+  } as unknown as D1Database
+}
+
+function barrier(parties: number): () => Promise<void> {
+  let arrived = 0
+  let open!: () => void
+  const gate = new Promise<void>((resolve) => {
+    open = resolve
+  })
+  return async () => {
+    arrived += 1
+    if (arrived === parties) open()
+    await gate
+  }
+}
+
+async function fixture(
+  opts: {
+    maxMembers?: number
+    joinRequestsEnabled?: number
+    onJoinRequestInsert?: (sqlite: DatabaseSync) => void | Promise<void>
+  } = {},
+) {
   const { sqlite, db } = createSqliteD1()
   handles.push(sqlite)
   const maxMembers = opts.maxMembers ?? 50
@@ -73,8 +114,9 @@ async function fixture(opts: { maxMembers?: number; joinRequestsEnabled?: number
   `)
 
   const writeDataPoint = vi.fn()
+  const onInsert = opts.onJoinRequestInsert
   const env = {
-    DB: db,
+    DB: onInsert ? holdJoinRequestInsert(db, () => onInsert(sqlite)) : db,
     JWT_SECRET,
     BASE_URL: 'https://api.palpitae.com.br',
     FRONTEND_URL: 'https://palpitae.com.br',
@@ -227,6 +269,28 @@ describe('POST /groups/join-requests', () => {
     })
     expect(res.status).toBe(429)
     expect(((await res.json()) as { error: string }).error).toBe(JOIN_REQUEST_DAILY_LIMIT)
+  })
+
+  it('teto de grupos de quem pede', async () => {
+    const { sqlite, db, request } = await fixture()
+    for (let i = 0; i < MAX_ACTIVE_MEMBERSHIPS; i++) {
+      const gid = `cap${i}`
+      sqlite.exec(`
+        INSERT INTO groups (id,name,competition_id,owner_user_id,invite_code,public_id)
+          VALUES ('${gid}','C${i}','competition','owner','CAP${i}','${i.toString(16).padStart(32, '0')}');
+        INSERT INTO group_members (id,group_id,user_id,role)
+          VALUES ('gm-${gid}-v','${gid}','visitor','member');
+      `)
+    }
+    const res = await request('visitor', '/groups/join-requests', 'POST', {
+      public_id: PUBLIC_ID,
+    })
+    expect(res.status).toBe(409)
+    expect(((await res.json()) as { error: string }).error).toBe(JOIN_MEMBERSHIP_CAP_ERROR)
+    const rows = await db
+      .prepare(`SELECT COUNT(*) AS n FROM group_join_requests WHERE user_id = 'visitor'`)
+      .first<{ n: number }>()
+    expect(rows?.n).toBe(0)
   })
 
   it('link desligado', async () => {
@@ -714,6 +778,155 @@ describe('autorização e corrida', () => {
       .bind(req.id)
       .first<{ status: string }>()
     expect(row?.status).toBe('approved')
+  })
+})
+
+describe('criação atômica sob corrida', () => {
+  const OTHER_PUBLIC = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+
+  function addGroup(sqlite: DatabaseSync, id: string, publicId: string) {
+    sqlite.exec(`
+      INSERT INTO groups (id,name,competition_id,owner_user_id,invite_code,public_id)
+        VALUES ('${id}','${id}','competition','owner','INV-${id}','${publicId}');
+      INSERT INTO group_members (id,group_id,user_id,role)
+        VALUES ('gm-${id}','${id}','owner','owner');
+    `)
+  }
+
+  function addUser(sqlite: DatabaseSync, id: string) {
+    sqlite.exec(`
+      INSERT INTO users (id,email,provider,provider_id) VALUES ('${id}','${id}@t.com','google','${id}');
+    `)
+  }
+
+  async function errorOf(res: Response): Promise<string> {
+    return ((await res.json()) as { error: string }).error
+  }
+
+  it('mesmo usuário em dois grupos no limite diário: só um pedido passa', async () => {
+    const { sqlite, db, request } = await fixture({ onJoinRequestInsert: barrier(2) })
+    for (let i = 0; i < JOIN_REQUESTS_PER_USER_PER_DAY - 1; i++) {
+      addGroup(sqlite, `d${i}`, `d${i}`.padStart(32, '0'))
+      sqlite.exec(`
+        INSERT INTO group_join_requests (id,group_id,user_id,status)
+          VALUES ('jr-d${i}','d${i}','visitor','pending');
+      `)
+    }
+    addGroup(sqlite, 'group-b', OTHER_PUBLIC)
+
+    const responses = await Promise.all([
+      request('visitor', '/groups/join-requests', 'POST', { public_id: PUBLIC_ID }),
+      request('visitor', '/groups/join-requests', 'POST', { public_id: OTHER_PUBLIC }),
+    ])
+
+    expect(responses.map((res) => res.status).sort()).toEqual([201, 429])
+    const loser = responses.find((res) => res.status === 429)!
+    expect(await errorOf(loser)).toBe(JOIN_REQUEST_DAILY_LIMIT)
+    const today = await db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM group_join_requests
+         WHERE user_id = 'visitor' AND created_at >= datetime('now', 'start of day')`,
+      )
+      .first<{ n: number }>()
+    expect(today?.n).toBe(JOIN_REQUESTS_PER_USER_PER_DAY)
+  })
+
+  it('dois usuários na última vaga de pendência do grupo: só um pedido passa', async () => {
+    const { sqlite, db, request } = await fixture({
+      maxMembers: 3,
+      onJoinRequestInsert: barrier(2),
+    })
+    for (const uid of ['p0', 'p1']) {
+      addUser(sqlite, uid)
+      sqlite.exec(`
+        INSERT INTO group_join_requests (id,group_id,user_id,status)
+          VALUES ('jr-${uid}','group','${uid}','pending');
+      `)
+    }
+
+    const responses = await Promise.all([
+      request('visitor', '/groups/join-requests', 'POST', { public_id: PUBLIC_ID }),
+      request('other', '/groups/join-requests', 'POST', { public_id: PUBLIC_ID }),
+    ])
+
+    expect(responses.map((res) => res.status).sort()).toEqual([201, 429])
+    const loser = responses.find((res) => res.status === 429)!
+    expect(await errorOf(loser)).toBe(JOIN_REQUEST_GROUP_PENDING_CAP)
+    const pending = await db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM group_join_requests
+         WHERE group_id = 'group' AND status = 'pending'`,
+      )
+      .first<{ n: number }>()
+    expect(pending?.n).toBe(3)
+  })
+
+  it('mesmo usuário, mesmo grupo, duas abas: um pedido pendente', async () => {
+    const { db, request } = await fixture({ onJoinRequestInsert: barrier(2) })
+
+    const responses = await Promise.all([
+      request('visitor', '/groups/join-requests', 'POST', { public_id: PUBLIC_ID }),
+      request('visitor', '/groups/join-requests', 'POST', { public_id: PUBLIC_ID }),
+    ])
+
+    expect(responses.map((res) => res.status).sort()).toEqual([201, 409])
+    const loser = responses.find((res) => res.status === 409)!
+    expect(await errorOf(loser)).toBe(JOIN_REQUEST_ALREADY_PENDING)
+    const rows = await db
+      .prepare(`SELECT COUNT(*) AS n FROM group_join_requests WHERE user_id = 'visitor'`)
+      .first<{ n: number }>()
+    expect(rows?.n).toBe(1)
+  })
+
+  it.each([
+    {
+      caso: 'banido',
+      change: `INSERT INTO group_bans (group_id,user_id) VALUES ('group','visitor')`,
+      status: 403,
+      error: JOIN_REQUEST_REFUSED,
+    },
+    {
+      caso: 'grupo cheio',
+      change: `
+        INSERT INTO users (id,email,provider,provider_id) VALUES ('filler','f@t.com','google','f');
+        INSERT INTO group_members (id,group_id,user_id,role) VALUES ('gm-filler','group','filler','member');`,
+      status: 409,
+      error: JOIN_REQUEST_GROUP_FULL,
+    },
+    {
+      caso: 'link desligado',
+      change: `UPDATE groups SET join_requests_enabled = 0 WHERE id = 'group'`,
+      status: 403,
+      error: JOIN_REQUESTS_DISABLED,
+    },
+    {
+      caso: 'entrou por convite',
+      change: `INSERT INTO group_members (id,group_id,user_id,role) VALUES ('gm-v','group','visitor','member')`,
+      status: 409,
+      error: JOIN_REQUEST_ALREADY_MEMBER,
+    },
+    {
+      caso: 'grupo excluído',
+      change: `UPDATE groups SET deleted_at = datetime('now') WHERE id = 'group'`,
+      status: 404,
+      error: JOIN_REQUEST_REFUSED,
+    },
+  ])('$caso entre a checagem e a escrita: recusa sem gravar', async ({ change, status, error }) => {
+    const { db, request } = await fixture({
+      maxMembers: 3,
+      onJoinRequestInsert: (sqlite) => sqlite.exec(change),
+    })
+
+    const res = await request('visitor', '/groups/join-requests', 'POST', {
+      public_id: PUBLIC_ID,
+    })
+
+    expect(res.status).toBe(status)
+    expect(await errorOf(res)).toBe(error)
+    const rows = await db
+      .prepare(`SELECT COUNT(*) AS n FROM group_join_requests WHERE user_id = 'visitor'`)
+      .first<{ n: number }>()
+    expect(rows?.n).toBe(0)
   })
 })
 
