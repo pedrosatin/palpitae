@@ -27,6 +27,7 @@ import styles from './RoundSummary.module.css'
 
 interface RoundShareActionsProps {
   groupName?: string
+  streak?: number
   roundLabel: string
   postponed: number
   own: RoundTally
@@ -46,6 +47,7 @@ type DownloadNotice =
 
 async function shareRoundImage(input: {
   groupName?: string
+  streak?: number
   roundLabel: string
   postponed: number
   own: RoundTally
@@ -57,6 +59,7 @@ async function shareRoundImage(input: {
     const data = buildRoundShareCardData({
       groupName: input.groupName ?? 'Palpitae',
       roundLabel: input.roundLabel,
+      streak: input.streak,
       standings: input.standings,
       self: { ...input.own, position: input.self.position },
       postponed: input.postponed,
@@ -170,6 +173,7 @@ async function shareUnlikelyExactImage(input: {
 export function RoundShareActions({
   groupName,
   roundLabel,
+  streak,
   postponed,
   own,
   standings,
@@ -197,6 +201,7 @@ export function RoundShareActions({
     const ok = await shareRoundImage({
       groupName,
       roundLabel,
+      streak,
       postponed,
       own,
       standings,

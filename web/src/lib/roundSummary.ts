@@ -138,6 +138,15 @@ export function roundLeaders(standings: RoundStanding[]): RoundStanding[] {
   return standings.filter((s) => s.points === top.points)
 }
 
+export const STREAK_BADGE_MIN = 3
+
+export function streakLabel(streak: number): string {
+  return `${streak} ${streak === 1 ? 'rodada seguida' : 'rodadas seguidas'} com pelo menos 80% dos jogos exigidos palpitados`
+}
+
+export const STREAK_HELP =
+  'A sequência conta rodadas encerradas com palpites em pelo menos 80% dos jogos exigidos, arredondado para cima: 8 de 10 ou 4 de 5. Abaixo disso, quebra. Rodadas abertas ou sem jogos exigidos não contam nem quebram. Não dá pontos extras.'
+
 const LEADER_NAMES = 3
 
 export function pointsLabel(n: number): string {

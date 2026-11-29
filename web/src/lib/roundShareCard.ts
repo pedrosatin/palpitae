@@ -29,6 +29,8 @@ import {
 } from './shareCardParts'
 import {
   pointsLabel,
+  STREAK_BADGE_MIN,
+  streakLabel,
   postponedNotice,
   roundLeaders,
   type RoundStanding,
@@ -37,6 +39,7 @@ import {
 
 export interface RoundShareCardData {
   groupName: string
+  streak?: number
   roundLabel: string
   points: number
   position: number
@@ -60,6 +63,7 @@ export function cardName(display: string): string {
 /** Traduz a classificação da rodada no dado do cartão. Puro, sem canvas. */
 export function buildRoundShareCardData(input: {
   groupName: string
+  streak?: number
   roundLabel: string
   standings: RoundStanding[]
   self: RoundTally & { position: number }
@@ -75,6 +79,7 @@ export function buildRoundShareCardData(input: {
   }))
   return {
     groupName: input.groupName,
+    streak: input.streak,
     roundLabel: input.roundLabel,
     points: self.points,
     position: self.position,
@@ -97,8 +102,12 @@ function statsLine(data: RoundShareCardData): string {
 
 /** Texto que acompanha a imagem no compartilhamento. */
 export function roundShareText(data: RoundShareCardData): string {
+  const sequence =
+    data.streak !== undefined && data.streak >= STREAK_BADGE_MIN
+      ? ` ${streakLabel(data.streak)}.`
+      : ''
   const title = data.isRoundLeader ? ' Levei o título de rei da rodada.' : ''
-  return `Fiz ${pointsLabel(data.points)} na ${data.roundLabel.toLowerCase()} do bolão "${data.groupName}" no Palpitae. Fiquei em ${data.position}º de ${data.total}.${title} ${data.domain}`
+  return `Fiz ${pointsLabel(data.points)} na ${data.roundLabel.toLowerCase()} do bolão "${data.groupName}" no Palpitae. Fiquei em ${data.position}º de ${data.total}.${title}${sequence} ${data.domain}`
 }
 
 export function roundShareFileName(roundLabel: string): string {
@@ -132,33 +141,45 @@ export function drawRoundShareCard(ctx: CanvasRenderingContext2D, data: RoundSha
   ctx.font = `700 34px ${FONT}`
   fillTracked(ctx, data.roundLabel.toUpperCase(), W / 2, 280, 8)
 
-  const heroY = 500
+  const showStreak = data.streak !== undefined && data.streak >= STREAK_BADGE_MIN
+  const heroY = showStreak ? 464 : 500
   ctx.textBaseline = 'middle'
   ctx.fillStyle = LIME
   ctx.font = `800 360px ${FONT}`
   ctx.fillText(String(data.points), W / 2, heroY)
   ctx.strokeStyle = LIME
   ctx.lineWidth = 6
-  hline(ctx, W / 2 - 110, heroY + 206, W / 2 + 110)
+  hline(ctx, W / 2 - 110, heroY + (showStreak ? 198 : 206), W / 2 + 110)
 
   ctx.textBaseline = 'alphabetic'
   ctx.fillStyle = ASH
   ctx.font = `500 40px ${FONT}`
-  ctx.fillText(data.points === 1 ? 'ponto na rodada' : 'pontos na rodada', W / 2, heroY + 280)
+  ctx.fillText(
+    data.points === 1 ? 'ponto na rodada' : 'pontos na rodada',
+    W / 2,
+    heroY + (showStreak ? 264 : 280),
+  )
   ctx.fillStyle = BONE
   ctx.font = `600 40px ${FONT}`
-  ctx.fillText(`${data.position}º de ${data.total} na rodada`, W / 2, heroY + 340)
+  ctx.fillText(`${data.position}º de ${data.total} na rodada`, W / 2, heroY + (showStreak ? 320 : 340))
   ctx.fillStyle = ASH
   ctx.font = `500 34px ${FONT}`
-  ctx.fillText(statsLine(data), W / 2, heroY + 392)
+  ctx.fillText(statsLine(data), W / 2, heroY + (showStreak ? 370 : 392))
+
+  if (showStreak && data.streak !== undefined) {
+    ctx.font = `500 26px ${FONT}`
+    const [sequence, rule] = streakLabel(data.streak).split(' com ')
+    ctx.fillText(sequence, W / 2, 882)
+    ctx.fillText(`com ${rule}`, W / 2, 916)
+  }
 
   ctx.strokeStyle = BORDER
   ctx.lineWidth = 2
   hline(ctx, PAD, 960, W - PAD)
 
   const rows = data.standings.slice(0, 4)
-  const rowH = rows.length > 3 ? 64 : 76
-  const startY = 1020
+  const rowH = rows.length > 3 ? 60 : 76
+  const startY = rows.length > 3 ? 1012 : 1020
   ctx.textBaseline = 'middle'
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i]

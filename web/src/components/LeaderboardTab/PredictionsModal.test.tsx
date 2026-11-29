@@ -77,6 +77,38 @@ function mockFetch(responseType: 'success' | 'empty' | 'error' = 'success') {
 }
 
 describe('PredictionsModal', () => {
+  it('exibe a sequência recebida do ranking com a rodada de referência e a regra', () => {
+    mockFetch()
+    renderWithQuery(
+      <PredictionsModal
+        member={member}
+        groupId="g1"
+        onClose={() => {}}
+        streak={8}
+        referenceRound="34"
+      />,
+    )
+    const streakEl = screen.getByText(
+      '8 rodadas seguidas com pelo menos 80% dos jogos exigidos palpitados (até a rodada 34).',
+    )
+    expect(streakEl).toHaveAttribute('title', expect.stringContaining('arredondado para cima'))
+    expect(streakEl.className).toMatch(/modalStreak/)
+  })
+
+  it.each([0, 2])('omite a sequência %i abaixo do mínimo no perfil do membro', (streak) => {
+    mockFetch()
+    renderWithQuery(
+      <PredictionsModal
+        member={member}
+        groupId="g1"
+        onClose={() => {}}
+        streak={streak}
+        referenceRound="34"
+      />,
+    )
+    expect(screen.queryByText(/80%/)).not.toBeInTheDocument()
+  })
+
   beforeEach(() => {
     vi.restoreAllMocks()
     mockTrackEvent.mockClear()

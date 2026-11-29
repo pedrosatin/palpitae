@@ -12,6 +12,9 @@ import { buildGroupLink } from '../../lib/groupLink'
 import { buildInviteLink } from '../../lib/invite'
 import {
   highlightText,
+  STREAK_BADGE_MIN,
+  streakLabel,
+  STREAK_HELP,
   pointsLabel,
   postponedNotice,
   rankRound,
@@ -162,6 +165,12 @@ export default function RoundSummary({
     selectedRound,
     standings: roundStandings,
   })
+  const rawStreak =
+    referenceRound !== null && selectedRound === referenceRound
+      ? roundStandings.find((s) => s.user_id === groupData?.selfUserId)?.streak
+      : undefined
+  const streak =
+    rawStreak !== undefined && rawStreak >= STREAK_BADGE_MIN ? rawStreak : undefined
   const milestoneHighlight = exactMilestoneHighlightText(crossed)
   const unlikelyHighlight = unlikelyExactHighlightText(unlikelyExact)
   const shareLink = groupShareLink({ isOwner, inviteCode, publicId })
@@ -178,6 +187,11 @@ export default function RoundSummary({
           no grupo nesta rodada, com {pointsLabel(self.points)}.
         </p>
       )}
+      {streak !== undefined && (
+        <p className={styles.line} title={STREAK_HELP}>
+          {streakLabel(streak)}.
+        </p>
+      )}
       {highlight && <p className={styles.line}>{highlight}.</p>}
       {milestoneHighlight && <p className={styles.milestone}>{milestoneHighlight}.</p>}
       {unlikelyHighlight && <p className={styles.unlikely}>{unlikelyHighlight}.</p>}
@@ -185,6 +199,7 @@ export default function RoundSummary({
       <RoundShareActions
         groupName={groupName}
         roundLabel={roundLabel}
+        streak={streak}
         postponed={scope.postponed}
         own={own}
         standings={standings}

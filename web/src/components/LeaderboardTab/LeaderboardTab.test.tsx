@@ -330,6 +330,16 @@ describe('LeaderboardTab selos da rodada', () => {
     expect(rowOf('Ana').getByText('5 seguidas')).toBeInTheDocument()
   })
 
+  it('leva ao perfil a mesma sequência exibida no ranking', async () => {
+    await renderWith(standing('u1', 1, 8), standing('u2', 1, 5))
+    await userEvent.click(screen.getByText('Ana'))
+    expect(
+      await screen.findByText(
+        '5 rodadas seguidas com pelo menos 80% dos jogos exigidos palpitados (até a rodada 34).',
+      ),
+    ).toBeInTheDocument()
+  })
+
   it('não mostra o selo de sequência com 2 rodadas', async () => {
     await renderWith(standing('u1', 1, 2), standing('u2', 1, 0))
 
@@ -345,7 +355,7 @@ describe('LeaderboardTab selos da rodada', () => {
   it('dá o texto completo da sequência ao leitor de tela e ao title', async () => {
     await renderWith(standing('u1', 1), standing('u2', 1, 5))
 
-    const label = '5 rodadas seguidas com todos os jogos palpitados'
+    const label = '5 rodadas seguidas com pelo menos 80% dos jogos exigidos palpitados'
     const ana = rowOf('Ana')
     expect(ana.getByText('5 seguidas')).toHaveAttribute('aria-hidden', 'true')
     expect(ana.getByText(label)).toHaveClass('sr-only')

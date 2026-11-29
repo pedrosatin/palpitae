@@ -137,6 +137,26 @@ function recordingContext() {
 }
 
 describe('drawRoundShareCard', () => {
+  it.each([3, 8])('desenha e compartilha a sequência %i sem recalcular', (streak) => {
+    const { ctx, draws } = recordingContext()
+    const data = build({ streak })
+    const label = `${streak} rodadas seguidas com pelo menos 80% dos jogos exigidos palpitados`
+    const [sequence, rule] = label.split(' com ')
+    drawRoundShareCard(ctx, data)
+    expect(draws.map((d) => d.text)).toEqual(expect.arrayContaining([sequence, `com ${rule}`]))
+    const ruleDraw = draws.find((d) => d.text === `com ${rule}`)
+    expect(ruleDraw?.y).toBeLessThan(940)
+    expect(roundShareText(data)).toContain(label)
+  })
+
+  it.each([0, 1, 2])('omite a sequência %i abaixo do mínimo no cartão e no texto', (streak) => {
+    const { ctx, draws } = recordingContext()
+    const data = build({ streak })
+    drawRoundShareCard(ctx, data)
+    expect(draws.map((d) => d.text).join(' ')).not.toContain('80%')
+    expect(roundShareText(data)).not.toContain('80%')
+  })
+
   it('desenha o título do líder em lime, entre o divisor do topo e o nome da rodada', () => {
     const { ctx, draws } = recordingContext()
     drawRoundShareCard(ctx, build(leaderInput))
