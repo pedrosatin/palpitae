@@ -365,11 +365,15 @@ const RANKING_SOURCES: ShotSource[] = [
     srcSet: '/screenshots/ranking-390.svg',
     type: 'image/svg+xml',
     media: '(max-width: 860px)',
+    width: 390,
+    height: 640,
   },
   {
     srcSet: '/screenshots/ranking.webp',
     type: 'image/webp',
     media: '(min-width: 861px)',
+    width: 1100,
+    height: 640,
   },
 ]
 
@@ -435,6 +439,8 @@ type ShotSource = {
   type?: string
   media?: string
   sizes?: string
+  width?: number
+  height?: number
 }
 
 /**
@@ -486,6 +492,8 @@ function Shot({
               type={source.type}
               media={source.media}
               sizes={source.sizes}
+              width={source.width}
+              height={source.height}
             />
           ))
         : (

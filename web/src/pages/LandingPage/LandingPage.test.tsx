@@ -134,10 +134,14 @@ describe('LandingPage – preview antes do OAuth', () => {
     renderPage()
     const ranking = screen.getByAltText(/Ranking do bolão com Ana, Bruno, Carla e Diego/)
     const sources = [...ranking.closest('picture')!.querySelectorAll('source')]
-    expect(sources.some((s) => s.getAttribute('srcset')?.includes('ranking-390.svg'))).toBe(true)
-    expect(sources.some((s) => s.getAttribute('media') === '(max-width: 860px)')).toBe(true)
-    expect(sources.some((s) => s.getAttribute('srcset')?.includes('ranking.webp'))).toBe(true)
-    expect(sources.some((s) => s.getAttribute('media') === '(min-width: 861px)')).toBe(true)
+    const mobile = sources.find((s) => s.getAttribute('media') === '(max-width: 860px)')
+    const desktop = sources.find((s) => s.getAttribute('media') === '(min-width: 861px)')
+    expect(mobile?.getAttribute('srcset')).toContain('ranking-390.svg')
+    expect(mobile).toHaveAttribute('width', '390')
+    expect(mobile).toHaveAttribute('height', '640')
+    expect(desktop?.getAttribute('srcset')).toContain('ranking.webp')
+    expect(desktop).toHaveAttribute('width', '1100')
+    expect(desktop).toHaveAttribute('height', '640')
   })
 
   it('explica entrada no meio da temporada e a ausência de importação de planilha', () => {
