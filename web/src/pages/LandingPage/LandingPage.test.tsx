@@ -136,6 +136,17 @@ describe('LandingPage – rodapé', () => {
       '/privacidade',
     )
   })
+
+  it('liga para o site do autor com o texto do crédito', async () => {
+    mockTrackEvent.mockClear()
+    renderPage()
+    const footer = screen.getByRole('contentinfo')
+    const author = within(footer).getByRole('link', { name: 'Feito por Pedro Satin' })
+    expect(author).toHaveAttribute('href', 'https://pedrosatin.com')
+    author.addEventListener('click', (event) => event.preventDefault())
+    await userEvent.click(author)
+    expect(mockTrackEvent).toHaveBeenCalledWith('click_footer_autor')
+  })
 })
 
 describe('LandingPage – carregamento das capturas', () => {

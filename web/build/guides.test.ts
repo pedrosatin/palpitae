@@ -612,6 +612,19 @@ describe('página de privacidade', () => {
     }
   })
 
+  it('mostra o crédito do autor no rodapé das páginas estáticas', () => {
+    for (const page of [renderGuide(guides[0]), renderIndex(), html, render404()]) {
+      const footer = new DOMParser()
+        .parseFromString(page, 'text/html')
+        .querySelector('footer.site')!
+      const link = [...footer.querySelectorAll('a')].find(
+        (a) => a.textContent === 'Feito por Pedro Satin',
+      )
+      expect(link?.getAttribute('href')).toBe('https://pedrosatin.com')
+      expect(link?.previousElementSibling?.tagName).toBe('BR')
+    }
+  })
+
   it('aparece no aviso de cookies dos guias sem mudar os botões', () => {
     const page = new DOMParser().parseFromString(renderGuide(guides[0], GA_ID), 'text/html')
     const banner = page.getElementById('cookie-consent')!

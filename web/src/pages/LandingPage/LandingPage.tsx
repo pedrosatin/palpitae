@@ -323,18 +323,15 @@ function Footer() {
       <a href="/privacidade" className={styles.footerLink}>
         Política de privacidade
       </a>
-      <span className={styles.footerNote}>
-        Criado por{' '}
-        <a
-          href="https://github.com/pedrosatin"
-          target="_blank"
-          rel="noreferrer"
-          className={styles.footerLink}
-          onClick={() => trackEvent('click_footer_autor')}
-        >
-          @pedrosatin
-        </a>
-      </span>
+      <a
+        href="https://pedrosatin.com"
+        target="_blank"
+        rel="noreferrer"
+        className={styles.footerLink}
+        onClick={() => trackEvent('click_footer_autor')}
+      >
+        Feito por Pedro Satin
+      </a>
     </footer>
   )
 }
