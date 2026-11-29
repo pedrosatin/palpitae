@@ -687,3 +687,71 @@ describe('marco <main> nas páginas geradas', () => {
     expect(main.querySelectorAll('.cta')).toHaveLength(doc.querySelectorAll('.cta').length)
   })
 })
+
+describe('acabamento das páginas estáticas', () => {
+  const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html')
+  const pages: [string, string][] = [
+    ['/guias/', renderIndex(GA_ID)],
+    ...guides.map((g): [string, string] => [`/guias/${g.slug}/`, renderGuide(g, GA_ID)]),
+    ['/privacidade', renderPrivacy(GA_ID)],
+    ['404', render404()],
+  ]
+
+  it('abre cada cartão de /guias/ pelo assunto, sem “clique aqui”', () => {
+    const teasers = [...parse(renderIndex()).querySelectorAll('a.card .card-teaser')].map(
+      (el) => el.textContent ?? '',
+    )
+    expect(teasers).toHaveLength(guides.length)
+    for (const teaser of teasers) {
+      expect(teaser).not.toMatch(/clique|clicar/i)
+      expect(teaser).toMatch(/^[A-ZÁÉÍÓÚ]/)
+    }
+  })
+
+  it('fala em disputar palpites, nunca em apostar palpites', () => {
+    const texts = [...pages.map(([, html]) => html), renderLlmsTxt()]
+    for (const text of texts) expect(text).not.toMatch(/apost\w* (?:de |os |nos )?palpites?/i)
+    const first = guides.find((g) => g.slug === 'o-que-e-bolao-de-futebol')!
+    expect(first.teaser).toContain('disputar palpites')
+  })
+
+  it.each(pages)('%s leva ao login pelo botão “Entrar”, como o topo da SPA', (_path, html) => {
+    const header = parse(html).querySelector('header.site')!
+    const ctas = header.querySelectorAll('a.navcta')
+    expect(ctas).toHaveLength(1)
+    expect(ctas[0]!.textContent).toBe('Entrar')
+    expect(ctas[0]!.getAttribute('href')).toMatch(/^\/entrar\?from=\w/)
+    expect(html).not.toContain('Criar bolão</a></header>')
+  })
+
+  it('dá ao botão do topo alvo de 44 px, cor de botão primário e foco visível', () => {
+    const css = parse(renderIndex()).querySelector('style')!.textContent ?? ''
+    const rule = css.match(/header\.site \.navcta\{([^}]*)\}/)![1]
+    expect(rule).toContain('min-height:44px')
+    expect(rule).toContain('background:#49f21b')
+    expect(rule).toContain('color:#000')
+    expect(rule).toContain('border-radius:9999px')
+    expect(css).toMatch(/header\.site a:focus-visible[^{]*\{outline:2px solid #49f21b/)
+  })
+
+  it.each(pages.filter(([path]) => path !== '404'))(
+    '%s tem trilha com nome acessível e o item atual marcado',
+    (_path, html) => {
+      const doc = parse(html)
+      const nav = doc.querySelector('nav.crumbs')!
+      expect(nav.getAttribute('aria-label')).toBe('Trilha de navegação')
+      const current = nav.querySelectorAll('[aria-current]')
+      expect(current).toHaveLength(1)
+      expect(current[0]!.getAttribute('aria-current')).toBe('page')
+      expect(current[0]!.tagName).toBe('SPAN')
+      const list = jsonLdBlocks(html).find((b) => b['@type'] === 'BreadcrumbList')!
+      const items = list.itemListElement as { name: string }[]
+      expect(current[0]!.textContent).toBe(items.at(-1)!.name)
+      expect(nav.lastElementChild).toBe(current[0])
+      expect(nav.querySelector('a[aria-current]')).toBeNull()
+      for (const sep of nav.querySelectorAll('span:not([aria-current])')) {
+        expect(sep.getAttribute('aria-hidden')).toBe('true')
+      }
+    },
+  )
+})
