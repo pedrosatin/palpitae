@@ -47,6 +47,17 @@ class UnsubscribedError extends Error {
   }
 }
 
+class UncertainResendError extends Error {
+  readonly cause: unknown
+  readonly budgetExhausted: boolean
+  constructor(cause: unknown, budgetExhausted = false) {
+    super('Entrega no Resend incerta')
+    this.name = 'UncertainResendError'
+    this.cause = cause
+    this.budgetExhausted = budgetExhausted
+  }
+}
+
 const ZONE_FORMAT = new Intl.DateTimeFormat('en-US', {
   timeZone: REMINDER_TIME_ZONE,
   year: 'numeric',
@@ -293,6 +304,11 @@ function isTransientEmailError(err: unknown): boolean {
   return !emailError?.quotaExceeded && (status === 429 || status >= 500 || status === 0)
 }
 
+function isUncertainResendOutcome(err: unknown): boolean {
+  if (!(err instanceof EmailError)) return true
+  return err.status === 0 || err.status >= 500 || err.status === 409
+}
+
 async function assertStillSubscribed(db: D1Database, userId: string): Promise<void> {
   const row = await db
     .prepare(`SELECT email_unsubscribed_at AS unsub FROM users WHERE id = ?`)
@@ -307,16 +323,32 @@ async function sendWithRetry(
   budget: FetchBudgetState,
   beforeAttempt: () => Promise<void>,
 ): Promise<void> {
+  let everUncertain = false
   for (let attempt = 1; ; attempt++) {
-    if (budget.used >= budget.max) throw new SubrequestBudgetError()
-    await beforeAttempt()
+    if (budget.used >= budget.max) {
+      if (everUncertain) throw new UncertainResendError(new SubrequestBudgetError(), true)
+      throw new SubrequestBudgetError()
+    }
+    try {
+      await beforeAttempt()
+    } catch (err) {
+      if (everUncertain) throw new UncertainResendError(err)
+      throw err
+    }
     budget.used++
     try {
       await sendEmail(apiKey, msg)
       return
     } catch (err) {
-      if (!isTransientEmailError(err) || attempt >= MAX_SEND_ATTEMPTS) throw err
-      if (budget.used >= budget.max) throw new SubrequestBudgetError()
+      if (isUncertainResendOutcome(err)) everUncertain = true
+      if (!isTransientEmailError(err) || attempt >= MAX_SEND_ATTEMPTS) {
+        if (everUncertain) throw new UncertainResendError(err)
+        throw err
+      }
+      if (budget.used >= budget.max) {
+        if (everUncertain) throw new UncertainResendError(err, true)
+        throw new SubrequestBudgetError()
+      }
       const retryAfterMs = err instanceof EmailError ? err.retryAfterMs : undefined
       await sleep(retryAfterMs ?? 500 * 2 ** (attempt - 1))
     }
@@ -328,6 +360,7 @@ function pauseReturnCorrelationId(userId: string, returnWeek: string): string {
 }
 
 function failureReason(err: unknown): string {
+  if (err instanceof UncertainResendError) return 'resend_uncertain'
   if (err instanceof SubrequestBudgetError) return 'subrequest_budget'
   if (err instanceof MailjetError) return `mailjet_http_${err.status}`
   if (err instanceof EmailError) return err.quotaExceeded ? 'quota_exceeded' : `http_${err.status}`
@@ -335,7 +368,6 @@ function failureReason(err: unknown): string {
 }
 
 export type PauseReturnOptions = {
-  /** Contador compartilhado com o lembrete diário na mesma invocação do cron. */
   fetchBudgetState?: FetchBudgetState
   fetchBudget?: number
   pilotAccess?: PilotAccess
@@ -438,7 +470,13 @@ export async function sendPauseReturnReminders(
         try {
           await sendWithRetry(resendApiKey, msg, budget, beforeAttempt)
         } catch (err) {
-          if (err instanceof UnsubscribedError || err instanceof SubrequestBudgetError) throw err
+          if (
+            err instanceof UnsubscribedError ||
+            err instanceof SubrequestBudgetError ||
+            err instanceof UncertainResendError
+          ) {
+            throw err
+          }
           const definitive =
             err instanceof EmailError &&
             !isTransientEmailError(err) &&
@@ -470,8 +508,23 @@ export async function sendPauseReturnReminders(
         })
       } catch (err) {
         if (err instanceof UnsubscribedError) {
-          // Reserva liberada no finally para o usuário poder receber se reassinar
-          // em outra semana; nesta semana não reenvia.
+          void 0
+        } else if (err instanceof UncertainResendError) {
+          pendingClaims.delete(digest.userId)
+          recordFailure(failureReason(err))
+          console.error(`[pauseReturnReminder] Entrega incerta para ${hashedId}:`, err.cause)
+          if (err.budgetExhausted) {
+            console.error(`[pauseReturnReminder] Teto de subrequests: encerra fila.`)
+            for (const rest of recipients.slice(recipients.indexOf(digest) + 1)) {
+              failed++
+              const restHash = await hashUserId(rest.userId).catch(() => '<hash-error>')
+              logEvent(ae, 'email_pause_return_failed', {
+                blobs: [restHash, week.monday, 'subrequest_budget'],
+                doubles: [rest.groups.length],
+              })
+            }
+            break
+          }
         } else {
           recordFailure(failureReason(err))
           if (err instanceof SubrequestBudgetError) {

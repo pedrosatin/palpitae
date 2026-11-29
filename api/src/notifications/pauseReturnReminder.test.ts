@@ -11,11 +11,8 @@ import {
   sendPauseReturnReminders,
 } from './pauseReturnReminder'
 
-/** Quarta 18/11/2026 10:00 UTC (07:00 BRT), semana BRT que começa na segunda 16/11. */
 const WEDNESDAY = Date.UTC(2026, 10, 18, 10)
-/** Segunda anterior à semana de retorno. */
 const BEFORE_WEEK = Date.UTC(2026, 10, 9, 10)
-/** Segunda depois da semana de retorno. */
 const AFTER_WEEK = Date.UTC(2026, 10, 23, 10)
 
 const handles: DatabaseSync[] = []
@@ -71,7 +68,6 @@ function addMatch(
     .run(id, id, home, away, start, postponed, ...finalScore('scheduled'))
 }
 
-/** Calendário com gap ≥21 dias: último jogo em 20/10, retorno em 18/11 (quarta da semana). */
 function addConfirmedPauseReturn(sqlite: DatabaseSync) {
   addMatch(sqlite, 'pre-pause', '2026-10-20T22:00:00Z', 'fla', 'pal')
   addMatch(sqlite, 'return', '2026-11-18T22:00:00Z', 'cor', 'sao')
@@ -195,7 +191,6 @@ describe('sendPauseReturnReminders', () => {
 
   it('sem calendário confirmado de retorno não envia', async () => {
     const { sqlite, db } = createFixture()
-    // Só jogos com gap curto (7 dias): não é pausa FIFA.
     addMatch(sqlite, 'a', '2026-11-11T22:00:00Z')
     addMatch(sqlite, 'b', '2026-11-18T22:00:00Z')
 
@@ -249,8 +244,55 @@ describe('sendPauseReturnReminders', () => {
       fetchBudgetState,
     })
 
-    // Só cabe um envio no saldo restante.
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(fetchBudgetState.used).toBe(45)
+  })
+
+  it('não aciona fallback Mailjet nem libera reserva após tentativa incerta no Resend seguida de 401', async () => {
+    const { sqlite, db } = createFixture()
+    addConfirmedPauseReturn(sqlite)
+    sqlite.exec(`DELETE FROM group_members WHERE user_id = 'bia'`)
+
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError('network timeout'))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ message: 'unauthorized' }), { status: 401 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await sendPauseReturnReminders(db, 'key', undefined, undefined, undefined, WEDNESDAY, {
+      mailjet: { apiKey: 'mj-key', apiSecret: 'mj-secret' },
+    })
+
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock.mock.calls.every(([url]) => String(url).includes('resend.com'))).toBe(true)
+
+    const reserved = sqlite
+      .prepare(`SELECT user_id FROM email_pause_return_sends WHERE return_week = '2026-11-16'`)
+      .all() as { user_id: string }[]
+    expect(reserved.map((r) => r.user_id)).toEqual(['ana'])
+  })
+
+  it('mantém a reserva semanal após falhas de rede e não reenvia 25 horas depois', async () => {
+    const { sqlite, db } = createFixture()
+    addConfirmedPauseReturn(sqlite)
+    sqlite.exec(`DELETE FROM group_members WHERE user_id = 'bia'`)
+
+    const fetchMock = vi.fn().mockRejectedValue(new TypeError('network reset'))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await sendPauseReturnReminders(db, 'key', undefined, undefined, undefined, WEDNESDAY)
+
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    const reserved = sqlite
+      .prepare(`SELECT user_id FROM email_pause_return_sends WHERE return_week = '2026-11-16'`)
+      .all() as { user_id: string }[]
+    expect(reserved.map((r) => r.user_id)).toEqual(['ana'])
+
+    fetchMock.mockReset()
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ id: 'ok' }), { status: 200 }))
+
+    const after25Hours = WEDNESDAY + 25 * 60 * 60 * 1000
+    await sendPauseReturnReminders(db, 'key', undefined, undefined, undefined, after25Hours)
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

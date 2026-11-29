@@ -1,4 +1,4 @@
-# Parecer ESPN: Copa do Mundo Feminina (`fifa.wwc`)
+# Parecer da ESPN sobre a Copa do Mundo Feminina (`fifa.wwc`)
 
 ## Objetivo
 
@@ -59,7 +59,7 @@ Critério em `docs/operations/temporadas-espn-2027.md`: ao menos um scoreboard c
 
 ## Pipeline atual sem trabalho extra
 
-O sync ESPN de copas já mapeia `group-stage`, `round-of-16`, `quarterfinals`, `semifinals`, `third-place` / `3rd-place` e `final` / `finals`. Em tese, uma edição feminina que chegue com esses slugs e times definidos entraria no parser atual sem adaptador novo. Isso permanece hipótese: sem payload 2027 não há prova de fase, `leg`, placeholder TBD nem calendário da edição.
+O sync ESPN de copas já mapeia `group-stage`, `round-of-16`, `quarterfinals`, `semifinals`, `third-place` / `3rd-place` e `final` / `finals`. Em tese, uma edição feminina que chegue com esses slugs e times definidos entraria no parser atual sem adaptador novo. Essa compatibilidade permanece uma hipótese porque falta um payload de 2027 que comprove fase, `leg`, tratamento de TBD e calendário.
 
 **O pipeline atual não pode ser declarado suficiente com a evidência de hoje.** Falta o próprio feed 2027.
 

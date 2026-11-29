@@ -57,7 +57,7 @@ export function buildPauseReturnHtml({
 }): string {
   const blocks = digest.groups
     .map((group) => {
-      const when = `${formatDateBRT(group.firstStart)}, fecha ${formatTimeBRT(group.firstStart)}`
+      const when = `${formatDateBRT(group.firstStart)}, às ${formatTimeBRT(group.firstStart)}`
       const url = groupUrl(appUrl, group.groupId)
       return `
     <h3 style="margin: 24px 0 0; font-size: 16px;">${escapeHtml(group.groupName)}</h3>
@@ -113,7 +113,7 @@ export function buildPauseReturnText({
       '',
       group.groupName,
       group.competitionName,
-      `Primeiro jogo: ${formatDateBRT(group.firstStart)}, fecha ${formatTimeBRT(group.firstStart)}`,
+      `Primeiro jogo: ${formatDateBRT(group.firstStart)}, às ${formatTimeBRT(group.firstStart)}`,
       `Abrir o grupo: ${groupUrl(appUrl, group.groupId)}`,
     )
   }
