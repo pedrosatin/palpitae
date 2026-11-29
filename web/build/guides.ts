@@ -435,6 +435,7 @@ export const guides: Guide[] = [
         body: [
           'No Palpitae cada pessoa entra com a conta Google e o organizador cria um grupo privado gratuito. Na criação ele escolhe a pontuação: clássica (3 pontos pelo placar exato e 1 pelo resultado), só placar exato, só vencedor ou valores personalizados. Também define se os palpites dos outros aparecem em tempo real ou ficam ocultos até o jogo começar. Essas regras ficam fixas depois que o grupo é criado, então ninguém muda a pontuação no meio do campeonato.',
           'O convite vai por link ou código, que dá para colar no canal da equipe. Cada grupo aceita até 50 participantes. Em empresas maiores, dá para criar um grupo por área. Cada palpite trava no horário de início do jogo, os resultados entram sozinhos e a classificação se atualiza a cada partida. O app manda um lembrete por e-mail na manhã da rodada para quem ainda não palpitou, e cada pessoa pode desligar o aviso nas configurações.',
+          'Dá para entrar no meio da temporada. Quem chega com o campeonato em andamento começa com 0 pontos no que já passou e disputa a partir das rodadas ainda abertas. Não há importação de planilha: cada colega registra os próprios palpites. Se a pessoa já joga o mesmo campeonato em outro grupo do Palpitae, aí sim dá para importar esses palpites entre grupos.',
         ],
       },
     ],
@@ -459,9 +460,19 @@ export const guides: Guide[] = [
         answer:
           'Não, e o Palpitae não movimenta dinheiro. O app registra palpites e calcula pontos. Qualquer prêmio fica por conta do grupo, e em empresa os prêmios simbólicos evitam cobrança e conflito com regras internas.',
       },
+      {
+        question: 'Dá para entrar no meio da temporada?',
+        answer:
+          'Sim. A pontuação inicial é real: 0 pontos no que já passou, e a pessoa disputa a partir das rodadas ainda abertas. Não há ajuste manual de placares antigos.',
+      },
+      {
+        question: 'Dá para importar a planilha do bolão da empresa?',
+        answer:
+          'Não. O Palpitae não importa planilha. Cada participante registra os próprios palpites depois de entrar. A importação disponível é só entre grupos do próprio Palpitae, quando alguém já joga o mesmo campeonato em outro grupo.',
+      },
     ],
     published: '2026-10-05',
-    updated: '2026-10-05',
+    updated: '2026-11-29',
   },
   {
     slug: 'bolao-online-gratis',

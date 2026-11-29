@@ -116,6 +116,52 @@ describe('LandingPage – campeonatos', () => {
   })
 })
 
+describe('LandingPage – preview antes do OAuth', () => {
+  it('mostra grupo, palpite e ranking com alt, width e height', () => {
+    renderPage()
+    const grupos = screen.getByAltText('Tela de grupos do Palpitae mostrando os bolões do usuário')
+    const palpites = screen.getByAltText(/Tela de palpites de uma rodada/)
+    const ranking = screen.getByAltText(/Ranking do bolão com Ana, Bruno, Carla e Diego/)
+    for (const img of [grupos, palpites, ranking]) {
+      expect(img).toHaveAttribute('width')
+      expect(img).toHaveAttribute('height')
+    }
+    expect(ranking).toHaveAttribute('width', '1100')
+    expect(ranking).toHaveAttribute('height', '640')
+  })
+
+  it('oferece ranking SVG no celular e WebP no desktop', () => {
+    renderPage()
+    const ranking = screen.getByAltText(/Ranking do bolão com Ana, Bruno, Carla e Diego/)
+    const sources = [...ranking.closest('picture')!.querySelectorAll('source')]
+    expect(sources.some((s) => s.getAttribute('srcset')?.includes('ranking-390.svg'))).toBe(true)
+    expect(sources.some((s) => s.getAttribute('media') === '(max-width: 860px)')).toBe(true)
+    expect(sources.some((s) => s.getAttribute('srcset')?.includes('ranking.webp'))).toBe(true)
+    expect(sources.some((s) => s.getAttribute('media') === '(min-width: 861px)')).toBe(true)
+  })
+
+  it('explica entrada no meio da temporada e a ausência de importação de planilha', () => {
+    renderPage()
+    expect(screen.getByText('Posso entrar no meio da temporada?')).toBeInTheDocument()
+    expect(
+      screen.getByText(/começa com 0 pontos no que já passou e disputa a partir das rodadas ainda abertas/),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Dá para importar uma planilha de bolão?')).toBeInTheDocument()
+    expect(screen.getByText(/não importa planilha/i)).toBeInTheDocument()
+    expect(screen.getByText(/importação de palpites entre grupos do próprio Palpitae/i)).toBeInTheDocument()
+  })
+
+  it('não exibe Copa 2026 nem John Doe na página', () => {
+    const { container } = renderPage()
+    expect(container.textContent).not.toMatch(/Copa 2026/)
+    expect(container.textContent).not.toMatch(/John Doe/)
+    for (const img of container.querySelectorAll('img')) {
+      expect(img.getAttribute('alt') ?? '').not.toMatch(/Copa 2026|John Doe/)
+      expect(img.getAttribute('src') ?? '').not.toMatch(/john|doe/i)
+    }
+  })
+})
+
 describe('LandingPage – links para os guias', () => {
   beforeEach(() => mockTrackEvent.mockClear())
 
@@ -191,5 +237,7 @@ describe('LandingPage – carregamento das capturas', () => {
     expect(lista.closest('picture')!.querySelector('source')?.getAttribute('srcset')).toBe(
       '/screenshots/grupos.webp',
     )
+    const ranking = screen.getByAltText(/Ranking do bolão com Ana, Bruno, Carla e Diego/)
+    expect(ranking).toHaveAttribute('loading', 'lazy')
   })
 })

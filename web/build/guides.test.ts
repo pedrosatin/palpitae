@@ -264,6 +264,25 @@ describe('guia do Brasileirão 2027', () => {
   })
 })
 
+describe('guia bolão de empresa', () => {
+  const guide = guides.find((g) => g.slug === 'bolao-de-empresa')!
+  const pageText = new DOMParser().parseFromString(renderGuide(guide), 'text/html').body
+    .textContent ?? ''
+
+  it('explica entrada no meio da temporada com pontuação inicial real', () => {
+    expect(pageText).toContain('Dá para entrar no meio da temporada')
+    expect(pageText).toMatch(/0 pontos no que já passou/)
+    expect(pageText).toMatch(/rodadas ainda abertas/)
+  })
+
+  it('nega importação de planilha e distingue a importação entre grupos', () => {
+    expect(pageText).toMatch(/não importa planilha/i)
+    expect(pageText).toMatch(/importação disponível é só entre grupos do próprio Palpitae/)
+    expect(pageText).not.toMatch(/John Doe/)
+    expect(pageText).not.toMatch(/Copa 2026/)
+  })
+})
+
 describe('llms.txt', () => {
   it('lists every guide as a Markdown link with absolute URL and summary', () => {
     const txt = renderLlmsTxt()

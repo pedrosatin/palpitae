@@ -9,9 +9,9 @@ import { catalogEyebrow, catalogFaqAnswer, groupCatalog } from './competitionCat
  * Public landing page — the marketing/preview face of Palpitae shown to
  * unauthenticated visitors who want to know what to expect before logging in.
  *
- * It showcases the product's three core screens (groups dashboard, round
- * predictions, knockout bracket) with real screenshots, and funnels visitors
- * to the Google login. No authenticated data is fetched here.
+ * It showcases groups, round predictions and ranking with light screenshots
+ * before Google OAuth, and funnels visitors to login. No authenticated data is
+ * fetched here.
  *
  * Screenshots live in /public/screenshots/ and are served statically.
  */
@@ -122,7 +122,7 @@ function Features() {
       <FeatureRow
         tag="Grupos"
         title="Crie ou entre em grupos privados"
-        description="Monte um bolão com a galera em segundos. Compartilhe um código ou link de convite e acompanhe membros, sua posição e seus pontos de cada grupo."
+        description="Monte um bolão com a galera em segundos. Compartilhe um código ou link de convite e acompanhe membros, sua posição e seus pontos de cada grupo. Dá para entrar no meio da temporada: você começa com 0 pontos no que já passou e disputa só as rodadas ainda abertas."
         shot="/screenshots/grupos.png"
         shotAlt="Lista de grupos com membros, posição e pontos"
         shotWidth={1100}
@@ -132,13 +132,23 @@ function Features() {
         reversed
         tag="Palpites"
         title="Dê seus palpites rodada a rodada"
-        description="Cravou o placar? Ajuste os números de cada jogo e salve um por um — ou de uma vez com 'Salvar todos'. Navegue entre as rodadas e palpite com antecedência."
+        description="Cravou o placar? Ajuste os números de cada jogo e salve um por um — ou de uma vez com 'Salvar todos'. Navegue entre as rodadas e palpite com antecedência. Não há importação de planilha: cada pessoa registra os próprios palpites. Se você já joga em outro grupo do Palpitae no mesmo campeonato, dá para importar esses palpites entre grupos."
         shot="/screenshots/palpites.png"
         shotAlt="Tela de palpites de uma rodada, com um card por jogo, os escudos dos times e botões de mais e menos para ajustar o placar de cada um"
         shotWidth={1100}
         shotHeight={712}
         srcSet={PALPITES_SRCSET}
         sizes={PALPITES_SIZES}
+      />
+      <FeatureRow
+        tag="Ranking"
+        title="Veja a classificação do grupo ao vivo"
+        description="Posição, pontos da rodada e total ficam legíveis no celular, sem precisar entrar com Google para entender o formato. A prévia abaixo usa nomes brasileiros fictícios."
+        shot="/screenshots/ranking.png"
+        shotAlt="Ranking do bolão com Ana, Bruno, Carla e Diego, mostrando posição, pontos da rodada e total"
+        shotWidth={1100}
+        shotHeight={640}
+        sources={RANKING_SOURCES}
       />
     </section>
   )
@@ -252,6 +262,14 @@ function Faq() {
           q="Quais campeonatos tem no Palpitae?"
           a={catalogFaqAnswer()}
         />
+        <FaqItem
+          q="Posso entrar no meio da temporada?"
+          a="Sim. Quem entra com o campeonato em andamento começa com 0 pontos no que já passou e disputa a partir das rodadas ainda abertas. A pontuação inicial é real: não há ajuste manual nem importação de placares antigos."
+        />
+        <FaqItem
+          q="Dá para importar uma planilha de bolão?"
+          a="Não. O Palpitae não importa planilha. Cada participante registra os próprios palpites depois de entrar. O que existe é a importação de palpites entre grupos do próprio Palpitae, quando você já joga o mesmo campeonato em outro grupo."
+        />
       </dl>
     </section>
   )
@@ -342,6 +360,19 @@ function Footer() {
 const PALPITES_SRCSET = '/screenshots/palpites-640.webp 640w, /screenshots/palpites.webp 1100w'
 const PALPITES_SIZES = '(max-width: 860px) calc(100vw - 3rem), 456px'
 
+const RANKING_SOURCES: ShotSource[] = [
+  {
+    srcSet: '/screenshots/ranking-390.svg',
+    type: 'image/svg+xml',
+    media: '(max-width: 860px)',
+  },
+  {
+    srcSet: '/screenshots/ranking.webp',
+    type: 'image/webp',
+    media: '(min-width: 861px)',
+  },
+]
+
 function FeatureRow({
   tag,
   title,
@@ -353,6 +384,7 @@ function FeatureRow({
   reversed = false,
   srcSet,
   sizes,
+  sources,
 }: {
   tag: string
   title: string
@@ -364,6 +396,7 @@ function FeatureRow({
   reversed?: boolean
   srcSet?: string
   sizes?: string
+  sources?: ShotSource[]
 }) {
   return (
     <article className={`${styles.feature} ${reversed ? styles.featureReversed : ''}`}>
@@ -381,6 +414,7 @@ function FeatureRow({
           loading="lazy"
           srcSet={srcSet}
           sizes={sizes}
+          sources={sources}
         />
       </BrowserFrame>
     </article>
@@ -396,6 +430,13 @@ function FaqItem({ q, a }: { q: string; a: string }) {
   )
 }
 
+type ShotSource = {
+  srcSet: string
+  type?: string
+  media?: string
+  sizes?: string
+}
+
 /**
  * Product screenshot that prefers a WebP source (30-65% smaller) and falls
  * back to the original PNG on browsers without WebP support. The WebP path is
@@ -409,6 +450,9 @@ function FaqItem({ q, a }: { q: string; a: string }) {
  * padding; width/height ficam no <img> para o CLS não mudar. Ela fica abaixo
  * da dobra, então carrega lazy: só a captura do hero disputa prioridade na
  * abertura.
+ *
+ * @param sources Optional `<source>` list (media + type) for responsive previews
+ *   such as the ranking SVG at 390 px.
  */
 function Shot({
   src,
@@ -419,6 +463,7 @@ function Shot({
   fetchPriority,
   srcSet,
   sizes,
+  sources,
 }: {
   src: string
   alt: string
@@ -428,11 +473,24 @@ function Shot({
   fetchPriority?: 'high' | 'low' | 'auto'
   srcSet?: string
   sizes?: string
+  sources?: ShotSource[]
 }) {
   const webp = src.replace(/\.png$/, '.webp')
   return (
     <picture>
-      <source srcSet={srcSet ?? webp} type="image/webp" sizes={srcSet ? sizes : undefined} />
+      {sources
+        ? sources.map((source) => (
+            <source
+              key={`${source.media ?? ''}:${source.srcSet}`}
+              srcSet={source.srcSet}
+              type={source.type}
+              media={source.media}
+              sizes={source.sizes}
+            />
+          ))
+        : (
+            <source srcSet={srcSet ?? webp} type="image/webp" sizes={srcSet ? sizes : undefined} />
+          )}
       <img
         src={src}
         alt={alt}
