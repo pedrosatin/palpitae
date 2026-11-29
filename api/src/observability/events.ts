@@ -61,6 +61,10 @@ export type EventType =
   | 'email_reminder_failed'
   | 'cron_round_reminder'
   | 'cron_round_reminder_misconfig'
+  | 'email_pause_return_sent'
+  | 'email_pause_return_failed'
+  | 'cron_pause_return_reminder'
+  | 'cron_pause_return_misconfig'
   | 'email_unsubscribed'
   | 'email_resubscribed'
 
