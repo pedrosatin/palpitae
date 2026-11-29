@@ -87,8 +87,8 @@ function Hero() {
           Bolões de futebol <span className={styles.accent}>com seus amigos</span>
         </h1>
         <p className={styles.heroSubtitle}>
-          Crie grupos privados, dê seus palpites rodada a rodada e dispute o topo da classificação.
-          Tudo em um só lugar.
+          Grátis, sem apostas, entre amigos. Crie grupos privados, dê seus palpites rodada a rodada
+          e dispute o topo da classificação.
         </p>
         <div className={styles.heroActions}>
           <GoogleLoginButton />

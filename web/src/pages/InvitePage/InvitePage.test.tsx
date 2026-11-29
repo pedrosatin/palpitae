@@ -152,6 +152,47 @@ describe('InvitePage com convite válido', () => {
   })
 })
 
+function expectGoogleDataNoticeBeforeCta() {
+  const notice = screen.getByText(/precisa de uma conta Google/)
+  expect(notice).toHaveTextContent('seu nome, e-mail, foto de perfil e o identificador da conta')
+  expect(notice).toHaveTextContent('Nada é publicado na sua conta Google')
+  expect(notice).toHaveTextContent('seus palpites só aparecem para quem participa dos seus grupos')
+  const link = screen.getByRole('link', { name: 'Como usamos seus dados' })
+  expect(link).toHaveAttribute('href', '/privacidade')
+  const button = screen.getByRole('button', { name: CTA })
+  expect(notice.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(link.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+}
+
+describe('InvitePage – dados do Google', () => {
+  it('explica os dados e liga para a política antes do botão do Google', () => {
+    embedInvite(CODE)
+    mockApi(500)
+
+    renderPage()
+
+    expectGoogleDataNoticeBeforeCta()
+  })
+
+  it('mantém o aviso quando os detalhes do grupo não carregam', async () => {
+    mockApi(500)
+
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Você recebeu um convite para um bolão' })
+    expectGoogleDataNoticeBeforeCta()
+  })
+
+  it('não mostra o aviso no convite inválido, que não tem botão do Google', async () => {
+    mockApi(404)
+
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'Este convite não vale mais' })
+    expect(screen.queryByText(/precisa de uma conta Google/)).not.toBeInTheDocument()
+  })
+})
+
 describe('InvitePage com convite inválido', () => {
   it('mostra o aviso com caminho para a landing quando a API responde 404', async () => {
     mockApi(404, { error: 'Convite não encontrado' })
