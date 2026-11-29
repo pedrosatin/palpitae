@@ -18,6 +18,7 @@ export interface InviteOAuthFunnelTotals {
   opens: number
   opensWithCorrelation: number
   alreadyAuthedOpens: number
+  alreadyAuthedCorrelations: number
   correlatedLogins: number
   technicalFailures: number
   unknownExits: number
@@ -156,6 +157,7 @@ export function summarizeInviteOAuthFunnel(
     else if (event === 'login_failure' || event === 'oauth_error') entry.technicalFailure += count
   }
 
+  let alreadyAuthedCorrelations = 0
   let correlatedLogins = 0
   let technicalFailures = 0
   let unknownExits = 0
@@ -168,6 +170,7 @@ export function summarizeInviteOAuthFunnel(
       hasTechnicalFailure: (outcome?.technicalFailure ?? 0) > 0,
     })
     if (classified === 'login_success') correlatedLogins += 1
+    else if (classified === 'ja_autenticado') alreadyAuthedCorrelations += 1
     else if (classified === 'oauth_technical_failure') technicalFailures += 1
     else if (classified === 'unknown') unknownExits += 1
   }
@@ -176,6 +179,7 @@ export function summarizeInviteOAuthFunnel(
     opens,
     opensWithCorrelation,
     alreadyAuthedOpens,
+    alreadyAuthedCorrelations,
     correlatedLogins,
     technicalFailures,
     unknownExits,
@@ -184,14 +188,14 @@ export function summarizeInviteOAuthFunnel(
   }
 }
 
-/** Prioridade: autenticado na abertura → sucesso → falha técnica → desconhecido. */
+/** Prioridade: sucesso → autenticado na abertura → falha técnica → desconhecido. */
 export function classifyInviteOAuthCorrelation(input: {
   alreadyAuthed: boolean
   hasLoginSuccess: boolean
   hasTechnicalFailure: boolean
 }): InviteOAuthOutcome {
-  if (input.alreadyAuthed) return 'ja_autenticado'
   if (input.hasLoginSuccess) return 'login_success'
+  if (input.alreadyAuthed) return 'ja_autenticado'
   if (input.hasTechnicalFailure) return 'oauth_technical_failure'
   return 'unknown'
 }

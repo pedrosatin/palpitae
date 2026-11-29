@@ -868,6 +868,7 @@ metricsRouter.get('/invite-oauth-funnel', async (c) => {
       limits: {
         maxOpenGroups: 2000,
         maxOutcomeGroups: 2000,
+        truncated: openRows.length >= 2000 || outcomeRows.length >= 2000,
         note:
           'Atribuição só com hash anônimo do cookie de 24 h. Logins globais sem ' +
           'correlação não entram. Sem evidência o desfecho é unknown.',

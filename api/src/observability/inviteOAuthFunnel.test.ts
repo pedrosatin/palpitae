@@ -71,11 +71,18 @@ describe('cookie de correlação (24 h)', () => {
 })
 
 describe('classifyInviteOAuthCorrelation', () => {
-  it('prioriza login preexistente, depois sucesso, falha técnica e unknown', () => {
+  it('prioriza sucesso, depois login preexistente, falha técnica e unknown', () => {
     expect(
       classifyInviteOAuthCorrelation({
         alreadyAuthed: true,
         hasLoginSuccess: true,
+        hasTechnicalFailure: true,
+      }),
+    ).toBe('login_success')
+    expect(
+      classifyInviteOAuthCorrelation({
+        alreadyAuthed: true,
+        hasLoginSuccess: false,
         hasTechnicalFailure: true,
       }),
     ).toBe('ja_autenticado')
@@ -150,9 +157,24 @@ describe('summarizeInviteOAuthFunnel', () => {
       [],
     )
     expect(totals.alreadyAuthedOpens).toBe(2)
+    expect(totals.alreadyAuthedCorrelations).toBe(1)
     expect(totals.uniqueCorrelations).toBe(1)
     expect(totals.unknownExits).toBe(0)
     expect(totals.correlatedLogins).toBe(0)
+  })
+
+  it('reabrir o convite já logado depois de concluir o OAuth mantém o login contado', () => {
+    const totals = summarizeInviteOAuthFunnel(
+      [
+        { corr: A, auth_flag: '', events: 1 },
+        { corr: A, auth_flag: 'ja_autenticado', events: 1 },
+      ],
+      [{ event_type: 'login_success', corr: A, events: 1 }],
+    )
+    expect(totals.uniqueCorrelations).toBe(1)
+    expect(totals.correlatedLogins).toBe(1)
+    expect(totals.alreadyAuthedCorrelations).toBe(0)
+    expect(totals.unknownExits).toBe(0)
   })
 
   it('sucesso prevalece sobre falha técnica na mesma correlação', () => {

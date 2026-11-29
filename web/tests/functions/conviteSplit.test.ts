@@ -397,8 +397,32 @@ describe('onRequest: funil de convite', () => {
     const funnel = setCookie.find((c) => c.startsWith(`${INVITE_FUNNEL_COOKIE}=`))
     expect(funnel).toMatch(new RegExp(`^${INVITE_FUNNEL_COOKIE}=v1\\.[0-9a-f]{32}\\.\\d+`))
     expect(funnel).toContain('Max-Age=86400')
+    expect(funnel).toContain('HttpOnly')
+    expect(funnel).toContain('SameSite=Lax')
+    expect(funnel).toContain('Secure')
     expect(funnel).toContain('Domain=.palpitae.com.br')
     expect(funnel).not.toContain(CODE)
+  })
+
+  it('em localhost e preview pages.dev não define Domain=.palpitae.com.br no cookie', async () => {
+    rewriterStub()
+    stubApi()
+    for (const origin of ['http://localhost:5173', 'https://abc.palpitae.pages.dev']) {
+      const ctx = {
+        request: new Request(`${origin}/convite/${CODE}`, {
+          headers: { 'User-Agent': BROWSER_UA, 'CF-Connecting-IP': '203.0.113.9' },
+        }),
+        env: env({ PROXY_SHARED_SECRET: 's3' }),
+        params: { code: CODE },
+        waitUntil: vi.fn(),
+      }
+      const res = await onRequest(ctx)
+      await Promise.all(ctx.waitUntil.mock.calls.map(([promise]) => promise))
+      const funnel = res.headers.getSetCookie().find((c) => c.startsWith(`${INVITE_FUNNEL_COOKIE}=`))
+      expect(funnel).toContain('HttpOnly')
+      expect(funnel).toContain('SameSite=Lax')
+      expect(funnel).not.toContain('Domain=')
+    }
   })
 
   it('crawler recebe o preview e não conta abertura', async () => {

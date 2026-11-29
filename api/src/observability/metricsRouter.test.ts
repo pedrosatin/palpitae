@@ -2428,6 +2428,7 @@ describe('GET /metrics/invite-oauth-funnel', () => {
       opens: 8,
       opensWithCorrelation: 4,
       alreadyAuthedOpens: 1,
+      alreadyAuthedCorrelations: 1,
       correlatedLogins: 1,
       technicalFailures: 1,
       unknownExits: 0,
@@ -2438,6 +2439,7 @@ describe('GET /metrics/invite-oauth-funnel', () => {
       limits: {
         maxOpenGroups: 2000,
         maxOutcomeGroups: 2000,
+        truncated: false,
         note:
           'Atribuição só com hash anônimo do cookie de 24 h. Logins globais sem ' +
           'correlação não entram. Sem evidência o desfecho é unknown.',

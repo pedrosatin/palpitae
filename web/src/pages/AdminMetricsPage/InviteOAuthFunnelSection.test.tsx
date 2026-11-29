@@ -12,10 +12,11 @@ function funnel(overrides: Partial<InviteOAuthFunnelResponse> = {}): InviteOAuth
     opens: 20,
     opensWithCorrelation: 12,
     alreadyAuthedOpens: 3,
+    alreadyAuthedCorrelations: 2,
     correlatedLogins: 4,
     technicalFailures: 2,
     unknownExits: 3,
-    uniqueCorrelations: 9,
+    uniqueCorrelations: 11,
     attributionWindowHours: 24,
     correlationSince: OLD,
     avgSampleInterval: 1,
@@ -40,8 +41,14 @@ describe('InviteOAuthFunnelSection', () => {
     expect(screen.getByText(/Logins sem o hash do funil não entram/)).toBeInTheDocument()
   })
 
-  it('calcula a taxa sobre correlações distintas', () => {
-    render(<InviteOAuthFunnelSection data={funnel({ uniqueCorrelations: 8, correlatedLogins: 2 })} />)
+  it('calcula a taxa sobre correlações sem sessão, excluindo já autenticados', () => {
+    render(
+      <InviteOAuthFunnelSection
+        data={funnel({ uniqueCorrelations: 10, alreadyAuthedCorrelations: 2, correlatedLogins: 2 })}
+      />,
+    )
+    expect(row('correlações já autenticadas na abertura')[1]).toHaveTextContent('2')
+    expect(row('correlações sem sessão (denominador OAuth)')[1]).toHaveTextContent('8')
     expect(screen.getByText('25%')).toBeInTheDocument()
   })
 
