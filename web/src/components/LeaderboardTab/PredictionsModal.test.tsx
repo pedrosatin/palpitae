@@ -88,11 +88,25 @@ describe('PredictionsModal', () => {
         referenceRound="34"
       />,
     )
-    expect(
-      screen.getByText(
-        '8 rodadas seguidas com pelo menos 80% dos jogos exigidos palpitados (até a rodada 34).',
-      ),
-    ).toHaveAttribute('title', expect.stringContaining('arredondado para cima'))
+    const streakEl = screen.getByText(
+      '8 rodadas seguidas com pelo menos 80% dos jogos exigidos palpitados (até a rodada 34).',
+    )
+    expect(streakEl).toHaveAttribute('title', expect.stringContaining('arredondado para cima'))
+    expect(streakEl.className).toMatch(/modalStreak/)
+  })
+
+  it.each([0, 2])('omite a sequência %i abaixo do mínimo no perfil do membro', (streak) => {
+    mockFetch()
+    renderWithQuery(
+      <PredictionsModal
+        member={member}
+        groupId="g1"
+        onClose={() => {}}
+        streak={streak}
+        referenceRound="34"
+      />,
+    )
+    expect(screen.queryByText(/80%/)).not.toBeInTheDocument()
   })
 
   beforeEach(() => {

@@ -138,6 +138,8 @@ export function roundLeaders(standings: RoundStanding[]): RoundStanding[] {
   return standings.filter((s) => s.points === top.points)
 }
 
+export const STREAK_BADGE_MIN = 3
+
 export function streakLabel(streak: number): string {
   return `${streak} ${streak === 1 ? 'rodada seguida' : 'rodadas seguidas'} com pelo menos 80% dos jogos exigidos palpitados`
 }

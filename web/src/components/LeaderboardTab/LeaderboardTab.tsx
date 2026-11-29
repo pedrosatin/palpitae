@@ -10,7 +10,7 @@ import {
   type ExactMilestone,
 } from '../../lib/exactMilestones'
 import { UNLIKELY_EXACT_BADGE_LABEL, unlikelyExactBadgeTitle } from '../../lib/unlikelyExact'
-import { streakLabel } from '../../lib/roundSummary'
+import { STREAK_BADGE_MIN, streakLabel } from '../../lib/roundSummary'
 import Avatar from '../Avatar'
 import ErrorState from '../ErrorState'
 import MemberBadge from '../MemberBadge'
@@ -24,8 +24,6 @@ interface LeaderboardTabProps {
   tiebreakNote?: string
   onOpenRules?: () => void
 }
-
-const STREAK_BADGE_MIN = 3
 
 function roundKings(standings: RoundStanding[]): Set<string> {
   const top = Math.max(0, ...standings.map((standing) => standing.round_points))

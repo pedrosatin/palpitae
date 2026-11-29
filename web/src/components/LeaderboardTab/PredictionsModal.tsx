@@ -1,7 +1,7 @@
 import { trackEvent } from '../../analytics/ga'
 import { useRoundNav } from '../../hooks/useRoundNav'
 import { groupConsecutiveBy } from '../../lib/groupConsecutiveBy'
-import { streakLabel, STREAK_HELP } from '../../lib/roundSummary'
+import { STREAK_BADGE_MIN, streakLabel, STREAK_HELP } from '../../lib/roundSummary'
 import Modal from '../Modal'
 import RoundHeader from '../RoundHeader/RoundHeader'
 import styles from './LeaderboardTab.module.css'
@@ -54,8 +54,8 @@ export default function PredictionsModal({
       title={`Palpites de ${member.display_name}`}
       analyticsId="palpites_membro"
     >
-      {referenceRound && streak !== undefined && (
-        <p title={STREAK_HELP}>
+      {referenceRound && streak !== undefined && streak >= STREAK_BADGE_MIN && (
+        <p className={styles.modalStreak} title={STREAK_HELP}>
           {streakLabel(streak)} (até a rodada {referenceRound}).
         </p>
       )}

@@ -412,6 +412,12 @@
   margin-bottom: var(--space-4);
 }
 
+.modalStreak {
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
 .rulesNote {
   display: flex;
   flex-wrap: wrap;

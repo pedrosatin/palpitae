@@ -12,6 +12,7 @@ import { buildGroupLink } from '../../lib/groupLink'
 import { buildInviteLink } from '../../lib/invite'
 import {
   highlightText,
+  STREAK_BADGE_MIN,
   streakLabel,
   STREAK_HELP,
   pointsLabel,
@@ -164,10 +165,12 @@ export default function RoundSummary({
     selectedRound,
     standings: roundStandings,
   })
-  const streak =
-    selectedRound === referenceRound
+  const rawStreak =
+    referenceRound !== null && selectedRound === referenceRound
       ? roundStandings.find((s) => s.user_id === groupData?.selfUserId)?.streak
       : undefined
+  const streak =
+    rawStreak !== undefined && rawStreak >= STREAK_BADGE_MIN ? rawStreak : undefined
   const milestoneHighlight = exactMilestoneHighlightText(crossed)
   const unlikelyHighlight = unlikelyExactHighlightText(unlikelyExact)
   const shareLink = groupShareLink({ isOwner, inviteCode, publicId })

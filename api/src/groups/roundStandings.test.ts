@@ -668,6 +668,7 @@ describe('computeStreaks', () => {
     [5, 3, 0],
     [6, 4, 0],
     [6, 5, 2],
+    [1, 1, 2],
   ])('%i jogos e %i palpites resultam em sequência %i', (finished, picks, expected) => {
     const phases = [roundRow({ round: '1' }), roundRow({ round: '2', finished })]
     expect(streak(phases, [...picked('ana', ['1']), ...picked('ana', ['2'], picks)])).toBe(expected)

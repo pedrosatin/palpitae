@@ -117,16 +117,28 @@ function renderSummary(
 const matches = [done('a', 2, 1), done('b', 0, 0), done('c', 1, 3)]
 
 describe('RoundSummary', () => {
-  it.each([0, 1, 3, 8])('leva a sequência %i da API ao resumo e ao cartão', async (streak) => {
+  it.each([3, 8])('leva a sequência %i da API ao resumo e ao cartão', async (streak) => {
     mockGroupApi([groupPick('me', 'a', 2, 1, 3)], true, {
       round: '34',
       standings: [{ user_id: 'me', round_points: 3, position_change: 0, streak }],
     })
     renderSummary(matches, [own('a', 2, 1, 3)])
-    const label = `${streak} ${streak === 1 ? 'rodada seguida' : 'rodadas seguidas'} com pelo menos 80% dos jogos exigidos palpitados.`
+    const label = `${streak} rodadas seguidas com pelo menos 80% dos jogos exigidos palpitados.`
     expect(await screen.findByText(label)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Compartilhar rodada' }))
     expect(mockRender).toHaveBeenCalledWith(expect.objectContaining({ streak }))
+  })
+
+  it.each([0, 1, 2])('omite a sequência %i abaixo do mínimo no resumo e no cartão', async (streak) => {
+    mockGroupApi([groupPick('me', 'a', 2, 1, 3)], true, {
+      round: '34',
+      standings: [{ user_id: 'me', round_points: 3, position_change: 0, streak }],
+    })
+    renderSummary(matches, [own('a', 2, 1, 3)])
+    await screen.findByRole('button', { name: 'Compartilhar rodada' })
+    expect(screen.queryByText(/80%/)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Compartilhar rodada' }))
+    expect(mockRender).toHaveBeenCalledWith(expect.objectContaining({ streak: undefined }))
   })
 
   it('não atribui a sequência atual a um resumo histórico', async () => {
