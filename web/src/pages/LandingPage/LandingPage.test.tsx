@@ -204,6 +204,25 @@ describe('LandingPage – rodapé', () => {
       '/privacidade',
     )
   })
+
+  it('liga para o site do autor com o texto do crédito', async () => {
+    mockTrackEvent.mockClear()
+    renderPage()
+    const footer = screen.getByRole('contentinfo')
+    const author = within(footer).getByRole('link', { name: 'Feito por Pedro Satin' })
+    expect(author).toHaveAttribute('href', 'https://pedrosatin.com')
+    author.addEventListener('click', (event) => event.preventDefault())
+    await userEvent.click(author)
+    expect(mockTrackEvent).toHaveBeenCalledWith('click_footer_autor')
+  })
+
+  it('mostra o contato público como texto com mailto', () => {
+    renderPage()
+    const footer = screen.getByRole('contentinfo')
+    const contact = within(footer).getByRole('link', { name: 'privacidade@palpitae.com.br' })
+    expect(contact).toHaveAttribute('href', 'mailto:privacidade@palpitae.com.br')
+    expect(contact.parentElement).toHaveTextContent('Contato: privacidade@palpitae.com.br')
+  })
 })
 
 describe('LandingPage – carregamento das capturas', () => {

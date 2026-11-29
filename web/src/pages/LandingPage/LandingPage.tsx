@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import GoogleLoginButton from '../../components/GoogleLoginButton'
 import { trackEvent } from '../../analytics/ga'
+import { CONTACT_EMAIL } from '../../lib/contact'
 import styles from './LandingPage.module.css'
 import { LANDING_GUIDE_LINKS } from './guideLinks'
 import { catalogEyebrow, catalogFaqAnswer, groupCatalog } from './competitionCatalog'
@@ -341,16 +342,19 @@ function Footer() {
       <a href="/privacidade" className={styles.footerLink}>
         Política de privacidade
       </a>
+      <a
+        href="https://pedrosatin.com"
+        target="_blank"
+        rel="noreferrer"
+        className={styles.footerLink}
+        onClick={() => trackEvent('click_footer_autor')}
+      >
+        Feito por Pedro Satin
+      </a>
       <span className={styles.footerNote}>
-        Criado por{' '}
-        <a
-          href="https://github.com/pedrosatin"
-          target="_blank"
-          rel="noreferrer"
-          className={styles.footerLink}
-          onClick={() => trackEvent('click_footer_autor')}
-        >
-          @pedrosatin
+        Contato:{' '}
+        <a href={`mailto:${CONTACT_EMAIL}`} className={styles.footerLink}>
+          {CONTACT_EMAIL}
         </a>
       </span>
     </footer>
