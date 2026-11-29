@@ -84,7 +84,7 @@ export const guides: Guide[] = [
     slug: 'o-que-e-bolao-de-futebol',
     title: 'O que é bolão de futebol e como funciona',
     teaser:
-      'Clique aqui e entenda o que é um bolão, como funciona a pontuação e por que apostar palpites com os amigos deixa qualquer campeonato muito mais divertido.',
+      'O que é um bolão, como funciona a pontuação e por que disputar palpites com os amigos deixa qualquer campeonato muito mais divertido.',
     description:
       'Bolão de futebol é uma disputa de palpites entre amigos: cada um tenta acertar os placares dos jogos e ganha pontos. Entenda como funciona, as regras e como montar o seu.',
     intro:
@@ -126,7 +126,7 @@ export const guides: Guide[] = [
     slug: 'como-organizar-um-bolao',
     title: 'Como organizar um bolão com amigos (passo a passo)',
     teaser:
-      'Clique aqui e veja o passo a passo para montar um bolão: escolher o campeonato, combinar as regras, chamar a galera e acompanhar a classificação sem dor de cabeça.',
+      'Passo a passo para montar um bolão: escolher o campeonato, combinar as regras, chamar a galera e acompanhar a classificação sem dor de cabeça.',
     description:
       'Passo a passo para organizar um bolão com os amigos: escolher o campeonato, definir as regras de pontuação, convidar a galera e acompanhar a classificação.',
     intro:
@@ -180,7 +180,7 @@ export const guides: Guide[] = [
     slug: 'regras-e-pontuacao-de-bolao',
     title: 'Regras e sistema de pontuação de um bolão',
     teaser:
-      'Clique aqui e descubra os sistemas de pontuação mais usados nos bolões, do placar exato aos casos de pênaltis, e como escolher as regras ideais para o seu grupo.',
+      'Os sistemas de pontuação mais usados nos bolões, do placar exato aos casos de pênaltis, e como escolher as regras ideais para o seu grupo.',
     description:
       'Como pontuar um bolão de futebol? Veja os sistemas de pontuação mais usados, do placar exato ao acerto do resultado, e como escolher as regras do seu grupo.',
     intro:
@@ -224,7 +224,7 @@ export const guides: Guide[] = [
     slug: 'bolao-do-brasileirao',
     title: 'Como criar um bolão do Brasileirão 2027',
     teaser:
-      'Clique aqui e veja como criar um bolão do Brasileirão 2027 grátis: passo a passo com pontuação, convite no WhatsApp e tabela junto do ranking.',
+      'Como criar um bolão do Brasileirão 2027 grátis: passo a passo com pontuação, convite no WhatsApp e tabela junto do ranking.',
     description:
       'Como criar um bolão do Brasileirão 2027 grátis no Palpitae: passo a passo com pontuação, WhatsApp e tabela. Sem dinheiro. Não é casa de apostas.',
     intro:
@@ -345,7 +345,7 @@ export const guides: Guide[] = [
     slug: 'bolao-copa-do-mundo',
     title: 'Como fazer um bolão da Copa do Mundo',
     teaser:
-      'Clique aqui e veja como montar um bolão da Copa do Mundo com os amigos: fase de grupos, mata-mata, pontuação por placar e como manter a galera engajada até a grande final.',
+      'Como montar um bolão da Copa do Mundo com os amigos: fase de grupos, mata-mata, pontuação por placar e como manter a galera engajada até a grande final.',
     description:
       'Monte um bolão da Copa do Mundo com seus amigos: como organizar a fase de grupos e o mata-mata, quais regras de pontuação usar e como manter todo mundo engajado até a final.',
     intro:
@@ -388,7 +388,7 @@ export const guides: Guide[] = [
     slug: 'bolao-de-empresa',
     title: 'Como fazer um bolão na empresa com os colegas de trabalho',
     teaser:
-      'Clique aqui e veja como montar um bolão entre colegas de trabalho: quem organiza, que regras usar, como evitar atrito e como manter o clima leve até o fim do campeonato.',
+      'Como montar um bolão entre colegas de trabalho: quem organiza, que regras usar, como evitar atrito e como manter o clima leve até o fim do campeonato.',
     description:
       'Como organizar um bolão grátis entre colegas de trabalho sem planilha: pontuação, convite da equipe e prêmio sem dinheiro.',
     intro:
@@ -478,7 +478,7 @@ export const guides: Guide[] = [
     slug: 'bolao-online-gratis',
     title: 'Como funciona um bolão online grátis',
     teaser:
-      'Clique aqui e entenda como funciona um bolão online grátis: convite por link, palpites pelo celular e pontuação automática, sem planilha e sem conta de cabeça.',
+      'Como funciona um bolão online grátis: convite por link, palpites pelo celular e pontuação automática, sem planilha e sem conta de cabeça.',
     description:
       'Como funciona um bolão de futebol online e grátis: criar o grupo, convidar amigos por link, palpitar pelo celular e ver a pontuação calculada a cada jogo.',
     intro:
@@ -551,7 +551,7 @@ export const guides: Guide[] = [
     slug: 'planilha-de-bolao',
     title: 'Quando trocar a planilha de bolão por um app',
     teaser:
-      'Clique aqui e compare a planilha de bolão com um app de bolão: quanto trabalho cada um dá, onde surgem os erros de pontuação e quando a planilha ainda faz sentido.',
+      'Planilha de bolão ou app de bolão: quanto trabalho cada um dá, onde surgem os erros de pontuação e quando a planilha ainda faz sentido.',
     description:
       'Planilha de bolão no Excel ou no Google Sheets, ou app de bolão online? Compare o trabalho de cada formato, os erros de pontuação e a trava dos palpites.',
     intro:
@@ -620,7 +620,7 @@ export const guides: Guide[] = [
     slug: 'dicas-para-acertar-palpites',
     title: 'Dicas para acertar mais palpites no bolão',
     teaser:
-      'Clique aqui e veja dicas para palpitar melhor no bolão: quais placares mais saem, quando arriscar o empate e como a regra de pontuação muda a estratégia.',
+      'Dicas para palpitar melhor no bolão: quais placares mais saem, quando arriscar o empate e como a regra de pontuação muda a estratégia.',
     description:
       'Dicas para acertar mais palpites no bolão de futebol: placares mais comuns, peso do mando de campo, quando arriscar o empate e como a regra de pontuação muda a estratégia.',
     intro:
@@ -723,10 +723,11 @@ a{color:#49f21b;text-decoration:none}
 a:hover{text-decoration:underline}
 img{display:block;max-width:100%}
 .wrap{max-width:720px;margin:0 auto;padding:0 20px 64px}
-header.site{display:flex;align-items:center;justify-content:space-between;padding:20px 0;border-bottom:1px solid #2a2a2a}
+header.site{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid #2a2a2a}
 header.site .brand img{height:24px;width:auto;opacity:.9}
-header.site .navcta{color:#a3a3a3;font-size:.9375rem}
-header.site .navcta:hover{color:#49f21b;text-decoration:none}
+header.site .navcta{display:inline-flex;align-items:center;flex-shrink:0;min-height:44px;padding:8px 20px;border-radius:9999px;background:#49f21b;color:#000;font-size:.875rem;font-weight:600;line-height:1.25;transition:background-color 120ms ease}
+header.site .navcta:hover{background:#3dd617;text-decoration:none}
+header.site a:focus-visible,nav.crumbs a:focus-visible{outline:2px solid #49f21b;outline-offset:2px}
 nav.crumbs{font-size:.875rem;color:#a3a3a3;padding:20px 0 8px}
 nav.crumbs a{color:#a3a3a3}
 h1{font-size:1.875rem;line-height:1.25;margin:12px 0 16px}
@@ -753,7 +754,7 @@ section.faq h3{font-size:1.0625rem;line-height:1.35;margin:24px 0 8px}
 figure.shot{margin:8px 0 28px;padding:12px;background:#1a1a1a;border:1px solid #2a2a2a;border-radius:12px}
 figure.shot img{display:block;width:auto;max-width:100%;height:auto;margin:0 auto;border-radius:8px}
 figure.shot figcaption{margin-top:10px;color:#a3a3a3;font-size:.875rem;line-height:1.45}
-@media (prefers-reduced-motion:reduce){a.card{transition:none}a.card:hover{transform:none}}
+@media (prefers-reduced-motion:reduce){a.card,header.site .navcta{transition:none}a.card:hover{transform:none}}
 ${CONSENT_CSS}
 `.trim()
 
@@ -797,8 +798,14 @@ function head(
     ${ld}`
 }
 
+function crumbs(parents: [name: string, href: string][], current: string): string {
+  const sep = ' <span aria-hidden="true">›</span> '
+  const links = parents.map(([name, href]) => `<a href="${href}">${escapeHtml(name)}</a>`)
+  return `<nav class="crumbs" aria-label="Trilha de navegação">${[...links, `<span aria-current="page">${escapeHtml(current)}</span>`].join(sep)}</nav>`
+}
+
 function siteHeader(from: string, competitionSlug?: string): string {
-  return `<header class="site"><a class="brand" href="/" aria-label="Ir para a página inicial"><img src="/logo-text.svg" alt="Palpitae" width="94" height="24" /></a><a class="navcta" href="${escapeHtml(loginHref(from, competitionSlug))}">Criar bolão</a></header>`
+  return `<header class="site"><a class="brand" href="/" aria-label="Ir para a página inicial"><img src="/logo-text.svg" alt="Palpitae" width="94" height="24" /></a><a class="navcta" href="${escapeHtml(loginHref(from, competitionSlug))}">Entrar</a></header>`
 }
 const SITE_FOOTER = `<footer class="site">Palpitae — bolões de futebol online e gratuitos. <a href="/">Voltar ao início</a> · <a href="${PRIVACY_PATH}">Política de privacidade</a></footer>`
 
@@ -886,7 +893,7 @@ ${head(path, g.title, g.description, jsonLd, gaId, 'article', `${SITE_URL}/og/gu
   <body>
     <div class="wrap">
       ${siteHeader(`guia_${g.slug}_header`, g.competitionSlug)}
-      <nav class="crumbs"><a href="/">Início</a> › <a href="/guias/">Guias</a> › ${escapeHtml(g.title)}</nav>
+      ${crumbs([['Início', '/'], ['Guias', '/guias/']], g.title)}
       <main>
         <article>
           <h1>${escapeHtml(g.title)}</h1>
@@ -942,7 +949,7 @@ ${head(path, 'Guias de bolão de futebol', 'Guias para organizar bolão de futeb
   <body>
     <div class="wrap">
       ${siteHeader('guias_header')}
-      <nav class="crumbs"><a href="/">Início</a> › Guias</nav>
+      ${crumbs([['Início', '/']], 'Guias')}
       <main>
         <h1>Guias de bolão de futebol</h1>
         <p class="intro">Tudo o que você precisa para organizar e disputar bolões com os amigos.</p>
@@ -997,7 +1004,7 @@ ${head(PRIVACY_PATH, p.title, p.description, jsonLd, gaId, 'website')}
   <body>
     <div class="wrap">
       ${siteHeader('privacidade_header')}
-      <nav class="crumbs"><a href="/">Início</a> › ${escapeHtml(p.title)}</nav>
+      ${crumbs([['Início', '/']], p.title)}
       <main>
         <article>
           <h1>${escapeHtml(p.title)}</h1>
