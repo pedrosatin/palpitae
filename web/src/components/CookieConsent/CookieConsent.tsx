@@ -87,7 +87,7 @@ export default function CookieConsent() {
             <button
               type="button"
               ref={rejectRef}
-              className={styles.reject}
+              className={styles.choice}
               onClick={() => {
                 setConsent('denied')
                 dismiss()
@@ -97,7 +97,7 @@ export default function CookieConsent() {
             </button>
             <button
               type="button"
-              className={styles.accept}
+              className={styles.choice}
               onClick={() => {
                 setConsent('granted')
                 dismiss()
