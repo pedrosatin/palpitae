@@ -5,6 +5,7 @@ export interface Competition {
   season: string | null
   status: 'upcoming' | 'ongoing' | 'finished'
   has_penalty_phases?: boolean
+  testing_notice?: boolean
 }
 
 export interface CreatedGroup {

@@ -61,6 +61,15 @@
   letter-spacing: 0.05em;
 }
 
+.testingNotice {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: var(--font-weight-regular);
+}
+
 .groupName {
   font-size: var(--font-size-3xl);
   font-weight: var(--font-weight-bold);

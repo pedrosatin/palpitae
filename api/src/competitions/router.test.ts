@@ -74,10 +74,10 @@ describe('competitions router', () => {
     const body = await response.json()
     expect(body).toEqual({
       competitions: [
-        { id: '1', name: 'Comp 1', has_penalty_phases: true },
-        { id: '2', name: 'Comp 2', has_penalty_phases: false },
-        { id: '3', name: 'Comp 3', has_penalty_phases: false },
-        { id: '4', name: 'Comp 4', has_penalty_phases: false },
+        { id: '1', name: 'Comp 1', has_penalty_phases: true, testing_notice: false },
+        { id: '2', name: 'Comp 2', has_penalty_phases: false, testing_notice: false },
+        { id: '3', name: 'Comp 3', has_penalty_phases: false, testing_notice: false },
+        { id: '4', name: 'Comp 4', has_penalty_phases: false, testing_notice: false },
       ],
     })
   })
@@ -104,9 +104,27 @@ describe('competitions router', () => {
     const body = await response.json()
     expect(body).toEqual({
       competitions: [
-        { id: 'wc', name: 'Copa do Mundo', status: 'finished', has_penalty_phases: false },
-        { id: 'br', name: 'Brasileirão', status: 'ongoing', has_penalty_phases: false },
-        { id: 'cl', name: 'Champions League', status: 'upcoming', has_penalty_phases: false },
+        {
+          id: 'wc',
+          name: 'Copa do Mundo',
+          status: 'finished',
+          has_penalty_phases: false,
+          testing_notice: false,
+        },
+        {
+          id: 'br',
+          name: 'Brasileirão',
+          status: 'ongoing',
+          has_penalty_phases: false,
+          testing_notice: false,
+        },
+        {
+          id: 'cl',
+          name: 'Champions League',
+          status: 'upcoming',
+          has_penalty_phases: false,
+          testing_notice: false,
+        },
       ],
     })
   })
@@ -137,7 +155,9 @@ describe('competitions router', () => {
       env,
     )
     expect(await ordinaryRes.json()).toEqual({
-      competitions: [{ id: 'br', name: 'Brasileirão', has_penalty_phases: false }],
+      competitions: [
+        { id: 'br', name: 'Brasileirão', has_penalty_phases: false, testing_notice: false },
+      ],
     })
 
     const guestToken = await signJwt(
@@ -153,8 +173,8 @@ describe('competitions router', () => {
     )
     expect(await guestRes.json()).toEqual({
       competitions: [
-        { id: 'br', name: 'Brasileirão', has_penalty_phases: false },
-        { id: 'cl', name: 'Champions League', has_penalty_phases: true },
+        { id: 'br', name: 'Brasileirão', has_penalty_phases: false, testing_notice: false },
+        { id: 'cl', name: 'Champions League', has_penalty_phases: true, testing_notice: false },
       ],
     })
 
@@ -171,8 +191,75 @@ describe('competitions router', () => {
     )
     expect(await adminRes.json()).toEqual({
       competitions: [
-        { id: 'br', name: 'Brasileirão', has_penalty_phases: false },
-        { id: 'cl', name: 'Champions League', has_penalty_phases: true },
+        { id: 'br', name: 'Brasileirão', has_penalty_phases: false, testing_notice: false },
+        { id: 'cl', name: 'Champions League', has_penalty_phases: true, testing_notice: false },
+      ],
+    })
+  })
+
+  it('expõe testing_notice nas fixtures antecipada, validada e estreante', async () => {
+    const app = new Hono<AppContext>()
+    app.route('/competitions', competitionsRouter)
+
+    const competitions = [
+      {
+        id: 'early',
+        name: 'Copa do Brasil 2027',
+        penalty_phases: '[]',
+        visibility: 'public',
+        testing_notice: 1,
+      },
+      {
+        id: 'validated',
+        name: 'Brasileirão Série A 2026',
+        penalty_phases: '[]',
+        visibility: 'public',
+        testing_notice: 0,
+      },
+      {
+        id: 'debutant',
+        name: 'Paulista 2027',
+        penalty_phases: '[]',
+        visibility: 'pilot',
+        testing_notice: 0,
+      },
+    ]
+
+    const env = fakeEnv(createDbMock(competitions), {
+      ADMIN_EMAIL: 'admin@palpitae.com.br',
+      PILOT_EMAILS: 'convidado@example.com',
+    })
+    const adminToken = await signJwt(
+      { sub: 'u-admin', email: 'admin@palpitae.com.br' },
+      'secret',
+      3600,
+    )
+    const res = await app.fetch(
+      new Request('http://localhost/competitions', {
+        headers: { Cookie: `session=${adminToken}` },
+      }),
+      env,
+    )
+    expect(await res.json()).toEqual({
+      competitions: [
+        {
+          id: 'early',
+          name: 'Copa do Brasil 2027',
+          has_penalty_phases: false,
+          testing_notice: true,
+        },
+        {
+          id: 'validated',
+          name: 'Brasileirão Série A 2026',
+          has_penalty_phases: false,
+          testing_notice: false,
+        },
+        {
+          id: 'debutant',
+          name: 'Paulista 2027',
+          has_penalty_phases: false,
+          testing_notice: false,
+        },
       ],
     })
   })
@@ -282,21 +369,28 @@ describe('competitions router', () => {
   })
 
   describe('POST /competitions/:id/promote', () => {
-    function createPromoteDbMock(found: { id: string; slug: string } | null) {
+    function createPromoteDbMock(found: { id: string; slug: string; testing_notice?: number } | null) {
       const updateRun = vi.fn().mockResolvedValue({ success: true })
+      const updateBind = vi.fn((..._args: unknown[]) => ({ run: updateRun }))
       const db = {
         prepare: vi.fn((sql: string) => ({
-          bind: () => ({
-            first: async () => {
-              if (sql.includes('FROM revoked_sessions')) return null
-              if (sql.includes('FROM competitions WHERE id = ? OR slug = ?')) return found
-              return null
-            },
-            run: updateRun,
-          }),
+          bind: (...args: unknown[]) => {
+            if (sql.includes('UPDATE competitions')) {
+              updateBind(...args)
+              return { run: updateRun }
+            }
+            return {
+              first: async () => {
+                if (sql.includes('FROM revoked_sessions')) return null
+                if (sql.includes('FROM competitions WHERE id = ? OR slug = ?')) return found
+                return null
+              },
+              run: updateRun,
+            }
+          },
         })),
       } as unknown as D1Database
-      return { db, updateRun }
+      return { db, updateRun, updateBind }
     }
 
     it('rejects non-admin users with 403', async () => {
@@ -353,7 +447,7 @@ describe('competitions router', () => {
     it('promotes competition to public when called by admin', async () => {
       const app = new Hono<AppContext>()
       app.route('/competitions', competitionsRouter)
-      const { db, updateRun } = createPromoteDbMock({
+      const { db, updateRun, updateBind } = createPromoteDbMock({
         id: 'cl-2026',
         slug: 'champions-league-2025-26',
       })
@@ -378,9 +472,301 @@ describe('competitions router', () => {
           id: 'cl-2026',
           slug: 'champions-league-2025-26',
           visibility: 'public',
+          testing_notice: false,
         },
       })
       expect(updateRun).toHaveBeenCalledOnce()
+      expect(updateBind).toHaveBeenCalledWith('public', 0, 'cl-2026')
+    })
+
+    it('promove com early_testing e liga testing_notice sem depender de data', async () => {
+      const app = new Hono<AppContext>()
+      app.route('/competitions', competitionsRouter)
+      const { db, updateBind } = createPromoteDbMock({
+        id: 'copa-2027',
+        slug: 'copa-do-brasil-2027',
+      })
+
+      const token = await signJwt(
+        { sub: 'u-admin', email: 'admin@palpitae.com.br' },
+        'secret',
+        3600,
+      )
+      const res = await app.fetch(
+        new Request('http://localhost/competitions/copa-do-brasil-2027/promote', {
+          method: 'POST',
+          headers: {
+            Cookie: `session=${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ early_testing: true }),
+        }),
+        fakeEnv(db, { ADMIN_EMAIL: 'admin@palpitae.com.br' }),
+      )
+
+      expect(res.status).toBe(200)
+      expect(await res.json()).toEqual({
+        ok: true,
+        competition: {
+          id: 'copa-2027',
+          slug: 'copa-do-brasil-2027',
+          visibility: 'public',
+          testing_notice: true,
+        },
+      })
+      expect(updateBind).toHaveBeenCalledWith('public', 1, 'copa-2027')
+    })
+
+    it.each([
+      ['JSON malformado', 'application/json', '{"early_testing":'],
+      ['tipo inválido para early_testing', 'application/json', '{"early_testing":"true"}'],
+      ['Content-Type incompatível com corpo', 'text/plain', '{"early_testing":true}'],
+    ])('retorna 400 sem alterar o banco quando o corpo tem %s', async (_label, contentType, body) => {
+      const app = new Hono<AppContext>()
+      app.route('/competitions', competitionsRouter)
+      const { db, updateRun } = createPromoteDbMock({
+        id: 'copa-2027',
+        slug: 'copa-do-brasil-2027',
+      })
+
+      const token = await signJwt(
+        { sub: 'u-admin', email: 'admin@palpitae.com.br' },
+        'secret',
+        3600,
+      )
+      const res = await app.fetch(
+        new Request('http://localhost/competitions/copa-do-brasil-2027/promote', {
+          method: 'POST',
+          headers: {
+            Cookie: `session=${token}`,
+            'Content-Type': contentType,
+          },
+          body,
+        }),
+        fakeEnv(db, { ADMIN_EMAIL: 'admin@palpitae.com.br' }),
+      )
+
+      expect(res.status).toBe(400)
+      expect(updateRun).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('POST /competitions/:id/clear-testing-notice e demote', () => {
+    function createAdminDbMock(found: { id: string; slug: string; testing_notice?: number } | null) {
+      const updateRun = vi.fn().mockResolvedValue({ success: true })
+      const updateBind = vi.fn((..._args: unknown[]) => ({ run: updateRun }))
+      const db = {
+        prepare: vi.fn((sql: string) => ({
+          bind: (...args: unknown[]) => {
+            if (sql.includes('UPDATE competitions')) {
+              updateBind(...args)
+              return { run: updateRun }
+            }
+            return {
+              first: async () => {
+                if (sql.includes('FROM revoked_sessions')) return null
+                if (sql.includes('FROM competitions WHERE id = ? OR slug = ?')) return found
+                return null
+              },
+              run: updateRun,
+            }
+          },
+        })),
+      } as unknown as D1Database
+      return { db, updateRun, updateBind }
+    }
+
+    it('retira o aviso em teste após piloto e pontuação conferidos', async () => {
+      const app = new Hono<AppContext>()
+      app.route('/competitions', competitionsRouter)
+      const { db, updateBind } = createAdminDbMock({
+        id: 'copa-2027',
+        slug: 'copa-do-brasil-2027',
+        testing_notice: 1,
+      })
+      const token = await signJwt(
+        { sub: 'u-admin', email: 'admin@palpitae.com.br' },
+        'secret',
+        3600,
+      )
+      const res = await app.fetch(
+        new Request('http://localhost/competitions/copa-do-brasil-2027/clear-testing-notice', {
+          method: 'POST',
+          headers: { Cookie: `session=${token}` },
+        }),
+        fakeEnv(db, { ADMIN_EMAIL: 'admin@palpitae.com.br' }),
+      )
+      expect(res.status).toBe(200)
+      expect(await res.json()).toEqual({
+        ok: true,
+        competition: {
+          id: 'copa-2027',
+          slug: 'copa-do-brasil-2027',
+          testing_notice: false,
+        },
+      })
+      expect(updateBind).toHaveBeenCalledWith('copa-2027')
+    })
+
+    it('despromove para piloto e limpa testing_notice', async () => {
+      const app = new Hono<AppContext>()
+      app.route('/competitions', competitionsRouter)
+      const { db, updateBind } = createAdminDbMock({
+        id: 'copa-2027',
+        slug: 'copa-do-brasil-2027',
+        testing_notice: 1,
+      })
+      const token = await signJwt(
+        { sub: 'u-admin', email: 'admin@palpitae.com.br' },
+        'secret',
+        3600,
+      )
+      const res = await app.fetch(
+        new Request('http://localhost/competitions/copa-do-brasil-2027/demote', {
+          method: 'POST',
+          headers: { Cookie: `session=${token}` },
+        }),
+        fakeEnv(db, { ADMIN_EMAIL: 'admin@palpitae.com.br' }),
+      )
+      expect(res.status).toBe(200)
+      expect(await res.json()).toEqual({
+        ok: true,
+        competition: {
+          id: 'copa-2027',
+          slug: 'copa-do-brasil-2027',
+          visibility: 'pilot',
+          testing_notice: false,
+        },
+      })
+      expect(updateBind).toHaveBeenCalledWith('copa-2027')
+    })
+
+    it.each(['clear-testing-notice', 'demote'])('rejeita sem sessão, convidado piloto e usuário comum em %s', async (action) => {
+      const app = new Hono<AppContext>()
+      app.route('/competitions', competitionsRouter)
+      const { db, updateRun } = createAdminDbMock({
+        id: 'copa-2027',
+        slug: 'copa-do-brasil-2027',
+        testing_notice: 1,
+      })
+
+      const unauthRes = await app.fetch(
+        new Request(`http://localhost/competitions/copa-do-brasil-2027/${action}`, {
+          method: 'POST',
+        }),
+        fakeEnv(db, { ADMIN_EMAIL: 'admin@palpitae.com.br' }),
+      )
+      expect(unauthRes.status).toBe(401)
+
+      const guestToken = await signJwt(
+        { sub: 'u-guest', email: 'convidado@example.com' },
+        'secret',
+        3600,
+      )
+      const guestRes = await app.fetch(
+        new Request(`http://localhost/competitions/copa-do-brasil-2027/${action}`, {
+          method: 'POST',
+          headers: { Cookie: `session=${guestToken}` },
+        }),
+        fakeEnv(db, {
+          ADMIN_EMAIL: 'admin@palpitae.com.br',
+          PILOT_EMAILS: 'convidado@example.com',
+        }),
+      )
+      expect(guestRes.status).toBe(403)
+
+      const userToken = await signJwt(
+        { sub: 'u-ordinary', email: 'comum@example.com' },
+        'secret',
+        3600,
+      )
+      const userRes = await app.fetch(
+        new Request(`http://localhost/competitions/copa-do-brasil-2027/${action}`, {
+          method: 'POST',
+          headers: { Cookie: `session=${userToken}` },
+        }),
+        fakeEnv(db, { ADMIN_EMAIL: 'admin@palpitae.com.br' }),
+      )
+      expect(userRes.status).toBe(403)
+      expect(updateRun).not.toHaveBeenCalled()
+    })
+
+    it.each(['clear-testing-notice', 'demote'])('retorna 404 para competição inexistente em %s', async (action) => {
+      const app = new Hono<AppContext>()
+      app.route('/competitions', competitionsRouter)
+      const { db, updateRun } = createAdminDbMock(null)
+      const token = await signJwt(
+        { sub: 'u-admin', email: 'admin@palpitae.com.br' },
+        'secret',
+        3600,
+      )
+      const res = await app.fetch(
+        new Request(`http://localhost/competitions/nao-existe/${action}`, {
+          method: 'POST',
+          headers: { Cookie: `session=${token}` },
+        }),
+        fakeEnv(db, { ADMIN_EMAIL: 'admin@palpitae.com.br' }),
+      )
+      expect(res.status).toBe(404)
+      expect(updateRun).not.toHaveBeenCalled()
+    })
+
+    it('permite repetir clear-testing-notice e demote com idempotência e preserva visibilidade piloto ao retirar aviso', async () => {
+      const app = new Hono<AppContext>()
+      app.route('/competitions', competitionsRouter)
+      const executedSql: string[] = []
+      const baseDb = createAdminDbMock({
+        id: 'copa-2027',
+        slug: 'copa-do-brasil-2027',
+        testing_notice: 0,
+      })
+      const db = {
+        prepare: vi.fn((sql: string) => {
+          executedSql.push(sql)
+          return baseDb.db.prepare(sql)
+        }),
+      } as unknown as D1Database
+
+      const token = await signJwt(
+        { sub: 'u-admin', email: 'admin@palpitae.com.br' },
+        'secret',
+        3600,
+      )
+      const clear1 = await app.fetch(
+        new Request('http://localhost/competitions/copa-do-brasil-2027/clear-testing-notice', {
+          method: 'POST',
+          headers: { Cookie: `session=${token}` },
+        }),
+        fakeEnv(db, { ADMIN_EMAIL: 'admin@palpitae.com.br' }),
+      )
+      const clear2 = await app.fetch(
+        new Request('http://localhost/competitions/copa-do-brasil-2027/clear-testing-notice', {
+          method: 'POST',
+          headers: { Cookie: `session=${token}` },
+        }),
+        fakeEnv(db, { ADMIN_EMAIL: 'admin@palpitae.com.br' }),
+      )
+      expect(clear1.status).toBe(200)
+      expect(clear2.status).toBe(200)
+      const clearUpdates = executedSql.filter((s) => s.includes('UPDATE competitions'))
+      expect(clearUpdates.every((s) => !s.includes('visibility'))).toBe(true)
+
+      const demote1 = await app.fetch(
+        new Request('http://localhost/competitions/copa-do-brasil-2027/demote', {
+          method: 'POST',
+          headers: { Cookie: `session=${token}` },
+        }),
+        fakeEnv(db, { ADMIN_EMAIL: 'admin@palpitae.com.br' }),
+      )
+      const demote2 = await app.fetch(
+        new Request('http://localhost/competitions/copa-do-brasil-2027/demote', {
+          method: 'POST',
+          headers: { Cookie: `session=${token}` },
+        }),
+        fakeEnv(db, { ADMIN_EMAIL: 'admin@palpitae.com.br' }),
+      )
+      expect(demote1.status).toBe(200)
+      expect(demote2.status).toBe(200)
     })
   })
 })

@@ -10,6 +10,7 @@ export interface GroupDetail {
   competition_name: string | null
   competition_type: CompetitionType | null
   competition_code: string | null
+  competition_testing_notice?: boolean
   competition_status?: 'upcoming' | 'ongoing' | 'finished' | null
   is_admin: boolean
   invite_code: string | null
