@@ -4,68 +4,67 @@
   <rect x="0" y="0" width="390" height="56" fill="#1a1a1a"/>
   <text x="20" y="36" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="18" font-weight="700">Bolão da Galera</text>
   <text x="20" y="78" fill="#8f8f8f" font-family="system-ui,Segoe UI,sans-serif" font-size="12">Brasileirão Série A · Rodada 24</text>
-  <text x="20" y="108" fill="#49f21b" font-family="system-ui,Segoe UI,sans-serif" font-size="13" font-weight="700" letter-spacing="1">RANKING</text>
-  <rect x="20" y="120" width="350" height="1" fill="#333"/>
-  <!-- header -->
-  <text x="28" y="148" fill="#8f8f8f" font-family="system-ui,Segoe UI,sans-serif" font-size="12">#</text>
-  <text x="56" y="148" fill="#8f8f8f" font-family="system-ui,Segoe UI,sans-serif" font-size="12">JOGADOR</text>
-  <text x="300" y="148" fill="#8f8f8f" font-family="system-ui,Segoe UI,sans-serif" font-size="12" text-anchor="end">RODADA</text>
-  <text x="360" y="148" fill="#8f8f8f" font-family="system-ui,Segoe UI,sans-serif" font-size="12" text-anchor="end">PTS</text>
-  <rect x="16" y="168" width="358" height="52" rx="10" fill="#1f2a1a"/>
-  <text x="32" y="200" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="18" font-weight="700">1</text>
-  <circle cx="72" cy="194" r="16" fill="#252525"/>
-  <text x="72" y="199" fill="#49f21b" font-family="system-ui,Segoe UI,sans-serif" font-size="13" font-weight="700" text-anchor="middle">A</text>
-  <text x="98" y="199" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="16" font-weight="600">Ana · você</text>
-  <text x="300" y="199" fill="#49f21b" font-family="system-ui,Segoe UI,sans-serif" font-size="15" font-weight="600" text-anchor="end">+6</text>
-  <text x="360" y="199" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="16" font-weight="700" text-anchor="end">48</text>
-  <rect x="16" y="226" width="358" height="52" rx="10" fill="#1a1a1a"/>
-  <text x="32" y="258" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="18" font-weight="700">2</text>
-  <circle cx="72" cy="252" r="16" fill="#252525"/>
-  <text x="72" y="257" fill="#49f21b" font-family="system-ui,Segoe UI,sans-serif" font-size="13" font-weight="700" text-anchor="middle">B</text>
-  <text x="98" y="257" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="16" font-weight="600">Bruno</text>
-  <text x="300" y="257" fill="#49f21b" font-family="system-ui,Segoe UI,sans-serif" font-size="15" font-weight="600" text-anchor="end">+5</text>
-  <text x="360" y="257" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="16" font-weight="700" text-anchor="end">45</text>
-  <rect x="16" y="284" width="358" height="52" rx="10" fill="#1a1a1a"/>
-  <text x="32" y="316" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="18" font-weight="700">3</text>
-  <circle cx="72" cy="310" r="16" fill="#252525"/>
-  <text x="72" y="315" fill="#49f21b" font-family="system-ui,Segoe UI,sans-serif" font-size="13" font-weight="700" text-anchor="middle">C</text>
-  <text x="98" y="315" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="16" font-weight="600">Carla</text>
-  <text x="300" y="315" fill="#49f21b" font-family="system-ui,Segoe UI,sans-serif" font-size="15" font-weight="600" text-anchor="end">+4</text>
-  <text x="360" y="315" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="16" font-weight="700" text-anchor="end">41</text>
-  <rect x="16" y="342" width="358" height="52" rx="10" fill="#1a1a1a"/>
-  <text x="32" y="374" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="18" font-weight="700">4</text>
-  <circle cx="72" cy="368" r="16" fill="#252525"/>
-  <text x="72" y="373" fill="#49f21b" font-family="system-ui,Segoe UI,sans-serif" font-size="13" font-weight="700" text-anchor="middle">D</text>
-  <text x="98" y="373" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="16" font-weight="600">Diego</text>
-  <text x="300" y="373" fill="#49f21b" font-family="system-ui,Segoe UI,sans-serif" font-size="15" font-weight="600" text-anchor="end">+3</text>
-  <text x="360" y="373" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="16" font-weight="700" text-anchor="end">38</text>
-  <rect x="16" y="400" width="358" height="52" rx="10" fill="#1a1a1a"/>
-  <text x="32" y="432" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="18" font-weight="700">5</text>
-  <circle cx="72" cy="426" r="16" fill="#252525"/>
-  <text x="72" y="431" fill="#49f21b" font-family="system-ui,Segoe UI,sans-serif" font-size="13" font-weight="700" text-anchor="middle">E</text>
-  <text x="98" y="431" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="16" font-weight="600">Elena</text>
-  <text x="300" y="431" fill="#49f21b" font-family="system-ui,Segoe UI,sans-serif" font-size="15" font-weight="600" text-anchor="end">+2</text>
-  <text x="360" y="431" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="16" font-weight="700" text-anchor="end">34</text>
-  <rect x="16" y="458" width="358" height="52" rx="10" fill="#1a1a1a"/>
-  <text x="32" y="490" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="18" font-weight="700">6</text>
-  <circle cx="72" cy="484" r="16" fill="#252525"/>
-  <text x="72" y="489" fill="#49f21b" font-family="system-ui,Segoe UI,sans-serif" font-size="13" font-weight="700" text-anchor="middle">F</text>
-  <text x="98" y="489" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="16" font-weight="600">Fábio</text>
-  <text x="300" y="489" fill="#49f21b" font-family="system-ui,Segoe UI,sans-serif" font-size="15" font-weight="600" text-anchor="end">+1</text>
-  <text x="360" y="489" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="16" font-weight="700" text-anchor="end">29</text>
-  <rect x="16" y="516" width="358" height="52" rx="10" fill="#1a1a1a"/>
-  <text x="32" y="548" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="18" font-weight="700">7</text>
-  <circle cx="72" cy="542" r="16" fill="#252525"/>
-  <text x="72" y="547" fill="#49f21b" font-family="system-ui,Segoe UI,sans-serif" font-size="13" font-weight="700" text-anchor="middle">G</text>
-  <text x="98" y="547" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="16" font-weight="600">Gabi</text>
-  <text x="300" y="547" fill="#8f8f8f" font-family="system-ui,Segoe UI,sans-serif" font-size="15" font-weight="600" text-anchor="end">0</text>
-  <text x="360" y="547" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="16" font-weight="700" text-anchor="end">22</text>
-  <rect x="16" y="574" width="358" height="52" rx="10" fill="#1a1a1a"/>
-  <text x="32" y="606" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="18" font-weight="700">8</text>
-  <circle cx="72" cy="600" r="16" fill="#252525"/>
-  <text x="72" y="605" fill="#49f21b" font-family="system-ui,Segoe UI,sans-serif" font-size="13" font-weight="700" text-anchor="middle">H</text>
-  <text x="98" y="605" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="16" font-weight="600">Hugo</text>
-  <text x="300" y="605" fill="#8f8f8f" font-family="system-ui,Segoe UI,sans-serif" font-size="15" font-weight="600" text-anchor="end">0</text>
-  <text x="360" y="605" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="16" font-weight="700" text-anchor="end">18</text>
-  <text x="20" y="620" fill="#8f8f8f" font-family="system-ui,Segoe UI,sans-serif" font-size="12">Demonstração com nomes fictícios</text>
+  <text x="20" y="106" fill="#49f21b" font-family="system-ui,Segoe UI,sans-serif" font-size="13" font-weight="700" letter-spacing="1">RANKING</text>
+  <rect x="20" y="118" width="350" height="1" fill="#333"/>
+  <text x="28" y="144" fill="#8f8f8f" font-family="system-ui,Segoe UI,sans-serif" font-size="12">#</text>
+  <text x="56" y="144" fill="#8f8f8f" font-family="system-ui,Segoe UI,sans-serif" font-size="12">JOGADOR</text>
+  <text x="300" y="144" fill="#8f8f8f" font-family="system-ui,Segoe UI,sans-serif" font-size="12" text-anchor="end">RODADA</text>
+  <text x="360" y="144" fill="#8f8f8f" font-family="system-ui,Segoe UI,sans-serif" font-size="12" text-anchor="end">PTS</text>
+  <rect x="16" y="160" width="358" height="48" rx="10" fill="#1f2a1a"/>
+  <text x="32" y="190" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="17" font-weight="700">1</text>
+  <circle cx="72" cy="184" r="15" fill="#252525"/>
+  <text x="72" y="189" fill="#49f21b" font-family="system-ui,Segoe UI,sans-serif" font-size="13" font-weight="700" text-anchor="middle">A</text>
+  <text x="98" y="189" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="16" font-weight="600">Ana · você</text>
+  <text x="300" y="189" fill="#49f21b" font-family="system-ui,Segoe UI,sans-serif" font-size="15" font-weight="600" text-anchor="end">+6</text>
+  <text x="360" y="189" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="16" font-weight="700" text-anchor="end">48</text>
+  <rect x="16" y="214" width="358" height="48" rx="10" fill="#1a1a1a"/>
+  <text x="32" y="244" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="17" font-weight="700">2</text>
+  <circle cx="72" cy="238" r="15" fill="#252525"/>
+  <text x="72" y="243" fill="#49f21b" font-family="system-ui,Segoe UI,sans-serif" font-size="13" font-weight="700" text-anchor="middle">B</text>
+  <text x="98" y="243" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="16" font-weight="600">Bruno</text>
+  <text x="300" y="243" fill="#49f21b" font-family="system-ui,Segoe UI,sans-serif" font-size="15" font-weight="600" text-anchor="end">+5</text>
+  <text x="360" y="243" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="16" font-weight="700" text-anchor="end">45</text>
+  <rect x="16" y="268" width="358" height="48" rx="10" fill="#1a1a1a"/>
+  <text x="32" y="298" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="17" font-weight="700">3</text>
+  <circle cx="72" cy="292" r="15" fill="#252525"/>
+  <text x="72" y="297" fill="#49f21b" font-family="system-ui,Segoe UI,sans-serif" font-size="13" font-weight="700" text-anchor="middle">C</text>
+  <text x="98" y="297" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="16" font-weight="600">Carla</text>
+  <text x="300" y="297" fill="#49f21b" font-family="system-ui,Segoe UI,sans-serif" font-size="15" font-weight="600" text-anchor="end">+4</text>
+  <text x="360" y="297" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="16" font-weight="700" text-anchor="end">41</text>
+  <rect x="16" y="322" width="358" height="48" rx="10" fill="#1a1a1a"/>
+  <text x="32" y="352" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="17" font-weight="700">4</text>
+  <circle cx="72" cy="346" r="15" fill="#252525"/>
+  <text x="72" y="351" fill="#49f21b" font-family="system-ui,Segoe UI,sans-serif" font-size="13" font-weight="700" text-anchor="middle">D</text>
+  <text x="98" y="351" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="16" font-weight="600">Diego</text>
+  <text x="300" y="351" fill="#49f21b" font-family="system-ui,Segoe UI,sans-serif" font-size="15" font-weight="600" text-anchor="end">+3</text>
+  <text x="360" y="351" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="16" font-weight="700" text-anchor="end">38</text>
+  <rect x="16" y="376" width="358" height="48" rx="10" fill="#1a1a1a"/>
+  <text x="32" y="406" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="17" font-weight="700">5</text>
+  <circle cx="72" cy="400" r="15" fill="#252525"/>
+  <text x="72" y="405" fill="#49f21b" font-family="system-ui,Segoe UI,sans-serif" font-size="13" font-weight="700" text-anchor="middle">E</text>
+  <text x="98" y="405" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="16" font-weight="600">Elena</text>
+  <text x="300" y="405" fill="#49f21b" font-family="system-ui,Segoe UI,sans-serif" font-size="15" font-weight="600" text-anchor="end">+2</text>
+  <text x="360" y="405" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="16" font-weight="700" text-anchor="end">34</text>
+  <rect x="16" y="430" width="358" height="48" rx="10" fill="#1a1a1a"/>
+  <text x="32" y="460" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="17" font-weight="700">6</text>
+  <circle cx="72" cy="454" r="15" fill="#252525"/>
+  <text x="72" y="459" fill="#49f21b" font-family="system-ui,Segoe UI,sans-serif" font-size="13" font-weight="700" text-anchor="middle">F</text>
+  <text x="98" y="459" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="16" font-weight="600">Fábio</text>
+  <text x="300" y="459" fill="#49f21b" font-family="system-ui,Segoe UI,sans-serif" font-size="15" font-weight="600" text-anchor="end">+1</text>
+  <text x="360" y="459" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="16" font-weight="700" text-anchor="end">29</text>
+  <rect x="16" y="484" width="358" height="48" rx="10" fill="#1a1a1a"/>
+  <text x="32" y="514" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="17" font-weight="700">7</text>
+  <circle cx="72" cy="508" r="15" fill="#252525"/>
+  <text x="72" y="513" fill="#49f21b" font-family="system-ui,Segoe UI,sans-serif" font-size="13" font-weight="700" text-anchor="middle">G</text>
+  <text x="98" y="513" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="16" font-weight="600">Gabi</text>
+  <text x="300" y="513" fill="#8f8f8f" font-family="system-ui,Segoe UI,sans-serif" font-size="15" font-weight="600" text-anchor="end">0</text>
+  <text x="360" y="513" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="16" font-weight="700" text-anchor="end">22</text>
+  <rect x="16" y="538" width="358" height="48" rx="10" fill="#1a1a1a"/>
+  <text x="32" y="568" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="17" font-weight="700">8</text>
+  <circle cx="72" cy="562" r="15" fill="#252525"/>
+  <text x="72" y="567" fill="#49f21b" font-family="system-ui,Segoe UI,sans-serif" font-size="13" font-weight="700" text-anchor="middle">H</text>
+  <text x="98" y="567" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="16" font-weight="600">Hugo</text>
+  <text x="300" y="567" fill="#8f8f8f" font-family="system-ui,Segoe UI,sans-serif" font-size="15" font-weight="600" text-anchor="end">0</text>
+  <text x="360" y="567" fill="#ffffff" font-family="system-ui,Segoe UI,sans-serif" font-size="16" font-weight="700" text-anchor="end">18</text>
+  <text x="20" y="618" fill="#8f8f8f" font-family="system-ui,Segoe UI,sans-serif" font-size="12">Demonstração com nomes fictícios</text>
 </svg>
