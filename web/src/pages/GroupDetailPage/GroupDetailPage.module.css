@@ -375,6 +375,10 @@
   min-width: 0;
 }
 
+.linkBoxStandalone {
+  margin-bottom: var(--space-4);
+}
+
 .codeLabel {
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);

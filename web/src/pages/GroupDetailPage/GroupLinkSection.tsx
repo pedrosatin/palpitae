@@ -35,7 +35,7 @@ export default function GroupLinkSection({ publicId, groupName }: GroupLinkSecti
         <p className={styles.inviteAloneNote}>
           Qualquer membro pode compartilhar. Quem abrir pede para entrar; o dono aprova.
         </p>
-        <div className={styles.linkBox}>
+        <div className={`${styles.linkBox} ${styles.linkBoxStandalone}`}>
           <span className={styles.codeLabel}>Link para pedir entrada</span>
           <div className={styles.linkValueRow}>
             <span className={shared.linkText}>{link}</span>
