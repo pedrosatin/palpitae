@@ -291,6 +291,17 @@ const NEW_PHASE_EVENTS: Array<{
     phase: 'FARROUPILHA_FINAL',
     roundLabel: 'Final do Farroupilha',
   },
+  {
+    event: minimalEvent({
+      id: '401912709',
+      date: '2026-11-28T23:00Z',
+      slug: 'promotion-playoffs',
+      home: { id: '6272', displayName: 'Fortaleza' },
+      away: { id: '9971', displayName: 'Criciúma' },
+    }),
+    phase: 'PLAYOFFS',
+    roundLabel: 'Playoffs',
+  },
 ]
 
 const PRESERVED_PHASE_EVENTS: Array<{

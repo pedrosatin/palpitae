@@ -103,6 +103,7 @@ const ESPN_STAGE_MAP: Record<string, string> = {
   'gaucho---relegation': 'RELEGATION_STAGE',
   'farroupilha---semifinals': 'FARROUPILHA_SEMI_FINALS',
   'farroupilha---finals': 'FARROUPILHA_FINAL',
+  'promotion-playoffs': 'PLAYOFFS',
 }
 
 const LEAGUE_PHASE = 'REGULAR_SEASON'
