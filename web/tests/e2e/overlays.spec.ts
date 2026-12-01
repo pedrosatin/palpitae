@@ -213,6 +213,9 @@ test.describe('desktop', () => {
     expect(enter.scale).toBeGreaterThan(0)
     expect(enter.scale).toBeLessThan(1)
     expect(enter.opacity).toBe('0')
+    await dialog.evaluate((element) =>
+      Promise.all(element.getAnimations().map((animation) => animation.finished)),
+    )
     await dialog.getByRole('button', { name: 'Fechar' }).click()
     const exit = await startOf(page, 'dialog', true)
     expect(exit.duration).toBeLessThan(enter.duration)
