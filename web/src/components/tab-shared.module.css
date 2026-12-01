@@ -26,7 +26,7 @@
 }
 
 .navBtn:hover:not(:disabled) {
-  background: var(--color-surface-hover, var(--color-border));
+  background: var(--color-border);
 }
 
 .navBtn:disabled {
