@@ -8,10 +8,13 @@
   gap: var(--space-4);
   transition:
     border-color var(--duration-color) var(--ease-color),
-    background-color var(--duration-color) var(--ease-color);
+    background-color var(--duration-color) var(--ease-color),
+    transform var(--duration-press) var(--ease-out);
 }
 
-.hoverable:hover {
-  border-color: var(--color-primary);
-  background-color: var(--color-surface-elevated);
+@media (hover: hover) and (pointer: fine) {
+  .hoverable:hover {
+    border-color: var(--color-primary);
+    background-color: var(--color-surface-elevated);
+  }
 }

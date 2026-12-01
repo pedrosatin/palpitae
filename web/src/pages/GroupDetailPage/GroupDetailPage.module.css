@@ -135,7 +135,8 @@
   cursor: pointer;
   transition:
     border-color var(--duration-color) var(--ease-color),
-    color var(--duration-color) var(--ease-color);
+    color var(--duration-color) var(--ease-color),
+    transform var(--duration-press) var(--ease-out);
 }
 
 @media (pointer: coarse) {
@@ -145,7 +146,15 @@
   }
 }
 
-.kebabBtn:hover {
+@media (hover: hover) and (pointer: fine) {
+  .kebabBtn:hover {
+    border-color: var(--color-text-secondary);
+    color: var(--color-text-primary);
+  }
+}
+
+.kebabBtn:active {
+  transform: scale(var(--scale-press));
   border-color: var(--color-text-secondary);
   color: var(--color-text-primary);
 }
@@ -178,9 +187,11 @@
   transition: background-color var(--duration-color) var(--ease-color);
 }
 
-.menuItem:hover:not(:disabled) {
-  background-color: rgba(255, 122, 122, 0.12);
-  color: #ffffff;
+@media (hover: hover) and (pointer: fine) {
+  .menuItem:hover:not(:disabled) {
+    background-color: rgba(255, 122, 122, 0.12);
+    color: #ffffff;
+  }
 }
 
 .menuItem:disabled {
@@ -203,8 +214,10 @@
   transition: background-color var(--duration-color) var(--ease-color);
 }
 
-.menuItemNeutral:hover {
-  background-color: var(--color-surface);
+@media (hover: hover) and (pointer: fine) {
+  .menuItemNeutral:hover {
+    background-color: var(--color-surface);
+  }
 }
 
 .joinRequestsLabel {
@@ -467,9 +480,11 @@
     border-color var(--duration-color) var(--ease-color);
 }
 
-.tab:hover {
-  color: var(--color-text-secondary);
-  text-decoration: none;
+@media (hover: hover) and (pointer: fine) {
+  .tab:hover {
+    color: var(--color-text-secondary);
+    text-decoration: none;
+  }
 }
 
 .tab:focus-visible {

@@ -69,8 +69,10 @@
   transition: background-color var(--duration-color) var(--ease-color);
 }
 
-.action:hover {
-  background-color: var(--color-primary-hover);
+@media (hover: hover) and (pointer: fine) {
+  .action:hover {
+    background-color: var(--color-primary-hover);
+  }
 }
 
 .action:focus-visible {

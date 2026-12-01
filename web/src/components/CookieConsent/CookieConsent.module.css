@@ -49,8 +49,10 @@
   transition: background-color var(--duration-color) var(--ease-color);
 }
 
-.choice:hover {
-  background-color: var(--color-surface);
+@media (hover: hover) and (pointer: fine) {
+  .choice:hover {
+    background-color: var(--color-surface);
+  }
 }
 
 @media (max-width: 560px) {

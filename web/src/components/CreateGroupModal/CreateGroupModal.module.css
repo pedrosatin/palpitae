@@ -32,8 +32,10 @@
     background-color var(--duration-color) var(--ease-color);
 }
 
-.presetBtn:hover {
-  border-color: var(--color-primary);
+@media (hover: hover) and (pointer: fine) {
+  .presetBtn:hover {
+    border-color: var(--color-primary);
+  }
 }
 
 .presetBtnActive {
@@ -115,8 +117,10 @@
     background-color var(--duration-color) var(--ease-color);
 }
 
-.visibilityOption:hover {
-  border-color: var(--color-primary);
+@media (hover: hover) and (pointer: fine) {
+  .visibilityOption:hover {
+    border-color: var(--color-primary);
+  }
 }
 
 .visibilityOptionActive {

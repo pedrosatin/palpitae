@@ -5,6 +5,12 @@
   height: 100%;
 }
 
+.card:has(.cardBtn:active) {
+  transform: scale(var(--scale-press-card));
+  border-color: var(--color-primary);
+  background-color: var(--color-surface-elevated);
+}
+
 .cardBtn {
   background: none;
   border: none;
@@ -145,8 +151,10 @@
   opacity: 0.92;
 }
 
-.finished:hover {
-  opacity: 1;
+@media (hover: hover) and (pointer: fine) {
+  .finished:hover {
+    opacity: 1;
+  }
 }
 
 .finished .name {
@@ -241,12 +249,19 @@
     border-color var(--duration-color) var(--ease-color);
 }
 
-.shareBtn:hover {
-  color: var(--color-primary);
-  border-color: var(--color-primary);
+@media (hover: hover) and (pointer: fine) {
+  .shareBtn:hover {
+    color: var(--color-primary);
+    border-color: var(--color-primary);
+  }
 }
 
-.cardBtn,
-.cardBtn:hover {
+.cardBtn {
   text-decoration: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cardBtn:hover {
+    text-decoration: none;
+  }
 }

@@ -16,7 +16,14 @@
   color: #ffffff;
 }
 
-.danger:hover:not(:disabled) {
+@media (hover: hover) and (pointer: fine) {
+  .danger:hover:not(:disabled) {
+    background-color: #e0393b;
+    border-color: #e0393b;
+  }
+}
+
+.danger:active:not(:disabled) {
   background-color: #e0393b;
   border-color: #e0393b;
 }
