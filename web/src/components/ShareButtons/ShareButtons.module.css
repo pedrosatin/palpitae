@@ -21,9 +21,9 @@
   line-height: var(--line-height-tight);
   cursor: pointer;
   transition:
-    background-color 0.2s ease,
-    border-color 0.2s ease,
-    color 0.2s ease;
+    background-color var(--duration-color) var(--ease-color),
+    border-color var(--duration-color) var(--ease-color),
+    color var(--duration-color) var(--ease-color);
   white-space: nowrap;
 }
 
@@ -67,9 +67,9 @@
   color: var(--color-text-secondary);
   cursor: pointer;
   transition:
-    background-color 0.2s ease,
-    border-color 0.2s ease,
-    color 0.2s ease;
+    background-color var(--duration-color) var(--ease-color),
+    border-color var(--duration-color) var(--ease-color),
+    color var(--duration-color) var(--ease-color);
 }
 
 .iconBtn:hover {

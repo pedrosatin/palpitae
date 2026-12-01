@@ -30,7 +30,9 @@
   color: var(--color-text-secondary);
   cursor: pointer;
   font-size: var(--font-size-sm);
-  transition: var(--transition-fast);
+  transition:
+    border-color var(--duration-color) var(--ease-color),
+    color var(--duration-color) var(--ease-color);
 }
 
 .periodActive {

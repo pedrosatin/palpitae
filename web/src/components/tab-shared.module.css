@@ -21,8 +21,8 @@
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background 0.15s,
-    color 0.15s;
+    background var(--duration-color) var(--ease-color),
+    color var(--duration-color) var(--ease-color);
 }
 
 .navBtn:hover:not(:disabled) {

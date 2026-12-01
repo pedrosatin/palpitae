@@ -48,7 +48,7 @@
 .row,
 .rowSelf {
   border-bottom: 1px solid var(--color-border);
-  transition: background-color 0.1s;
+  transition: background-color var(--duration-color) var(--ease-color);
   cursor: pointer;
 }
 

@@ -27,8 +27,8 @@
   color: var(--color-text-muted);
   cursor: pointer;
   transition:
-    color 0.15s,
-    background-color 0.15s;
+    color var(--duration-color) var(--ease-color),
+    background-color var(--duration-color) var(--ease-color);
 }
 
 .iconBtn:hover,

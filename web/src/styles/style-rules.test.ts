@@ -67,3 +67,54 @@ it('neutraliza toda escala e deslocamento quando o usuário pede movimento reduz
     if (name.startsWith('--offset-')) expect(reduced[name], name).toMatch(/^0(?:px)?$/)
   }
 })
+
+const timingProperties = [
+  'transition',
+  'transition-duration',
+  'transition-timing-function',
+  'animation',
+  'animation-duration',
+  'animation-timing-function',
+]
+
+function timingDeclarations() {
+  const found: { path: string; property: string; value: string }[] = []
+  const pattern = new RegExp(`(?:^|[{;\\s])(${timingProperties.join('|')})\\s*:\\s*([^;}]+)`, 'g')
+  for (const [path, css] of Object.entries(stylesheets)) {
+    if (path.endsWith('/variables.css')) continue
+    const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, '')
+    for (const [, property, value] of withoutComments.matchAll(pattern)) {
+      found.push({ path, property, value: value.replace(/\s+/g, ' ').trim() })
+    }
+  }
+  return found
+}
+
+it('encontra as declarações de transição e animação dos componentes', () => {
+  expect(timingDeclarations().length).toBeGreaterThan(20)
+})
+
+it('usa só tokens de duração e curva fora da folha de tokens', () => {
+  const raw = timingDeclarations().filter(({ value }) => {
+    const withoutTokens = value.replace(/var\(\s*--[\w-]+\s*\)/g, '')
+    return (
+      /(?:^|[\s,(])\d*\.?\d+m?s\b/.test(withoutTokens) ||
+      /\b(?:ease|ease-in|ease-out|ease-in-out|linear|step-start|step-end)\b|cubic-bezier\(|steps\(/.test(
+        withoutTokens,
+      )
+    )
+  })
+  expect(raw).toEqual([])
+})
+
+it('lista a propriedade de cada transição, sem all e sem token solto', () => {
+  const unnamed = timingDeclarations().filter(({ property, value }) => {
+    if (property !== 'transition' || value === 'none') return false
+    return value
+      .split(/,(?![^(]*\))/)
+      .map((segment) => segment.trim())
+      .some((segment) => /^(?:all\b|var\()/.test(segment))
+  })
+  expect(unnamed).toEqual([])
+  expect(Object.keys(tokens).filter((name) => name.startsWith('--transition-'))).toEqual([])
+})

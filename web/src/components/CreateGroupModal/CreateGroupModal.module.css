@@ -27,9 +27,9 @@
   cursor: pointer;
   padding: var(--space-3) var(--space-4);
   transition:
-    border-color 0.15s,
-    color 0.15s,
-    background-color 0.15s;
+    border-color var(--duration-color) var(--ease-color),
+    color var(--duration-color) var(--ease-color),
+    background-color var(--duration-color) var(--ease-color);
 }
 
 .presetBtn:hover {
@@ -111,8 +111,8 @@
   padding: var(--space-3) var(--space-4);
   font-family: var(--font-family-base);
   transition:
-    border-color 0.15s,
-    background-color 0.15s;
+    border-color var(--duration-color) var(--ease-color),
+    background-color var(--duration-color) var(--ease-color);
 }
 
 .visibilityOption:hover {
@@ -121,7 +121,7 @@
 
 .visibilityOptionActive {
   border-color: var(--color-primary);
-  background-color: rgba(0, 0, 0, 0.04);
+  background-color: color-mix(in srgb, var(--color-primary) 12%, var(--color-surface));
 }
 
 .visibilityTitle {

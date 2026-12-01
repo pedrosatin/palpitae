@@ -6,7 +6,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  transition: border-color var(--transition-normal);
 }
 
 .lockedCard {
@@ -256,9 +255,9 @@
   padding: 0;
   line-height: 1;
   transition:
-    background-color var(--transition-fast),
-    color var(--transition-fast),
-    border-color var(--transition-fast);
+    background-color var(--duration-color) var(--ease-color),
+    color var(--duration-color) var(--ease-color),
+    border-color var(--duration-color) var(--ease-color);
 }
 
 .stepBtn:hover:not(:disabled) {
@@ -345,8 +344,8 @@
   font-weight: var(--font-weight-semibold);
   cursor: pointer;
   transition:
-    background-color var(--transition-fast),
-    opacity var(--transition-fast);
+    background-color var(--duration-color) var(--ease-color),
+    opacity var(--duration-color) var(--ease-color);
 }
 
 .saveBtn:hover:not(:disabled):not([aria-disabled='true']) {
@@ -400,9 +399,9 @@
   cursor: pointer;
   padding: var(--space-2) var(--space-3);
   transition:
-    border-color var(--transition-fast),
-    color var(--transition-fast),
-    background-color var(--transition-fast);
+    border-color var(--duration-color) var(--ease-color),
+    color var(--duration-color) var(--ease-color),
+    background-color var(--duration-color) var(--ease-color);
 }
 
 .outcomeBtn:hover:not(:disabled) {
@@ -436,7 +435,7 @@
 .penaltyInline,
 .penaltyChipSlot {
   margin-left: auto;
-  animation: penaltyReveal 0.2s ease;
+  animation: penaltyReveal var(--duration-collapse) var(--ease-out);
 }
 
 .penaltyInline {
@@ -460,18 +459,11 @@
 @keyframes penaltyReveal {
   from {
     opacity: 0;
-    transform: translateX(-4px);
+    transform: translateX(calc(-1 * var(--offset-reveal)));
   }
   to {
     opacity: 1;
     transform: translateX(0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .penaltyInline,
-  .penaltyChipSlot {
-    animation: none;
   }
 }
 
@@ -486,9 +478,9 @@
   cursor: pointer;
   padding: var(--space-1) var(--space-2);
   transition:
-    border-color var(--transition-fast),
-    color var(--transition-fast),
-    background-color var(--transition-fast);
+    border-color var(--duration-color) var(--ease-color),
+    color var(--duration-color) var(--ease-color),
+    background-color var(--duration-color) var(--ease-color);
 }
 
 .penaltyBtn:hover:not(:disabled) {
