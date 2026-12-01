@@ -10,20 +10,20 @@
   gap: var(--space-3);
 }
 
-.danger {
+.actions .danger {
   background-color: #ff4d4f;
   border-color: #ff4d4f;
   color: #ffffff;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .danger:hover:not(:disabled) {
+  .actions .danger:hover:not(:disabled) {
     background-color: #e0393b;
     border-color: #e0393b;
   }
 }
 
-.danger:active:not(:disabled) {
+.actions .danger:active:not(:disabled) {
   background-color: #e0393b;
   border-color: #e0393b;
 }
