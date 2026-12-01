@@ -16,6 +16,7 @@ interface PredictionsModalProps {
   streak?: number
   referenceRound?: string | null
   onClose: () => void
+  onOpenChangeComplete?: (open: boolean) => void
 }
 
 export function groupedByGroupName(ms: UserPrediction[]): [string | null, UserPrediction[]][] {
@@ -27,6 +28,7 @@ export default function PredictionsModal({
   member,
   groupId,
   onClose,
+  onOpenChangeComplete,
   streak,
   referenceRound,
 }: PredictionsModalProps) {
@@ -53,6 +55,7 @@ export default function PredictionsModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
+      onOpenChangeComplete={onOpenChangeComplete}
       title={`Palpites de ${member.display_name}`}
       analyticsId="palpites_membro"
     >

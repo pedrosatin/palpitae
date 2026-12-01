@@ -1,7 +1,7 @@
-import { Menu } from '@base-ui/react/menu'
 import { Link } from 'react-router-dom'
 import Avatar from '../Avatar'
 import Button from '../Button'
+import LazyMenu from '../LazyMenu/LazyMenu'
 import { trackEvent } from '../../analytics/ga'
 import type { User } from '../../types'
 import styles from './Header.module.css'
@@ -56,51 +56,52 @@ export default function Header({ user, onCreateGroup, onJoinGroup, onLogout }: H
           )}
 
           <div className={styles.userMenu}>
-            <Menu.Root
-              modal={false}
+            <LazyMenu
+              triggerClassName={styles.userMenuTrigger}
+              triggerAriaLabel={`Menu de ${displayName}`}
+              positionerClassName={styles.positioner}
+              popupClassName={styles.dropdown}
+              align="end"
+              sideOffset={8}
               onOpenChange={(open) => {
                 if (open) trackEvent('click_header_user_menu')
               }}
-            >
-              <Menu.Trigger
-                className={styles.userMenuTrigger}
-                aria-label={`Menu de ${displayName}`}
-              >
-                <Avatar
-                  name={displayName}
-                  src={user.avatar_url}
-                  className={styles.avatar}
-                  fallbackClassName={styles.avatarFallback}
-                />
-                <span className={styles.nickname}>{displayName}</span>
-                <span className={styles.chevron} aria-hidden="true">
-                  ▾
-                </span>
-              </Menu.Trigger>
-              <Menu.Portal>
-                <Menu.Positioner className={styles.positioner} align="end" sideOffset={8}>
-                  <Menu.Popup className={styles.dropdown}>
-                    <Menu.LinkItem
-                      className={styles.dropdownItem}
-                      closeOnClick
-                      render={<Link to="/configuracoes" />}
-                      onClick={() => trackEvent('click_header_configuracoes')}
-                    >
-                      Configurações
-                    </Menu.LinkItem>
-                    <Menu.Item
-                      className={styles.dropdownItem}
-                      onClick={() => {
-                        trackEvent('click_header_logout')
-                        onLogout()
-                      }}
-                    >
-                      Sair
-                    </Menu.Item>
-                  </Menu.Popup>
-                </Menu.Positioner>
-              </Menu.Portal>
-            </Menu.Root>
+              triggerChildren={
+                <>
+                  <Avatar
+                    name={displayName}
+                    src={user.avatar_url}
+                    className={styles.avatar}
+                    fallbackClassName={styles.avatarFallback}
+                  />
+                  <span className={styles.nickname}>{displayName}</span>
+                  <span className={styles.chevron} aria-hidden="true">
+                    ▾
+                  </span>
+                </>
+              }
+              renderItems={(Menu) => (
+                <>
+                  <Menu.LinkItem
+                    className={styles.dropdownItem}
+                    closeOnClick
+                    render={<Link to="/configuracoes" />}
+                    onClick={() => trackEvent('click_header_configuracoes')}
+                  >
+                    Configurações
+                  </Menu.LinkItem>
+                  <Menu.Item
+                    className={styles.dropdownItem}
+                    onClick={() => {
+                      trackEvent('click_header_logout')
+                      onLogout()
+                    }}
+                  >
+                    Sair
+                  </Menu.Item>
+                </>
+              )}
+            />
           </div>
         </div>
       </div>

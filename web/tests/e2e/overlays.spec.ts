@@ -99,6 +99,54 @@ function penaltyHint(page: Page) {
 test.describe('desktop', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
 
+  test('carrega base-ui-overlays só na primeira interação do menu e abre no primeiro clique', async ({
+    page,
+  }) => {
+    const overlayRequests: string[] = []
+    page.on('request', (request) => {
+      if (/base-ui-overlays|@base-ui/.test(request.url())) overlayRequests.push(request.url())
+    })
+
+    await openSignedIn(page, { path: group })
+    const trigger = userMenuTrigger(page)
+    await expect(trigger).toBeVisible()
+    await expect(groupMenuTrigger(page)).toBeVisible()
+    expect(overlayRequests).toEqual([])
+
+    await trigger.click()
+    const menu = page.getByRole('menu')
+    await expect(menu).toBeVisible()
+    expect(overlayRequests.length).toBeGreaterThan(0)
+
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeHidden()
+    await expect(trigger).toBeFocused()
+  })
+
+  test('carrega base-ui-overlays só na primeira abertura do modal e abre no primeiro clique', async ({
+    page,
+  }) => {
+    const overlayRequests: string[] = []
+    page.on('request', (request) => {
+      if (/base-ui-overlays|@base-ui/.test(request.url())) overlayRequests.push(request.url())
+    })
+
+    await openSignedIn(page, { path: '/' })
+    const trigger = page.getByRole('button', { name: 'Entrar em grupo' })
+    await expect(trigger).toBeVisible()
+    expect(overlayRequests).toEqual([])
+
+    await trigger.click()
+    const dialog = page.getByRole('dialog', { name: 'Entrar em grupo' })
+    await expect(dialog).toBeVisible()
+    await expect.poll(() => insideDialog(page)).toBe(true)
+    expect(overlayRequests.length).toBeGreaterThan(0)
+
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(trigger).toBeFocused()
+  })
+
   test('Tab fica no modal, Escape fecha e o foco volta ao gatilho', async ({ page }) => {
     await openSignedIn(page, { path: '/' })
     const trigger = page.getByRole('button', { name: 'Entrar em grupo' })

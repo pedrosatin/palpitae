@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import * as ga from '../../analytics/ga'
+import { getBaseUiOverlays, resetBaseUiOverlaysForTest } from '../../lib/loadBaseUiOverlays'
 import Header from './Header'
 
 vi.mock('../../analytics/ga', () => ({ trackEvent: vi.fn() }))
@@ -170,6 +171,39 @@ describe('Header', () => {
     const link = screen.getByRole('link', { name: 'Ir para a home' })
     expect(link).toBeInTheDocument()
     expect(link).toHaveAttribute('href', '/')
+  })
+
+  it('carrega o Base UI só na primeira interação do menu e abre no primeiro clique', async () => {
+    resetBaseUiOverlaysForTest()
+    const user = userEvent.setup()
+    renderHeader()
+    const trigger = screen.getByRole('button', { name: 'Menu de TestUser' })
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    expect(getBaseUiOverlays()).toBeNull()
+
+    await user.click(trigger)
+    expect(await screen.findByRole('menuitem', { name: 'Sair' })).toBeInTheDocument()
+    expect(getBaseUiOverlays()).not.toBeNull()
+
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'Menu de TestUser' })).toHaveFocus()
+  })
+
+  it('abre o menu no primeiro Enter mesmo antes do Base UI carregar', async () => {
+    resetBaseUiOverlaysForTest()
+    const user = userEvent.setup()
+    renderHeader()
+    const trigger = screen.getByRole('button', { name: 'Menu de TestUser' })
+    expect(getBaseUiOverlays()).toBeNull()
+
+    trigger.focus()
+    await user.keyboard('{Enter}')
+    const settings = await screen.findByRole('menuitem', { name: 'Configurações' })
+    await waitFor(() => expect(settings).toHaveFocus())
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'Menu de TestUser' })).toHaveFocus()
   })
 })
 

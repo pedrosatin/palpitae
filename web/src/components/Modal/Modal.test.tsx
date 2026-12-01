@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, it, expect, vi } from 'vitest'
+import { getBaseUiOverlays, resetBaseUiOverlaysForTest } from '../../lib/loadBaseUiOverlays'
 import Modal from './Modal'
 
 function renderModal(props?: Partial<Parameters<typeof Modal>[0]>) {
@@ -106,5 +107,59 @@ describe('Modal', () => {
     await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus())
     await userEvent.keyboard('{Escape}')
     expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('calls onOpenChangeComplete(false) after closing', async () => {
+    const onOpenChangeComplete = vi.fn()
+    function Harness() {
+      const [open, setOpen] = useState(true)
+      return (
+        <Modal
+          isOpen={open}
+          onClose={() => setOpen(false)}
+          onOpenChangeComplete={onOpenChangeComplete}
+          title="Fechamento"
+          analyticsId="criar_grupo"
+        >
+          <p>Corpo</p>
+        </Modal>
+      )
+    }
+    render(<Harness />)
+    await userEvent.click(screen.getByRole('button', { name: 'Fechar' }))
+    await waitFor(() => expect(onOpenChangeComplete).toHaveBeenCalledWith(false))
+  })
+
+  it('carrega o Base UI só na primeira abertura e abre sem segundo clique', async () => {
+    resetBaseUiOverlaysForTest()
+    function Harness() {
+      const [open, setOpen] = useState(false)
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>Abrir</button>
+          <Modal
+            isOpen={open}
+            onClose={() => setOpen(false)}
+            title="Sob demanda"
+            analyticsId="criar_grupo"
+          >
+            <p>Corpo</p>
+          </Modal>
+        </>
+      )
+    }
+    const user = userEvent.setup()
+    render(<Harness />)
+    expect(getBaseUiOverlays()).toBeNull()
+
+    const opener = screen.getByRole('button', { name: 'Abrir' })
+    await user.click(opener)
+    const dialog = await screen.findByRole('dialog', { name: 'Sob demanda' })
+    expect(getBaseUiOverlays()).not.toBeNull()
+    await waitFor(() => expect(dialog).toHaveFocus())
+
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(opener).toHaveFocus())
   })
 })

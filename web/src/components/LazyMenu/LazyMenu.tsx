@@ -1,0 +1,239 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { KeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode, RefObject } from 'react'
+import {
+  getBaseUiOverlays,
+  loadBaseUiOverlays,
+  type BaseUiOverlays,
+} from '../../lib/loadBaseUiOverlays'
+
+type MenuModule = BaseUiOverlays['Menu']
+
+type PendingAction =
+  | { type: 'pointer' }
+  | { type: 'keyboard'; key: 'Enter' | ' ' | 'ArrowDown' | 'ArrowUp' }
+
+const useIsomorphicLayoutEffect = typeof document !== 'undefined' ? useLayoutEffect : useEffect
+
+interface LazyMenuProps {
+  triggerClassName?: string
+  triggerAriaLabel: string
+  triggerRef?: RefObject<HTMLButtonElement | null>
+  triggerChildren: ReactNode
+  positionerClassName?: string
+  popupClassName?: string
+  align?: 'start' | 'center' | 'end'
+  sideOffset?: number
+  onOpenChange?: (open: boolean) => void
+  renderItems: (Menu: MenuModule) => ReactNode
+}
+
+export default function LazyMenu({
+  triggerClassName,
+  triggerAriaLabel,
+  triggerRef,
+  triggerChildren,
+  positionerClassName,
+  popupClassName,
+  align = 'start',
+  sideOffset = 8,
+  onOpenChange,
+  renderItems,
+}: LazyMenuProps) {
+  const [overlays, setOverlays] = useState<BaseUiOverlays | null>(() => getBaseUiOverlays())
+  const loadedRef = useRef<BaseUiOverlays | null>(overlays)
+  const mountedRef = useRef(true)
+  const pointerActiveRef = useRef(false)
+  const pointerReleaseTimerRef = useRef<number | null>(null)
+  const pointerCleanupRef = useRef<(() => void) | null>(null)
+  const hadFocusRef = useRef(false)
+  const pendingActionRef = useRef<PendingAction | null>(null)
+  const localTriggerRef = useRef<HTMLButtonElement | null>(null)
+
+  const clearPointerWait = useCallback(() => {
+    pointerCleanupRef.current?.()
+    pointerCleanupRef.current = null
+    if (pointerReleaseTimerRef.current !== null) {
+      window.clearTimeout(pointerReleaseTimerRef.current)
+      pointerReleaseTimerRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      clearPointerWait()
+    }
+  }, [clearPointerWait])
+
+  const setTriggerNode = useCallback(
+    (node: HTMLButtonElement | null) => {
+      localTriggerRef.current = node
+      if (triggerRef) triggerRef.current = node
+    },
+    [triggerRef],
+  )
+
+  const commitLoaded = useCallback((mod: BaseUiOverlays) => {
+    loadedRef.current = mod
+    if (!mountedRef.current || pointerActiveRef.current) return
+    setOverlays((current) => current ?? mod)
+  }, [])
+
+  const startLoading = useCallback(() => {
+    const cached = loadedRef.current ?? getBaseUiOverlays()
+    if (cached) {
+      commitLoaded(cached)
+      return
+    }
+    void loadBaseUiOverlays().then(commitLoaded)
+  }, [commitLoaded])
+
+  const handlePointerDown = useCallback(() => {
+    clearPointerWait()
+    pointerActiveRef.current = true
+    const release = () => {
+      clearPointerWait()
+      pointerReleaseTimerRef.current = window.setTimeout(() => {
+        pointerReleaseTimerRef.current = null
+        if (!pointerActiveRef.current) return
+        pointerActiveRef.current = false
+        const ready = loadedRef.current ?? getBaseUiOverlays()
+        if (ready && mountedRef.current) {
+          setOverlays((current) => current ?? ready)
+        }
+      }, 300)
+    }
+    window.addEventListener('pointerup', release)
+    window.addEventListener('pointercancel', release)
+    pointerCleanupRef.current = () => {
+      window.removeEventListener('pointerup', release)
+      window.removeEventListener('pointercancel', release)
+    }
+    startLoading()
+  }, [clearPointerWait, startLoading])
+
+  const handleFocus = useCallback(() => {
+    hadFocusRef.current = true
+    startLoading()
+  }, [startLoading])
+
+  const handleBlur = useCallback(() => {
+    hadFocusRef.current = false
+  }, [])
+
+  const handleKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLButtonElement>) => {
+      if (
+        event.key === 'Enter' ||
+        event.key === ' ' ||
+        event.key === 'ArrowDown' ||
+        event.key === 'ArrowUp'
+      ) {
+        event.preventDefault()
+        clearPointerWait()
+        pointerActiveRef.current = false
+        pendingActionRef.current = { type: 'keyboard', key: event.key }
+      }
+      startLoading()
+    },
+    [clearPointerWait, startLoading],
+  )
+
+  const handleClick = useCallback(
+    (event: ReactMouseEvent<HTMLButtonElement>) => {
+      clearPointerWait()
+      pointerActiveRef.current = false
+      pendingActionRef.current =
+        event.detail === 0 ? { type: 'keyboard', key: 'Enter' } : { type: 'pointer' }
+      startLoading()
+    },
+    [clearPointerWait, startLoading],
+  )
+
+  useIsomorphicLayoutEffect(() => {
+    if (!overlays) return
+    if (hadFocusRef.current && !pendingActionRef.current) {
+      hadFocusRef.current = false
+      localTriggerRef.current?.focus({ preventScroll: true })
+    }
+  }, [overlays])
+
+  useEffect(() => {
+    if (!overlays || !pendingActionRef.current) return
+    let cancelled = false
+    queueMicrotask(() => {
+      if (cancelled) return
+      const action = pendingActionRef.current
+      if (!action) return
+      const shouldRestoreFocus = hadFocusRef.current
+      pendingActionRef.current = null
+      hadFocusRef.current = false
+      const trigger = localTriggerRef.current
+      if (!trigger) return
+      if (action.type === 'pointer') {
+        if (shouldRestoreFocus) trigger.focus({ preventScroll: true })
+        trigger.dispatchEvent(
+          new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }),
+        )
+        return
+      }
+      trigger.focus({ preventScroll: true })
+      trigger.dispatchEvent(
+        new KeyboardEvent('keydown', { key: action.key, bubbles: true, cancelable: true }),
+      )
+      if (action.key === 'Enter' || action.key === ' ') {
+        trigger.dispatchEvent(
+          new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }),
+        )
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [overlays])
+
+  if (!overlays) {
+    return (
+      <button
+        ref={setTriggerNode}
+        type="button"
+        className={triggerClassName}
+        aria-label={triggerAriaLabel}
+        aria-haspopup="menu"
+        aria-expanded={false}
+        onPointerDown={handlePointerDown}
+        onFocus={handleFocus}
+        onBlur={handleBlur}
+        onKeyDown={handleKeyDown}
+        onClick={handleClick}
+      >
+        {triggerChildren}
+      </button>
+    )
+  }
+
+  const { Menu } = overlays
+
+  return (
+    <Menu.Root
+      modal={false}
+      onOpenChange={(open) => {
+        onOpenChange?.(open)
+      }}
+    >
+      <Menu.Trigger
+        ref={setTriggerNode}
+        className={triggerClassName}
+        aria-label={triggerAriaLabel}
+      >
+        {triggerChildren}
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Positioner className={positionerClassName} align={align} sideOffset={sideOffset}>
+          <Menu.Popup className={popupClassName}>{renderItems(Menu)}</Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
+  )
+}

@@ -1,9 +1,11 @@
-import { useRef } from 'react'
-import type { ReactNode } from 'react'
-import { Dialog } from '@base-ui/react/dialog'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { trackEvent } from '../../analytics/ga'
+import { useBaseUiOverlays, type BaseUiOverlays } from '../../lib/loadBaseUiOverlays'
 import styles from './Modal.module.css'
 import Button from '../Button'
+
+const useIsomorphicLayoutEffect = typeof document !== 'undefined' ? useLayoutEffect : useEffect
 
 export type ModalAnalyticsId =
   | 'palpites_membro'
@@ -19,22 +21,39 @@ export type ModalAnalyticsId =
 interface ModalProps {
   isOpen: boolean
   onClose: () => void
+  onOpenChangeComplete?: (open: boolean) => void
   title: string
   analyticsId: ModalAnalyticsId
   children: ReactNode
 }
 
-export default function Modal({ isOpen, onClose, title, analyticsId, children }: ModalProps) {
-  const popupRef = useRef<HTMLDivElement>(null)
-  const shown = useRef({ title, children })
-  if (isOpen) shown.current = { title, children }
+interface ModalDialogProps {
+  Dialog: BaseUiOverlays['Dialog']
+  isOpen: boolean
+  onClose: () => void
+  onOpenChangeComplete?: (open: boolean) => void
+  title: string
+  analyticsId: ModalAnalyticsId
+  openerRef: RefObject<HTMLElement | null>
+  children: ReactNode
+}
 
-  const openerRef = useRef<HTMLElement | null>(null)
-  const wasOpenRef = useRef(false)
-  if (isOpen && !wasOpenRef.current) {
-    openerRef.current = document.activeElement as HTMLElement | null
-  }
-  wasOpenRef.current = isOpen
+function ModalDialog({
+  Dialog,
+  isOpen,
+  onClose,
+  onOpenChangeComplete,
+  title,
+  analyticsId,
+  openerRef,
+  children,
+}: ModalDialogProps) {
+  const popupRef = useRef<HTMLDivElement>(null)
+  const [entered, setEntered] = useState(false)
+
+  useIsomorphicLayoutEffect(() => {
+    setEntered(true)
+  }, [])
 
   function initialFocus() {
     const popup = popupRef.current
@@ -49,10 +68,11 @@ export default function Modal({ isOpen, onClose, title, analyticsId, children }:
 
   return (
     <Dialog.Root
-      open={isOpen}
+      open={isOpen && entered}
       onOpenChange={(open) => {
         if (!open) onClose()
       }}
+      onOpenChangeComplete={onOpenChangeComplete}
     >
       <Dialog.Portal>
         <Dialog.Backdrop className={styles.backdrop} />
@@ -64,7 +84,7 @@ export default function Modal({ isOpen, onClose, title, analyticsId, children }:
             finalFocus={finalFocus}
           >
             <div className={styles.header}>
-              <Dialog.Title className={styles.title}>{shown.current.title}</Dialog.Title>
+              <Dialog.Title className={styles.title}>{title}</Dialog.Title>
               <Button
                 variant="ghost"
                 size="icon"
@@ -78,10 +98,46 @@ export default function Modal({ isOpen, onClose, title, analyticsId, children }:
                 X
               </Button>
             </div>
-            <div className={styles.body}>{shown.current.children}</div>
+            <div className={styles.body}>{children}</div>
           </Dialog.Popup>
         </Dialog.Viewport>
       </Dialog.Portal>
     </Dialog.Root>
+  )
+}
+
+export default function Modal({
+  isOpen,
+  onClose,
+  onOpenChangeComplete,
+  title,
+  analyticsId,
+  children,
+}: ModalProps) {
+  const overlays = useBaseUiOverlays(isOpen)
+  const shown = useRef({ title, children })
+  if (isOpen) shown.current = { title, children }
+
+  const openerRef = useRef<HTMLElement | null>(null)
+  const wasOpenRef = useRef(false)
+  if (isOpen && !wasOpenRef.current) {
+    openerRef.current = document.activeElement as HTMLElement | null
+  }
+  wasOpenRef.current = isOpen
+
+  if (!overlays) return null
+
+  return (
+    <ModalDialog
+      Dialog={overlays.Dialog}
+      isOpen={isOpen}
+      onClose={onClose}
+      onOpenChangeComplete={onOpenChangeComplete}
+      title={shown.current.title}
+      analyticsId={analyticsId}
+      openerRef={openerRef}
+    >
+      {shown.current.children}
+    </ModalDialog>
   )
 }

@@ -1,6 +1,6 @@
 import { useRef } from 'react'
-import { Menu } from '@base-ui/react/menu'
 import { trackEvent } from '../../analytics/ga'
+import LazyMenu from '../../components/LazyMenu/LazyMenu'
 import {
   COMPETITION_TESTING_NOTICE_TEXT,
   showsCompetitionTestingNotice,
@@ -57,50 +57,53 @@ function GroupMenu({
   }
 
   return (
-    <Menu.Root modal={false}>
-      <Menu.Trigger ref={triggerRef} className={styles.kebabBtn} aria-label="Opções do grupo">
-        ⋯
-      </Menu.Trigger>
-      <Menu.Portal>
-        <Menu.Positioner className={styles.menuPositioner} align="start" sideOffset={8}>
-          <Menu.Popup className={styles.menu}>
-            {onOpenRules && (
-              <Menu.Item
-                className={styles.menuItemNeutral}
-                onClick={fromTrigger(() => {
-                  trackEvent('click_group_detail_regras')
-                  onOpenRules()
-                })}
-              >
-                Regras do grupo
+    <LazyMenu
+      triggerRef={triggerRef}
+      triggerClassName={styles.kebabBtn}
+      triggerAriaLabel="Opções do grupo"
+      triggerChildren="⋯"
+      positionerClassName={styles.menuPositioner}
+      popupClassName={styles.menu}
+      align="start"
+      sideOffset={8}
+      renderItems={(Menu) => (
+        <>
+          {onOpenRules && (
+            <Menu.Item
+              className={styles.menuItemNeutral}
+              onClick={fromTrigger(() => {
+                trackEvent('click_group_detail_regras')
+                onOpenRules()
+              })}
+            >
+              Regras do grupo
+            </Menu.Item>
+          )}
+          {isAdmin ? (
+            <>
+              <Menu.Item className={styles.menuItemNeutral} onClick={fromTrigger(onOpenRename)}>
+                Configurações do grupo
               </Menu.Item>
-            )}
-            {isAdmin ? (
-              <>
-                <Menu.Item className={styles.menuItemNeutral} onClick={fromTrigger(onOpenRename)}>
-                  Configurações do grupo
-                </Menu.Item>
-                <Menu.Item
-                  className={styles.menuItem}
-                  onClick={fromTrigger(onDeleteGroup)}
-                  disabled={deleting}
-                >
-                  {deleting ? 'Excluindo...' : 'Excluir grupo'}
-                </Menu.Item>
-              </>
-            ) : (
               <Menu.Item
                 className={styles.menuItem}
-                onClick={fromTrigger(onLeaveGroup)}
-                disabled={leaving}
+                onClick={fromTrigger(onDeleteGroup)}
+                disabled={deleting}
               >
-                {leaving ? 'Saindo...' : 'Sair do grupo'}
+                {deleting ? 'Excluindo...' : 'Excluir grupo'}
               </Menu.Item>
-            )}
-          </Menu.Popup>
-        </Menu.Positioner>
-      </Menu.Portal>
-    </Menu.Root>
+            </>
+          ) : (
+            <Menu.Item
+              className={styles.menuItem}
+              onClick={fromTrigger(onLeaveGroup)}
+              disabled={leaving}
+            >
+              {leaving ? 'Saindo...' : 'Sair do grupo'}
+            </Menu.Item>
+          )}
+        </>
+      )}
+    />
   )
 }
 

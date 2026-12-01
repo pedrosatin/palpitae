@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi } from 'vitest'
+import { getBaseUiOverlays, resetBaseUiOverlaysForTest } from '../../lib/loadBaseUiOverlays'
 import { GroupHeader } from './GroupHeader'
 
 describe('GroupHeader', () => {
@@ -188,6 +189,21 @@ describe('GroupHeader', () => {
 
       await user.click(screen.getByTestId('outside'))
       await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
+    })
+
+    it('carrega o Base UI só na primeira interação e abre no primeiro clique', async () => {
+      resetBaseUiOverlaysForTest()
+      const user = userEvent.setup({ delay: null })
+      render(<GroupHeader {...defaultProps} />)
+      expect(getBaseUiOverlays()).toBeNull()
+
+      await user.click(screen.getByRole('button', { name: 'Opções do grupo' }))
+      expect(await screen.findByRole('menuitem', { name: 'Sair do grupo' })).toBeInTheDocument()
+      expect(getBaseUiOverlays()).not.toBeNull()
+
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
+      expect(screen.getByRole('button', { name: 'Opções do grupo' })).toHaveFocus()
     })
   })
 })

@@ -277,6 +277,11 @@ export default function LeaderboardTab({
           member={shown.member}
           groupId={groupId}
           onClose={closeModal}
+          onOpenChangeComplete={(open) => {
+            if (!open) {
+              setShown((current) => (current?.key === shown.key ? null : current))
+            }
+          }}
           streak={standingByUser.get(shown.member.user_id)?.streak}
           referenceRound={round}
         />
