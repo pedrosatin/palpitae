@@ -38,6 +38,7 @@ export interface UseMatchCardProps {
   penaltyDraft?: 'home' | 'away' | null
   hasDraft?: boolean
   externalError?: string | null
+  savePending?: boolean
   now?: number
 }
 
@@ -170,7 +171,6 @@ function useMatchPersistence({
   match,
   prediction,
   leg1Prediction,
-  outcomeOnly,
   onSaved,
   onSave,
   submittedRef,
@@ -179,7 +179,6 @@ function useMatchPersistence({
   match: Match
   prediction: Prediction | undefined
   leg1Prediction: Prediction | undefined
-  outcomeOnly: boolean
   onSaved: (
     matchId: string,
     home: number,
@@ -230,7 +229,7 @@ function useMatchPersistence({
       penaltyWinner: penWinner,
     }
     setError(null)
-    if (outcomeOnly) setSaved(true)
+    setSaved(false)
 
     if (onSave) {
       request.current?.abort()
@@ -285,9 +284,9 @@ function useMatchPersistence({
     }
 
     if (request.current !== controller) return
-    setSaving(false)
 
     if (!res) {
+      setSaving(false)
       setOptimisticPrediction(undefined)
       setSaved(false)
       setRollbackSeq((n) => n + 1)
@@ -298,6 +297,7 @@ function useMatchPersistence({
     if (!res.ok) {
       const data = (await res.json().catch(() => ({}))) as { error?: string }
       if (request.current !== controller) return
+      setSaving(false)
       setOptimisticPrediction(undefined)
       setSaved(false)
       setRollbackSeq((n) => n + 1)
@@ -305,6 +305,7 @@ function useMatchPersistence({
       return
     }
 
+    setSaving(false)
     void invalidateGroupsList(queryClient)
     void invalidateGroupPredictions(queryClient)
     setSaved(true)
@@ -316,6 +317,7 @@ function useMatchPersistence({
     saving,
     error,
     saved,
+    clearSaved: () => setSaved(false),
     rollbackSeq,
     optimisticPrediction,
     persist,
@@ -364,8 +366,7 @@ function matchControls({
     away !== '' &&
     status !== 'saved' &&
     penaltyReady
-  const saveDone = status === 'saved'
-  return { selectedOutcome, showPenaltyPicker, canSave, status, saveDone }
+  return { selectedOutcome, showPenaltyPicker, canSave, status }
 }
 
 export function useMatchCard({
@@ -383,20 +384,27 @@ export function useMatchCard({
   penaltyDraft,
   hasDraft,
   externalError,
+  savePending = false,
   now,
 }: UseMatchCardProps) {
   const submittedRef = useRef<SubmittedSnapshot | null>(null)
-  const { saving, saved, rollbackSeq, error: localError, optimisticPrediction, persist } =
-    useMatchPersistence({
-      groupId,
-      match,
-      prediction,
-      leg1Prediction,
-      outcomeOnly,
-      onSaved,
-      onSave,
-      submittedRef,
-    })
+  const {
+    saving,
+    saved,
+    clearSaved,
+    rollbackSeq,
+    error: localError,
+    optimisticPrediction,
+    persist,
+  } = useMatchPersistence({
+    groupId,
+    match,
+    prediction,
+    leg1Prediction,
+    onSaved,
+    onSave,
+    submittedRef,
+  })
 
   const effectivePrediction = onSave ? prediction : (optimisticPrediction ?? prediction)
   const { isPostponed, locked, isFinished, hasPrediction } = useMatchStatus(
@@ -418,7 +426,7 @@ export function useMatchCard({
     setReopenPenalty,
   } = useMatchDraft(effectivePrediction, draft, penaltyDraft, hasDraft, submittedRef, rollbackSeq)
 
-  const { selectedOutcome, showPenaltyPicker, canSave, status, saveDone } = matchControls({
+  const { selectedOutcome, showPenaltyPicker, canSave, status } = matchControls({
     match,
     prediction: effectivePrediction,
     leg1Prediction,
@@ -430,6 +438,9 @@ export function useMatchCard({
     locked,
   })
 
+  const pending = saving || savePending
+  const displayStatus = pending && status === 'saved' ? 'dirty' : status
+
   async function handleSave() {
     if (!canSave) return
     trackEvent('click_matchcard_salvar', { match_id: match.id })
@@ -439,6 +450,7 @@ export function useMatchCard({
   async function selectOutcome(outcome: Outcome) {
     if (locked) return
     if (outcome === selectedOutcome && status === 'saved') return
+    clearSaved()
     trackEvent('click_matchcard_resultado', { match_id: match.id, outcome })
     const { home: h, away: a } = OUTCOMES[outcome]
     setHome(String(h))
@@ -458,6 +470,7 @@ export function useMatchCard({
 
   async function selectPenaltyWinner(winner: 'home' | 'away') {
     if (locked) return
+    clearSaved()
     trackEvent('click_prediction_penalty_winner', {
       match_id: match.id,
       winner,
@@ -483,12 +496,14 @@ export function useMatchCard({
   }
 
   function updateHome(v: string) {
+    clearSaved()
     setHome(v)
     onDraftChange?.(match.id, v, away)
     clearPenaltyIfLeavingDraw(v, away)
   }
 
   function updateAway(v: string) {
+    clearSaved()
     setAway(v)
     onDraftChange?.(match.id, home, v)
     clearPenaltyIfLeavingDraw(home, v)
@@ -503,13 +518,13 @@ export function useMatchCard({
     isPostponed,
     isFinished,
     hasPrediction,
-    saving,
+    saving: pending,
     saved,
     error: onSave ? (externalError ?? null) : localError,
     effectivePrediction,
     canSave,
-    status,
-    saveDone,
+    status: displayStatus,
+    saveDone: displayStatus === 'saved',
     home,
     away,
     penaltyWinner,

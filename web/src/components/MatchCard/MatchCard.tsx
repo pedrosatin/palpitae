@@ -36,15 +36,21 @@ function stateLabel(
   return 'bloqueado'
 }
 
-function saveButtonLabel(saveDone: boolean, hasPrediction: boolean) {
+function saveButtonLabel(
+  saveDone: boolean,
+  justSaved: boolean,
+  saving: boolean,
+  hasPrediction: boolean,
+) {
   if (saveDone) {
     return (
       <>
-        <CheckIcon />
+        <CheckIcon className={styles.saveCheck} justSaved={justSaved} />
         Salvo
       </>
     )
   }
+  if (saving) return 'Salvando palpite'
   if (hasPrediction) return 'Atualizar'
   return 'Salvar'
 }
@@ -156,7 +162,7 @@ export default function MatchCard(props: MatchCardProps) {
         ) : outcomeOnly ? (
           <OutcomePickerView
             selectedOutcome={selectedOutcome}
-            saved={saved}
+            saved={saved && saveDone}
             penaltyInline={penaltyInline}
             selectOutcome={selectOutcome}
           />
@@ -167,6 +173,8 @@ export default function MatchCard(props: MatchCardProps) {
             match={match}
             canSave={canSave}
             saveDone={saveDone}
+            justSaved={saved}
+            saving={saving}
             hasPrediction={hasPrediction}
             penaltyInline={penaltyInline}
             updateHome={updateHome}
@@ -408,7 +416,12 @@ function OutcomePickerView({
         ))}
       </div>
       {penaltyInline}
-      {saved && <span className={styles.outcomeSaved}>Salvo!</span>}
+      {saved && (
+        <span className={styles.outcomeSaved}>
+          <CheckIcon className={styles.saveCheck} justSaved />
+          Salvo!
+        </span>
+      )}
     </div>
   )
 }
@@ -478,6 +491,8 @@ function ScoreInputView({
   match,
   canSave,
   saveDone,
+  justSaved,
+  saving,
   hasPrediction,
   penaltyInline,
   updateHome,
@@ -490,6 +505,8 @@ function ScoreInputView({
   match: Match
   canSave: boolean
   saveDone: boolean
+  justSaved: boolean
+  saving: boolean
   hasPrediction: boolean
   penaltyInline: React.ReactNode
   updateHome: (v: string) => void
@@ -521,10 +538,10 @@ function ScoreInputView({
         type="button"
         className={`${styles.saveBtn} ${saveDone ? styles.saveBtnDone : ''}`}
         onClick={handleSave}
-        disabled={!canSave && !saveDone}
-        aria-disabled={saveDone || undefined}
+        disabled={!canSave && !saveDone && !saving}
+        aria-disabled={saveDone || (saving && !canSave) || undefined}
       >
-        {saveButtonLabel(saveDone, hasPrediction)}
+        {saveButtonLabel(saveDone, justSaved, saving && !canSave, hasPrediction)}
       </button>
     </div>
   )

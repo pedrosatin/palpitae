@@ -189,3 +189,10 @@ it('deixa todo :hover dentro do media query de mouse, para o toque não prender 
     .map(({ path, selector }) => `${path}: ${selector}`)
   expect(ungated).toEqual([])
 })
+
+it('usa tokens de cor na barra Salvar todos', () => {
+  const css = stylesheets['../components/PredictionsTab/PredictionsTab.module.css']
+  const rules = [...css.matchAll(/[^{}]*\.saveAll(?:Bar|Btn|Status)[^{}]*\{([^}]+)\}/g)]
+  expect(rules.length).toBeGreaterThan(0)
+  expect(rules.map(([, declarations]) => declarations).join(' ')).not.toMatch(/#[0-9a-f]{3,8}\b/i)
+})

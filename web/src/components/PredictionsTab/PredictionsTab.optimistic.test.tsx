@@ -62,7 +62,7 @@ const m1 = makeMatch({ id: 'm1', home_team_name: 'Flamengo', away_team_name: 'Pa
 const m2 = makeMatch({ id: 'm2', home_team_name: 'Corinthians', away_team_name: 'Bahia' })
 
 describe('PredictionsTab – palpite otimista', () => {
-  it('mostra o palpite salvo e atualiza o progresso antes da resposta e invalida grupos ao confirmar', async () => {
+  it('atualiza o progresso antes da resposta e confirma o palpite e invalida grupos depois', async () => {
     let finish!: (res: Response) => void
     setupApi([m1, m2], [], {
       putSingle: () =>
@@ -82,14 +82,21 @@ describe('PredictionsTab – palpite otimista', () => {
     await user.click(screen.getByRole('button', { name: 'Diminuir placar Palmeiras' }))
     await user.click(screen.getAllByRole('button', { name: 'Salvar' })[0])
 
-    expect(screen.getByText('palpite salvo')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Salvo' })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByText('alterado, não salvo')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Salvando palpite' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
     expect(screen.getByRole('status')).toHaveTextContent('1 de 2 palpitados')
     expect(invalidateSpy).not.toHaveBeenCalled()
 
     await act(async () => {
       finish(new Response(JSON.stringify({ ok: true }), { status: 200 }))
     })
+    expect(await screen.findByRole('button', { name: 'Salvo' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
     await waitFor(() =>
       expect(invalidateSpy).toHaveBeenCalledWith({
         queryKey: ['groups', 'list'],
@@ -120,7 +127,7 @@ describe('PredictionsTab – palpite otimista', () => {
     await user.click(screen.getByRole('button', { name: 'Aumentar placar Flamengo' }))
     await user.click(screen.getByRole('button', { name: 'Atualizar' }))
     expect(screen.getByLabelText('Placar Flamengo')).toHaveValue(2)
-    expect(screen.getByText('palpite salvo')).toBeInTheDocument()
+    expect(screen.getByText('alterado, não salvo')).toBeInTheDocument()
 
     await act(async () => {
       finish(new Response(JSON.stringify({ error: 'Jogo já começou' }), { status: 409 }))
@@ -214,7 +221,8 @@ describe('PredictionsTab – palpite otimista', () => {
     await user.click(screen.getByRole('button', { name: 'Aumentar placar Corinthians' }))
     await user.click(screen.getByRole('button', { name: 'Salvar todos (2)' }))
 
-    expect(screen.getAllByText('palpite salvo')).toHaveLength(2)
+    expect(screen.getAllByText('alterado, não salvo')).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: 'Salvo' })).not.toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('2 de 2 palpitados')
     expect(invalidateSpy).not.toHaveBeenCalled()
 

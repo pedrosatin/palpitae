@@ -107,6 +107,7 @@ describe('MatchCard – estado do palpite', () => {
     expect(done).not.toBeDisabled()
     expect(done).toHaveAttribute('aria-disabled', 'true')
     expect(done.querySelector('svg')).not.toBeNull()
+    expect(done.querySelector('[data-just-saved]')).toBeNull()
     expect(screen.getByText('palpite salvo')).toBeInTheDocument()
     expect(
       screen.getByRole('group', { name: 'Brasil contra Argentina, palpite salvo' }),
@@ -159,8 +160,9 @@ describe('MatchCard – estado do palpite', () => {
     observer.observe(button, { attributes: true, attributeFilter: ['disabled'] })
 
     await user.click(button)
-    expect(button).toHaveTextContent('Salvo')
-    expect(screen.getByText('palpite salvo')).toBeInTheDocument()
+    expect(button).toHaveTextContent('Salvando palpite')
+    expect(button.querySelector('svg')).toBeNull()
+    expect(screen.getByText('alterado, não salvo')).toBeInTheDocument()
     expect(button).not.toBeDisabled()
     expect(button).toHaveAttribute('aria-disabled', 'true')
     await user.click(button)
@@ -168,6 +170,7 @@ describe('MatchCard – estado do palpite', () => {
 
     respond(new Response(JSON.stringify({ ok: true }), { status: 200 }))
     expect(await screen.findByRole('button', { name: 'Salvo' })).toBe(button)
+    expect(button.querySelector('svg[data-just-saved]')).not.toBeNull()
     changes.push(...observer.takeRecords())
     observer.disconnect()
 
@@ -1154,8 +1157,6 @@ describe('MatchCard – falha no salvamento', () => {
       expect(scoreValues()).toEqual(['2', '2'])
 
       await user.click(screen.getByRole('button', { name: 'Atualizar' }))
-      expect(screen.getByText('palpite salvo')).toBeInTheDocument()
-
       expect(await screen.findByRole('alert')).toHaveTextContent('Jogo já começou')
       expect(scoreValues()).toEqual(['1', '2'])
       expect(screen.getByText('palpite salvo')).toBeInTheDocument()
@@ -1219,7 +1220,7 @@ describe('MatchCard – falha no salvamento', () => {
     }
   })
 
-  it('mostra o palpite salvo antes de a API responder e não sobrescreve edição feita no meio', async () => {
+  it('aguarda a resposta para confirmar e preserva a edição feita durante o envio', async () => {
     let respond: (res: Response) => void = () => {}
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(
       () =>
@@ -1241,8 +1242,11 @@ describe('MatchCard – falha no salvamento', () => {
       expect(liveAnnouncement).toHaveClass('sr-only')
       expect(screen.getByRole('spinbutton', { name: /Placar Brasil/i })).toBeEnabled()
       expect(screen.getByRole('spinbutton', { name: /Placar Argentina/i })).toBeEnabled()
-      expect(screen.getByText('palpite salvo')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Salvo' })).toHaveAttribute('aria-disabled', 'true')
+      expect(screen.getByText('alterado, não salvo')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Salvando palpite' })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      )
       expect(invalidateSpy).not.toHaveBeenCalled()
 
       await user.click(screen.getByRole('button', { name: /Aumentar placar Brasil/i }))

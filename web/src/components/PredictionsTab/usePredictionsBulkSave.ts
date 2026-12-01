@@ -103,6 +103,8 @@ type BulkSaveInput = {
   unsavedDrafts: UnsavedDrafts
   clearSubmittedDrafts: (submitted: Array<{ matchId: string; nextBase: string }>) => void
   rebaseDrafts: (rebases: Array<{ matchId: string; fromBase: string; toBase: string }>) => void
+  startPendingSaves: (tokens: Map<string, number>) => void
+  finishPendingSaves: (tokens: Map<string, number>) => void
   onClearCardErrors?: (matchIds: string[]) => void
   onBulkSaved?: (matchIds: string[]) => void
 }
@@ -120,6 +122,8 @@ export function usePredictionsBulkSave({
   unsavedDrafts: { drafts, penaltyDrafts },
   clearSubmittedDrafts,
   rebaseDrafts,
+  startPendingSaves,
+  finishPendingSaves,
   onClearCardErrors,
   onBulkSaved,
 }: BulkSaveInput) {
@@ -217,6 +221,7 @@ export function usePredictionsBulkSave({
       submitted.push({ matchId: u.matchId, nextBase })
     }
 
+    startPendingSaves(tokens)
     clearSubmittedDrafts(submitted)
     onClearCardErrors?.(updates.map((u) => u.matchId))
     setPredictions((prev) => applyPredictionUpdates(prev, updates, allMatches))
@@ -259,6 +264,7 @@ export function usePredictionsBulkSave({
       revertItems(updates, tokens, bases)
       if (roundViewRef.current === roundView) setBulkError((e as Error).message)
     } finally {
+      if (scopeSeqRef.current === scopeSeq) finishPendingSaves(tokens)
       setSavingAll(false)
     }
   }

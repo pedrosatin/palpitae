@@ -103,12 +103,19 @@
   padding: var(--space-2) var(--space-4);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
+  transition: transform var(--duration-press) var(--ease-out);
 }
 
-.saveAllBar .saveAllBtnSaved {
-  background-color: #1e7a0e;
-  border-color: #1e7a0e;
-  color: #ffffff;
+.saveAllBar .saveAllBtn.saveAllBtnSaved {
+  background-color: var(--color-success-bg);
+  border-color: var(--color-success-bg);
+  color: var(--color-text-primary);
+  opacity: 1;
+  transition:
+    background-color var(--duration-color) var(--ease-color),
+    border-color var(--duration-color) var(--ease-color),
+    color var(--duration-color) var(--ease-color),
+    transform var(--duration-press) var(--ease-out);
 }
 
 .matchGroup {

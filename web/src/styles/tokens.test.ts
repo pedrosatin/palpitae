@@ -49,6 +49,12 @@ describe('tokens de cor do texto', () => {
     )
   })
 
+  it('a confirmação de salvamento em lote tem pelo menos 4,5:1 com texto branco', () => {
+    expect(
+      contrast(token('--color-success-bg'), token('--color-text-primary')),
+    ).toBeGreaterThanOrEqual(4.5)
+  })
+
   it('o verde da marca serve de foco, com pelo menos 3:1 sobre todos os fundos', () => {
     for (const surface of surfaces) {
       expect(contrast(token('--color-primary'), token(surface))).toBeGreaterThanOrEqual(3)
