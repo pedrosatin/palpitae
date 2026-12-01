@@ -61,7 +61,10 @@ export default function InfoHint({
       </button>
       {labelSide === 'right' && labelNode}
       {open && (
-        <Tooltip id={tooltipId} className={styles.tooltip}>
+        <Tooltip
+          id={tooltipId}
+          className={`${styles.tooltip} ${labelSide === 'left' ? styles.tooltipEnd : ''}`}
+        >
           {text}
         </Tooltip>
       )}
