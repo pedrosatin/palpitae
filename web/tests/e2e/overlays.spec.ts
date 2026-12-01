@@ -147,6 +147,50 @@ test.describe('desktop', () => {
     await expect(trigger).toBeFocused()
   })
 
+  test('com o chunk base-ui-overlays falhando uma vez, o modal avisa e Tentar de novo recupera', async ({
+    page,
+  }) => {
+    const pageErrors: Error[] = []
+    page.on('pageerror', (error) => pageErrors.push(error))
+    let failures = 0
+    await page.route(/base-ui-overlays/, async (route) => {
+      if (failures === 0) {
+        failures++
+        await route.abort('failed')
+        return
+      }
+      await route.continue()
+    })
+
+    await openSignedIn(page, { path: '/' })
+    const trigger = page.getByRole('button', { name: 'Entrar em grupo' })
+    await trigger.click()
+    const notice = page.getByRole('alertdialog', { name: 'Não foi possível abrir agora.' })
+    await expect(notice).toBeVisible()
+    const retry = notice.getByRole('button', { name: 'Tentar de novo' })
+    await expect(retry).toBeFocused()
+    expect(failures).toBe(1)
+
+    await Promise.all([page.waitForEvent('load'), retry.click()])
+    await expect(notice).toBeHidden()
+    await trigger.click()
+    await expect(page.getByRole('dialog', { name: 'Entrar em grupo' })).toBeVisible()
+    expect(failures).toBe(1)
+    expect(pageErrors).toEqual([])
+  })
+
+  test('na falha do chunk, Fechar tira o aviso e devolve a página', async ({ page }) => {
+    await page.route(/base-ui-overlays/, (route) => route.abort('failed'))
+    await openSignedIn(page, { path: '/' })
+    await page.getByRole('button', { name: 'Entrar em grupo' }).click()
+    const notice = page.getByRole('alertdialog', { name: 'Não foi possível abrir agora.' })
+    await expect(notice).toBeVisible()
+    await notice.getByRole('button', { name: 'Fechar' }).click()
+    await expect(notice).toBeHidden()
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Entrar em grupo' })).toBeVisible()
+  })
+
   test('Tab fica no modal, Escape fecha e o foco volta ao gatilho', async ({ page }) => {
     await openSignedIn(page, { path: '/' })
     const trigger = page.getByRole('button', { name: 'Entrar em grupo' })

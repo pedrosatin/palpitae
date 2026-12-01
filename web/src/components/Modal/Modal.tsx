@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
+import { createPortal } from 'react-dom'
 import { trackEvent } from '../../analytics/ga'
 import { useBaseUiOverlays, type BaseUiOverlays } from '../../lib/loadBaseUiOverlays'
 import styles from './Modal.module.css'
@@ -29,6 +30,7 @@ interface ModalProps {
 
 interface ModalDialogProps {
   Dialog: BaseUiOverlays['Dialog']
+  backdropShown: boolean
   isOpen: boolean
   onClose: () => void
   onOpenChangeComplete?: (open: boolean) => void
@@ -38,8 +40,57 @@ interface ModalDialogProps {
   children: ReactNode
 }
 
+interface ModalFallbackProps {
+  failed: boolean
+  onRetry: () => void
+  onClose: () => void
+}
+
+function ModalFallback({ failed, onRetry, onClose }: ModalFallbackProps) {
+  const messageId = useId()
+  return createPortal(
+    <>
+      <div
+        role="presentation"
+        className={`${styles.backdrop} ${styles.pending}`}
+        aria-busy={!failed}
+        onClick={onClose}
+      />
+      {failed && (
+        <div className={styles.viewport}>
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby={messageId}
+            className={styles.modal}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') onClose()
+            }}
+          >
+            <div className={styles.body}>
+              <p id={messageId} className={styles.loadError}>
+                Não foi possível abrir agora.
+              </p>
+              <div className={styles.loadErrorActions}>
+                <Button variant="secondary" onClick={onClose}>
+                  Fechar
+                </Button>
+                <Button onClick={onRetry} autoFocus>
+                  Tentar de novo
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </>,
+    document.body,
+  )
+}
+
 function ModalDialog({
   Dialog,
+  backdropShown,
   isOpen,
   onClose,
   onOpenChangeComplete,
@@ -75,7 +126,9 @@ function ModalDialog({
       onOpenChangeComplete={onOpenChangeComplete}
     >
       <Dialog.Portal>
-        <Dialog.Backdrop className={styles.backdrop} />
+        <Dialog.Backdrop
+          className={backdropShown ? `${styles.backdrop} ${styles.backdropShown}` : styles.backdrop}
+        />
         <Dialog.Viewport className={styles.viewport}>
           <Dialog.Popup
             ref={popupRef}
@@ -114,7 +167,11 @@ export default function Modal({
   analyticsId,
   children,
 }: ModalProps) {
-  const overlays = useBaseUiOverlays(isOpen)
+  const { overlays, loading, failed, retry } = useBaseUiOverlays(isOpen)
+  const [waited, setWaited] = useState(false)
+  if (loading && !waited) setWaited(true)
+  if (!isOpen && waited) setWaited(false)
+
   const shown = useRef({ title, children })
   if (isOpen) shown.current = { title, children }
 
@@ -125,11 +182,13 @@ export default function Modal({
   }
   wasOpenRef.current = isOpen
 
+  if (loading || failed) return <ModalFallback failed={failed} onRetry={retry} onClose={onClose} />
   if (!overlays) return null
 
   return (
     <ModalDialog
       Dialog={overlays.Dialog}
+      backdropShown={waited}
       isOpen={isOpen}
       onClose={onClose}
       onOpenChangeComplete={onOpenChangeComplete}

@@ -1,8 +1,14 @@
 import { useState } from 'react'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, it, expect, vi } from 'vitest'
-import { getBaseUiOverlays, resetBaseUiOverlaysForTest } from '../../lib/loadBaseUiOverlays'
+import {
+  getBaseUiOverlays,
+  loadBaseUiOverlays,
+  resetBaseUiOverlaysForTest,
+  type BaseUiOverlays,
+} from '../../lib/loadBaseUiOverlays'
+import { watchUnhandledRejections } from '../../test-utils'
 import Modal from './Modal'
 
 function renderModal(props?: Partial<Parameters<typeof Modal>[0]>) {
@@ -161,5 +167,111 @@ describe('Modal', () => {
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     await waitFor(() => expect(opener).toHaveFocus())
+  })
+})
+
+describe('Modal sem o chunk do Base UI', () => {
+  afterEach(async () => {
+    resetBaseUiOverlaysForTest()
+    await loadBaseUiOverlays()
+  })
+
+  function failingOnce() {
+    return vi
+      .fn<() => Promise<BaseUiOverlays>>()
+      .mockRejectedValueOnce(new Error('chunk 404'))
+      .mockImplementation(() => import('../../lib/base-ui-overlays'))
+  }
+
+  it('mostra o fundo ocupado enquanto o chunk carrega e abre quando chega', async () => {
+    let finishImport: (mod: BaseUiOverlays) => void = () => {}
+    resetBaseUiOverlaysForTest({
+      importer: () =>
+        new Promise((resolve) => {
+          finishImport = resolve
+        }),
+    })
+    renderModal({ title: 'Carregando' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(document.querySelector('[aria-busy="true"]')).toBeInTheDocument()
+
+    finishImport(await import('../../lib/base-ui-overlays'))
+    expect(await screen.findByRole('dialog', { name: 'Carregando' })).toBeInTheDocument()
+    expect(document.querySelector('[aria-busy="true"]')).not.toBeInTheDocument()
+  })
+
+  it('na falha do import mostra o aviso, e Tentar de novo abre o diálogo', async () => {
+    const settle = watchUnhandledRejections()
+    const importer = failingOnce()
+    resetBaseUiOverlaysForTest({ importer })
+    const user = userEvent.setup()
+    renderModal({ title: 'Regras' })
+
+    const notice = await screen.findByRole('alertdialog', { name: 'Não foi possível abrir agora.' })
+    const retry = within(notice).getByRole('button', { name: 'Tentar de novo' })
+    await waitFor(() => expect(retry).toHaveFocus())
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await user.click(retry)
+    expect(await screen.findByRole('dialog', { name: 'Regras' })).toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(importer).toHaveBeenCalledTimes(2)
+    expect(await settle()).toEqual([])
+  })
+
+  it('se a nova tentativa também falha, recarrega a página', async () => {
+    const settle = watchUnhandledRejections()
+    const importer = vi.fn(() => Promise.reject<BaseUiOverlays>(new Error('chunk 404')))
+    const reload = vi.fn()
+    resetBaseUiOverlaysForTest({ importer, reload })
+    const user = userEvent.setup()
+    renderModal()
+
+    const notice = await screen.findByRole('alertdialog')
+    expect(reload).not.toHaveBeenCalled()
+    await user.click(within(notice).getByRole('button', { name: 'Tentar de novo' }))
+    await waitFor(() => expect(reload).toHaveBeenCalledOnce())
+    expect(importer).toHaveBeenCalledTimes(2)
+    expect(await settle()).toEqual([])
+  })
+
+  it('na falha, Fechar chama o onClose e a próxima abertura tenta de novo', async () => {
+    const settle = watchUnhandledRejections()
+    const importer = failingOnce()
+    resetBaseUiOverlaysForTest({ importer })
+    const onClose = vi.fn()
+    function Harness() {
+      const [open, setOpen] = useState(false)
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>Abrir</button>
+          <Modal
+            isOpen={open}
+            onClose={() => {
+              onClose()
+              setOpen(false)
+            }}
+            title="Reaberto"
+            analyticsId="criar_grupo"
+          >
+            <p>Corpo</p>
+          </Modal>
+        </>
+      )
+    }
+    const user = userEvent.setup()
+    render(<Harness />)
+
+    await user.click(screen.getByRole('button', { name: 'Abrir' }))
+    const notice = await screen.findByRole('alertdialog')
+    await user.click(within(notice).getByRole('button', { name: 'Fechar' }))
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(document.querySelector('[aria-busy]')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Abrir' }))
+    expect(await screen.findByRole('dialog', { name: 'Reaberto' })).toBeInTheDocument()
+    expect(importer).toHaveBeenCalledTimes(2)
+    expect(await settle()).toEqual([])
   })
 })

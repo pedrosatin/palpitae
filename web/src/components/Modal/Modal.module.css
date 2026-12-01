@@ -15,6 +15,20 @@
   transition-duration: var(--duration-modal-out);
 }
 
+.backdropShown[data-starting-style] {
+  opacity: 1;
+}
+
+.pending {
+  animation: backdrop-in var(--duration-modal-in) var(--ease-out);
+}
+
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
 .viewport {
   position: fixed;
   inset: 0;
@@ -81,6 +95,18 @@
   overscroll-behavior: contain;
   flex: 1;
   min-height: 0;
+}
+
+.loadError {
+  margin: 0 0 var(--space-6);
+  color: var(--color-text-primary);
+  line-height: var(--line-height-normal);
+}
+
+.loadErrorActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
 }
 
 .closeBtn {

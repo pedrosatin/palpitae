@@ -40,6 +40,7 @@ export default function LazyMenu({
   renderItems,
 }: LazyMenuProps) {
   const [overlays, setOverlays] = useState<BaseUiOverlays | null>(() => getBaseUiOverlays())
+  const [waiting, setWaiting] = useState(false)
   const loadedRef = useRef<BaseUiOverlays | null>(overlays)
   const mountedRef = useRef(true)
   const pointerActiveRef = useRef(false)
@@ -80,14 +81,24 @@ export default function LazyMenu({
     setOverlays((current) => current ?? mod)
   }, [])
 
-  const startLoading = useCallback(() => {
-    const cached = loadedRef.current ?? getBaseUiOverlays()
-    if (cached) {
-      commitLoaded(cached)
-      return
-    }
-    void loadBaseUiOverlays().then(commitLoaded)
-  }, [commitLoaded])
+  const failLoading = useCallback(() => {
+    if (!mountedRef.current) return
+    pendingActionRef.current = null
+    setWaiting(false)
+  }, [])
+
+  const startLoading = useCallback(
+    (gesture: boolean) => {
+      const cached = loadedRef.current ?? getBaseUiOverlays()
+      if (cached) {
+        commitLoaded(cached)
+        return
+      }
+      if (gesture) setWaiting(true)
+      loadBaseUiOverlays().then(commitLoaded, failLoading)
+    },
+    [commitLoaded, failLoading],
+  )
 
   const handlePointerDown = useCallback(() => {
     clearPointerWait()
@@ -110,12 +121,12 @@ export default function LazyMenu({
       window.removeEventListener('pointerup', release)
       window.removeEventListener('pointercancel', release)
     }
-    startLoading()
+    startLoading(true)
   }, [clearPointerWait, startLoading])
 
   const handleFocus = useCallback(() => {
     hadFocusRef.current = true
-    startLoading()
+    startLoading(false)
   }, [startLoading])
 
   const handleBlur = useCallback(() => {
@@ -124,18 +135,15 @@ export default function LazyMenu({
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLButtonElement>) => {
-      if (
-        event.key === 'Enter' ||
-        event.key === ' ' ||
-        event.key === 'ArrowDown' ||
-        event.key === 'ArrowUp'
-      ) {
+      const { key } = event
+      const opens = key === 'Enter' || key === ' ' || key === 'ArrowDown' || key === 'ArrowUp'
+      if (opens) {
         event.preventDefault()
         clearPointerWait()
         pointerActiveRef.current = false
-        pendingActionRef.current = { type: 'keyboard', key: event.key }
+        pendingActionRef.current = { type: 'keyboard', key }
       }
-      startLoading()
+      startLoading(opens)
     },
     [clearPointerWait, startLoading],
   )
@@ -146,7 +154,7 @@ export default function LazyMenu({
       pointerActiveRef.current = false
       pendingActionRef.current =
         event.detail === 0 ? { type: 'keyboard', key: 'Enter' } : { type: 'pointer' }
-      startLoading()
+      startLoading(true)
     },
     [clearPointerWait, startLoading],
   )
@@ -202,6 +210,7 @@ export default function LazyMenu({
         aria-label={triggerAriaLabel}
         aria-haspopup="menu"
         aria-expanded={false}
+        aria-busy={waiting || undefined}
         onPointerDown={handlePointerDown}
         onFocus={handleFocus}
         onBlur={handleBlur}
