@@ -5,25 +5,25 @@ Regras de motion, toque e dados extremos do app web (`web/`). Cada regra traz o 
 ## Motion
 
 - **Só `transform` e `opacity` se movem. Largura, altura, margem, `padding` e posição nunca transicionam; a única exceção é a altura medida do `Collapse`.** Check: `design-rules.test.ts` › "só transiciona transform, opacidade e cor".
-  Why: "They skip layout and paint and run on the GPU"; `height` só se tolera em acordeão, onde não há equivalente em `transform`.
+  Why: da skill `animate`, adotada pelo operador para esta rodada: "They skip layout and paint and run on the GPU"; `height` só se tolera em acordeão, onde não há equivalente em `transform`.
   <!-- 2026-12-01: DECISOES.md, regras comuns: "só `transform` e `opacity` (salvo exceção justificada na skill)"; spec do polimento: "altura medida é a exceção documentada do recolher"; porquê da skill animate -->
 - **Nada anima em ação de teclado nem de alta frequência: troca de aba, troca de rodada, ranking, valor do placar ao tocar "+" e "−", números do resumo da rodada e contador de progresso.**
-  Why: o número do placar "é lido e corrigido em toques seguidos", e aba e rodada são navegação frequente.
+  Why: o número do placar "é lido e corrigido em toques seguidos".
   <!-- 2026-12-01: DECISOES.md, regras comuns: "nada animado em ação de teclado ou de alta frequência"; palpitae 6: "Ranking, troca de aba e troca de rodada continuam sem animação"; spec, Out of Scope: "O número é lido e corrigido em toques seguidos" e "Alta frequência" -->
 - **Cada elemento anima em até 300 ms, modal incluído.** Check: `design-rules.test.ts` › "anima em até 300 ms".
-  Why: "A 180ms dropdown feels more responsive than a 400ms one."
+  Why: da skill `animate`, adotada pelo operador para esta rodada: "A 180ms dropdown feels more responsive than a 400ms one."
   <!-- 2026-12-01: DECISOES.md, regras comuns: "UI abaixo de 300 ms, modal e drawer até 300 ms"; porquê da skill animate -->
 - **Curva e duração só por token de `variables.css`: `--ease-out` em entrada, saída, pressão e altura; `--ease-in-out` em movimento na tela; `--ease-color` em hover e troca de cor. Valor escrito à mão (`ease`, `200ms`, `cubic-bezier(...)`) nunca fora da folha de tokens, e `ease-in` nunca.** Check: `style-rules.test.ts` › "usa só tokens de duração e curva fora da folha de tokens" e "fixa as curvas, durações, escalas e deslocamentos da série".
-  Why: o motion antigo usava a curva nativa `ease` e durações digitadas à mão; `ease-in` "starts slow, delaying the exact moment the user is watching."
+  Why: o motion antigo usava a curva nativa `ease` e durações digitadas à mão; `ease-in`, segundo a skill `animate` adotada pelo operador para esta rodada, "starts slow, delaying the exact moment the user is watching."
   <!-- 2026-12-01: DECISOES.md, regras comuns: "`ease-out` em entrada e saída"; spec, Problem Statement: "usa a curva nativa `ease` e durações digitadas à mão"; spec, Tokens e base de movimento; porquê da skill animate -->
 - **`transition` lista as propriedades. `transition: all` nunca.** Check: `style-rules.test.ts` › "lista a propriedade de cada transição, sem all e sem token solto".
-  Why: "`all` animates whatever changes next, including layout properties nobody intended to animate."
-  <!-- 2026-12-01: DECISOES.md, regras comuns: "só `transform` e `opacity`"; porquê da skill animation-performance -->
+  Why: da skill `animation-performance`, adotada pelo operador para esta rodada: "`all` animates whatever changes next, including layout properties nobody intended to animate."
+  <!-- 2026-12-01: regra e porquê da skill animation-performance ("Never `transition: all`"), que o operador mandou aplicar em 2026-11-30; #832 (fim do `transition: all`); ticket 09 do polimento -->
 - **Entrada parte de `opacity: 0` e de uma escala por token (`--scale-menu-from`, `--scale-modal-from`, `--scale-tooltip-from`). `scale(0)` nunca.** Check: `design-rules.test.ts` › "nunca parte de scale(0)".
-  Why: "Nothing in the real world appears from nothing."
+  Why: da skill `animate`, adotada pelo operador para esta rodada: "Nothing in the real world appears from nothing."
   <!-- 2026-12-01: DECISOES.md, regras comuns: "nunca `scale(0)`"; spec, Modal e menus; porquê da skill animate -->
 - **Movimento reduzido: escala e deslocamento só pelos tokens `--scale-*` e `--offset-*`, que o bloco `prefers-reduced-motion` de `variables.css` põe em 1 e em 0. Opacidade e cor continuam. Keyframe que move algo sem token traz o próprio bloco reduzido.** Check: `style-rules.test.ts` › "neutraliza toda escala e deslocamento quando o usuário pede movimento reduzido".
-  Why: "Reduced motion means fewer and gentler animations, not zero."
+  Why: da skill `animate`, adotada pelo operador para esta rodada: "Reduced motion means fewer and gentler animations, not zero."
   <!-- 2026-12-01: DECISOES.md, regras comuns: "`prefers-reduced-motion` respeitado em tudo que entrar"; spec, Base de movimento reduzido; porquê da skill animate -->
 - **Aviso temporário fica inline, com `role="status"`, e entra e sai pelo `Collapse` (altura medida e opacidade em `--duration-collapse` com `--ease-out`). Nunca some de uma vez empurrando a página, e toast flutuante nunca.**
   Why: "Você entrou em X" e "Configuração salva com sucesso." "somem de uma vez e puxam a página uns 55 px para cima, às vezes no momento em que a pessoa toca num stepper."

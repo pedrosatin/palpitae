@@ -122,6 +122,10 @@ it('só transiciona transform, opacidade e cor; a altura medida do Collapse é a
       (path) => path === measuredHeightException,
     ),
   ).toEqual([])
+  const collapse = stylesheets[measuredHeightException]
+  if (collapse !== undefined) {
+    expect(transitionedLayoutProperties(collapse)).toEqual(['transition: height'])
+  }
 })
 
 it('anima em até 300 ms', () => {
