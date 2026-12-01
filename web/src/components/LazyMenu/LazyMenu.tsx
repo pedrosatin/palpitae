@@ -5,6 +5,8 @@ import {
   loadBaseUiOverlays,
   type BaseUiOverlays,
 } from '../../lib/loadBaseUiOverlays'
+import { reloadPage } from '../../lib/chunkRecovery'
+import ModalFallback from '../Modal/ModalFallback'
 
 type MenuModule = BaseUiOverlays['Menu']
 
@@ -41,6 +43,8 @@ export default function LazyMenu({
 }: LazyMenuProps) {
   const [overlays, setOverlays] = useState<BaseUiOverlays | null>(() => getBaseUiOverlays())
   const [waiting, setWaiting] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const gestureRef = useRef(false)
   const loadedRef = useRef<BaseUiOverlays | null>(overlays)
   const mountedRef = useRef(true)
   const pointerActiveRef = useRef(false)
@@ -83,8 +87,11 @@ export default function LazyMenu({
 
   const failLoading = useCallback(() => {
     if (!mountedRef.current) return
+    const fromGesture = gestureRef.current
+    gestureRef.current = false
     pendingActionRef.current = null
     setWaiting(false)
+    if (fromGesture) setFailed(true)
   }, [])
 
   const startLoading = useCallback(
@@ -94,7 +101,10 @@ export default function LazyMenu({
         commitLoaded(cached)
         return
       }
-      if (gesture) setWaiting(true)
+      if (gesture) {
+        gestureRef.current = true
+        setWaiting(true)
+      }
       loadBaseUiOverlays().then(commitLoaded, failLoading)
     },
     [commitLoaded, failLoading],
@@ -201,24 +211,42 @@ export default function LazyMenu({
     }
   }, [overlays])
 
+  const closeFailure = useCallback(() => setFailed(false), [])
+
+  const retryAfterFailure = useCallback(() => {
+    setFailed(false)
+    pendingActionRef.current = { type: 'keyboard', key: 'Enter' }
+    loadBaseUiOverlays().then(commitLoaded, () => reloadPage())
+  }, [commitLoaded])
+
   if (!overlays) {
     return (
-      <button
-        ref={setTriggerNode}
-        type="button"
-        className={triggerClassName}
-        aria-label={triggerAriaLabel}
-        aria-haspopup="menu"
-        aria-expanded={false}
-        aria-busy={waiting || undefined}
-        onPointerDown={handlePointerDown}
-        onFocus={handleFocus}
-        onBlur={handleBlur}
-        onKeyDown={handleKeyDown}
-        onClick={handleClick}
-      >
-        {triggerChildren}
-      </button>
+      <>
+        <button
+          ref={setTriggerNode}
+          type="button"
+          className={triggerClassName}
+          aria-label={triggerAriaLabel}
+          aria-haspopup="menu"
+          aria-expanded={false}
+          aria-busy={waiting || undefined}
+          onPointerDown={handlePointerDown}
+          onFocus={handleFocus}
+          onBlur={handleBlur}
+          onKeyDown={handleKeyDown}
+          onClick={handleClick}
+        >
+          {triggerChildren}
+        </button>
+        {failed && (
+          <ModalFallback
+            failed
+            onRetry={retryAfterFailure}
+            onClose={closeFailure}
+            openerRef={localTriggerRef}
+          />
+        )}
+      </>
     )
   }
 

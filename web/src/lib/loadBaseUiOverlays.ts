@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
+import { reloadPage, stallWhileReloading } from './chunkRecovery'
 
 export type BaseUiOverlays = typeof import('./base-ui-overlays')
 
 const importBaseUiOverlays = (): Promise<BaseUiOverlays> => import('./base-ui-overlays')
-const reloadWindow = () => window.location.reload()
 
 let importOverlays = importBaseUiOverlays
-let reloadPage = reloadWindow
 let loaded: BaseUiOverlays | null = null
 let pending: Promise<BaseUiOverlays> | null = null
 
@@ -24,18 +23,14 @@ export function loadBaseUiOverlays() {
       })
       .catch((error: unknown) => {
         pending = null
-        throw error
+        return stallWhileReloading<BaseUiOverlays>(error)
       })
   }
   return pending
 }
 
-export function resetBaseUiOverlaysForTest({
-  importer = importBaseUiOverlays,
-  reload = reloadWindow,
-} = {}) {
+export function resetBaseUiOverlaysForTest({ importer = importBaseUiOverlays } = {}) {
   importOverlays = importer
-  reloadPage = reload
   loaded = null
   pending = null
 }
