@@ -10,6 +10,7 @@ import { useMemberPredictions } from './hooks/useMemberPredictions'
 import { PredictionItem } from './components/PredictionItem'
 
 interface PredictionsModalProps {
+  isOpen?: boolean
   member: Member
   groupId: string
   streak?: number
@@ -22,6 +23,7 @@ export function groupedByGroupName(ms: UserPrediction[]): [string | null, UserPr
 }
 
 export default function PredictionsModal({
+  isOpen = true,
   member,
   groupId,
   onClose,
@@ -49,7 +51,7 @@ export default function PredictionsModal({
 
   return (
     <Modal
-      isOpen={true}
+      isOpen={isOpen}
       onClose={onClose}
       title={`Palpites de ${member.display_name}`}
       analyticsId="palpites_membro"

@@ -1,6 +1,6 @@
-import { useState, useRef } from 'react'
+import { useRef } from 'react'
+import { Menu } from '@base-ui/react/menu'
 import { trackEvent } from '../../analytics/ga'
-import { useOutsideClick } from '../../hooks/useOutsideClick'
 import {
   COMPETITION_TESTING_NOTICE_TEXT,
   showsCompetitionTestingNotice,
@@ -47,80 +47,60 @@ function GroupMenu({
   onLeaveGroup,
   leaving,
 }: GroupMenuProps) {
-  const [menuOpen, setMenuOpen] = useState(false)
-  const menuRef = useRef<HTMLDivElement>(null)
-  const kebabRef = useRef<HTMLButtonElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
 
-  useOutsideClick(menuRef, menuOpen, () => setMenuOpen(false), { closeOnEscape: true })
+  function fromTrigger(action: () => void) {
+    return () => {
+      triggerRef.current?.focus()
+      action()
+    }
+  }
 
   return (
-    <div className={styles.menuWrap} ref={menuRef}>
-      <button
-        ref={kebabRef}
-        className={styles.kebabBtn}
-        onClick={() => setMenuOpen((o) => !o)}
-        aria-label="Opções do grupo"
-        aria-haspopup="menu"
-        aria-expanded={menuOpen}
-      >
+    <Menu.Root modal={false}>
+      <Menu.Trigger ref={triggerRef} className={styles.kebabBtn} aria-label="Opções do grupo">
         ⋯
-      </button>
-      {menuOpen && (
-        <div className={styles.menu} role="menu">
-          {onOpenRules && (
-            <button
-              className={styles.menuItemNeutral}
-              role="menuitem"
-              onClick={() => {
-                trackEvent('click_group_detail_regras')
-                kebabRef.current?.focus()
-                setMenuOpen(false)
-                onOpenRules()
-              }}
-            >
-              Regras do grupo
-            </button>
-          )}
-          {isAdmin ? (
-            <>
-              <button
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Positioner className={styles.menuPositioner} align="start" sideOffset={8}>
+          <Menu.Popup className={styles.menu}>
+            {onOpenRules && (
+              <Menu.Item
                 className={styles.menuItemNeutral}
-                role="menuitem"
-                onClick={() => {
-                  setMenuOpen(false)
-                  onOpenRename()
-                }}
+                onClick={fromTrigger(() => {
+                  trackEvent('click_group_detail_regras')
+                  onOpenRules()
+                })}
               >
-                Configurações do grupo
-              </button>
-              <button
+                Regras do grupo
+              </Menu.Item>
+            )}
+            {isAdmin ? (
+              <>
+                <Menu.Item className={styles.menuItemNeutral} onClick={fromTrigger(onOpenRename)}>
+                  Configurações do grupo
+                </Menu.Item>
+                <Menu.Item
+                  className={styles.menuItem}
+                  onClick={fromTrigger(onDeleteGroup)}
+                  disabled={deleting}
+                >
+                  {deleting ? 'Excluindo...' : 'Excluir grupo'}
+                </Menu.Item>
+              </>
+            ) : (
+              <Menu.Item
                 className={styles.menuItem}
-                role="menuitem"
-                onClick={() => {
-                  setMenuOpen(false)
-                  onDeleteGroup()
-                }}
-                disabled={deleting}
+                onClick={fromTrigger(onLeaveGroup)}
+                disabled={leaving}
               >
-                {deleting ? 'Excluindo...' : 'Excluir grupo'}
-              </button>
-            </>
-          ) : (
-            <button
-              className={styles.menuItem}
-              role="menuitem"
-              onClick={() => {
-                setMenuOpen(false)
-                onLeaveGroup()
-              }}
-              disabled={leaving}
-            >
-              {leaving ? 'Saindo...' : 'Sair do grupo'}
-            </button>
-          )}
-        </div>
-      )}
-    </div>
+                {leaving ? 'Saindo...' : 'Sair do grupo'}
+              </Menu.Item>
+            )}
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
   )
 }
 

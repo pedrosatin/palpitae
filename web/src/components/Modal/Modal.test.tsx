@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, it, expect, vi } from 'vitest'
 import Modal from './Modal'
@@ -20,9 +20,14 @@ describe('Modal', () => {
     delete (window as Partial<Window>).gtag
   })
 
-  it('leva o foco para dentro do diálogo ao abrir', () => {
+  it('leva o foco para dentro do diálogo ao abrir', async () => {
     renderModal()
-    expect(screen.getByRole('dialog').firstElementChild).toHaveFocus()
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus())
+  })
+
+  it('dá ao diálogo o título como nome acessível', () => {
+    renderModal({ title: 'Palpites de Rafa' })
+    expect(screen.getByRole('dialog', { name: 'Palpites de Rafa' })).toBeInTheDocument()
   })
 
   it('devolve o foco ao elemento que abriu o modal', async () => {
@@ -46,16 +51,16 @@ describe('Modal', () => {
     const { unmount } = render(<Harness />)
     const opener = screen.getByRole('button', { name: 'Abrir' })
     await user.click(opener)
-    expect(opener).not.toHaveFocus()
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus())
     await user.click(screen.getByRole('button', { name: 'Fechar' }))
-    expect(opener).toHaveFocus()
+    await waitFor(() => expect(opener).toHaveFocus())
     unmount()
 
     render(<Harness withInput />)
     await user.click(screen.getByRole('button', { name: 'Abrir' }))
-    expect(screen.getByRole('textbox', { name: 'Campo' })).toHaveFocus()
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Campo' })).toHaveFocus())
     await user.click(screen.getByRole('button', { name: 'Fechar' }))
-    expect(screen.getByRole('button', { name: 'Abrir' })).toHaveFocus()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Abrir' })).toHaveFocus())
   })
 
   it('renders nothing when isOpen is false', () => {
@@ -84,8 +89,8 @@ describe('Modal', () => {
   it('calls onClose when overlay is clicked', async () => {
     const onClose = vi.fn()
     renderModal({ onClose })
-    await userEvent.click(screen.getByRole('dialog'))
-    expect(onClose).toHaveBeenCalledOnce()
+    await userEvent.click(screen.getByRole('dialog').parentElement as HTMLElement)
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
   })
 
   it('does not call onClose when modal content is clicked', async () => {
@@ -98,6 +103,7 @@ describe('Modal', () => {
   it('calls onClose when Escape key is pressed', async () => {
     const onClose = vi.fn()
     renderModal({ onClose })
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus())
     await userEvent.keyboard('{Escape}')
     expect(onClose).toHaveBeenCalledOnce()
   })

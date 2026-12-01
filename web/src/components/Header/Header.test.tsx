@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -76,21 +76,42 @@ describe('Header', () => {
     const onLogout = vi.fn()
     renderHeader({ onLogout })
     await userEvent.click(screen.getByText('TestUser'))
-    const sairBtn = screen.getByRole('button', { name: 'Sair' })
-    await userEvent.click(sairBtn)
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Sair' }))
     expect(onLogout).toHaveBeenCalledOnce()
   })
 
-  it('closes the user menu on a click outside and keeps it open on a click inside', async () => {
+  it('keeps Configurações as a router link inside the menu', async () => {
     renderHeader()
     await userEvent.click(screen.getByText('TestUser'))
-    expect(screen.getByRole('button', { name: 'Sair' })).toBeInTheDocument()
+    expect(await screen.findByRole('menuitem', { name: 'Configurações' })).toHaveAttribute(
+      'href',
+      '/configuracoes',
+    )
+  })
 
-    fireEvent.mouseDown(screen.getByRole('button', { name: 'Sair' }))
-    expect(screen.getByRole('button', { name: 'Sair' })).toBeInTheDocument()
+  it('closes the user menu on a click outside', async () => {
+    renderHeader()
+    await userEvent.click(screen.getByText('TestUser'))
+    expect(await screen.findByRole('menu')).toBeInTheDocument()
 
-    fireEvent.mouseDown(document.body)
-    expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument()
+    await userEvent.click(document.body)
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
+  })
+
+  it('closes the user menu with Escape and moves through the items with the arrows', async () => {
+    const user = userEvent.setup()
+    renderHeader()
+    const trigger = screen.getByRole('button', { name: 'Menu de TestUser' })
+    trigger.focus()
+    await user.keyboard('{Enter}')
+    const settings = await screen.findByRole('menuitem', { name: 'Configurações' })
+    await waitFor(() => expect(settings).toHaveFocus())
+    await user.keyboard('{ArrowDown}')
+    expect(screen.getByRole('menuitem', { name: 'Sair' })).toHaveFocus()
+
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
+    expect(trigger).toHaveFocus()
   })
 
   it('keeps the action labels as accessible names next to decorative icons', () => {
@@ -167,17 +188,27 @@ describe('Header – analytics', () => {
     expect(mockTrackEvent).toHaveBeenCalledWith('click_header_criar_grupo')
   })
 
-  it('fires click_header_user_menu when the user avatar/name is clicked', async () => {
+  it('fires click_header_user_menu only when the menu opens', async () => {
     renderHeader()
     await userEvent.click(screen.getByText('TestUser'))
-    expect(mockTrackEvent).toHaveBeenCalledWith('click_header_user_menu')
+    await screen.findByRole('menu')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
+    expect(mockTrackEvent.mock.calls).toEqual([['click_header_user_menu']])
   })
 
   it('fires click_header_logout when Sair is clicked', async () => {
     renderHeader()
     await userEvent.click(screen.getByText('TestUser'))
-    await userEvent.click(screen.getByRole('button', { name: 'Sair' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Sair' }))
     expect(mockTrackEvent).toHaveBeenCalledWith('click_header_logout')
+  })
+
+  it('fires click_header_configuracoes when Configurações is clicked', async () => {
+    renderHeader()
+    await userEvent.click(screen.getByText('TestUser'))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Configurações' }))
+    expect(mockTrackEvent).toHaveBeenCalledWith('click_header_configuracoes')
   })
 
   it('fires click_header_logo when the logo link is clicked', async () => {

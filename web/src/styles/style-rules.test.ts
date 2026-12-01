@@ -7,7 +7,13 @@ const stylesheets = import.meta.glob<string>('../**/*.css', {
   eager: true,
 })
 
-const runtimeProperties = ['--consent-banner-height', '--fade-start', '--fade-end', '--tabs-offset']
+const runtimeProperties = [
+  '--consent-banner-height',
+  '--fade-start',
+  '--fade-end',
+  '--tabs-offset',
+  '--transform-origin',
+]
 
 const motionTokens = {
   '--ease-out': 'cubic-bezier(0.23, 1, 0.32, 1)',

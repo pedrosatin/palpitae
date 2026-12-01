@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import type { ReactNode } from 'react'
+import { Dialog } from '@base-ui/react/dialog'
 import { trackEvent } from '../../analytics/ga'
 import styles from './Modal.module.css'
 import Button from '../Button'
@@ -24,7 +25,9 @@ interface ModalProps {
 }
 
 export default function Modal({ isOpen, onClose, title, analyticsId, children }: ModalProps) {
-  const dialogRef = useRef<HTMLDivElement>(null)
+  const popupRef = useRef<HTMLDivElement>(null)
+  const shown = useRef({ title, children })
+  if (isOpen) shown.current = { title, children }
 
   const openerRef = useRef<HTMLElement | null>(null)
   const wasOpenRef = useRef(false)
@@ -33,50 +36,52 @@ export default function Modal({ isOpen, onClose, title, analyticsId, children }:
   }
   wasOpenRef.current = isOpen
 
-  useEffect(() => {
-    if (!isOpen) return
-    const dialog = dialogRef.current
-    if (dialog && !dialog.contains(document.activeElement)) dialog.focus()
+  function initialFocus() {
+    const popup = popupRef.current
+    const active = document.activeElement
+    return popup && active instanceof HTMLElement && popup.contains(active) ? active : popup
+  }
+
+  function finalFocus() {
     const opener = openerRef.current
-    return () => opener?.focus({ preventScroll: true })
-  }, [isOpen])
-
-  useEffect(() => {
-    if (!isOpen) return
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, onClose])
-
-  if (!isOpen) return null
+    return opener?.isConnected ? opener : true
+  }
 
   return (
-    <div className={styles.overlay} onClick={onClose} role="dialog" aria-modal="true">
-      <div
-        className={styles.modal}
-        ref={dialogRef}
-        tabIndex={-1}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className={styles.header}>
-          <h2 className={styles.title}>{title}</h2>
-          <Button
-            variant="ghost"
-            size="icon"
-            className={styles.closeBtn}
-            onClick={() => {
-              trackEvent('click_modal_fechar', { modal: analyticsId })
-              onClose()
-            }}
-            aria-label="Fechar"
+    <Dialog.Root
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Backdrop className={styles.backdrop} />
+        <Dialog.Viewport className={styles.viewport}>
+          <Dialog.Popup
+            ref={popupRef}
+            className={styles.modal}
+            initialFocus={initialFocus}
+            finalFocus={finalFocus}
           >
-            X
-          </Button>
-        </div>
-        <div className={styles.body}>{children}</div>
-      </div>
-    </div>
+            <div className={styles.header}>
+              <Dialog.Title className={styles.title}>{shown.current.title}</Dialog.Title>
+              <Button
+                variant="ghost"
+                size="icon"
+                className={styles.closeBtn}
+                onClick={() => {
+                  trackEvent('click_modal_fechar', { modal: analyticsId })
+                  onClose()
+                }}
+                aria-label="Fechar"
+              >
+                X
+              </Button>
+            </div>
+            <div className={styles.body}>{shown.current.children}</div>
+          </Dialog.Popup>
+        </Dialog.Viewport>
+      </Dialog.Portal>
+    </Dialog.Root>
   )
 }

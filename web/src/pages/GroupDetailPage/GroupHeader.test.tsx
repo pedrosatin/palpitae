@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi } from 'vitest'
 import { GroupHeader } from './GroupHeader'
@@ -82,7 +82,7 @@ describe('GroupHeader', () => {
       const menuBtn = screen.getByRole('button', { name: 'Opções do grupo' })
       await user.click(menuBtn)
 
-      const leaveBtn = screen.getByRole('menuitem', { name: 'Sair do grupo' })
+      const leaveBtn = await screen.findByRole('menuitem', { name: 'Sair do grupo' })
       expect(leaveBtn).toBeInTheDocument()
 
       expect(
@@ -97,7 +97,7 @@ describe('GroupHeader', () => {
       render(<GroupHeader {...defaultProps} onLeaveGroup={onLeaveGroup} />)
 
       await user.click(screen.getByRole('button', { name: 'Opções do grupo' }))
-      await user.click(screen.getByRole('menuitem', { name: 'Sair do grupo' }))
+      await user.click(await screen.findByRole('menuitem', { name: 'Sair do grupo' }))
 
       expect(onLeaveGroup).toHaveBeenCalledTimes(1)
     })
@@ -108,9 +108,8 @@ describe('GroupHeader', () => {
 
       await user.click(screen.getByRole('button', { name: 'Opções do grupo' }))
 
-      const leaveBtn = screen.getByRole('menuitem', { name: 'Saindo...' })
-      expect(leaveBtn).toBeInTheDocument()
-      expect(leaveBtn).toBeDisabled()
+      const leaveBtn = await screen.findByRole('menuitem', { name: 'Saindo...' })
+      expect(leaveBtn).toHaveAttribute('aria-disabled', 'true')
     })
   })
 
@@ -124,7 +123,9 @@ describe('GroupHeader', () => {
       const menuBtn = screen.getByRole('button', { name: 'Opções do grupo' })
       await user.click(menuBtn)
 
-      expect(screen.getByRole('menuitem', { name: 'Configurações do grupo' })).toBeInTheDocument()
+      expect(
+        await screen.findByRole('menuitem', { name: 'Configurações do grupo' }),
+      ).toBeInTheDocument()
       expect(screen.getByRole('menuitem', { name: 'Excluir grupo' })).toBeInTheDocument()
       expect(screen.queryByRole('menuitem', { name: 'Sair do grupo' })).not.toBeInTheDocument()
     })
@@ -138,11 +139,12 @@ describe('GroupHeader', () => {
       )
 
       await user.click(screen.getByRole('button', { name: 'Opções do grupo' }))
-      await user.click(screen.getByRole('menuitem', { name: 'Configurações do grupo' }))
+      await user.click(await screen.findByRole('menuitem', { name: 'Configurações do grupo' }))
       expect(onOpenRename).toHaveBeenCalledTimes(1)
+      await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
 
       await user.click(screen.getByRole('button', { name: 'Opções do grupo' }))
-      await user.click(screen.getByRole('menuitem', { name: 'Excluir grupo' }))
+      await user.click(await screen.findByRole('menuitem', { name: 'Excluir grupo' }))
       expect(onDeleteGroup).toHaveBeenCalledTimes(1)
     })
 
@@ -152,9 +154,8 @@ describe('GroupHeader', () => {
 
       await user.click(screen.getByRole('button', { name: 'Opções do grupo' }))
 
-      const deleteBtn = screen.getByRole('menuitem', { name: 'Excluindo...' })
-      expect(deleteBtn).toBeInTheDocument()
-      expect(deleteBtn).toBeDisabled()
+      const deleteBtn = await screen.findByRole('menuitem', { name: 'Excluindo...' })
+      expect(deleteBtn).toHaveAttribute('aria-disabled', 'true')
     })
   })
 
@@ -165,10 +166,11 @@ describe('GroupHeader', () => {
 
       const menuBtn = screen.getByRole('button', { name: 'Opções do grupo' })
       await user.click(menuBtn)
-      expect(screen.getByRole('menu')).toBeInTheDocument()
+      expect(await screen.findByRole('menu')).toBeInTheDocument()
 
       await user.keyboard('{Escape}')
-      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+      await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
+      expect(menuBtn).toHaveFocus()
     })
 
     it('closes menu on outside click', async () => {
@@ -182,10 +184,10 @@ describe('GroupHeader', () => {
 
       const menuBtn = screen.getByRole('button', { name: 'Opções do grupo' })
       await user.click(menuBtn)
-      expect(screen.getByRole('menu')).toBeInTheDocument()
+      expect(await screen.findByRole('menu')).toBeInTheDocument()
 
       await user.click(screen.getByTestId('outside'))
-      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+      await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
     })
   })
 })
@@ -218,9 +220,9 @@ describe('GroupHeader regras', () => {
 
     const kebab = screen.getByRole('button', { name: 'Opções do grupo' })
     await user.click(kebab)
-    await user.click(screen.getByRole('menuitem', { name: 'Regras do grupo' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Regras do grupo' }))
 
     expect(onOpenRules).toHaveBeenCalledOnce()
-    expect(kebab).toHaveFocus()
+    await waitFor(() => expect(kebab).toHaveFocus())
   })
 })
