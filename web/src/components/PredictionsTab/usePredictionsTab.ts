@@ -424,6 +424,7 @@ export function usePredictionsTab(
     for (const controller of cardControllersRef.current.values()) controller.abort()
     cardControllersRef.current.clear()
     setCardErrors(new Map())
+    setRollbackSeqs(new Map())
     return () => {
       scopeSeqRef.current += 1
       for (const controller of cardControllersRef.current.values()) controller.abort()
