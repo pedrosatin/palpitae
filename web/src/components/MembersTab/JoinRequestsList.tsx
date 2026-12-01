@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { trackApproveJoinRequest } from '../../analytics/funnel'
 import { trackEvent } from '../../analytics/ga'
 import { buildApiUrl } from '../../config'
@@ -20,6 +20,12 @@ export type JoinRequestItem = {
 interface JoinRequestsListProps {
   groupId: string
   onDecided?: (action: 'approve' | 'reject') => void
+  emptyFocusRef?: RefObject<HTMLElement | null>
+}
+
+type FocusAfterDecision = {
+  index: number
+  action: 'approve' | 'reject'
 }
 
 type ExitingEntry = {
@@ -58,7 +64,7 @@ function mergeWithExiting(
   return list
 }
 
-export default function JoinRequestsList({ groupId, onDecided }: JoinRequestsListProps) {
+export default function JoinRequestsList({ groupId, onDecided, emptyFocusRef }: JoinRequestsListProps) {
   const queryClient = useQueryClient()
   const query = useQuery({
     queryKey: joinRequestsQueryKey(groupId),
@@ -67,6 +73,8 @@ export default function JoinRequestsList({ groupId, onDecided }: JoinRequestsLis
   const [busyId, setBusyId] = useState<string | null>(null)
   const [exitingById, setExitingById] = useState<Map<string, ExitingEntry>>(() => new Map())
   const lastCountRef = useRef(0)
+  const listRef = useRef<HTMLUListElement>(null)
+  const [focusAfter, setFocusAfter] = useState<FocusAfterDecision | null>(null)
 
   const decideMutation = useMutation({
     mutationFn: async ({
@@ -101,6 +109,7 @@ export default function JoinRequestsList({ groupId, onDecided }: JoinRequestsLis
       queryClient.setQueryData<JoinRequestItem[]>(joinRequestsQueryKey(groupId), (prev) =>
         (prev ?? []).filter((r) => r.id !== requestId),
       )
+      setFocusAfter({ index: Math.max(index, 0), action })
       onDecided?.(action)
     },
     onError: (e: unknown) => {
@@ -133,6 +142,16 @@ export default function JoinRequestsList({ groupId, onDecided }: JoinRequestsLis
   const requests = query.data ?? []
   if (requests.length > 0) lastCountRef.current = requests.length
 
+  useEffect(() => {
+    if (!focusAfter) return
+    const rows = [...(listRef.current?.querySelectorAll<HTMLElement>('[data-request-row]') ?? [])]
+    const row = rows[Math.min(focusAfter.index, rows.length - 1)]
+    const target = row?.querySelector<HTMLButtonElement>(`[data-decision="${focusAfter.action}"]`)
+    if (target) target.focus()
+    else emptyFocusRef?.current?.focus()
+    setFocusAfter(null)
+  }, [focusAfter, emptyFocusRef])
+
   const loading = query.isPending
   const error =
     !query.data && query.isError
@@ -153,12 +172,16 @@ export default function JoinRequestsList({ groupId, onDecided }: JoinRequestsLis
         <h3 className={styles.requestsTitle}>
           Pedidos pendentes ({hasActive ? requests.length : lastCountRef.current})
         </h3>
-        <ul className={styles.requestsList}>
+        <ul ref={listRef} className={styles.requestsList}>
           {rendered.map((request) => {
             const exiting = exitingById.has(request.id)
             const collapseRow = hasActive && exiting
             return (
-              <li key={request.id} className={styles.requestRow}>
+              <li
+                key={request.id}
+                className={styles.requestRow}
+                data-request-row={exiting ? undefined : ''}
+              >
                 <Collapse open={!collapseRow} onExited={() => finishRowExit(request.id)}>
                   <div className={styles.requestItem}>
                     <div className={styles.identity}>
@@ -174,6 +197,7 @@ export default function JoinRequestsList({ groupId, onDecided }: JoinRequestsLis
                         variant="outline"
                         size="sm"
                         disabled={busyId === request.id || exiting}
+                        data-decision="reject"
                         onClick={() => decide(request.id, 'reject')}
                       >
                         Recusar
@@ -181,6 +205,7 @@ export default function JoinRequestsList({ groupId, onDecided }: JoinRequestsLis
                       <Button
                         size="sm"
                         disabled={busyId === request.id || exiting}
+                        data-decision="approve"
                         onClick={() => decide(request.id, 'approve')}
                       >
                         Aprovar

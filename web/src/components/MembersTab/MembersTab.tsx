@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { buildApiUrl } from '../../config'
 import { trackEvent } from '../../analytics/ga'
 import { useGroupMembers, type GroupMember } from '../../hooks/useGroupMembers'
@@ -117,6 +117,7 @@ export default function MembersTab({
   onJoinRequestDecided,
 }: MembersTabProps) {
   const queryClient = useQueryClient()
+  const memberCountRef = useRef<HTMLParagraphElement>(null)
   const { members, loading, error, removing, confirmDialog, removeMember } = useMembers(
     groupId,
     onMemberRemoved,
@@ -140,8 +141,8 @@ export default function MembersTab({
 
   return (
     <div className={styles.root}>
-      <JoinRequestsList groupId={groupId} onDecided={handleDecided} />
-      <p className={styles.hint}>
+      <JoinRequestsList groupId={groupId} onDecided={handleDecided} emptyFocusRef={memberCountRef} />
+      <p ref={memberCountRef} tabIndex={-1} className={styles.hint}>
         {members.length} {members.length === 1 ? 'membro' : 'membros'} neste grupo
       </p>
       <ul className={styles.list}>
