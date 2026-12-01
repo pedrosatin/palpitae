@@ -85,3 +85,18 @@
   gap: var(--space-2);
   flex-wrap: wrap;
 }
+
+@media (max-width: 359px) {
+  .requests .item {
+    flex-wrap: wrap;
+    row-gap: var(--space-3);
+  }
+
+  .requests .identity {
+    flex-basis: 100%;
+  }
+
+  .requestActions {
+    margin-left: auto;
+  }
+}

@@ -1,17 +1,39 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { DEMO, openSignedIn } from './support/mockApi.ts'
-import { WORST_PEOPLE, WORST_TEAMS } from './support/extremeData.ts'
+import { WORST_PEOPLE, WORST_REQUESTS, WORST_TEAMS } from './support/extremeData.ts'
 
 test.use({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true })
 
 const group = `/grupos/${DEMO.ownerGroupId}`
 
 async function expectNoSideScroll(page: Page) {
-  const { scrollWidth, clientWidth } = await page.evaluate(() => ({
-    scrollWidth: document.documentElement.scrollWidth,
-    clientWidth: document.documentElement.clientWidth,
-  }))
-  expect(scrollWidth).toBe(clientWidth)
+  const overflow = await page.evaluate(() => {
+    const step = Math.max(window.innerHeight, 200)
+    const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+    const documentIssues: string[] = []
+    for (let y = 0; ; y += step) {
+      const targetY = Math.min(y, maxY)
+      window.scrollTo(0, targetY)
+      const { scrollWidth, clientWidth } = document.documentElement
+      if (scrollWidth > clientWidth) {
+        documentIssues.push(`y=${targetY}: ${scrollWidth}>${clientWidth}`)
+      }
+      if (y >= maxY) break
+    }
+    window.scrollTo(0, 0)
+
+    const containerIssues: string[] = []
+    for (const element of document.querySelectorAll<HTMLElement>('main *')) {
+      if (element.matches('[data-testid="group-tabs"]')) continue
+      const style = getComputedStyle(element)
+      if (style.overflowX !== 'auto' && style.overflowX !== 'scroll') continue
+      if (element.scrollWidth > element.clientWidth) {
+        containerIssues.push(`${element.tagName}:${element.scrollWidth}>${element.clientWidth}`)
+      }
+    }
+    return { documentIssues, containerIssues }
+  })
+  expect(overflow).toEqual({ documentIssues: [], containerIssues: [] })
 }
 
 async function expectInside(container: Locator) {
@@ -102,4 +124,85 @@ test('listas vazias: estados vazios sem quebra', async ({ page }) => {
   await expect(page.getByText('1 membro neste grupo')).toBeVisible()
   await expect(page.getByRole('heading', { name: /Pedidos pendentes/ })).toHaveCount(0)
   await expectNoSideScroll(page)
+})
+
+test('abaixo de 360 px: seletor compacto, escudo com fallback, nome empilhado e pedido quebrado', async ({
+  page,
+}) => {
+  const [home, homeShort] = WORST_TEAMS[0].value
+  const [away, awayShort] = WORST_TEAMS[1].value
+  const [psg] = WORST_TEAMS[4].value
+  const [sheffield, sheffieldShort] = WORST_TEAMS[5].value
+  const requestName = WORST_REQUESTS[0].value
+
+  await openSignedIn(page, { path: `${group}?tab=predictions`, dataset: 'worst-case' })
+  await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR')
+
+  const prev = page.getByRole('button', { name: 'Rodada anterior' })
+  const next = page.getByRole('button', { name: 'Próxima rodada' })
+  await expect(prev.getByText('Anterior')).toBeHidden()
+  await expect(next.getByText('Próxima')).toBeHidden()
+  await expect(prev).toContainText('‹')
+  await expect(next).toContainText('›')
+
+  const roundSelect = page.getByRole('combobox').filter({ hasText: 'Rodada 19' })
+  await expect(roundSelect).toHaveCSS('min-width', '0px')
+  await expect(roundSelect).toHaveCSS('flex-grow', '1')
+  const labelFits = await roundSelect.evaluate((element) => {
+    const select = element as HTMLSelectElement
+    const style = getComputedStyle(select)
+    const canvas = document.createElement('canvas')
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return false
+    ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+    const label = select.options[select.selectedIndex]?.text ?? ''
+    const innerWidth =
+      select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+    return ctx.measureText(label).width <= innerWidth
+  })
+  expect(labelFits).toBe(true)
+
+  const firstCard = page.getByRole('group', { name: new RegExp(`^${home} contra ${away}`) })
+  for (const [teamName, shortName] of [
+    [home, homeShort],
+    [away, awayShort],
+  ] as const) {
+    const nameEl = firstCard.getByTitle(teamName)
+    const crestEl = firstCard.locator(`img[alt="${shortName}"]`)
+    await expect(nameEl).toHaveCSS('hyphens', 'auto')
+    const [crestBox, nameBox] = await Promise.all([crestEl.boundingBox(), nameEl.boundingBox()])
+    expect(crestBox && nameBox && crestBox.y + crestBox.height <= nameBox.y + 1).toBe(true)
+  }
+
+  const brokenCard = page.getByRole('group', { name: new RegExp(`^${psg} contra ${sheffield}`) })
+  await brokenCard.scrollIntoViewIfNeeded()
+  await expect(brokenCard.locator(`img[alt="${sheffieldShort}"]`)).toHaveCount(0)
+  const fallback = brokenCard.getByText(sheffieldShort, { exact: true })
+  await expect(fallback).toBeVisible()
+  await expect(fallback).toHaveAttribute('aria-hidden', 'true')
+  const [fallbackBox, sheffieldBox] = await Promise.all([
+    fallback.boundingBox(),
+    brokenCard.getByTitle(sheffield).boundingBox(),
+  ])
+  expect(
+    fallbackBox && sheffieldBox && fallbackBox.y + fallbackBox.height <= sheffieldBox.y + 1,
+  ).toBe(true)
+
+  await page.goto(`${group}?tab=members`)
+  const requestItem = page
+    .getByTestId('join-requests-list')
+    .getByRole('listitem')
+    .filter({ hasText: requestName })
+  const requestNameEl = requestItem.getByTitle(requestName)
+  const rejectBtn = requestItem.getByRole('button', { name: 'Recusar' })
+  const approveBtn = requestItem.getByRole('button', { name: 'Aprovar' })
+  await expect(requestNameEl).toBeVisible()
+  const [nameBox, rejectBox, approveBox] = await Promise.all([
+    requestNameEl.boundingBox(),
+    rejectBtn.boundingBox(),
+    approveBtn.boundingBox(),
+  ])
+  expect(nameBox && nameBox.width >= 150).toBe(true)
+  expect(nameBox && rejectBox && rejectBox.y >= nameBox.y + nameBox.height - 1).toBe(true)
+  expect(nameBox && approveBox && approveBox.y >= nameBox.y + nameBox.height - 1).toBe(true)
 })
