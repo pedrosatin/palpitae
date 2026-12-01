@@ -47,6 +47,6 @@ describe('JoinRequestsList', () => {
     expect(await screen.findByText('Carla')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Aprovar' }))
     await waitFor(() => expect(trackApproveJoinRequest).toHaveBeenCalled())
-    expect(screen.queryByText('Carla')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText('Carla')).not.toBeInTheDocument())
   })
 })

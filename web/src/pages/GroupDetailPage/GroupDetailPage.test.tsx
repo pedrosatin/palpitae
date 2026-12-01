@@ -203,10 +203,17 @@ describe('GroupDetailPage, confirmação de entrada', () => {
     try {
       mockGroupFetch()
       renderJoined({ joinedGroupName: 'Realidade do BR' })
-      await screen.findByRole('status')
+      const notice = await screen.findByRole('status')
+      expect(notice).toHaveTextContent('Você entrou em Realidade do BR')
 
       act(() => {
         vi.advanceTimersByTime(6000)
+      })
+
+      expect(screen.getByRole('status')).toHaveTextContent('Você entrou em Realidade do BR')
+
+      act(() => {
+        vi.advanceTimersByTime(250)
       })
 
       expect(screen.queryByRole('status')).not.toBeInTheDocument()

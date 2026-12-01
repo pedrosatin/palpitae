@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { trackEvent } from '../../analytics/ga'
 import Button from '../../components/Button'
+import Collapse from '../../components/Collapse'
 import { useConfirm } from '../../components/ConfirmModal'
 import ErrorState from '../../components/ErrorState'
 import Header from '../../components/Header'
@@ -217,7 +218,11 @@ export default function SettingsPage({ user, onLogout, onLogoutAll }: SettingsPa
             </label>
           </section>
 
-          {success && <div className={styles.successMessage}>Configuração salva com sucesso.</div>}
+          <Collapse open={success}>
+            <div className={styles.successMessage} role="status">
+              Configuração salva com sucesso.
+            </div>
+          </Collapse>
 
           <section className={`${styles.section} ${styles.accountSection}`}>
             <h2 className={styles.sectionTitle}>Conta</h2>

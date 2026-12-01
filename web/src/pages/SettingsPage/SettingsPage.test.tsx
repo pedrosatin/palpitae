@@ -166,8 +166,8 @@ describe('SettingsPage', () => {
     await screen.findByRole('dialog')
     await userEvent.click(screen.getByRole('button', { name: /confirmar/i }))
 
-    const msg = await screen.findByText(/configuração salva/i)
-    expect(msg).toBeInTheDocument()
+    const msg = await screen.findByRole('status')
+    expect(msg).toHaveTextContent(/configuração salva/i)
 
     expect(toggle.compareDocumentPosition(msg) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })

@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { trackApproveJoinRequest } from '../../analytics/funnel'
 import { trackEvent } from '../../analytics/ga'
 import { buildApiUrl } from '../../config'
 import { apiFetch, readApiError } from '../../lib/api'
 import Avatar from '../Avatar'
 import Button from '../Button'
+import Collapse from '../Collapse'
 import styles from './MembersTab.module.css'
 
 export type JoinRequestItem = {
@@ -19,6 +20,11 @@ export type JoinRequestItem = {
 interface JoinRequestsListProps {
   groupId: string
   onDecided?: (action: 'approve' | 'reject') => void
+}
+
+type ExitingEntry = {
+  item: JoinRequestItem
+  index: number
 }
 
 function joinRequestsQueryKey(groupId: string) {
@@ -35,6 +41,23 @@ async function fetchJoinRequests(groupId: string, signal?: AbortSignal): Promise
   return body.requests ?? []
 }
 
+function mergeWithExiting(
+  active: JoinRequestItem[],
+  exiting: Map<string, ExitingEntry>,
+): JoinRequestItem[] {
+  if (exiting.size === 0) return active
+  const activeIds = new Set(active.map((item) => item.id))
+  const list = [...active]
+  const entries = [...exiting.values()]
+    .filter(({ item }) => !activeIds.has(item.id))
+    .sort((a, b) => a.index - b.index)
+  for (const { item, index } of entries) {
+    const pos = Math.min(index, list.length)
+    list.splice(pos, 0, item)
+  }
+  return list
+}
+
 export default function JoinRequestsList({ groupId, onDecided }: JoinRequestsListProps) {
   const queryClient = useQueryClient()
   const query = useQuery({
@@ -42,6 +65,8 @@ export default function JoinRequestsList({ groupId, onDecided }: JoinRequestsLis
     queryFn: ({ signal }) => fetchJoinRequests(groupId, signal),
   })
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [exitingById, setExitingById] = useState<Map<string, ExitingEntry>>(() => new Map())
+  const lastCountRef = useRef(0)
 
   const decideMutation = useMutation({
     mutationFn: async ({
@@ -62,6 +87,17 @@ export default function JoinRequestsList({ groupId, onDecided }: JoinRequestsLis
     },
     onSuccess: ({ requestId, action }) => {
       if (action === 'approve') trackApproveJoinRequest()
+      const previous =
+        queryClient.getQueryData<JoinRequestItem[]>(joinRequestsQueryKey(groupId)) ?? []
+      const index = previous.findIndex((r) => r.id === requestId)
+      const removed = index >= 0 ? previous[index] : undefined
+      if (removed) {
+        setExitingById((prev) => {
+          const next = new Map(prev)
+          next.set(requestId, { item: removed, index })
+          return next
+        })
+      }
       queryClient.setQueryData<JoinRequestItem[]>(joinRequestsQueryKey(groupId), (prev) =>
         (prev ?? []).filter((r) => r.id !== requestId),
       )
@@ -81,7 +117,22 @@ export default function JoinRequestsList({ groupId, onDecided }: JoinRequestsLis
     decideMutation.mutate({ requestId, action })
   }
 
+  function finishRowExit(requestId: string) {
+    setExitingById((prev) => {
+      if (!prev.has(requestId)) return prev
+      const next = new Map(prev)
+      next.delete(requestId)
+      return next
+    })
+  }
+
+  function finishSectionExit() {
+    setExitingById(new Map())
+  }
+
   const requests = query.data ?? []
+  if (requests.length > 0) lastCountRef.current = requests.length
+
   const loading = query.isPending
   const error =
     !query.data && query.isError
@@ -92,44 +143,56 @@ export default function JoinRequestsList({ groupId, onDecided }: JoinRequestsLis
 
   if (loading) return <p className={styles.loading}>Carregando pedidos...</p>
   if (error) return <p className={styles.hint}>{error}</p>
-  if (requests.length === 0) return null
+
+  const rendered = mergeWithExiting(requests, exitingById)
+  const hasActive = requests.length > 0
 
   return (
-    <section className={styles.requests} data-testid="join-requests-list">
-      <h3 className={styles.requestsTitle}>
-        Pedidos pendentes ({requests.length})
-      </h3>
-      <ul className={styles.list}>
-        {requests.map((request) => (
-          <li key={request.id} className={styles.item}>
-            <div className={styles.identity}>
-              <Avatar name={request.display_name} src={request.avatar_url} />
-              <div className={styles.info}>
-                <span className={styles.name} title={request.display_name}>
-                  {request.display_name}
-                </span>
-              </div>
-            </div>
-            <div className={styles.requestActions}>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={busyId === request.id}
-                onClick={() => decide(request.id, 'reject')}
-              >
-                Recusar
-              </Button>
-              <Button
-                size="sm"
-                disabled={busyId === request.id}
-                onClick={() => decide(request.id, 'approve')}
-              >
-                Aprovar
-              </Button>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <Collapse open={hasActive} onExited={finishSectionExit}>
+      <section className={styles.requests} data-testid="join-requests-list">
+        <h3 className={styles.requestsTitle}>
+          Pedidos pendentes ({hasActive ? requests.length : lastCountRef.current})
+        </h3>
+        <ul className={styles.requestsList}>
+          {rendered.map((request) => {
+            const exiting = exitingById.has(request.id)
+            const collapseRow = hasActive && exiting
+            return (
+              <li key={request.id} className={styles.requestRow}>
+                <Collapse open={!collapseRow} onExited={() => finishRowExit(request.id)}>
+                  <div className={styles.requestItem}>
+                    <div className={styles.identity}>
+                      <Avatar name={request.display_name} src={request.avatar_url} />
+                      <div className={styles.info}>
+                        <span className={styles.name} title={request.display_name}>
+                          {request.display_name}
+                        </span>
+                      </div>
+                    </div>
+                    <div className={styles.requestActions}>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={busyId === request.id || exiting}
+                        onClick={() => decide(request.id, 'reject')}
+                      >
+                        Recusar
+                      </Button>
+                      <Button
+                        size="sm"
+                        disabled={busyId === request.id || exiting}
+                        onClick={() => decide(request.id, 'approve')}
+                      >
+                        Aprovar
+                      </Button>
+                    </div>
+                  </div>
+                </Collapse>
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+    </Collapse>
   )
 }

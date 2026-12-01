@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Button from '../../components/Button'
+import Collapse from '../../components/Collapse'
 import CreateGroupModal from '../../components/CreateGroupModal'
 import GroupCard, { type GroupWithStats } from '../../components/GroupCard'
 import Header from '../../components/Header'
@@ -117,7 +118,11 @@ function FinishedGroupsSection({ groups }: { groups: GroupWithStats[] }) {
         </span>
         <span className={styles.sectionCount}>{groups.length}</span>
       </button>
-      {open && <GroupsGrid groups={groups} />}
+      <Collapse open={open}>
+        <div className={styles.finishedBody}>
+          <GroupsGrid groups={groups} />
+        </div>
+      </Collapse>
     </section>
   )
 }
