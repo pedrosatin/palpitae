@@ -31,7 +31,7 @@ const config: UserConfig = {
     ].map((path) => resolve(webRoot, path)),
     testTimeout: 10000,
     css: {
-      include: [/variables\.css/],
+      include: [/variables\.css/, /[?&]raw(?:&|$)/],
       modules: {
         classNameStrategy: 'non-scoped',
       },
