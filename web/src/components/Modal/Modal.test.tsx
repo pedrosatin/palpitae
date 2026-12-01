@@ -274,4 +274,170 @@ describe('Modal sem o chunk do Base UI', () => {
     expect(importer).toHaveBeenCalledTimes(2)
     expect(await settle()).toEqual([])
   })
+
+  it('prende Tab e Shift+Tab entre Tentar de novo e Fechar no aviso de falha', async () => {
+    const settle = watchUnhandledRejections()
+    const importer = vi.fn(() => Promise.reject<BaseUiOverlays>(new Error('chunk 404')))
+    resetBaseUiOverlaysForTest({ importer })
+    const user = userEvent.setup()
+    render(
+      <>
+        <button>Antes</button>
+        <Modal isOpen onClose={vi.fn()} title="Falha" analyticsId="criar_grupo">
+          <p>Corpo</p>
+        </Modal>
+        <button>Depois</button>
+      </>,
+    )
+
+    const notice = await screen.findByRole('alertdialog')
+    const closeBtn = within(notice).getByRole('button', { name: 'Fechar' })
+    const retryBtn = within(notice).getByRole('button', { name: 'Tentar de novo' })
+    await waitFor(() => expect(retryBtn).toHaveFocus())
+
+    await user.tab()
+    expect(closeBtn).toHaveFocus()
+    await user.tab()
+    expect(retryBtn).toHaveFocus()
+    await user.tab()
+    expect(closeBtn).toHaveFocus()
+
+    await user.tab({ shift: true })
+    expect(retryBtn).toHaveFocus()
+    await user.tab({ shift: true })
+    expect(closeBtn).toHaveFocus()
+    await user.tab({ shift: true })
+    expect(retryBtn).toHaveFocus()
+    expect(await settle()).toEqual([])
+  })
+
+  it('devolve o foco ao gatilho depois de Fechar e de Escape no aviso de falha', async () => {
+    const settle = watchUnhandledRejections()
+    const importer = vi.fn(() => Promise.reject<BaseUiOverlays>(new Error('chunk 404')))
+    resetBaseUiOverlaysForTest({ importer })
+    const onClose = vi.fn()
+    function Harness() {
+      const [open, setOpen] = useState(false)
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>Abrir</button>
+          <Modal
+            isOpen={open}
+            onClose={() => {
+              onClose()
+              setOpen(false)
+            }}
+            title="Falha"
+            analyticsId="criar_grupo"
+          >
+            <p>Corpo</p>
+          </Modal>
+        </>
+      )
+    }
+    const user = userEvent.setup()
+    render(<Harness />)
+    const opener = screen.getByRole('button', { name: 'Abrir' })
+
+    await user.click(opener)
+    const noticeByButton = await screen.findByRole('alertdialog')
+    await user.click(within(noticeByButton).getByRole('button', { name: 'Fechar' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(opener).toHaveFocus()
+
+    await user.click(opener)
+    const noticeByEscape = await screen.findByRole('alertdialog')
+    await waitFor(() =>
+      expect(within(noticeByEscape).getByRole('button', { name: 'Tentar de novo' })).toHaveFocus(),
+    )
+    await user.keyboard('{Escape}')
+    expect(onClose).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(opener).toHaveFocus()
+    expect(await settle()).toEqual([])
+  })
+
+  it('trava a rolagem do body no fundo de espera e no aviso de falha, e limpa ao desmontar', async () => {
+    const settle = watchUnhandledRejections()
+    let rejectImport: (reason?: unknown) => void = () => {}
+    resetBaseUiOverlaysForTest({
+      importer: () =>
+        new Promise<BaseUiOverlays>((_resolve, reject) => {
+          rejectImport = reject
+        }),
+    })
+    const clientWidthDescriptor = Object.getOwnPropertyDescriptor(
+      document.documentElement,
+      'clientWidth',
+    )
+    const innerWidthDescriptor = Object.getOwnPropertyDescriptor(window, 'innerWidth')
+    Object.defineProperty(document.documentElement, 'clientWidth', {
+      configurable: true,
+      value: 1265,
+    })
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      value: 1280,
+    })
+
+    try {
+      const { unmount } = renderModal({ title: 'Trava' })
+      expect(document.querySelector('[aria-busy="true"]')).toBeInTheDocument()
+      expect(document.body.style.overflow).toBe('hidden')
+      expect(document.body.style.paddingRight).toBe('15px')
+
+      rejectImport(new Error('chunk 404'))
+      await screen.findByRole('alertdialog')
+      expect(document.body.style.overflow).toBe('hidden')
+      expect(document.body.style.paddingRight).toBe('15px')
+
+      unmount()
+      expect(document.body.style.overflow).toBe('')
+      expect(document.body.style.paddingRight).toBe('')
+      expect(await settle()).toEqual([])
+    } finally {
+      if (clientWidthDescriptor) {
+        Object.defineProperty(document.documentElement, 'clientWidth', clientWidthDescriptor)
+      } else {
+        delete (document.documentElement as unknown as Record<string, unknown>).clientWidth
+      }
+      if (innerWidthDescriptor) {
+        Object.defineProperty(window, 'innerWidth', innerWidthDescriptor)
+      }
+    }
+  })
+
+  it('solta a trava do fallback quando o Base UI assume e limpa ao fechar o diálogo', async () => {
+    let finishImport: (mod: BaseUiOverlays) => void = () => {}
+    resetBaseUiOverlaysForTest({
+      importer: () =>
+        new Promise((resolve) => {
+          finishImport = resolve
+        }),
+    })
+    function Harness() {
+      const [open, setOpen] = useState(true)
+      return (
+        <Modal
+          isOpen={open}
+          onClose={() => setOpen(false)}
+          title="Transição"
+          analyticsId="criar_grupo"
+        >
+          <p>Corpo</p>
+        </Modal>
+      )
+    }
+    const user = userEvent.setup()
+    render(<Harness />)
+    expect(document.body.style.overflow).toBe('hidden')
+
+    finishImport(await import('../../lib/base-ui-overlays'))
+    await screen.findByRole('dialog', { name: 'Transição' })
+    await user.click(screen.getByRole('button', { name: 'Fechar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(document.body.style.overflow).toBe(''))
+    expect(document.body.style.paddingRight).toBe('')
+  })
 })
