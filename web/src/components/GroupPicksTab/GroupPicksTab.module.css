@@ -209,14 +209,21 @@
 
 .pickName {
   flex: 1 0 7rem;
+  display: flex;
+  min-width: 0;
+  color: var(--color-text-primary);
+}
+
+.pickNameText {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--color-text-primary);
 }
 
 .youTag {
+  flex-shrink: 0;
+  white-space: pre;
   color: var(--color-text-secondary);
   font-weight: var(--font-weight-semibold);
 }

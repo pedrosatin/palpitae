@@ -11,11 +11,12 @@ import type { GroupsListResponse } from '../../../src/lib/groupsList.ts'
 import type { NotificationPreferences } from '../../../src/lib/notificationPreferences.ts'
 import type { ReplicateResponse } from '../../../src/lib/replicateToGroups.ts'
 import type { GroupDetail } from '../../../src/pages/GroupDetailPage/types.ts'
-import { DEMO, demoData } from './demoData.ts'
+import { DEMO, demoData, type DemoData } from './demoData.ts'
+import { emptyData, oneData, worstCaseData } from './extremeData.ts'
 
 export { DEMO }
 
-type MockOptions = { dataset?: 'demo'; latencyMs?: number }
+type MockOptions = { dataset?: Dataset; latencyMs?: number }
 type OpenOptions = MockOptions & { baseUrl?: string; path?: string }
 type Scores = Pick<
   Prediction,
@@ -23,7 +24,6 @@ type Scores = Pick<
 >
 type Read = () => object
 type WriteResult = { json: object; status?: number }
-type DemoData = ReturnType<typeof demoData>
 
 function predictionsState(data: DemoData) {
   const { current, previous, saved, at } = data
@@ -55,15 +55,16 @@ function predictionsState(data: DemoData) {
     })
   }
 
-  picks(DEMO.ownerGroupId).set(saved.match_id, saved)
-  const memberSeed = {
-    ...saved,
-    id: 'demo-palpite-bar',
-    match_id: current[2].id,
-    predicted_home_score: 1,
-    predicted_away_score: 0,
-  }
-  picks(DEMO.memberGroupId).set(memberSeed.match_id, memberSeed)
+  if (allMatches.some(({ id }) => id === saved.match_id))
+    picks(DEMO.ownerGroupId).set(saved.match_id, saved)
+  if (current[2])
+    picks(DEMO.memberGroupId).set(current[2].id, {
+      ...saved,
+      id: 'demo-palpite-bar',
+      match_id: current[2].id,
+      predicted_home_score: 1,
+      predicted_away_score: 0,
+    })
 
   function copy(sourceId: string, targetId: string, ids: string[]) {
     const winnerOnly = data.groups.find(({ id }) => id === targetId)?.points_exact === 0
@@ -142,7 +143,7 @@ function predictionsState(data: DemoData) {
           match.status === 'finished' ? (self ? (pick?.points_awarded ?? null) : index % 2) : null,
       }
     })
-    return { predictions, default_round: previous[0].round }
+    return { predictions, default_round: previous[0]?.round ?? null }
   }
 
   return { picks, save, copy, own, memberPredictions, imported, allMatches }
@@ -151,6 +152,7 @@ function predictionsState(data: DemoData) {
 function demoRoutes(data: DemoData) {
   const { groups, user, competition, current, previous, inviteGroup, requests, standings, at } =
     data
+  const listed = (group: GroupDetail) => !data.unlistedGroupIds.includes(group.id)
   const groupMembers = new Map(
     groups.map((group) => [
       group.id,
@@ -169,13 +171,14 @@ function demoRoutes(data: DemoData) {
   let preferences: NotificationPreferences = { round_reminders: true }
 
   function matchList(competitionId: string | null): CompetitionMatchesResponse {
-    if (competitionId === competition.id) return { matches: state.allMatches, default_round: '19' }
-    return { matches: previous, default_round: '18' }
+    if (competitionId === competition.id)
+      return { matches: state.allMatches, default_round: current[0]?.round ?? null }
+    return { matches: previous, default_round: previous[0]?.round ?? null }
   }
 
   function groupList(inviteCode: string | null): GroupsListResponse {
     return {
-      groups: groups.map((group) => {
+      groups: groups.filter(listed).map((group) => {
         const finished = group.competition_status === 'finished'
         const picks = state.picks(group.id)
         const missing = finished
@@ -196,21 +199,16 @@ function demoRoutes(data: DemoData) {
                 away_team: next.away_team_name,
               }
             : null,
-          next_match_at: finished ? null : current[0].start_time,
-          current_round_label: finished ? null : current[0].round_label,
-          round_ends_at: finished ? null : current[9].start_time,
-          live_matches: finished ? 0 : 1,
-          podium: finished
-            ? [
-                { position: 1, display: 'Rafa', points: 62, is_you: false },
-                { position: 2, display: 'Marina', points: 57, is_you: true },
-                { position: 3, display: 'Bia', points: 44, is_you: false },
-              ]
-            : null,
+          next_match_at: finished ? null : (current[0]?.start_time ?? null),
+          current_round_label: finished ? null : (current[0]?.round_label ?? null),
+          round_ends_at: finished ? null : (current.at(-1)?.start_time ?? null),
+          live_matches: finished ? 0 : current.filter(({ status }) => status === 'live').length,
+          podium: finished ? data.podium : null,
         }
       }),
       matched_invite_group_id:
-        groups.find((group) => group.invite_code === inviteCode && inviteCode)?.id ?? null,
+        groups.filter(listed).find((group) => group.invite_code === inviteCode && inviteCode)?.id ??
+        null,
     }
   }
 
@@ -230,23 +228,28 @@ function demoRoutes(data: DemoData) {
           locked: 0,
         }),
       ),
-      {
-        match_id: current[8].id,
-        user_id: 'demo-rafa',
-        user_display: 'Rafa',
-        predicted_home_score: 1,
-        predicted_away_score: 0,
-        predicted_penalty_winner: null,
-        points_awarded: 0,
-        penalty_points: 0,
-        locked: 1,
-      },
+      ...(current[8]
+        ? [
+            {
+              match_id: current[8].id,
+              user_id: 'demo-rafa',
+              user_display:
+                members.find(({ user_id }) => user_id === 'demo-rafa')?.display ?? 'Rafa',
+              predicted_home_score: 1,
+              predicted_away_score: 0,
+              predicted_penalty_winner: null,
+              points_awarded: 0,
+              penalty_points: 0,
+              locked: 1 as const,
+            },
+          ]
+        : []),
     ]
     return {
       self_user_id: user.id,
       members,
       predictions,
-      open_pickers: { [current[0].id]: ['demo-rafa', 'demo-bia'] },
+      open_pickers: current[0] ? { [current[0].id]: data.openPickers } : {},
     }
   }
 
@@ -272,7 +275,10 @@ function demoRoutes(data: DemoData) {
         },
       })
       routes[`${root}/members`] = () => ({ members: groupMembers.get(group.id) ?? [] })
-      routes[`${root}/round-standings`] = () => ({ round: '18', standings })
+      routes[`${root}/round-standings`] = () => ({
+        round: standings.length > 0 ? (previous[0]?.round ?? null) : null,
+        standings,
+      })
       if (group.join_requests_enabled) routes[`${root}/join-requests`] = () => ({ requests })
     }
     return routes[path]
@@ -381,7 +387,14 @@ function demoRoutes(data: DemoData) {
   return { read, write }
 }
 
-const datasets = { demo: demoData }
+const datasets = {
+  demo: demoData,
+  'worst-case': worstCaseData,
+  empty: emptyData,
+  one: oneData,
+} satisfies Record<string, () => DemoData>
+
+type Dataset = keyof typeof datasets
 
 /** Instala uma API simulada com estado isolado por página. */
 export async function mockApi(page: Page, { dataset = 'demo', latencyMs = 300 }: MockOptions = {}) {

@@ -105,7 +105,9 @@ export default function JoinRequestsList({ groupId, onDecided }: JoinRequestsLis
             <div className={styles.identity}>
               <Avatar name={request.display_name} src={request.avatar_url} />
               <div className={styles.info}>
-                <span className={styles.name}>{request.display_name}</span>
+                <span className={styles.name} title={request.display_name}>
+                  {request.display_name}
+                </span>
               </div>
             </div>
             <div className={styles.requestActions}>

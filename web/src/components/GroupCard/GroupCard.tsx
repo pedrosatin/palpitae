@@ -69,7 +69,7 @@ function Podium({ group }: { group: GroupWithStats }) {
           <span className={styles.podiumRank} aria-hidden="true">
             {entry.position === 1 ? '🏆' : entry.position}
           </span>
-          <span className={styles.podiumName}>
+          <span className={styles.podiumName} title={entry.is_you ? undefined : entry.display}>
             {entry.is_you ? 'Você' : entry.display}
             {entry.position === 1 && <span className="sr-only"> — campeão</span>}
           </span>

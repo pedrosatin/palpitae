@@ -273,7 +273,9 @@ function MatchScoreRow({ match, isFinished }: { match: Match; isFinished: boolea
           alt={match.home_team_short_name}
           loading="lazy"
         />
-        <span className={styles.teamName}>{match.home_team_name}</span>
+        <span className={styles.teamName} title={match.home_team_name}>
+          {match.home_team_name}
+        </span>
       </div>
 
       <div className={styles.scoreArea}>
@@ -296,7 +298,9 @@ function MatchScoreRow({ match, isFinished }: { match: Match; isFinished: boolea
       </div>
 
       <div className={`${styles.team} ${styles.teamAway}`}>
-        <span className={styles.teamName}>{match.away_team_name}</span>
+        <span className={styles.teamName} title={match.away_team_name}>
+          {match.away_team_name}
+        </span>
         <img
           className={styles.crest}
           src={match.away_team_logo}
