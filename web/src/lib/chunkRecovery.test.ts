@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  holdAutoReload,
   installChunkRecovery,
   lazyWithReload,
   recoverFromMissingChunk,
@@ -88,6 +89,37 @@ describe('recuperação de chunk ausente', () => {
     const error = new TypeError('Failed to fetch dynamically imported module')
 
     await expect(stallWhileReloading(error)).rejects.toBe(error)
+  })
+
+  it('com trabalho não salvo, não recarrega sozinha e deixa o erro seguir', async () => {
+    const reload = vi.fn()
+    resetChunkRecoveryForTest({ reload })
+    const release = holdAutoReload()
+    const error = new TypeError('Failed to fetch dynamically imported module')
+
+    await expect(stallWhileReloading(error)).rejects.toBe(error)
+    expect(reload).not.toHaveBeenCalled()
+
+    release()
+    release()
+    expect(recoverFromMissingChunk()).toBe(true)
+    expect(reload).toHaveBeenCalledOnce()
+  })
+
+  it('se a página não descarrega, a espera vira erro e a falha seguinte não fica presa', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-01T12:00:00Z') })
+    const reload = vi.fn()
+    resetChunkRecoveryForTest({ reload })
+    const error = new TypeError('Failed to fetch dynamically imported module')
+
+    const waiting = stallWhileReloading(error)
+    const outcome = expect(waiting).rejects.toBe(error)
+    expect(reload).toHaveBeenCalledOnce()
+    await vi.advanceTimersByTimeAsync(5_000)
+    await outcome
+
+    await expect(stallWhileReloading(error)).rejects.toBe(error)
+    expect(reload).toHaveBeenCalledOnce()
   })
 
   it('lazyWithReload só importa quando a rota renderiza', () => {
