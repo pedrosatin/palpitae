@@ -163,6 +163,7 @@ test.describe('celular', () => {
 
     const inviteChevron = await toggleInvite(page)
     expect(await rotation(inviteChevron)).toBe(0)
+    expect((await motions(page)).filter((m) => m.target === 'chevron Convidar')).toEqual([])
 
     const dialog = await openCreateGroup(page)
     await expect(dialog.getByRole('heading', { name: 'Criar grupo' })).toBeVisible()
