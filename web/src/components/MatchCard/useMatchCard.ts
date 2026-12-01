@@ -61,6 +61,20 @@ function outcomeOf(home: number, away: number): Outcome {
   return home > away ? 'home' : home < away ? 'away' : 'draw'
 }
 
+function keepsEditedDraft(
+  draft: SubmittedSnapshot,
+  submitted: SubmittedSnapshot | null | undefined,
+  previous: SubmittedSnapshot,
+  hasDraft?: boolean,
+) {
+  const same = (other: SubmittedSnapshot) =>
+    draft.home === other.home &&
+    draft.away === other.away &&
+    draft.penaltyWinner === other.penaltyWinner
+  if (submitted) return !same(submitted)
+  return hasDraft === undefined && !same(previous)
+}
+
 function useMatchDraft(
   prediction: Prediction | undefined,
   draft?: { home: string; away: string },
@@ -89,56 +103,45 @@ function useMatchDraft(
   const persistedAway = prediction?.predicted_away_score
   const persistedPenalty = prediction?.predicted_penalty_winner ?? null
   const persistedKey = `${persistedHome}:${persistedAway}:${persistedPenalty}`
-  const lastPersisted = useRef({
+  const persisted = {
     key: persistedKey,
     home: persistedHome !== undefined ? String(persistedHome) : '',
     away: persistedAway !== undefined ? String(persistedAway) : '',
     penaltyWinner: persistedPenalty,
-  })
+  }
+  const lastPersisted = useRef(persisted)
   const lastRollbackSeq = useRef(rollbackSeq)
+  const [renderedRollbackSeq, setRenderedRollbackSeq] = useState(rollbackSeq)
   const activeDraft = hasDraft ?? (draft !== undefined || penaltyDraft !== undefined)
+  const current = { home, away, penaltyWinner }
+
+  function resetToPersisted() {
+    setHome(persisted.home)
+    setAway(persisted.away)
+    setPenaltyWinner(persisted.penaltyWinner)
+    setPendingOutcome(null)
+  }
+
+  if (renderedRollbackSeq !== rollbackSeq) {
+    setRenderedRollbackSeq(rollbackSeq)
+    if (
+      !activeDraft &&
+      !keepsEditedDraft(current, submittedRef?.current, lastPersisted.current, hasDraft)
+    ) {
+      resetToPersisted()
+    }
+  }
+
   useEffect(() => {
     const rolledBack = lastRollbackSeq.current !== rollbackSeq
     lastRollbackSeq.current = rollbackSeq
     const prev = lastPersisted.current
     if (prev.key === persistedKey && !rolledBack) return
-    lastPersisted.current = {
-      key: persistedKey,
-      home: persistedHome !== undefined ? String(persistedHome) : '',
-      away: persistedAway !== undefined ? String(persistedAway) : '',
-      penaltyWinner: persistedPenalty,
-    }
+    lastPersisted.current = persisted
     const submitted = submittedRef?.current
     if (submittedRef) submittedRef.current = null
-    if (activeDraft) return
-    const matchesSubmitted =
-      submitted !== null &&
-      submitted !== undefined &&
-      home === submitted.home &&
-      away === submitted.away &&
-      penaltyWinner === submitted.penaltyWinner
-    if (
-      submitted &&
-      !matchesSubmitted
-    ) {
-      return
-    }
-    const matchesPrev =
-      home === prev.home && away === prev.away && penaltyWinner === prev.penaltyWinner
-    if (hasDraft === undefined && !matchesSubmitted && !matchesPrev) {
-      return
-    }
-    if (persistedHome !== undefined && persistedAway !== undefined) {
-      setHome(String(persistedHome))
-      setAway(String(persistedAway))
-      setPenaltyWinner(persistedPenalty)
-      setPendingOutcome(null)
-    } else {
-      setHome('')
-      setAway('')
-      setPenaltyWinner(null)
-      setPendingOutcome(null)
-    }
+    if (activeDraft || keepsEditedDraft(current, submitted, prev, hasDraft)) return
+    resetToPersisted()
   }, [
     persistedKey,
     persistedHome,
