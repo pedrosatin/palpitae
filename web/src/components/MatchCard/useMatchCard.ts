@@ -38,6 +38,7 @@ export interface UseMatchCardProps {
   penaltyDraft?: 'home' | 'away' | null
   hasDraft?: boolean
   externalError?: string | null
+  externalRollbackSeq?: number
   savePending?: boolean
   now?: number
 }
@@ -387,6 +388,7 @@ export function useMatchCard({
   penaltyDraft,
   hasDraft,
   externalError,
+  externalRollbackSeq = 0,
   savePending = false,
   now,
 }: UseMatchCardProps) {
@@ -427,7 +429,7 @@ export function useMatchCard({
     setPendingOutcome,
     reopenPenalty,
     setReopenPenalty,
-  } = useMatchDraft(effectivePrediction, draft, penaltyDraft, hasDraft, submittedRef, rollbackSeq)
+  } = useMatchDraft(effectivePrediction, draft, penaltyDraft, hasDraft, submittedRef, rollbackSeq + externalRollbackSeq)
 
   const { selectedOutcome, showPenaltyPicker, canSave, status } = matchControls({
     match,

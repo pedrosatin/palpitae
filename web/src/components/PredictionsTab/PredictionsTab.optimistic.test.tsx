@@ -1,5 +1,6 @@
 import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { Profiler } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import PredictionsTab from './PredictionsTab'
 import { resetReplicateStatus } from '../../lib/replicateStatus'
@@ -321,6 +322,44 @@ describe('PredictionsTab – palpite otimista', () => {
     expect(screen.getByRole('button', { name: 'Salvar todos (1)' })).toBeEnabled()
     expect(screen.getByRole('status')).toHaveTextContent('0 de 2 palpitados')
     expect(invalidateSpy).not.toHaveBeenCalled()
+  })
+
+  it('4xx no "Salvar todos" não renderiza nenhum quadro com o placar recusado', async () => {
+    let finish!: (res: Response) => void
+    setupApi([m1, m2], [savedPick('m1', 1, 0), savedPick('m2', 2, 1)], {
+      putBulk: () =>
+        new Promise<Response>((resolve) => {
+          finish = resolve
+        }),
+    })
+    const user = userEvent.setup()
+    const frames: { scores: string[]; dirty: number }[] = []
+    function recordFrame() {
+      frames.push({
+        scores: screen.queryAllByLabelText(/^Placar /).map((input) => (input as HTMLInputElement).value),
+        dirty: screen.queryAllByText('alterado, não salvo').length,
+      })
+    }
+
+    render(
+      <Profiler id="predictions-tab" onRender={recordFrame}>
+        <PredictionsTab groupId="g1" competitionId="c1" userId="u1" />
+      </Profiler>,
+    )
+    await screen.findByText('Flamengo')
+
+    await user.click(screen.getByRole('button', { name: 'Aumentar placar Flamengo' }))
+    await user.click(screen.getByRole('button', { name: 'Aumentar placar Corinthians' }))
+    await user.click(screen.getByRole('button', { name: 'Salvar todos (2)' }))
+    frames.length = 0
+
+    await act(async () => {
+      finish(new Response(JSON.stringify({ error: 'Jogo já começou' }), { status: 409 }))
+    })
+
+    const expected = { scores: ['1', '0', '2', '1'], dirty: 0 }
+    expect(frames[0]).toEqual(expected)
+    expect(frames).toEqual(frames.map(() => expected))
   })
 
   it('envios concorrentes em ordem invertida no card da aba abortam o anterior, não replicam placar velho e mantêm rollback em 2×0', async () => {

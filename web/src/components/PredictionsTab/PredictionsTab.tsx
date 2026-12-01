@@ -123,6 +123,7 @@ export default function PredictionsTab({
     pendingSaves,
     hasRawDraft,
     cardErrors,
+    rollbackSeqs,
     replicateTargets,
     replicateOverflow,
     replicateEnabled,
@@ -297,6 +298,7 @@ export default function PredictionsTab({
                   savePending={pendingSaves.has(match.id)}
                   hasDraft={hasRawDraft(match.id)}
                   externalError={cardErrors.get(match.id) ?? null}
+                  externalRollbackSeq={rollbackSeqs.get(match.id) ?? 0}
                   onDraftChange={handleDraftChange}
                   onPenaltyDraftChange={handlePenaltyDraftChange}
                   now={now}

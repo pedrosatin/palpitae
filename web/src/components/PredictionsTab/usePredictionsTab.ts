@@ -398,6 +398,15 @@ export function usePredictionsTab(
   const scopeSeqRef = useRef(0)
   const [pendingSaves, setPendingSaves] = useState(() => new Map<string, number>())
   const [cardErrors, setCardErrors] = useState<Map<string, string>>(new Map())
+  const [rollbackSeqs, setRollbackSeqs] = useState<Map<string, number>>(new Map())
+
+  function bumpRollbackSeqs(matchIds: string[]) {
+    setRollbackSeqs((prev) => {
+      const next = new Map(prev)
+      for (const id of matchIds) next.set(id, (prev.get(id) ?? 0) + 1)
+      return next
+    })
+  }
 
   function startPendingSaves(tokens: Map<string, number>) {
     setPendingSaves((prev) => new Map([...prev, ...tokens]))
@@ -566,6 +575,7 @@ export function usePredictionsTab(
     clearSubmittedDrafts,
     rebaseDrafts,
     onClearCardErrors: clearCardErrors,
+    onRolledBack: bumpRollbackSeqs,
     startPendingSaves,
     finishPendingSaves,
     onBulkSaved: (matchIds) => {
@@ -722,6 +732,7 @@ export function usePredictionsTab(
     pendingSaves,
     hasRawDraft,
     cardErrors,
+    rollbackSeqs,
     replicateTargets,
     replicateOverflow,
     replicateEnabled,
