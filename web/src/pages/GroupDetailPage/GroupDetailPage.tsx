@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams, Navigate } from 'react-router-dom'
+import Collapse from '../../components/Collapse'
 import CreateGroupModal from '../../components/CreateGroupModal'
 import Header from '../../components/Header'
 import JoinGroupModal from '../../components/JoinGroupModal'
@@ -131,6 +132,8 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
   const [joinedGroupName, setJoinedGroupName] = useState(
     () => (location.state as { joinedGroupName?: string } | null)?.joinedGroupName ?? null,
   )
+  const lastJoinedGroupNameRef = useRef<string | null>(joinedGroupName)
+  if (joinedGroupName) lastJoinedGroupNameRef.current = joinedGroupName
 
   useEffect(() => {
     if (!joinedGroupName) return
@@ -222,11 +225,13 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
   } else {
     content = (
       <>
-        {joinedGroupName && (
-          <p className={styles.joinedNotice} role="status">
-            Você entrou em {joinedGroupName}
-          </p>
-        )}
+        <Collapse open={Boolean(joinedGroupName)} appear>
+          {lastJoinedGroupNameRef.current && (
+            <p className={styles.joinedNotice} role="status">
+              Você entrou em {lastJoinedGroupNameRef.current}
+            </p>
+          )}
+        </Collapse>
 
         <GroupHeader
           group={group}

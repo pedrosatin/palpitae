@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { holdAutoReload } from '../lib/chunkRecovery'
 
 /**
  * Pede confirmação ao fechar ou recarregar a aba enquanto `active` for
@@ -11,7 +12,11 @@ export function useBeforeUnloadWarning(active: boolean) {
       event.preventDefault()
       event.returnValue = ''
     }
+    const release = holdAutoReload()
     window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
+    return () => {
+      release()
+      window.removeEventListener('beforeunload', warn)
+    }
   }, [active])
 }

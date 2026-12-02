@@ -1,0 +1,19 @@
+.collapse {
+  transition:
+    height var(--duration-collapse) var(--ease-out),
+    opacity var(--duration-collapse) var(--ease-out);
+}
+
+.collapse[data-collapsed='true'] {
+  visibility: hidden;
+}
+
+.inner {
+  display: flow-root;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .collapse {
+    transition: opacity var(--duration-collapse) var(--ease-out);
+  }
+}

@@ -184,7 +184,7 @@ test.describe('com mouse', () => {
     await expectHoverChanges(page, page.getByRole('button', { name: 'Criar grupo' }))
 
     await page.getByRole('button', { name: /^Menu de / }).click()
-    const item = page.getByRole('button', { name: 'Sair' })
+    const item = page.getByRole('menuitem', { name: 'Sair' })
     await expect(item).toBeVisible()
     await expectHoverChanges(page, item)
   })

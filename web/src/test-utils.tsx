@@ -61,3 +61,25 @@ export function renderHookWithQuery<TResult, TProps>(
     queryClient,
   }
 }
+
+type RejectionListener = (reason: unknown) => void
+type RejectionHost = {
+  process: {
+    on(event: 'unhandledRejection', listener: RejectionListener): void
+    off(event: 'unhandledRejection', listener: RejectionListener): void
+  }
+}
+
+export function watchUnhandledRejections() {
+  const reasons: unknown[] = []
+  const listener: RejectionListener = (reason) => {
+    reasons.push(reason)
+  }
+  const { process } = globalThis as unknown as RejectionHost
+  process.on('unhandledRejection', listener)
+  return async function settle() {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    process.off('unhandledRejection', listener)
+    return reasons
+  }
+}

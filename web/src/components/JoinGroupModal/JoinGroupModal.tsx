@@ -5,6 +5,7 @@ import { trackEvent } from '../../analytics/ga'
 import { apiFetch, CONNECTION_ERROR, readApiError } from '../../lib/api'
 import { parseInviteCode, forgetInviteDocument, wasInviteDocumentOpened } from '../../lib/invite'
 import Button from '../Button'
+import Collapse from '../Collapse'
 import Modal from '../Modal'
 import styles from './JoinGroupModal.module.css'
 import shared from '../modal-shared.module.css'
@@ -98,18 +99,20 @@ export default function JoinGroupModal({
 
   return (
     <Modal isOpen={isOpen} onClose={handleClose} title="Entrar em grupo" analyticsId="entrar_grupo">
-      {joined ? (
-        <SuccessView joined={joined} onClose={handleClose} />
-      ) : (
-        <FormView
-          code={code}
-          setCode={setCode}
-          submitting={submitting}
-          error={error}
-          onSubmit={handleSubmit}
-          onCancel={handleClose}
-        />
-      )}
+      <Collapse open resizeKey={joined ? 'success' : 'form'}>
+        {joined ? (
+          <SuccessView joined={joined} onClose={handleClose} />
+        ) : (
+          <FormView
+            code={code}
+            setCode={setCode}
+            submitting={submitting}
+            error={error}
+            onSubmit={handleSubmit}
+            onCancel={handleClose}
+          />
+        )}
+      </Collapse>
     </Modal>
   )
 }
@@ -120,9 +123,11 @@ function SuccessView({ joined, onClose }: { joined: JoinedGroup; onClose: () => 
       <div className={shared.successIcon}>🏆</div>
       <h3 className={shared.successTitle}>Você entrou no grupo!</h3>
       <p className={shared.successName}>{joined.name}</p>
-      <Button variant="primary" className={styles.doneBtn} onClick={onClose}>
-        Ir para o grupo
-      </Button>
+      <div className={shared.successCta}>
+        <Button variant="primary" className={styles.doneBtn} onClick={onClose}>
+          Ir para o grupo
+        </Button>
+      </div>
     </div>
   )
 }

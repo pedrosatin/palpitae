@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { reloadPage } from '../../lib/chunkRecovery'
 import Button from '../Button'
 import ErrorState from '../ErrorState'
 import ErrorBoundary from './ErrorBoundary'
@@ -11,7 +12,7 @@ function PageError({ onBack }: { onBack: () => void }) {
       <ErrorState className={styles.notice}>
         <p>Algo deu errado ao mostrar esta página.</p>
         <div className={styles.actions}>
-          <Button variant="secondary" size="sm" onClick={() => window.location.reload()}>
+          <Button variant="secondary" size="sm" onClick={reloadPage}>
             Recarregar a página
           </Button>
           <Link to="/" className={styles.link} onClick={onBack}>

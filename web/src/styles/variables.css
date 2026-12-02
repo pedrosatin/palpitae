@@ -97,21 +97,30 @@
   --duration-modal-in: 250ms;
   --duration-modal-out: 150ms;
 
+  --delay-stagger-1: 50ms;
+  --delay-stagger-2: 90ms;
+  --delay-stagger-3: 120ms;
+
   --scale-press: 0.97;
   --scale-press-card: 0.98;
   --scale-menu-from: 0.95;
   --scale-modal-from: 0.96;
   --scale-tooltip-from: 0.97;
   --offset-reveal: 4px;
+  --offset-celebrate: 8px;
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
+    --delay-stagger-1: 0ms;
+    --delay-stagger-2: 0ms;
+    --delay-stagger-3: 0ms;
     --scale-press: 1;
     --scale-press-card: 1;
     --scale-menu-from: 1;
     --scale-modal-from: 1;
     --scale-tooltip-from: 1;
     --offset-reveal: 0px;
+    --offset-celebrate: 0px;
   }
 }

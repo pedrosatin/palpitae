@@ -47,7 +47,14 @@ function useBulkSaveStatus(selectedRound: string | undefined) {
   const [savingAll, setSavingAll] = useState(false)
   const [savedAll, setSavedAll] = useState(false)
   const [hasSavedPredictions, setHasSavedPredictions] = useState(false)
-  const [bulkError, setBulkError] = useState<string | null>(null)
+  const [bulkErrorState, setBulkErrorState] = useState<{
+    round: string | undefined
+    message: string
+  } | null>(null)
+  const bulkError =
+    bulkErrorState && bulkErrorState.round === selectedRound ? bulkErrorState.message : null
+  const setBulkError = (message: string | null) =>
+    setBulkErrorState(message === null ? null : { round: selectedRound, message })
   const savedAllTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   function clearSavedAllTimer() {
@@ -63,7 +70,7 @@ function useBulkSaveStatus(selectedRound: string | undefined) {
     roundViewRef.current += 1
     clearSavedAllTimer()
     setSavedAll(false)
-    setBulkError(null)
+    setBulkErrorState(null)
   }, [selectedRound])
 
   useEffect(() => {

@@ -77,7 +77,7 @@ test('abre as telas logadas e salva um palpite com a API simulada', async ({ pag
   await expect(page.getByRole('heading', { name: 'Palpite de Bar' })).toBeVisible()
   await expect(card.getByRole('radiogroup', { name: 'Resultado' })).toBeVisible()
   await page.getByRole('button', { name: 'Menu de Marina' }).tap()
-  await page.getByRole('link', { name: 'Configurações' }).tap()
+  await page.getByRole('menuitem', { name: 'Configurações' }).tap()
   await expect(page.getByRole('heading', { name: 'E-mails' })).toBeVisible()
   expect(errors).toEqual([])
 })

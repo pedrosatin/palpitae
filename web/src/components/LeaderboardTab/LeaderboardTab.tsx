@@ -123,6 +123,7 @@ export default function LeaderboardTab({
   const { members, loading, error } = useGroupMembers(groupId)
   const { round, standings, loading: roundLoading } = useRoundStandings(groupId)
   const [selectedMember, setSelectedMember] = useState<Member | null>(null)
+  const [shown, setShown] = useState<{ member: Member; key: number } | null>(null)
 
   const standingByUser = useMemo(
     () => new Map(standings.map((standing) => [standing.user_id, standing])),
@@ -134,6 +135,7 @@ export default function LeaderboardTab({
   const openMemberModal = useCallback((member: Member) => {
     trackEvent('click_leaderboard_ver_palpites')
     setSelectedMember(member)
+    setShown((previous) => ({ member, key: (previous?.key ?? 0) + 1 }))
   }, [])
 
   const closeModal = useCallback(() => {
@@ -268,12 +270,19 @@ export default function LeaderboardTab({
         </p>
       )}
 
-      {selectedMember && (
+      {shown && (
         <PredictionsModal
-          member={selectedMember}
+          key={shown.key}
+          isOpen={selectedMember !== null}
+          member={shown.member}
           groupId={groupId}
           onClose={closeModal}
-          streak={standingByUser.get(selectedMember.user_id)?.streak}
+          onOpenChangeComplete={(open) => {
+            if (!open) {
+              setShown((current) => (current?.key === shown.key ? null : current))
+            }
+          }}
+          streak={standingByUser.get(shown.member.user_id)?.streak}
           referenceRound={round}
         />
       )}
