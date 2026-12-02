@@ -113,6 +113,7 @@ type BulkSaveInput = {
   startPendingSaves: (tokens: Map<string, number>) => void
   finishPendingSaves: (tokens: Map<string, number>) => void
   onClearCardErrors?: (matchIds: string[]) => void
+  onRolledBack?: (matchIds: string[]) => void
   onBulkSaved?: (matchIds: string[]) => void
 }
 
@@ -132,6 +133,7 @@ export function usePredictionsBulkSave({
   startPendingSaves,
   finishPendingSaves,
   onClearCardErrors,
+  onRolledBack,
   onBulkSaved,
 }: BulkSaveInput) {
   const queryClient = useQueryClient()
@@ -193,6 +195,7 @@ export function usePredictionsBulkSave({
         allMatches,
       ),
     )
+    onRolledBack?.(active.map((u) => u.matchId))
   }
 
   async function handleSaveAll() {
