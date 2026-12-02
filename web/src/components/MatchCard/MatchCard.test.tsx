@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import { renderWithQuery as render } from '../../test-utils'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
@@ -1129,9 +1129,13 @@ describe('MatchCard – falha no salvamento', () => {
   })
 
   it('erro 4xx devolve o card ao palpite salvo anterior com a mensagem da API', async () => {
-    const fetchMock = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(new Response(JSON.stringify({ error: 'Jogo já começou' }), { status: 409 }))
+    let respond: (res: Response) => void = () => {}
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      () =>
+        new Promise<Response>((resolve) => {
+          respond = resolve
+        }),
+    )
     const user = userEvent.setup()
     function EditParent() {
       const [prediction, setPrediction] = useState<Prediction | undefined>(
@@ -1156,10 +1160,16 @@ describe('MatchCard – falha no salvamento', () => {
       await user.click(screen.getByRole('button', { name: 'Atualizar' }))
       expect(screen.getByText('palpite salvo')).toBeInTheDocument()
 
+      await act(async () => {
+        respond(new Response(JSON.stringify({ error: 'Jogo já começou' }), { status: 409 }))
+      })
+
       expect(await screen.findByRole('alert')).toHaveTextContent('Jogo já começou')
-      expect(scoreValues()).toEqual(['1', '2'])
-      expect(screen.getByText('palpite salvo')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Salvo' })).toHaveAttribute('aria-disabled', 'true')
+      await waitFor(() => {
+        expect(scoreValues()).toEqual(['1', '2'])
+        expect(screen.getByText('palpite salvo')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Salvo' })).toHaveAttribute('aria-disabled', 'true')
+      })
     } finally {
       fetchMock.mockRestore()
     }
