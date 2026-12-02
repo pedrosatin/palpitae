@@ -99,6 +99,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
 }
 
 .teamAway {
@@ -113,11 +114,38 @@
   flex-shrink: 0;
 }
 
+.crestFallback {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm) var(--radius-sm) var(--radius-lg) var(--radius-lg);
+  background-color: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: 9px;
+  font-weight: var(--font-weight-bold);
+  letter-spacing: -0.02em;
+  line-height: 1;
+  overflow: hidden;
+}
+
 .teamName {
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
   color: var(--color-text-primary);
   line-height: var(--line-height-tight);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  -webkit-hyphens: auto;
+  hyphens: auto;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
 }
 
 .scoreArea {
@@ -593,6 +621,30 @@
 @media (max-width: 359px) {
   .card {
     padding-inline: var(--space-3);
+  }
+
+  .matchRow {
+    align-items: start;
+  }
+
+  .team {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: var(--space-1);
+  }
+
+  .teamAway {
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+  }
+
+  .scoreArea {
+    align-self: center;
+  }
+
+  .teamName {
+    max-width: 100%;
   }
 
   .inputRow {

@@ -134,7 +134,9 @@ function MatchPicksCard({
             return (
               <li key={user_id} className={`${styles.pickRow} ${isSelf ? styles.pickRowSelf : ''}`}>
                 <span className={styles.pickName}>
-                  {user_display}
+                  <span className={styles.pickNameText} title={user_display}>
+                    {user_display}
+                  </span>
                   {isSelf && <span className={styles.youTag}> (você)</span>}
                 </span>
                 {p ? (

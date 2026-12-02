@@ -25,6 +25,18 @@ describe('Avatar', () => {
     expect(screen.getByText('🦊')).toBeInTheDocument()
   })
 
+  it('mantém inteiro o emoji com ZWJ e a bandeira', () => {
+    const { container, rerender } = render(<Avatar name="👩🏽‍💻 Aleksandra" />)
+    expect(container.firstElementChild).toHaveTextContent(/^👩🏽‍💻$/u)
+    rerender(<Avatar name="🇧🇷 Zé" />)
+    expect(container.firstElementChild).toHaveTextContent(/^🇧🇷$/u)
+  })
+
+  it('ignora espaços antes do nome', () => {
+    render(<Avatar name="  sam   lee " />)
+    expect(screen.getByText('S')).toBeInTheDocument()
+  })
+
   it('não quebra com nome vazio', () => {
     const { container } = render(<Avatar name="" />)
     expect(photo(container)).toBeNull()

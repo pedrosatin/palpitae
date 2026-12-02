@@ -113,6 +113,20 @@ describe('memberInitials', () => {
   it('não quebra com nome vazio', () => {
     expect(memberInitials('  ')).toBe('?')
   })
+
+  it('ignora o sufixo no fim do nome', () => {
+    expect(memberInitials('Christopher Alexander Montgomery III')).toBe('CM')
+    expect(memberInitials('João Pedro de Souza Filho')).toBe('JS')
+    expect(memberInitials('Carlos Alberto Neto')).toBe('CA')
+    expect(memberInitials('Roberto Silva Jr.')).toBe('RS')
+    expect(memberInitials('Paulo Júnior')).toBe('PA')
+  })
+
+  it('conta emoji com ZWJ e bandeira como um caractere', () => {
+    expect(memberInitials('👨‍👩‍👧‍👦 Família Souza')).toBe('👨‍👩‍👧‍👦S')
+    expect(memberInitials('🇧🇷')).toBe('🇧🇷')
+    expect(memberInitials('Zé 🇧🇷')).toBe('Z🇧🇷')
+  })
 })
 
 describe('buildReminderMessage', () => {
