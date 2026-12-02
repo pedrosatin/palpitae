@@ -1,6 +1,6 @@
 # DESIGN
 
-Regras de motion, toque e dados extremos do app web (`web/`). Cada regra traz o porquê e a origem num comentário com a data. Os valores moram em `web/src/styles/variables.css`; as regras marcadas com "Check" falham num teste quando o código as quebra, e as sem "Check" dependem de quem escreve e de quem revisa.
+Regras de motion, toque, cor e dados extremos do app web (`web/`). Cada regra traz o porquê e a origem num comentário com a data. Os valores moram em `web/src/styles/variables.css`; as regras marcadas com "Check" falham num teste quando o código as quebra, e as sem "Check" dependem de quem escreve e de quem revisa.
 
 ## Motion
 
@@ -34,6 +34,12 @@ Regras de motion, toque e dados extremos do app web (`web/`). Cada regra traz o 
 - **Entrada em sequência termina em até 300 ms no total, e o botão principal fica clicável desde o primeiro quadro.**
   Why: a confirmação não pode "atrasar o botão de compartilhar no WhatsApp ou de ir para o grupo".
   <!-- 2026-12-01: spec, história 13 e Confirmação, avisos e momentos únicos: "até 300 ms no total, com o CTA clicável desde o primeiro quadro" -->
+- **Entrada em sequência usa intervalos não uniformes entre os itens (50, 90 e 120 ms), nunca um passo fixo.**
+  Why: da skill `choreograph`, adotada pelo operador para esta rodada: "Equal gaps read as mechanical."
+  <!-- 2026-12-02: resposta do operador por Q&A ao item 4 da #843: escrever citando a skill `choreograph`; spec do polimento: "não uniforme", intervalos de 50, 90 e 120 ms -->
+- **Celebração só em momento naturalmente único (grupo criado, entrada no grupo), sem estado de "já visto".**
+  Why: momento único dispensa esse estado, e repetir cansa.
+  <!-- 2026-12-02: resposta do operador por Q&A ao item 3 da #843: "momento único dispensa esse estado, e repetir cansa"; DECISOES.md, palpitae 3 -->
 
 ## Interaction
 
@@ -43,6 +49,12 @@ Regras de motion, toque e dados extremos do app web (`web/`). Cada regra traz o 
 - **Todo pressionável tem estado de pressão: `:active` com `transform: scale(var(--scale-press))` em `--duration-press` (`--scale-press-card` no card do grupo). O stepper do placar e as linhas de lista pressionam só com cor. `-webkit-tap-highlight-color: transparent` só entra junto da pressão.** Check: e2e `touch-press.spec.ts`.
   Why: o stepper divide borda com o campo do placar e a escala "abriria fresta entre eles"; sem estado de pressão o app dava só um retorno visual, o hover preso.
   <!-- 2026-12-01: DECISOES.md, regras comuns: "`:active` com `scale(0.97)` em botões; `-webkit-tap-highlight-color: transparent` com estado próprio de pressão"; spec, Toque e plataforma: "pressão só de cor se a escala abrir fresta entre os segmentos"; spec, Problem Statement: "Só um botão do app responde à pressão" -->
+- **Controle desabilitado e linha sem ação não pressionam: o `:active` fica em `:not(:disabled)` e fora de `[aria-disabled='true']`.**
+  Why: um controle desabilitado que reage ao toque parece acionável; "Acender a linha ao toque indicaria uma ação que não existe."
+  <!-- 2026-12-02: resposta do operador por Q&A ao item 6 da #843: "reagir parece acionável"; PR #834: "Acender a linha ao toque indicaria uma ação que não existe" -->
+- **`:focus-visible` fica fora do media query de mouse e vale para todo ponteiro.**
+  Why: o foco de teclado vale para qualquer ponteiro.
+  <!-- 2026-12-02: resposta do operador por Q&A ao item 7 da #843: "o foco de teclado vale para qualquer ponteiro"; PR #834: "O foco de teclado não muda" -->
 - **Campo de texto com 16 px em `(pointer: coarse)`; placar com `inputMode="numeric"` e `pattern="[0-9]*"`; "+" e "−" com `touch-action: manipulation` e `user-select: none`.** Check: e2e `mobile-native.spec.ts` › "campos com pelo menos 16 px, para o iOS não dar zoom ao focar".
   Why: "O iOS dá zoom ao focar campo abaixo de 16 px e não volta sozinho."
   <!-- 2026-12-01: DECISOES.md, regras comuns: "inputs com 16 px em `pointer: coarse`; `inputmode` e `autocomplete` certos"; PR #833, "Por que cada valor" -->
@@ -58,6 +70,12 @@ Regras de motion, toque e dados extremos do app web (`web/`). Cada regra traz o 
 - **Modal e menu usam `@base-ui/react`, só Dialog e Menu, estilizados à mão com os tokens. Outro componente do pacote pede ADR nova, e Sonner nunca entra.** Check: `design-rules.test.ts` › "traz do Base UI só Dialog e Menu, e nunca o Sonner".
   Why: "Foco preso, rolagem travada e Escape não se fazem bem à mão", e o Base UI "é headless e o estilo continua feito à mão com os tokens, o que preserva a intenção do ADR".
   <!-- 2026-12-01: DECISOES.md, palpitae 1; PR #835, "No código": "só Dialog e Menu, headless, estilizados à mão com os tokens; Sonner fora; outro componente pede ADR nova" -->
+- **Modal continua centralizado no celular, sem folha inferior.**
+  Why: a folha com arrasto traz gesto e outro componente do Base UI.
+  <!-- 2026-12-02: resposta do operador por Q&A ao item 5 da #843: "a folha com arrasto traz gesto e outro componente do Base UI"; DECISOES.md, palpitae 4 -->
+- **Overlay pesado (modal, menu) e qualquer dependência do mesmo porte carrega em chunk próprio, no primeiro uso. Nunca entra no chunk de uma tela que não o abre.**
+  Why: separar o Base UI levou o Header de 48,8 para 3,1 kB gzip (#835).
+  <!-- 2026-12-02: resposta do operador por Q&A ao item 9 da #843: regra geral de dependência para overlay pesado, citando o ganho da #835 (Header de 48,8 para 3,1 kB gzip) -->
 - **Fundo com desfoque (o tooltip) fica opaco e sem desfoque com `prefers-reduced-transparency: reduce`.** Check: e2e `overlays.spec.ts` › "com transparência reduzida, o tooltip tem fundo opaco e sem desfoque".
   Why: o usuário precisa "ler o texto sem o desfoque atrás".
   <!-- 2026-12-01: spec, história 20: "quero o tooltip com fundo opaco, para ler o texto sem o desfoque atrás" -->
@@ -70,3 +88,11 @@ Regras de motion, toque e dados extremos do app web (`web/`). Cada regra traz o 
 - **Iniciais e avatar contam por grafema (`src/lib/graphemes.ts`) e ignoram espaços antes do nome.**
   Why: o corte por code point mostrava só "👨" para uma família e um círculo vazio para "  Sam   Lee ".
   <!-- 2026-12-01: PR #837, "O que muda": "As duas funções de iniciais [...] contam por grafema com `Intl.Segmenter`" e "O avatar ignora espaços antes do nome" -->
+- **Toda imagem remota que falha ao carregar cai num fallback neutro; hoje é o escudo com a sigla, como o Avatar.**
+  <!-- 2026-12-02: resposta do operador por Q&A ao item 8 da #843: regra de classe, sem porquê; ticket 05, decisão 2: "como o Avatar" -->
+
+## Color
+
+- **Cor só por token de `variables.css`. Hex, `rgb()`, `rgba()`, `hsl()` e `hsla()` nunca em folha de componente, nem dentro de `color-mix()`.** Check: `design-rules.test.ts` › "conta as cores escritas à mão por folha e não deixa nenhuma passar da sua contagem". O teste é um ratchet por arquivo: guarda a contagem atual de cada folha (hoje 64 cores em 19 arquivos) e falha se um arquivo passar da sua contagem ou se um arquivo novo tiver alguma. Ao trocar uma cor por token, baixe a contagem do arquivo no teste.
+  Why: o cabeçalho de `variables.css` já pede "Do not use raw color/spacing values in component stylesheets", e a #838 trocou o verde de "Tudo salvo!" por token; a regra existia e o código a descumpria.
+  <!-- 2026-12-02: resposta do operador por Q&A ao item 11 da #843: regra estrita e ratchet por arquivo, sem corrigir os componentes nesta PR; variables.css, cabeçalho; PR #838 -->
