@@ -396,11 +396,21 @@ export function usePredictionsTab(
   const saveSeqRef = useRef<Map<string, number>>(new Map())
   const cardControllersRef = useRef<Map<string, AbortController>>(new Map())
   const scopeSeqRef = useRef(0)
+  const [pendingSaves, setPendingSaves] = useState(() => new Map<string, number>())
   const [cardErrors, setCardErrors] = useState<Map<string, string>>(new Map())
+
+  function startPendingSaves(tokens: Map<string, number>) {
+    setPendingSaves((prev) => new Map([...prev, ...tokens]))
+  }
+
+  function finishPendingSaves(tokens: Map<string, number>) {
+    setPendingSaves((prev) => new Map([...prev].filter(([id, seq]) => tokens.get(id) !== seq)))
+  }
 
   useEffect(() => {
     scopeSeqRef.current += 1
     confirmedRef.current = new Map()
+    setPendingSaves(new Map())
     saveSeqRef.current.clear()
     for (const controller of cardControllersRef.current.values()) controller.abort()
     cardControllersRef.current.clear()
@@ -556,6 +566,8 @@ export function usePredictionsTab(
     clearSubmittedDrafts,
     rebaseDrafts,
     onClearCardErrors: clearCardErrors,
+    startPendingSaves,
+    finishPendingSaves,
     onBulkSaved: (matchIds) => {
       noteSaved(matchIds)
       replicateSaved(matchIds)
@@ -571,6 +583,8 @@ export function usePredictionsTab(
     const scopeSeq = scopeSeqRef.current
     const seq = (saveSeqRef.current.get(matchId) ?? 0) + 1
     saveSeqRef.current.set(matchId, seq)
+    const tokens = new Map([[matchId, seq]])
+    startPendingSaves(tokens)
     const nextBase = predictionBase(homeScore, awayScore, penWinner)
     clearCardErrors([matchId])
     clearSubmittedDrafts([{ matchId, nextBase }])
@@ -611,6 +625,7 @@ export function usePredictionsTab(
         : (((await res.json().catch(() => ({}))) as { error?: string }).error ??
           'Erro ao salvar palpite')
       if (scopeSeqRef.current !== scopeSeq) return false
+      finishPendingSaves(tokens)
       if (saveSeqRef.current.get(matchId) === seq) {
         rebaseDrafts([
           {
@@ -627,9 +642,14 @@ export function usePredictionsTab(
       return false
     }
 
+    finishPendingSaves(tokens)
     if (saveSeqRef.current.get(matchId) !== seq) return false
 
-    confirmedRef.current = applyPredictionUpdates(confirmedRef.current, update, allMatchesRef.current)
+    confirmedRef.current = applyPredictionUpdates(
+      confirmedRef.current,
+      update,
+      allMatchesRef.current,
+    )
     void invalidateGroupsList(queryClient)
     void invalidateGroupPredictions(queryClient)
     noteSaved([matchId])
@@ -699,6 +719,7 @@ export function usePredictionsTab(
     handleImport,
     handleSaved: handleSavedAndReplicate,
     handleCardSave,
+    pendingSaves,
     hasRawDraft,
     cardErrors,
     replicateTargets,

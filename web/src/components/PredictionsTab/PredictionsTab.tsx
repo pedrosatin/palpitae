@@ -120,6 +120,7 @@ export default function PredictionsTab({
     handleImport,
     handleSaved,
     handleCardSave,
+    pendingSaves,
     hasRawDraft,
     cardErrors,
     replicateTargets,
@@ -293,6 +294,7 @@ export default function PredictionsTab({
                   outcomeOnly={pointsExact === 0}
                   onSaved={handleSaved}
                   onSave={handleCardSave}
+                  savePending={pendingSaves.has(match.id)}
                   hasDraft={hasRawDraft(match.id)}
                   externalError={cardErrors.get(match.id) ?? null}
                   onDraftChange={handleDraftChange}

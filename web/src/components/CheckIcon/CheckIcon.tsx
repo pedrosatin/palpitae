@@ -1,5 +1,11 @@
 /** Marca de confirmação decorativa. O texto ao lado diz o estado. */
-export default function CheckIcon({ className }: { className?: string }) {
+export default function CheckIcon({
+  className,
+  justSaved,
+}: {
+  className?: string
+  justSaved?: boolean
+}) {
   return (
     <svg
       className={className}
@@ -9,9 +15,11 @@ export default function CheckIcon({ className }: { className?: string }) {
       fill="none"
       aria-hidden="true"
       focusable="false"
+      data-just-saved={justSaved || undefined}
     >
       <path
         d="M3 8.5l3.2 3.2L13 4.8"
+        pathLength={100}
         stroke="currentColor"
         strokeWidth="2"
         strokeLinecap="round"
