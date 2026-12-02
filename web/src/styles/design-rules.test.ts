@@ -97,8 +97,11 @@ function longDurations(css: string) {
 }
 
 function rawColors(css: string) {
-  return [...stripComments(css).matchAll(/#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(/g)].map(
-    ([match]) => match,
+  const values = [...stripComments(css).matchAll(/[\w-]+\s*:\s*([^;{}]+)(?=[;}])/g)].map(
+    ([, value]) => value.replace(/url\([^)]*\)/g, ''),
+  )
+  return values.flatMap((value) =>
+    [...value.matchAll(/#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(/g)].map(([match]) => match),
   )
 }
 
@@ -147,6 +150,8 @@ it('reconhece cada violação numa amostra, para a regra não apodrecer em silê
     rawColors('.a { color: hsl(120 50% 50%); background: hsla(120, 50%, 50%, 0.5); }'),
   ).toHaveLength(2)
   expect(rawColors('.a { color: var(--color-primary); } /* #fff */ #root { top: 0; }')).toEqual([])
+  expect(rawColors('#dead { top: 0; } a:not(#abc):hover { mask: url(#fade); }')).toEqual([])
+  expect(rawColors('.a { background: linear-gradient(#fff, #000) }')).toHaveLength(2)
 })
 
 it('nunca parte de scale(0)', () => {
