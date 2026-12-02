@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { renderWithQuery as render } from '../../test-utils'
 import userEvent from '@testing-library/user-event'
-import { useState } from 'react'
+import { Profiler, useState } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import * as ga from '../../analytics/ga'
 import MatchCard from './MatchCard'
@@ -1171,6 +1171,58 @@ describe('MatchCard – falha no salvamento', () => {
         expect(screen.getByText('palpite salvo')).toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Salvo' })).toHaveAttribute('aria-disabled', 'true')
       })
+    } finally {
+      fetchMock.mockRestore()
+    }
+  })
+
+  it('erro 4xx não renderiza nenhum quadro com o placar recusado', async () => {
+    let respond: (res: Response) => void = () => {}
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      () =>
+        new Promise<Response>((resolve) => {
+          respond = resolve
+        }),
+    )
+    const user = userEvent.setup()
+    const frames: { alert: string | null; scores: string[]; dirty: boolean }[] = []
+    function recordFrame() {
+      frames.push({
+        alert: screen.queryByRole('alert')?.textContent ?? null,
+        scores: scoreValues(),
+        dirty: screen.queryByText('alterado, não salvo') !== null,
+      })
+    }
+    function EditParent() {
+      const [prediction, setPrediction] = useState<Prediction | undefined>(
+        makePrediction({ predicted_home_score: 1, predicted_away_score: 2 }),
+      )
+      return (
+        <Profiler id="match-card" onRender={recordFrame}>
+          <MatchCard
+            match={makeMatch()}
+            prediction={prediction}
+            groupId="group-1"
+            onSaved={(_id, home, away) =>
+              setPrediction(makePrediction({ predicted_home_score: home, predicted_away_score: away }))
+            }
+          />
+        </Profiler>
+      )
+    }
+    try {
+      render(<EditParent />)
+      await user.click(screen.getByRole('button', { name: /Aumentar placar Brasil/i }))
+      await user.click(screen.getByRole('button', { name: 'Atualizar' }))
+      frames.length = 0
+
+      await act(async () => {
+        respond(new Response(JSON.stringify({ error: 'Jogo já começou' }), { status: 409 }))
+      })
+
+      const expected = { alert: 'Jogo já começou', scores: ['1', '2'], dirty: false }
+      expect(frames[0]).toEqual(expected)
+      expect(frames).toEqual(frames.map(() => expected))
     } finally {
       fetchMock.mockRestore()
     }
