@@ -17,6 +17,30 @@ const measuredHeightException = '../components/Collapse/Collapse.module.css'
 const layoutProperty =
   /^(?:width|height|min-width|max-width|min-height|max-height|top|right|bottom|left|gap|row-gap|column-gap|flex-basis|inset(?:-[a-z-]+)?|margin(?:-[a-z-]+)?|padding(?:-[a-z-]+)?|grid-template-(?:columns|rows|areas))$/
 
+const tokenSheet = './variables.css'
+
+const rawColorBaseline: Record<string, number> = {
+  '../components/Button/Button.module.css': 6,
+  '../components/ConfirmModal/ConfirmModal.module.css': 7,
+  '../components/CreateGroupModal/CreateGroupModal.module.css': 1,
+  '../components/ErrorState/ErrorState.module.css': 2,
+  '../components/GoogleLoginButton/GoogleLoginButton.module.css': 5,
+  '../components/GroupPicksTab/GroupPicksTab.module.css': 1,
+  '../components/Header/Header.module.css': 1,
+  '../components/LeaderboardTab/LeaderboardTab.module.css': 2,
+  '../components/MatchCard/MatchCard.module.css': 13,
+  '../components/Modal/Modal.module.css': 1,
+  '../components/PredictionsTab/PredictionsTab.module.css': 2,
+  '../components/ShareButtons/ShareButtons.module.css': 1,
+  '../components/StandingsTab/StandingsTab.module.css': 2,
+  '../components/Tooltip/Tooltip.module.css': 1,
+  '../components/modal-shared.module.css': 3,
+  '../pages/AdminRadarPage/AdminRadarPage.module.css': 4,
+  '../pages/GroupDetailPage/GroupDetailPage.module.css': 10,
+  '../pages/LandingPage/LandingPage.module.css': 1,
+  '../pages/SettingsPage/SettingsPage.module.css': 1,
+}
+
 const allowedBaseUi = new Set(['@base-ui/react/dialog', '@base-ui/react/menu'])
 
 function stripComments(css: string) {
@@ -72,6 +96,12 @@ function longDurations(css: string) {
   return found
 }
 
+function rawColors(css: string) {
+  return [...stripComments(css).matchAll(/#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(/g)].map(
+    ([match]) => match,
+  )
+}
+
 function nonStylesheetOffenders(
   check: (css: string) => string[],
   skip: (path: string) => boolean = () => false,
@@ -109,6 +139,14 @@ it('reconhece cada violação numa amostra, para a regra não apodrecer em silê
   expect(longDurations('.a { animation-duration: 301ms; }')).toHaveLength(1)
   expect(longDurations('.a { transition: opacity var(--duration-color) 400ms; }')).toEqual([])
   expect(longDurations('.a { transition: opacity 300ms; }')).toEqual([])
+  expect(rawColors('.a { color: #fff; border-color: #ff4d4f80; }')).toHaveLength(2)
+  expect(rawColors('.a { color: rgb(0 0 0 / 0.5); background: rgba(0, 0, 0, 0.5); }')).toHaveLength(
+    2,
+  )
+  expect(
+    rawColors('.a { color: hsl(120 50% 50%); background: hsla(120, 50%, 50%, 0.5); }'),
+  ).toHaveLength(2)
+  expect(rawColors('.a { color: var(--color-primary); } /* #fff */ #root { top: 0; }')).toEqual([])
 })
 
 it('nunca parte de scale(0)', () => {
@@ -144,4 +182,17 @@ it('traz do Base UI só Dialog e Menu, e nunca o Sonner', () => {
   const dependencies = Object.keys({ ...manifest.dependencies, ...manifest.devDependencies })
   expect(dependencies).not.toContain('sonner')
   expect(dependencies).not.toContain('@base-ui-components/react')
+})
+
+it('conta as cores escritas à mão por folha e não deixa nenhuma passar da sua contagem', () => {
+  const counts = Object.fromEntries(
+    Object.entries(stylesheets)
+      .filter(([path]) => path !== tokenSheet)
+      .map(([path, css]) => [path, rawColors(css).length] as const)
+      .filter(([, count]) => count > 0),
+  )
+  const over = Object.entries(counts)
+    .filter(([path, count]) => count > (rawColorBaseline[path] ?? 0))
+    .map(([path, count]) => `${path}: ${count} > ${rawColorBaseline[path] ?? 0}`)
+  expect(over).toEqual([])
 })
