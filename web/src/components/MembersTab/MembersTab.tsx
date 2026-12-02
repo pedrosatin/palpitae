@@ -86,7 +86,9 @@ function MemberItem({ member, currentUserId, removing, onRemove }: MemberItemPro
       <div className={styles.identity}>
         <Avatar name={member.display_name} src={member.avatar_url} />
         <div className={styles.info}>
-          <span className={styles.name}>{member.display_name}</span>
+          <span className={styles.name} title={member.display_name}>
+            {member.display_name}
+          </span>
           {member.role === 'owner' && <MemberBadge variant="owner" className={styles.badge} />}
           {member.user_id === currentUserId && (
             <MemberBadge variant="self" className={styles.badge} />

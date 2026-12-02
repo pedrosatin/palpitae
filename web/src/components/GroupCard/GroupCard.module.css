@@ -194,6 +194,7 @@
 }
 
 .podiumName {
+  position: relative;
   font-size: var(--font-size-sm);
   overflow: hidden;
   text-overflow: ellipsis;

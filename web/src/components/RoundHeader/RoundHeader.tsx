@@ -51,7 +51,8 @@ export default function RoundHeader({
         disabled={safeIndex === 0}
         aria-label="Rodada anterior"
       >
-        ‹ Anterior
+        <span aria-hidden="true">‹</span>
+        <span className={styles.navBtnLabel}>Anterior</span>
       </Button>
       <Select
         id={id}
@@ -88,7 +89,8 @@ export default function RoundHeader({
         disabled={safeIndex === roundKeys.length - 1}
         aria-label="Próxima rodada"
       >
-        Próxima ›
+        <span className={styles.navBtnLabel}>Próxima</span>
+        <span aria-hidden="true">›</span>
       </Button>
     </div>
   )

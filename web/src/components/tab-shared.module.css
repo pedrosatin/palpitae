@@ -44,6 +44,7 @@
 
 .roundNav .roundSelect {
   flex: 1;
+  min-width: 0;
   height: 2rem;
   padding: 0 var(--space-3);
   border: 1px solid var(--color-border);
@@ -58,10 +59,25 @@
   text-align: center;
 }
 
+@media (max-width: 359px) {
+  .navBtn {
+    min-width: 2rem;
+    padding: 0;
+  }
+
+  .navBtnLabel {
+    display: none;
+  }
+}
+
 @media (pointer: coarse) {
   .navBtn,
   .roundNav .roundSelect {
     height: 44px;
+  }
+
+  .navBtn {
+    min-width: 44px;
   }
 
   .roundNav .roundSelect {

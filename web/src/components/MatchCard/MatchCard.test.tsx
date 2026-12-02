@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { renderWithQuery as render } from '../../test-utils'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
@@ -1129,9 +1129,13 @@ describe('MatchCard – falha no salvamento', () => {
   })
 
   it('erro 4xx devolve o card ao palpite salvo anterior com a mensagem da API', async () => {
-    const fetchMock = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(new Response(JSON.stringify({ error: 'Jogo já começou' }), { status: 409 }))
+    let respond: (res: Response) => void = () => {}
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      () =>
+        new Promise<Response>((resolve) => {
+          respond = resolve
+        }),
+    )
     const user = userEvent.setup()
     function EditParent() {
       const [prediction, setPrediction] = useState<Prediction | undefined>(
@@ -1156,10 +1160,16 @@ describe('MatchCard – falha no salvamento', () => {
       await user.click(screen.getByRole('button', { name: 'Atualizar' }))
       expect(screen.getByText('palpite salvo')).toBeInTheDocument()
 
+      await act(async () => {
+        respond(new Response(JSON.stringify({ error: 'Jogo já começou' }), { status: 409 }))
+      })
+
       expect(await screen.findByRole('alert')).toHaveTextContent('Jogo já começou')
-      expect(scoreValues()).toEqual(['1', '2'])
-      expect(screen.getByText('palpite salvo')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Salvo' })).toHaveAttribute('aria-disabled', 'true')
+      await waitFor(() => {
+        expect(scoreValues()).toEqual(['1', '2'])
+        expect(screen.getByText('palpite salvo')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Salvo' })).toHaveAttribute('aria-disabled', 'true')
+      })
     } finally {
       fetchMock.mockRestore()
     }
@@ -1346,4 +1356,56 @@ describe('MatchCard – falha no salvamento', () => {
     }
   })
 })
+
+describe('MatchCard – fallback do escudo', () => {
+  it('troca o escudo quebrado pela sigla quando a imagem falha', () => {
+    const match = makeMatch({
+      home_team_logo: '/escudo-inexistente.png',
+      home_team_short_name: 'BMG',
+    })
+    renderCard(match, undefined)
+
+    const img = screen.getByRole('img', { name: 'BMG' })
+    fireEvent.error(img)
+
+    expect(screen.queryByRole('img', { name: 'BMG' })).not.toBeInTheDocument()
+    const fallback = screen.getByText('BMG')
+    expect(fallback).toBeInTheDocument()
+    expect(fallback).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('mostra o fallback direto quando a URL do escudo está vazia', () => {
+    const match = makeMatch({
+      away_team_logo: '',
+      away_team_short_name: 'SHW',
+    })
+    renderCard(match, undefined)
+
+    expect(screen.queryByRole('img', { name: 'SHW' })).not.toBeInTheDocument()
+    expect(screen.getByText('SHW')).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('volta a tentar carregar a imagem quando a URL muda depois da falha', () => {
+    const match = makeMatch({
+      away_team_logo: '/quebrado.png',
+      away_team_short_name: 'WOL',
+    })
+    const { rerender } = renderCard(match, undefined)
+
+    fireEvent.error(screen.getByRole('img', { name: 'WOL' }))
+    expect(screen.queryByRole('img', { name: 'WOL' })).not.toBeInTheDocument()
+
+    rerender(
+      <MatchCard
+        match={makeMatch({ away_team_logo: '/valido.png', away_team_short_name: 'WOL' })}
+        prediction={undefined}
+        groupId="group-1"
+        onSaved={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByRole('img', { name: 'WOL' })).toHaveAttribute('src', '/valido.png')
+  })
+})
+
 

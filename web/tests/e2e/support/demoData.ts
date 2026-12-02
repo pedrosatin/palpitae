@@ -1,4 +1,5 @@
 import type { Competition } from '../../../src/components/CreateGroupModal/types.ts'
+import type { PodiumEntry } from '../../../src/components/GroupCard/GroupCard.tsx'
 import type { Match, Prediction } from '../../../src/components/MatchCard/types.ts'
 import type { JoinRequestItem } from '../../../src/components/MembersTab/JoinRequestsList.tsx'
 import type { RoundStanding } from '../../../src/hooks/useRoundStandings.ts'
@@ -215,6 +216,11 @@ export function demoData() {
     locked: 0,
     updated_at: at(-1),
   }
+  const podium: PodiumEntry[] = [
+    { position: 1, display: 'Rafa', points: 62, is_you: false },
+    { position: 2, display: 'Marina', points: 57, is_you: true },
+    { position: 3, display: 'Bia', points: 44, is_you: false },
+  ]
   return {
     user,
     competition,
@@ -227,6 +233,11 @@ export function demoData() {
     inviteGroup,
     requests,
     saved,
+    podium: podium as PodiumEntry[] | null,
+    openPickers: ['demo-rafa', 'demo-bia'],
+    unlistedGroupIds: [] as string[],
     at,
   }
 }
+
+export type DemoData = ReturnType<typeof demoData>
