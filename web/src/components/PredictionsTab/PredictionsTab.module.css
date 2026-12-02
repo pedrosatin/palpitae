@@ -77,13 +77,26 @@
 .saveAllStatus {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
   flex: 1 1 12rem;
   min-width: 0;
 }
 
 .saveAllStatus:empty {
   display: none;
+}
+
+.saveAllStatusCollapse {
+  min-width: 0;
+}
+
+.saveAllStatusInner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.saveAllErrorCollapse {
+  min-width: 0;
 }
 
 .retryLink {

@@ -54,6 +54,12 @@ describe('JoinGroupModal', () => {
     await waitFor(() => {
       expect(defaultProps.onJoined).toHaveBeenCalledWith(joinedGroup)
     })
+    expect(screen.getByText('Você entrou no grupo!')).toBeInTheDocument()
+    expect(screen.getByText('Group 1')).toBeInTheDocument()
+    const cta = screen.getByRole('button', { name: 'Ir para o grupo' })
+    expect(cta).toBeEnabled()
+    await userEvent.click(cta)
+    expect(defaultProps.onClose).toHaveBeenCalledTimes(1)
   })
 
   it('shows error message on API failure', async () => {
