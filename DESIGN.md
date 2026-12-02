@@ -1,0 +1,72 @@
+# DESIGN
+
+Regras de motion, toque e dados extremos do app web (`web/`). Cada regra traz o porquê e a origem num comentário com a data. Os valores moram em `web/src/styles/variables.css`; as regras marcadas com "Check" falham num teste quando o código as quebra, e as sem "Check" dependem de quem escreve e de quem revisa.
+
+## Motion
+
+- **Só `transform` e `opacity` se movem. Largura, altura, margem, `padding` e posição nunca transicionam; a única exceção é a altura medida do `Collapse`.** Check: `design-rules.test.ts` › "só transiciona transform, opacidade e cor".
+  Why: da skill `animate`, adotada pelo operador para esta rodada: "They skip layout and paint and run on the GPU"; `height` só se tolera em acordeão, onde não há equivalente em `transform`.
+  <!-- 2026-12-01: DECISOES.md, regras comuns: "só `transform` e `opacity` (salvo exceção justificada na skill)"; spec do polimento: "altura medida é a exceção documentada do recolher"; porquê da skill animate -->
+- **Nada anima em ação de teclado nem de alta frequência: troca de aba, troca de rodada, ranking, valor do placar ao tocar "+" e "−", números do resumo da rodada e contador de progresso.**
+  Why: o número do placar "é lido e corrigido em toques seguidos".
+  <!-- 2026-12-01: DECISOES.md, regras comuns: "nada animado em ação de teclado ou de alta frequência"; palpitae 6: "Ranking, troca de aba e troca de rodada continuam sem animação"; spec, Out of Scope: "O número é lido e corrigido em toques seguidos" e "Alta frequência" -->
+- **Cada elemento anima em até 300 ms, modal incluído.** Check: `design-rules.test.ts` › "anima em até 300 ms".
+  Why: da skill `animate`, adotada pelo operador para esta rodada: "A 180ms dropdown feels more responsive than a 400ms one."
+  <!-- 2026-12-01: DECISOES.md, regras comuns: "UI abaixo de 300 ms, modal e drawer até 300 ms"; porquê da skill animate -->
+- **Curva e duração só por token de `variables.css`: `--ease-out` em entrada, saída, pressão e altura; `--ease-in-out` em movimento na tela; `--ease-color` em hover e troca de cor. Valor escrito à mão (`ease`, `200ms`, `cubic-bezier(...)`) nunca fora da folha de tokens, e `ease-in` nunca.** Check: `style-rules.test.ts` › "usa só tokens de duração e curva fora da folha de tokens" e "fixa as curvas, durações, escalas e deslocamentos da série".
+  Why: o motion antigo usava a curva nativa `ease` e durações digitadas à mão; `ease-in`, segundo a skill `animate` adotada pelo operador para esta rodada, "starts slow, delaying the exact moment the user is watching."
+  <!-- 2026-12-01: DECISOES.md, regras comuns: "`ease-out` em entrada e saída"; spec, Problem Statement: "usa a curva nativa `ease` e durações digitadas à mão"; spec, Tokens e base de movimento; porquê da skill animate -->
+- **`transition` lista as propriedades. `transition: all` nunca.** Check: `style-rules.test.ts` › "lista a propriedade de cada transição, sem all e sem token solto".
+  Why: da skill `animation-performance`, adotada pelo operador para esta rodada: "`all` animates whatever changes next, including layout properties nobody intended to animate."
+  <!-- 2026-12-01: regra e porquê da skill animation-performance ("Never `transition: all`"), que o operador mandou aplicar em 2026-11-30; #832 (fim do `transition: all`); ticket 09 do polimento -->
+- **Entrada parte de `opacity: 0` e de uma escala por token (`--scale-menu-from`, `--scale-modal-from`, `--scale-tooltip-from`). `scale(0)` nunca.** Check: `design-rules.test.ts` › "nunca parte de scale(0)".
+  Why: da skill `animate`, adotada pelo operador para esta rodada: "Nothing in the real world appears from nothing."
+  <!-- 2026-12-01: DECISOES.md, regras comuns: "nunca `scale(0)`"; spec, Modal e menus; porquê da skill animate -->
+- **Movimento reduzido: escala e deslocamento só pelos tokens `--scale-*` e `--offset-*`, que o bloco `prefers-reduced-motion` de `variables.css` põe em 1 e em 0. Opacidade e cor continuam. Keyframe que move algo sem token traz o próprio bloco reduzido.** Check: `style-rules.test.ts` › "neutraliza toda escala e deslocamento quando o usuário pede movimento reduzido".
+  Why: da skill `animate`, adotada pelo operador para esta rodada: "Reduced motion means fewer and gentler animations, not zero."
+  <!-- 2026-12-01: DECISOES.md, regras comuns: "`prefers-reduced-motion` respeitado em tudo que entrar"; spec, Base de movimento reduzido; porquê da skill animate -->
+- **Aviso temporário fica inline, com `role="status"`, e entra e sai pelo `Collapse` (altura medida e opacidade em `--duration-collapse` com `--ease-out`). Nunca some de uma vez empurrando a página, e toast flutuante nunca.**
+  Why: "Você entrou em X" e "Configuração salva com sucesso." "somem de uma vez e puxam a página uns 55 px para cima, às vezes no momento em que a pessoa toca num stepper."
+  <!-- 2026-12-01: DECISOES.md, palpitae 2: "continuam inline, mas recolhem com transição de altura e opacidade em vez de sumir e empurrar a página"; palpitae 1: "Sonner não entra"; spec, Problem Statement -->
+- **A confirmação de "salvo" anima só na transição para salvo, depois do `ok` do servidor. Montagem da rodada e modo otimista nunca animam.**
+  Why: o palpiteiro precisa "saber o que mudou agora" e não "ver o check acender e apagar num erro".
+  <!-- 2026-12-01: spec, histórias 8 e 9 e Confirmação, avisos e momentos únicos: "nunca na montagem nem no modo otimista" -->
+- **Entrada em sequência termina em até 300 ms no total, e o botão principal fica clicável desde o primeiro quadro.**
+  Why: a confirmação não pode "atrasar o botão de compartilhar no WhatsApp ou de ir para o grupo".
+  <!-- 2026-12-01: spec, história 13 e Confirmação, avisos e momentos únicos: "até 300 ms no total, com o CTA clicável desde o primeiro quadro" -->
+
+## Interaction
+
+- **Hover só em `@media (hover: hover) and (pointer: fine)`.** Check: `style-rules.test.ts` › "deixa todo :hover dentro do media query de mouse, para o toque não prender o estado".
+  Why: "Depois de tocar no '+' do placar, o botão fica verde até a pessoa tocar em outro lugar."
+  <!-- 2026-12-01: DECISOES.md, regras comuns: "hover só em `@media (hover: hover) and (pointer: fine)`"; spec, Problem Statement -->
+- **Todo pressionável tem estado de pressão: `:active` com `transform: scale(var(--scale-press))` em `--duration-press` (`--scale-press-card` no card do grupo). O stepper do placar e as linhas de lista pressionam só com cor. `-webkit-tap-highlight-color: transparent` só entra junto da pressão.** Check: e2e `touch-press.spec.ts`.
+  Why: o stepper divide borda com o campo do placar e a escala "abriria fresta entre eles"; sem estado de pressão o app dava só um retorno visual, o hover preso.
+  <!-- 2026-12-01: DECISOES.md, regras comuns: "`:active` com `scale(0.97)` em botões; `-webkit-tap-highlight-color: transparent` com estado próprio de pressão"; spec, Toque e plataforma: "pressão só de cor se a escala abrir fresta entre os segmentos"; spec, Problem Statement: "Só um botão do app responde à pressão" -->
+- **Campo de texto com 16 px em `(pointer: coarse)`; placar com `inputMode="numeric"` e `pattern="[0-9]*"`; "+" e "−" com `touch-action: manipulation` e `user-select: none`.** Check: e2e `mobile-native.spec.ts` › "campos com pelo menos 16 px, para o iOS não dar zoom ao focar".
+  Why: "O iOS dá zoom ao focar campo abaixo de 16 px e não volta sozinho."
+  <!-- 2026-12-01: DECISOES.md, regras comuns: "inputs com 16 px em `pointer: coarse`; `inputmode` e `autocomplete` certos"; PR #833, "Por que cada valor" -->
+- **Alvo de toque de 44 px de altura em `(pointer: coarse)`; com mouse, o tamanho do desktop continua.** Check: e2e `mobile-native.spec.ts` › "Anterior, Próxima, seletor de rodada e menu do grupo com alvo de 44 px".
+  Why: "para não errar o toque."
+  <!-- 2026-12-01: spec, história 6: "Anterior, Próxima, o seletor de rodada e o menu do grupo tenham alvo de 44 px, para não errar o toque" -->
+- **`100dvh` nas raízes do app, `100svh` em Login, Convite e Landing, `100vh` nunca.** Check: `style-rules.test.ts` › "não usa 100vh, que no celular passa da área visível" e "usa 100svh nas primeiras telas e 100dvh nas raízes do app".
+  Why: "Com a barra de endereço visível, o `100vh` antigo passava da área visível e deslocava o cartão de Login e de Convite para baixo do centro."
+  <!-- 2026-12-01: DECISOES.md, regras comuns: "`100dvh` no lugar de `100vh`"; PR #833, "O que muda" -->
+- **O app instalado na tela inicial é alvo: o viewport declara `viewport-fit=cover`, e todo elemento fixo ou colado a uma borda soma `env(safe-area-inset-*)` do lado em que encosta (cabeçalhos, barra "Salvar todos", banner de cookies, modal).** Check: e2e `mobile-native.spec.ts` › "cabeçalho e "Salvar todos" fora do entalhe e do indicador de início" e `indexHtml.test.ts`.
+  Why: "a barra 'Salvar todos' fica sob o indicador de início, porque o viewport não declara `viewport-fit=cover`."
+  <!-- 2026-12-01: DECISOES.md, palpitae 5: "App instalado: é alvo. Entram `viewport-fit=cover` e áreas seguras no cabeçalho e na barra 'Salvar todos'"; ticket 03, comentário do review: "fixed sem área segura lateral no banner de cookies e no modal"; spec, Problem Statement -->
+- **Modal e menu usam `@base-ui/react`, só Dialog e Menu, estilizados à mão com os tokens. Outro componente do pacote pede ADR nova, e Sonner nunca entra.** Check: `design-rules.test.ts` › "traz do Base UI só Dialog e Menu, e nunca o Sonner".
+  Why: "Foco preso, rolagem travada e Escape não se fazem bem à mão", e o Base UI "é headless e o estilo continua feito à mão com os tokens, o que preserva a intenção do ADR".
+  <!-- 2026-12-01: DECISOES.md, palpitae 1; PR #835, "No código": "só Dialog e Menu, headless, estilizados à mão com os tokens; Sonner fora; outro componente pede ADR nova" -->
+- **Fundo com desfoque (o tooltip) fica opaco e sem desfoque com `prefers-reduced-transparency: reduce`.** Check: e2e `overlays.spec.ts` › "com transparência reduzida, o tooltip tem fundo opaco e sem desfoque".
+  Why: o usuário precisa "ler o texto sem o desfoque atrás".
+  <!-- 2026-12-01: spec, história 20: "quero o tooltip com fundo opaco, para ler o texto sem o desfoque atrás" -->
+
+## Layout
+
+- **Texto que vem de dado (nome de time, de grupo ou de usuário) nunca define a largura do contêiner: o filho de flex ou de grid leva `min-width: 0` e quebra (`overflow-wrap: anywhere`, `hyphens: auto`) ou corta com reticências, e o nome inteiro fica em `title` ou no rótulo para leitor de tela.** Check: e2e `extreme-data.spec.ts` › "pior caso a 320 px: nenhuma tela rola para o lado".
+  Why: "a coluna crescia com a palavra mais longa e a aba Palpitar rolava 74 px para o lado a 320 px."
+  <!-- 2026-12-01: ticket 05, comentário do coordenador: decisão 4, "nome de time: escudo acima do nome abaixo de 360 px + hyphens:auto"; PR #837, "O que muda" -->
+- **Iniciais e avatar contam por grafema (`src/lib/graphemes.ts`) e ignoram espaços antes do nome.**
+  Why: o corte por code point mostrava só "👨" para uma família e um círculo vazio para "  Sam   Lee ".
+  <!-- 2026-12-01: PR #837, "O que muda": "As duas funções de iniciais [...] contam por grafema com `Intl.Segmenter`" e "O avatar ignora espaços antes do nome" -->

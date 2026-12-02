@@ -6,6 +6,7 @@
 - **Frontend web**: `web/` — React 19 + Vite SPA (SSR prerender + Vitest + Playwright).
 - **Documentação de domínio**: `docs/` (`architecture/`, `security.md`, `observability.md`).
 - **Grafo de conhecimento**: `graphify-out/GRAPH_REPORT.md`.
+- **Design**: antes de criar ou mudar UI, leia `DESIGN.md` (motion, toque, dados extremos).
 
 ## Comandos canônicos
 
