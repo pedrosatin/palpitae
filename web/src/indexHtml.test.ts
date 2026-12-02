@@ -38,6 +38,14 @@ describe('index.html JSON-LD', () => {
   })
 })
 
+describe('index.html viewport', () => {
+  it('cobre a tela do app instalado sem travar o zoom', () => {
+    const content = indexHtml.match(/<meta name="viewport" content="([^"]+)"/)?.[1] ?? ''
+    expect(content.split(/,\s*/)).toContain('viewport-fit=cover')
+    expect(content).not.toMatch(/user-scalable|maximum-scale/)
+  })
+})
+
 describe('index.html inline scripts', () => {
   beforeEach(() => {
     localStorage.clear()

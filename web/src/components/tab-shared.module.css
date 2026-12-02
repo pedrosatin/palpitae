@@ -49,3 +49,14 @@
   appearance: none;
   text-align: center;
 }
+
+@media (pointer: coarse) {
+  .navBtn,
+  .roundNav .roundSelect {
+    height: 44px;
+  }
+
+  .roundNav .roundSelect {
+    font-size: var(--font-size-md);
+  }
+}

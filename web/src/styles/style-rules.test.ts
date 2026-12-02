@@ -118,3 +118,35 @@ it('lista a propriedade de cada transição, sem all e sem token solto', () => {
   expect(unnamed).toEqual([])
   expect(Object.keys(tokens).filter((name) => name.startsWith('--transition-'))).toEqual([])
 })
+
+const firstScreens = [
+  '../pages/LoginPage/LoginPage.module.css',
+  '../pages/InvitePage/InvitePage.module.css',
+  '../pages/LandingPage/LandingPage.module.css',
+]
+
+const appRoots = [
+  './global.css',
+  '../pages/DashboardPage/DashboardPage.module.css',
+  '../pages/GroupDetailPage/GroupDetailPage.module.css',
+  '../pages/SettingsPage/SettingsPage.module.css',
+  '../pages/admin-shared.module.css',
+]
+
+function minHeights(path: string) {
+  const css = stylesheets[path]
+  expect(css, path).toBeDefined()
+  return [...css.matchAll(/min-height\s*:\s*([^;}]+)/g)].map(([, value]) => value.trim())
+}
+
+it('não usa 100vh, que no celular passa da área visível', () => {
+  const offenders = Object.entries(stylesheets)
+    .filter(([, css]) => /\b100vh\b/.test(css.replace(/\/\*[\s\S]*?\*\//g, '')))
+    .map(([path]) => path)
+  expect(offenders).toEqual([])
+})
+
+it('usa 100svh nas primeiras telas e 100dvh nas raízes do app', () => {
+  for (const path of firstScreens) expect(minHeights(path), path).toContain('100svh')
+  for (const path of appRoots) expect(minHeights(path), path).toContain('100dvh')
+})

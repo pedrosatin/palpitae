@@ -254,6 +254,10 @@
   cursor: pointer;
   padding: 0;
   line-height: 1;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   transition:
     background-color var(--duration-color) var(--ease-color),
     color var(--duration-color) var(--ease-color),

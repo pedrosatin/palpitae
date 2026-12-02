@@ -431,6 +431,8 @@ function ScoreStepper({
       <input
         className={styles.scoreInput}
         type="number"
+        inputMode="numeric"
+        pattern="[0-9]*"
         id={inputId}
         name={inputId}
         min={0}

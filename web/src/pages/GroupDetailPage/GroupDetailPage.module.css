@@ -10,7 +10,7 @@
 }
 
 .root {
-  min-height: 100vh;
+  min-height: 100dvh;
   background-color: var(--color-bg);
   color: var(--color-text-primary);
   padding: var(--space-8) var(--space-6);
@@ -136,6 +136,13 @@
   transition:
     border-color var(--duration-color) var(--ease-color),
     color var(--duration-color) var(--ease-color);
+}
+
+@media (pointer: coarse) {
+  .kebabBtn {
+    width: 44px;
+    height: 44px;
+  }
 }
 
 .kebabBtn:hover {
