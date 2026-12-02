@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, it, expect, vi } from 'vitest'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import {
   getBaseUiOverlays,
   loadBaseUiOverlays,
   resetBaseUiOverlaysForTest,
   type BaseUiOverlays,
 } from '../../lib/loadBaseUiOverlays'
+import { resetChunkRecoveryForTest } from '../../lib/chunkRecovery'
 import { watchUnhandledRejections } from '../../test-utils'
 import Modal from './Modal'
 
@@ -171,7 +172,12 @@ describe('Modal', () => {
 })
 
 describe('Modal sem o chunk do Base UI', () => {
+  beforeEach(() => {
+    resetChunkRecoveryForTest({ reload: vi.fn(), recentReload: true })
+  })
+
   afterEach(async () => {
+    resetChunkRecoveryForTest()
     resetBaseUiOverlaysForTest()
     await loadBaseUiOverlays()
   })
@@ -200,6 +206,20 @@ describe('Modal sem o chunk do Base UI', () => {
     expect(document.querySelector('[aria-busy="true"]')).not.toBeInTheDocument()
   })
 
+  it('na primeira falha recarrega a página sozinha e espera sem aviso', async () => {
+    const settle = watchUnhandledRejections()
+    const importer = vi.fn(() => Promise.reject<BaseUiOverlays>(new Error('chunk 404')))
+    const reload = vi.fn()
+    resetChunkRecoveryForTest({ reload })
+    resetBaseUiOverlaysForTest({ importer })
+    renderModal()
+
+    await waitFor(() => expect(reload).toHaveBeenCalledOnce())
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(document.querySelector('[aria-busy="true"]')).toBeInTheDocument()
+    expect(await settle()).toEqual([])
+  })
+
   it('na falha do import mostra o aviso, e Tentar de novo abre o diálogo', async () => {
     const settle = watchUnhandledRejections()
     const importer = failingOnce()
@@ -223,7 +243,8 @@ describe('Modal sem o chunk do Base UI', () => {
     const settle = watchUnhandledRejections()
     const importer = vi.fn(() => Promise.reject<BaseUiOverlays>(new Error('chunk 404')))
     const reload = vi.fn()
-    resetBaseUiOverlaysForTest({ importer, reload })
+    resetChunkRecoveryForTest({ reload, recentReload: true })
+    resetBaseUiOverlaysForTest({ importer })
     const user = userEvent.setup()
     renderModal()
 

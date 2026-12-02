@@ -147,7 +147,7 @@ test.describe('desktop', () => {
     await expect(trigger).toBeFocused()
   })
 
-  test('com o chunk base-ui-overlays falhando uma vez, o modal avisa e Tentar de novo recupera', async ({
+  test('com o chunk base-ui-overlays falhando uma vez, a página recarrega e o modal abre', async ({
     page,
   }) => {
     const pageErrors: Error[] = []
@@ -164,31 +164,30 @@ test.describe('desktop', () => {
 
     await openSignedIn(page, { path: '/' })
     const trigger = page.getByRole('button', { name: 'Entrar em grupo' })
-    await trigger.click()
-    const notice = page.getByRole('alertdialog', { name: 'Não foi possível abrir agora.' })
-    await expect(notice).toBeVisible()
-    const retry = notice.getByRole('button', { name: 'Tentar de novo' })
-    await expect(retry).toBeFocused()
-    expect(failures).toBe(1)
+    await Promise.all([page.waitForEvent('load'), trigger.click()])
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
 
-    await Promise.all([page.waitForEvent('load'), retry.click()])
-    await expect(notice).toBeHidden()
     await trigger.click()
     await expect(page.getByRole('dialog', { name: 'Entrar em grupo' })).toBeVisible()
     expect(failures).toBe(1)
     expect(pageErrors).toEqual([])
   })
 
-  test('na falha do chunk, Fechar tira o aviso e devolve a página', async ({ page }) => {
+  test('na falha do chunk depois da recarga, o aviso foca Tentar de novo e Fechar devolve a página', async ({
+    page,
+  }) => {
     await page.route(/base-ui-overlays/, (route) => route.abort('failed'))
     await openSignedIn(page, { path: '/' })
-    await page.getByRole('button', { name: 'Entrar em grupo' }).click()
+    const trigger = page.getByRole('button', { name: 'Entrar em grupo' })
+    await Promise.all([page.waitForEvent('load'), trigger.click()])
+    await trigger.click()
     const notice = page.getByRole('alertdialog', { name: 'Não foi possível abrir agora.' })
     await expect(notice).toBeVisible()
+    await expect(notice.getByRole('button', { name: 'Tentar de novo' })).toBeFocused()
     await notice.getByRole('button', { name: 'Fechar' }).click()
     await expect(notice).toBeHidden()
     await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Entrar em grupo' })).toBeVisible()
+    await expect(trigger).toBeVisible()
   })
 
   test('Tab fica no modal, Escape fecha e o foco volta ao gatilho', async ({ page }) => {
