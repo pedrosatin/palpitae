@@ -59,4 +59,5 @@
 .tooltip {
   right: 0;
   width: max-content;
+  transform-origin: right bottom;
 }

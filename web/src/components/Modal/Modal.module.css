@@ -1,25 +1,45 @@
-.overlay {
+.backdrop {
   position: fixed;
   inset: 0;
+  z-index: 100;
   background-color: rgba(0, 0, 0, 0.75);
+  transition: opacity var(--duration-modal-in) var(--ease-out);
+}
+
+.backdrop[data-starting-style],
+.backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.backdrop[data-ending-style] {
+  transition-duration: var(--duration-modal-out);
+}
+
+.backdropShown[data-starting-style] {
+  opacity: 1;
+}
+
+.pending {
+  animation: backdrop-in var(--duration-modal-in) var(--ease-out);
+}
+
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.viewport {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 100;
   padding: calc(var(--space-4) + env(safe-area-inset-top, 0px))
     calc(var(--space-4) + env(safe-area-inset-right, 0px))
     calc(var(--space-4) + var(--consent-banner-height, 0px) + env(safe-area-inset-bottom, 0px))
     calc(var(--space-4) + env(safe-area-inset-left, 0px));
-  animation: fadeIn var(--duration-modal-in) var(--ease-out);
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
 }
 
 .modal {
@@ -33,22 +53,24 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  animation: scaleIn var(--duration-modal-in) var(--ease-out);
+  transform-origin: center;
+  transition:
+    opacity var(--duration-modal-in) var(--ease-out),
+    transform var(--duration-modal-in) var(--ease-out);
+}
+
+.modal[data-starting-style],
+.modal[data-ending-style] {
+  opacity: 0;
+  transform: scale(var(--scale-modal-from));
+}
+
+.modal[data-ending-style] {
+  transition-duration: var(--duration-modal-out);
 }
 
 .modal:focus {
   outline: none;
-}
-
-@keyframes scaleIn {
-  from {
-    transform: scale(var(--scale-modal-from));
-    opacity: 0;
-  }
-  to {
-    transform: scale(1);
-    opacity: 1;
-  }
 }
 
 .header {
@@ -73,6 +95,18 @@
   overscroll-behavior: contain;
   flex: 1;
   min-height: 0;
+}
+
+.loadError {
+  margin: 0 0 var(--space-6);
+  color: var(--color-text-primary);
+  line-height: var(--line-height-normal);
+}
+
+.loadErrorActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
 }
 
 .closeBtn {
