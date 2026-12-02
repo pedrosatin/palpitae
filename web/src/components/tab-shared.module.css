@@ -22,10 +22,18 @@
   cursor: pointer;
   transition:
     background var(--duration-color) var(--ease-color),
-    color var(--duration-color) var(--ease-color);
+    color var(--duration-color) var(--ease-color),
+    transform var(--duration-press) var(--ease-out);
 }
 
-.navBtn:hover:not(:disabled) {
+@media (hover: hover) and (pointer: fine) {
+  .navBtn:hover:not(:disabled) {
+    background: var(--color-border);
+  }
+}
+
+.navBtn:active:not(:disabled) {
+  transform: scale(var(--scale-press));
   background: var(--color-border);
 }
 

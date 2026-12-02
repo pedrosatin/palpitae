@@ -204,8 +204,10 @@
   cursor: pointer;
 }
 
-.importInfoLink:hover {
-  color: var(--color-text-primary);
+@media (hover: hover) and (pointer: fine) {
+  .importInfoLink:hover {
+    color: var(--color-text-primary);
+  }
 }
 
 .importSuccess {

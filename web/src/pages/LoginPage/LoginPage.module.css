@@ -52,7 +52,9 @@
   font-weight: var(--font-weight-medium);
 }
 
-.previewLink:hover {
-  color: var(--color-primary);
-  text-decoration: none;
+@media (hover: hover) and (pointer: fine) {
+  .previewLink:hover {
+    color: var(--color-primary);
+    text-decoration: none;
+  }
 }

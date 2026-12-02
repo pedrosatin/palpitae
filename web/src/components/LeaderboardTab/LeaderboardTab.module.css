@@ -52,7 +52,13 @@
   cursor: pointer;
 }
 
-.row:hover {
+@media (hover: hover) and (pointer: fine) {
+  .row:hover {
+    background-color: var(--color-surface);
+  }
+}
+
+.row:active {
   background-color: var(--color-surface);
 }
 
@@ -60,7 +66,13 @@
   background-color: color-mix(in srgb, var(--color-primary) 6%, transparent);
 }
 
-.rowSelf:hover {
+@media (hover: hover) and (pointer: fine) {
+  .rowSelf:hover {
+    background-color: color-mix(in srgb, var(--color-primary) 10%, transparent);
+  }
+}
+
+.rowSelf:active {
   background-color: color-mix(in srgb, var(--color-primary) 10%, transparent);
 }
 

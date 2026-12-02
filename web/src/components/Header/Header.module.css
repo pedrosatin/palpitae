@@ -46,10 +46,19 @@
   cursor: pointer;
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-md);
-  transition: background-color var(--duration-color) var(--ease-color);
+  transition:
+    background-color var(--duration-color) var(--ease-color),
+    transform var(--duration-press) var(--ease-out);
 }
 
-.userMenuTrigger:hover {
+@media (hover: hover) and (pointer: fine) {
+  .userMenuTrigger:hover {
+    background-color: var(--color-surface-elevated);
+  }
+}
+
+.userMenuTrigger:active {
+  transform: scale(var(--scale-press));
   background-color: var(--color-surface-elevated);
 }
 
@@ -87,8 +96,10 @@
   transition: background-color var(--duration-color) var(--ease-color);
 }
 
-.dropdownItem:hover {
-  background-color: var(--color-surface-elevated);
+@media (hover: hover) and (pointer: fine) {
+  .dropdownItem:hover {
+    background-color: var(--color-surface-elevated);
+  }
 }
 
 .logoLink {
@@ -99,8 +110,10 @@
   text-decoration: none;
 }
 
-.logoLink:hover {
-  opacity: 0.75;
+@media (hover: hover) and (pointer: fine) {
+  .logoLink:hover {
+    opacity: 0.75;
+  }
 }
 
 .avatar {

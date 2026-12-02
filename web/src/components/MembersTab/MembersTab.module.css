@@ -29,8 +29,10 @@
   transition: background-color var(--duration-color) var(--ease-color);
 }
 
-.item:hover {
-  background-color: var(--color-surface-elevated);
+@media (hover: hover) and (pointer: fine) {
+  .item:hover {
+    background-color: var(--color-surface-elevated);
+  }
 }
 
 .identity {

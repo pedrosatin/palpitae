@@ -22,6 +22,8 @@
   text-underline-offset: 3px;
 }
 
-.link:hover {
-  color: var(--color-primary);
+@media (hover: hover) and (pointer: fine) {
+  .link:hover {
+    color: var(--color-primary);
+  }
 }

@@ -150,3 +150,42 @@ it('usa 100svh nas primeiras telas e 100dvh nas raízes do app', () => {
   for (const path of firstScreens) expect(minHeights(path), path).toContain('100svh')
   for (const path of appRoots) expect(minHeights(path), path).toContain('100dvh')
 })
+
+const mouseOnly = '@media (hover: hover) and (pointer: fine)'
+
+function hoverRules() {
+  const found: { path: string; selector: string; mouseOnly: boolean }[] = []
+  for (const [path, css] of Object.entries(stylesheets)) {
+    const source = css.replace(/\/\*[\s\S]*?\*\//g, '')
+    const open: string[] = []
+    let start = 0
+    for (let index = 0; index < source.length; index++) {
+      const char = source[index]
+      if (char === '{') {
+        const prelude = source.slice(start, index).replace(/\s+/g, ' ').trim()
+        if (prelude.includes(':hover')) {
+          found.push({ path, selector: prelude, mouseOnly: open.includes(mouseOnly) })
+        }
+        open.push(prelude)
+        start = index + 1
+      } else if (char === '}') {
+        open.pop()
+        start = index + 1
+      } else if (char === ';') {
+        start = index + 1
+      }
+    }
+  }
+  return found
+}
+
+it('encontra as regras de hover dos componentes', () => {
+  expect(hoverRules().length).toBeGreaterThan(20)
+})
+
+it('deixa todo :hover dentro do media query de mouse, para o toque não prender o estado', () => {
+  const ungated = hoverRules()
+    .filter((rule) => !rule.mouseOnly)
+    .map(({ path, selector }) => `${path}: ${selector}`)
+  expect(ungated).toEqual([])
+})

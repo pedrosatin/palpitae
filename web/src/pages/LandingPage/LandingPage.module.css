@@ -41,9 +41,11 @@
   font-weight: var(--font-weight-medium);
 }
 
-.navLink:hover {
-  color: var(--color-text-primary);
-  text-decoration: none;
+@media (hover: hover) and (pointer: fine) {
+  .navLink:hover {
+    color: var(--color-text-primary);
+    text-decoration: none;
+  }
 }
 
 .navCta {
@@ -58,9 +60,11 @@
   transition: background-color var(--duration-color) var(--ease-color);
 }
 
-.navCta:hover {
-  background-color: var(--color-primary-hover);
-  text-decoration: none;
+@media (hover: hover) and (pointer: fine) {
+  .navCta:hover {
+    background-color: var(--color-primary-hover);
+    text-decoration: none;
+  }
 }
 
 .hero {
@@ -124,9 +128,11 @@
   font-weight: var(--font-weight-medium);
 }
 
-.secondaryAction:hover {
-  color: var(--color-primary);
-  text-decoration: none;
+@media (hover: hover) and (pointer: fine) {
+  .secondaryAction:hover {
+    color: var(--color-primary);
+    text-decoration: none;
+  }
 }
 
 .heroShot {
@@ -397,9 +403,14 @@
   font-weight: var(--font-weight-bold);
 }
 
-.guideLink:hover,
 .guideLink:focus-visible {
   text-decoration: underline;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .guideLink:hover {
+    text-decoration: underline;
+  }
 }
 
 .guideLink:focus-visible {
@@ -420,9 +431,14 @@
   font-weight: var(--font-weight-bold);
 }
 
-.guidesAll:hover,
 .guidesAll:focus-visible {
   text-decoration: underline;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .guidesAll:hover {
+    text-decoration: underline;
+  }
 }
 
 .guidesAll:focus-visible {
@@ -483,8 +499,10 @@
   font-size: var(--font-size-sm);
 }
 
-.footerLink:hover {
-  color: var(--color-primary);
+@media (hover: hover) and (pointer: fine) {
+  .footerLink:hover {
+    color: var(--color-primary);
+  }
 }
 
 @media (max-width: 860px) {
