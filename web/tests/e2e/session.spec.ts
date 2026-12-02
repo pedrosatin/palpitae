@@ -39,7 +39,7 @@ async function mockApi(page: Page, state: ApiState) {
 
 async function logout(page: Page) {
   await page.getByRole('button', { name: `Menu de ${USER.nickname}` }).click()
-  await page.getByRole('button', { name: 'Sair', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Sair', exact: true }).click()
 }
 
 test.describe('Sessão', () => {

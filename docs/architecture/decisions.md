@@ -449,6 +449,10 @@ All visual values (colors, spacing, typography, shadows, radii) are declared as 
 - CSS Modules keep styles scoped to components with zero runtime overhead
 - `vite preview` or Cloudflare Pages serves the static dist for production
 
+### Atualização — 2026-12-01
+
+A regra "No UI component library" ganhou uma exceção estreita na ADR-033: o Dialog e o Menu do Base UI (`@base-ui/react`), headless e estilizados à mão com os tokens. O resto dos componentes continua feito à mão.
+
 ---
 
 ## ADR-011: Brasileirão Série A 2026 — Data Migration from bolao-brasileirao
@@ -2081,3 +2085,31 @@ Derivar o aviso de uma data fixa (calendário CBF/CONMEBOL) falharia: a data de 
 
 - Abertura antecipada e piloto fechado ficam ortogonais: uma competição pública pode estar “em teste”; uma em piloto continua restrita a admin/`PILOT_EMAILS`.
 - Roteiro operacional: `docs/operations/temporadas-espn-2027.md`.
+
+---
+
+## ADR-033: Dialog e Menu do Base UI como exceção estreita à ADR-006
+
+**Status:** Accepted
+**Date:** 2026-12-01
+
+### Context
+
+A ADR-006 manda fazer todo componente à mão sobre os tokens. O `Modal` e os dois menus (o do usuário no cabeçalho e o ⋯ do grupo) seguiam a regra e ficavam sem o básico de um diálogo e de um menu acessíveis: Tab saía do modal para a página de trás, a página rolava por baixo, o menu do usuário não fechava com Escape, nenhum menu andava pelas setas e o modal sumia sem saída.
+
+Prender o foco, travar a rolagem (inclusive no Safari do iOS), devolver o foco ao gatilho, navegar por teclado e segurar a desmontagem até a animação de saída terminar têm muitos casos de borda. Refazer isso à mão repete erros que as bibliotecas headless já resolveram.
+
+### Decision
+
+- Exceção estreita à ADR-006: entram só o Dialog e o Menu do Base UI, pacote `@base-ui/react`, versão 1.x estável, repositório `mui/base-ui`. O nome antigo, `@base-ui-components/react`, parou na `1.0.0-rc.0`.
+- Headless: a biblioteca não traz estilo. O visual continua em CSS Modules com os tokens de `variables.css`. O motion usa os atributos `data-starting-style` e `data-ending-style` e a variável `--transform-origin`, que o Base UI escreve.
+- Importação por subcaminho (`@base-ui/react/dialog`, `@base-ui/react/menu`), só nas telas logadas, que já carregam sob demanda. O chunk que hidrata a landing não recebe a biblioteca.
+- Sonner fica fora: os avisos continuam inline.
+- Outro componente do Base UI (Popover, Tooltip, Drawer, Select e os demais) exige ADR nova.
+
+### Consequences
+
+- O `Modal` mantém a interface pública e ganha foco preso, rolagem travada, Escape, clique fora, nome acessível pelo título, foco de volta ao gatilho e saída animada. Os menus ganham Escape, setas e origem no gatilho.
+- O chunk compartilhado pelas telas logadas (`Header`) passa de 1,9 kB para 48,8 kB gzip. A maior parte é o posicionamento do Floating UI, que o Base UI usa por dentro. O chunk de entrada mantém o mesmo código.
+- No jsdom o Base UI abre o menu e move o foco um tique depois do evento: os testes de componente esperam com `findBy*` ou `waitFor`.
+- Atualizar o Base UI exige rodar os e2e de foco e de motion (`overlays.spec.ts` e `motion-tokens.spec.ts`).
