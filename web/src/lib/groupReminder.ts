@@ -1,4 +1,5 @@
 import type { Match } from '../components/MatchCard/types'
+import { graphemes } from './graphemes'
 import { formatClosingDate } from './matchTime'
 
 export interface GroupMember {
@@ -75,13 +76,24 @@ export function pickersCountLabel(picked: number, total: number): string {
   return `${picked} de ${total} ${picked === 1 ? 'palpitou' : 'palpitaram'}`
 }
 
-/** Iniciais do círculo. Usa a primeira e a última palavra, ou as duas primeiras letras. */
+const NAME_SUFFIXES = new Set(['jr', 'júnior', 'junior', 'filho', 'neto', 'ii', 'iii', 'iv'])
+
+function isNameSuffix(word: string): boolean {
+  return NAME_SUFFIXES.has(word.toLocaleLowerCase('pt-BR').replace(/\.$/, ''))
+}
+
+/**
+ * Iniciais do círculo. Usa a primeira e a última palavra, sem sufixo como "Filho"
+ * ou "III", ou as duas primeiras letras. Conta por grafema, então um emoji com ZWJ
+ * fica inteiro.
+ */
 export function memberInitials(display: string): string {
   const words = display.trim().split(/\s+/).filter(Boolean)
+  while (words.length > 1 && isNameSuffix(words[words.length - 1])) words.pop()
   if (words.length === 0) return '?'
-  const first = Array.from(words[0])
-  const second = words.length > 1 ? Array.from(words[words.length - 1])[0] : first[1]
-  return `${first[0]}${second ?? ''}`.toUpperCase()
+  const first = graphemes(words[0])
+  const second = words.length > 1 ? graphemes(words[words.length - 1])[0] : first[1]
+  return `${first[0]}${second ?? ''}`.toLocaleUpperCase('pt-BR')
 }
 
 const MASKED_EMAIL_RE = /^.{1,2}\*\*\*@\S+$/

@@ -26,6 +26,7 @@
 .successIcon {
   font-size: 2.5rem;
   line-height: 1;
+  animation: celebrateFade var(--duration-press) var(--ease-out) both;
 }
 
 .successTitle {
@@ -33,6 +34,7 @@
   font-weight: var(--font-weight-semibold);
   color: var(--color-text-primary);
   margin: 0;
+  animation: celebrateLead var(--duration-collapse) var(--ease-out) both;
 }
 
 .successName {
@@ -40,6 +42,55 @@
   color: var(--color-primary);
   font-weight: var(--font-weight-medium);
   margin: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  animation: celebrateSupport var(--duration-menu) var(--ease-out) both;
+  animation-delay: var(--delay-stagger-1);
+}
+
+.successCta {
+  width: 100%;
+  animation: celebrateSupport var(--duration-menu) var(--ease-out) both;
+  animation-delay: var(--delay-stagger-2);
+}
+
+.successDetails {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  animation: celebrateSupport var(--duration-menu) var(--ease-out) both;
+  animation-delay: var(--delay-stagger-3);
+}
+
+@keyframes celebrateFade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes celebrateLead {
+  from {
+    opacity: 0;
+    transform: translateY(var(--offset-celebrate));
+  }
+}
+
+@keyframes celebrateSupport {
+  from {
+    opacity: 0;
+    transform: translateY(var(--offset-reveal));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .successTitle,
+  .successName,
+  .successCta,
+  .successDetails {
+    animation-name: celebrateFade;
+  }
 }
 
 .linkText {
@@ -81,7 +132,7 @@
   padding: var(--space-3) var(--space-4);
   width: 100%;
   box-sizing: border-box;
-  transition: border-color 0.15s;
+  transition: border-color var(--duration-color) var(--ease-color);
 }
 
 .input::placeholder {

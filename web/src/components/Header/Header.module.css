@@ -2,6 +2,7 @@
   position: sticky;
   top: 0;
   z-index: 10;
+  padding-top: env(safe-area-inset-top, 0px);
   background-color: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
 }
@@ -45,11 +46,20 @@
   cursor: pointer;
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-md);
-  transition: background-color 0.15s;
+  transition:
+    background-color var(--duration-color) var(--ease-color),
+    transform var(--duration-press) var(--ease-out);
 }
 
-.userMenuTrigger:hover {
-  background-color: var(--color-surface-raised, rgba(0, 0, 0, 0.05));
+@media (hover: hover) and (pointer: fine) {
+  .userMenuTrigger:hover {
+    background-color: var(--color-surface-elevated);
+  }
+}
+
+.userMenuTrigger:active {
+  transform: scale(var(--scale-press));
+  background-color: var(--color-surface-elevated);
 }
 
 .chevron {
@@ -58,17 +68,31 @@
   line-height: 1;
 }
 
+.positioner {
+  z-index: 100;
+}
+
 .dropdown {
-  position: absolute;
-  top: calc(100% + var(--space-2));
-  right: 0;
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
   min-width: 120px;
-  z-index: 100;
   overflow: hidden;
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity var(--duration-menu) var(--ease-out),
+    transform var(--duration-menu) var(--ease-out);
+}
+
+.dropdown[data-starting-style],
+.dropdown[data-ending-style] {
+  opacity: 0;
+  transform: scale(var(--scale-menu-from));
+}
+
+.dropdown[data-instant] {
+  transition: none;
 }
 
 .dropdownItem {
@@ -83,23 +107,26 @@
   color: var(--color-text-primary);
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 0.15s;
+  outline-offset: -2px;
+  transition: background-color var(--duration-color) var(--ease-color);
 }
 
-.dropdownItem:hover {
-  background-color: var(--color-surface-raised, rgba(0, 0, 0, 0.05));
+.dropdownItem[data-highlighted] {
+  background-color: var(--color-surface-elevated);
 }
 
 .logoLink {
   display: flex;
   align-items: center;
   border-radius: var(--radius-sm);
-  transition: opacity 0.15s;
+  transition: opacity var(--duration-color) var(--ease-color);
   text-decoration: none;
 }
 
-.logoLink:hover {
-  opacity: 0.75;
+@media (hover: hover) and (pointer: fine) {
+  .logoLink:hover {
+    opacity: 0.75;
+  }
 }
 
 .avatar {

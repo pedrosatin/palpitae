@@ -1,7 +1,7 @@
-import { act, screen } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { renderWithQuery as render } from '../../test-utils'
 import userEvent from '@testing-library/user-event'
-import { useState } from 'react'
+import { Profiler, useState } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import * as ga from '../../analytics/ga'
 import MatchCard from './MatchCard'
@@ -107,6 +107,7 @@ describe('MatchCard – estado do palpite', () => {
     expect(done).not.toBeDisabled()
     expect(done).toHaveAttribute('aria-disabled', 'true')
     expect(done.querySelector('svg')).not.toBeNull()
+    expect(done.querySelector('[data-just-saved]')).toBeNull()
     expect(screen.getByText('palpite salvo')).toBeInTheDocument()
     expect(
       screen.getByRole('group', { name: 'Brasil contra Argentina, palpite salvo' }),
@@ -159,8 +160,9 @@ describe('MatchCard – estado do palpite', () => {
     observer.observe(button, { attributes: true, attributeFilter: ['disabled'] })
 
     await user.click(button)
-    expect(button).toHaveTextContent('Salvo')
-    expect(screen.getByText('palpite salvo')).toBeInTheDocument()
+    expect(button).toHaveTextContent('Salvando palpite')
+    expect(button.querySelector('svg')).toBeNull()
+    expect(screen.getByText('alterado, não salvo')).toBeInTheDocument()
     expect(button).not.toBeDisabled()
     expect(button).toHaveAttribute('aria-disabled', 'true')
     await user.click(button)
@@ -168,6 +170,7 @@ describe('MatchCard – estado do palpite', () => {
 
     respond(new Response(JSON.stringify({ ok: true }), { status: 200 }))
     expect(await screen.findByRole('button', { name: 'Salvo' })).toBe(button)
+    expect(button.querySelector('svg[data-just-saved]')).not.toBeNull()
     changes.push(...observer.takeRecords())
     observer.disconnect()
 
@@ -1129,9 +1132,13 @@ describe('MatchCard – falha no salvamento', () => {
   })
 
   it('erro 4xx devolve o card ao palpite salvo anterior com a mensagem da API', async () => {
-    const fetchMock = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(new Response(JSON.stringify({ error: 'Jogo já começou' }), { status: 409 }))
+    let respond: (res: Response) => void = () => {}
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      () =>
+        new Promise<Response>((resolve) => {
+          respond = resolve
+        }),
+    )
     const user = userEvent.setup()
     function EditParent() {
       const [prediction, setPrediction] = useState<Prediction | undefined>(
@@ -1154,12 +1161,68 @@ describe('MatchCard – falha no salvamento', () => {
       expect(scoreValues()).toEqual(['2', '2'])
 
       await user.click(screen.getByRole('button', { name: 'Atualizar' }))
-      expect(screen.getByText('palpite salvo')).toBeInTheDocument()
+      await act(async () => {
+        respond(new Response(JSON.stringify({ error: 'Jogo já começou' }), { status: 409 }))
+      })
 
       expect(await screen.findByRole('alert')).toHaveTextContent('Jogo já começou')
-      expect(scoreValues()).toEqual(['1', '2'])
-      expect(screen.getByText('palpite salvo')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Salvo' })).toHaveAttribute('aria-disabled', 'true')
+      await waitFor(() => {
+        expect(scoreValues()).toEqual(['1', '2'])
+        expect(screen.getByText('palpite salvo')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Salvo' })).toHaveAttribute('aria-disabled', 'true')
+      })
+    } finally {
+      fetchMock.mockRestore()
+    }
+  })
+
+  it('erro 4xx não renderiza nenhum quadro com o placar recusado', async () => {
+    let respond: (res: Response) => void = () => {}
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      () =>
+        new Promise<Response>((resolve) => {
+          respond = resolve
+        }),
+    )
+    const user = userEvent.setup()
+    const frames: { alert: string | null; scores: string[]; dirty: boolean }[] = []
+    function recordFrame() {
+      frames.push({
+        alert: screen.queryByRole('alert')?.textContent ?? null,
+        scores: scoreValues(),
+        dirty: screen.queryByText('alterado, não salvo') !== null,
+      })
+    }
+    function EditParent() {
+      const [prediction, setPrediction] = useState<Prediction | undefined>(
+        makePrediction({ predicted_home_score: 1, predicted_away_score: 2 }),
+      )
+      return (
+        <Profiler id="match-card" onRender={recordFrame}>
+          <MatchCard
+            match={makeMatch()}
+            prediction={prediction}
+            groupId="group-1"
+            onSaved={(_id, home, away) =>
+              setPrediction(makePrediction({ predicted_home_score: home, predicted_away_score: away }))
+            }
+          />
+        </Profiler>
+      )
+    }
+    try {
+      render(<EditParent />)
+      await user.click(screen.getByRole('button', { name: /Aumentar placar Brasil/i }))
+      await user.click(screen.getByRole('button', { name: 'Atualizar' }))
+      frames.length = 0
+
+      await act(async () => {
+        respond(new Response(JSON.stringify({ error: 'Jogo já começou' }), { status: 409 }))
+      })
+
+      const expected = { alert: 'Jogo já começou', scores: ['1', '2'], dirty: false }
+      expect(frames[0]).toEqual(expected)
+      expect(frames).toEqual(frames.map(() => expected))
     } finally {
       fetchMock.mockRestore()
     }
@@ -1219,7 +1282,7 @@ describe('MatchCard – falha no salvamento', () => {
     }
   })
 
-  it('mostra o palpite salvo antes de a API responder e não sobrescreve edição feita no meio', async () => {
+  it('aguarda a resposta para confirmar e preserva a edição feita durante o envio', async () => {
     let respond: (res: Response) => void = () => {}
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(
       () =>
@@ -1241,8 +1304,11 @@ describe('MatchCard – falha no salvamento', () => {
       expect(liveAnnouncement).toHaveClass('sr-only')
       expect(screen.getByRole('spinbutton', { name: /Placar Brasil/i })).toBeEnabled()
       expect(screen.getByRole('spinbutton', { name: /Placar Argentina/i })).toBeEnabled()
-      expect(screen.getByText('palpite salvo')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Salvo' })).toHaveAttribute('aria-disabled', 'true')
+      expect(screen.getByText('alterado, não salvo')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Salvando palpite' })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      )
       expect(invalidateSpy).not.toHaveBeenCalled()
 
       await user.click(screen.getByRole('button', { name: /Aumentar placar Brasil/i }))
@@ -1346,4 +1412,56 @@ describe('MatchCard – falha no salvamento', () => {
     }
   })
 })
+
+describe('MatchCard – fallback do escudo', () => {
+  it('troca o escudo quebrado pela sigla quando a imagem falha', () => {
+    const match = makeMatch({
+      home_team_logo: '/escudo-inexistente.png',
+      home_team_short_name: 'BMG',
+    })
+    renderCard(match, undefined)
+
+    const img = screen.getByRole('img', { name: 'BMG' })
+    fireEvent.error(img)
+
+    expect(screen.queryByRole('img', { name: 'BMG' })).not.toBeInTheDocument()
+    const fallback = screen.getByText('BMG')
+    expect(fallback).toBeInTheDocument()
+    expect(fallback).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('mostra o fallback direto quando a URL do escudo está vazia', () => {
+    const match = makeMatch({
+      away_team_logo: '',
+      away_team_short_name: 'SHW',
+    })
+    renderCard(match, undefined)
+
+    expect(screen.queryByRole('img', { name: 'SHW' })).not.toBeInTheDocument()
+    expect(screen.getByText('SHW')).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('volta a tentar carregar a imagem quando a URL muda depois da falha', () => {
+    const match = makeMatch({
+      away_team_logo: '/quebrado.png',
+      away_team_short_name: 'WOL',
+    })
+    const { rerender } = renderCard(match, undefined)
+
+    fireEvent.error(screen.getByRole('img', { name: 'WOL' }))
+    expect(screen.queryByRole('img', { name: 'WOL' })).not.toBeInTheDocument()
+
+    rerender(
+      <MatchCard
+        match={makeMatch({ away_team_logo: '/valido.png', away_team_short_name: 'WOL' })}
+        prediction={undefined}
+        groupId="group-1"
+        onSaved={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByRole('img', { name: 'WOL' })).toHaveAttribute('src', '/valido.png')
+  })
+})
+
 

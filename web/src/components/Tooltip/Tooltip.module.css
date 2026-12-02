@@ -17,4 +17,19 @@
   color: var(--color-text-secondary);
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.25);
   pointer-events: none;
+  animation: tooltipIn var(--duration-tooltip) var(--ease-out);
+}
+
+@keyframes tooltipIn {
+  from {
+    opacity: 0;
+    transform: scale(var(--scale-tooltip-from));
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .tooltip {
+    background-color: var(--color-surface-elevated);
+    backdrop-filter: none;
+  }
 }

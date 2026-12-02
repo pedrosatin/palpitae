@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import {
   matchPath,
   Navigate,
@@ -21,6 +21,7 @@ import { useGaPageView } from './analytics/useGaPageView'
 import { RouteErrorBoundary } from './components/ErrorBoundary'
 import { buildApiUrl } from './config'
 import { clearSessionExpired, notifyLogoutUnconfirmed, SESSION_EXPIRED_EVENT } from './lib/api'
+import { lazyWithReload } from './lib/chunkRecovery'
 import { appQueryClient } from './lib/queryClient'
 import { INVITE_PATH_PREFIX } from './lib/invite'
 import { loggedInLoginTarget, pageLoadedFromHistory } from './lib/loginRedirect'
@@ -28,15 +29,15 @@ import { clearStoredDrafts } from './lib/predictionDraftStorage'
 import LandingPage from './pages/LandingPage'
 import type { User } from './types'
 
-const LoginPage = lazy(() => import('./pages/LoginPage'))
-const InvitePage = lazy(() => import('./pages/InvitePage'))
-const GroupJoinPage = lazy(() => import('./pages/GroupJoinPage/GroupJoinPage'))
-const DashboardPage = lazy(() => import('./pages/DashboardPage'))
-const GroupDetailPage = lazy(() => import('./pages/GroupDetailPage'))
-const SettingsPage = lazy(() => import('./pages/SettingsPage'))
-const AdminMetricsPage = lazy(() => import('./pages/AdminMetricsPage'))
-const AdminRadarPage = lazy(() => import('./pages/AdminRadarPage'))
-const AuthUnavailable = lazy(() => import('./components/AuthUnavailable'))
+const LoginPage = lazyWithReload(() => import('./pages/LoginPage'))
+const InvitePage = lazyWithReload(() => import('./pages/InvitePage'))
+const GroupJoinPage = lazyWithReload(() => import('./pages/GroupJoinPage/GroupJoinPage'))
+const DashboardPage = lazyWithReload(() => import('./pages/DashboardPage'))
+const GroupDetailPage = lazyWithReload(() => import('./pages/GroupDetailPage'))
+const SettingsPage = lazyWithReload(() => import('./pages/SettingsPage'))
+const AdminMetricsPage = lazyWithReload(() => import('./pages/AdminMetricsPage'))
+const AdminRadarPage = lazyWithReload(() => import('./pages/AdminRadarPage'))
+const AuthUnavailable = lazyWithReload(() => import('./components/AuthUnavailable'))
 
 function InviteRedirect() {
   const { code = '' } = useParams()

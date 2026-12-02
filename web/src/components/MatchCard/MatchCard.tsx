@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { formatMatchDate } from '../../lib/matchTime'
 import { isResultOverdue } from '../../lib/resultOverdue'
 import { pickPoints, pointsLabel } from '../../lib/roundSummary'
@@ -35,15 +36,21 @@ function stateLabel(
   return 'bloqueado'
 }
 
-function saveButtonLabel(saveDone: boolean, hasPrediction: boolean) {
+function saveButtonLabel(
+  saveDone: boolean,
+  justSaved: boolean,
+  saving: boolean,
+  hasPrediction: boolean,
+) {
   if (saveDone) {
     return (
       <>
-        <CheckIcon />
+        <CheckIcon className={styles.saveCheck} justSaved={justSaved} />
         Salvo
       </>
     )
   }
+  if (saving) return 'Salvando palpite'
   if (hasPrediction) return 'Atualizar'
   return 'Salvar'
 }
@@ -155,7 +162,7 @@ export default function MatchCard(props: MatchCardProps) {
         ) : outcomeOnly ? (
           <OutcomePickerView
             selectedOutcome={selectedOutcome}
-            saved={saved}
+            saved={saved && saveDone}
             penaltyInline={penaltyInline}
             selectOutcome={selectOutcome}
           />
@@ -166,6 +173,8 @@ export default function MatchCard(props: MatchCardProps) {
             match={match}
             canSave={canSave}
             saveDone={saveDone}
+            justSaved={saved}
+            saving={saving}
             hasPrediction={hasPrediction}
             penaltyInline={penaltyInline}
             updateHome={updateHome}
@@ -263,17 +272,36 @@ function PenaltyPicker({
   }
 }
 
+function TeamCrest({ src, shortName }: { src?: string | null; shortName: string }) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
+
+  if (src && src !== failedSrc) {
+    return (
+      <img
+        className={styles.crest}
+        src={src}
+        alt={shortName}
+        loading="lazy"
+        onError={() => setFailedSrc(src)}
+      />
+    )
+  }
+
+  return (
+    <span className={styles.crestFallback} aria-hidden="true">
+      {shortName}
+    </span>
+  )
+}
+
 function MatchScoreRow({ match, isFinished }: { match: Match; isFinished: boolean }) {
   return (
     <div className={styles.matchRow}>
       <div className={styles.team}>
-        <img
-          className={styles.crest}
-          src={match.home_team_logo}
-          alt={match.home_team_short_name}
-          loading="lazy"
-        />
-        <span className={styles.teamName}>{match.home_team_name}</span>
+        <TeamCrest src={match.home_team_logo} shortName={match.home_team_short_name} />
+        <span className={styles.teamName} title={match.home_team_name}>
+          {match.home_team_name}
+        </span>
       </div>
 
       <div className={styles.scoreArea}>
@@ -296,13 +324,10 @@ function MatchScoreRow({ match, isFinished }: { match: Match; isFinished: boolea
       </div>
 
       <div className={`${styles.team} ${styles.teamAway}`}>
-        <span className={styles.teamName}>{match.away_team_name}</span>
-        <img
-          className={styles.crest}
-          src={match.away_team_logo}
-          alt={match.away_team_short_name}
-          loading="lazy"
-        />
+        <span className={styles.teamName} title={match.away_team_name}>
+          {match.away_team_name}
+        </span>
+        <TeamCrest src={match.away_team_logo} shortName={match.away_team_short_name} />
       </div>
     </div>
   )
@@ -391,7 +416,12 @@ function OutcomePickerView({
         ))}
       </div>
       {penaltyInline}
-      {saved && <span className={styles.outcomeSaved}>Salvo!</span>}
+      {saved && (
+        <span className={styles.outcomeSaved}>
+          <CheckIcon className={styles.saveCheck} justSaved />
+          Salvo!
+        </span>
+      )}
     </div>
   )
 }
@@ -431,6 +461,8 @@ function ScoreStepper({
       <input
         className={styles.scoreInput}
         type="number"
+        inputMode="numeric"
+        pattern="[0-9]*"
         id={inputId}
         name={inputId}
         min={0}
@@ -459,6 +491,8 @@ function ScoreInputView({
   match,
   canSave,
   saveDone,
+  justSaved,
+  saving,
   hasPrediction,
   penaltyInline,
   updateHome,
@@ -471,6 +505,8 @@ function ScoreInputView({
   match: Match
   canSave: boolean
   saveDone: boolean
+  justSaved: boolean
+  saving: boolean
   hasPrediction: boolean
   penaltyInline: React.ReactNode
   updateHome: (v: string) => void
@@ -502,10 +538,10 @@ function ScoreInputView({
         type="button"
         className={`${styles.saveBtn} ${saveDone ? styles.saveBtnDone : ''}`}
         onClick={handleSave}
-        disabled={!canSave && !saveDone}
-        aria-disabled={saveDone || undefined}
+        disabled={!canSave && !saveDone && !saving}
+        aria-disabled={saveDone || (saving && !canSave) || undefined}
       >
-        {saveButtonLabel(saveDone, hasPrediction)}
+        {saveButtonLabel(saveDone, justSaved, saving && !canSave, hasPrediction)}
       </button>
     </div>
   )

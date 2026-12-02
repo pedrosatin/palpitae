@@ -6,7 +6,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  transition: border-color var(--transition-normal);
 }
 
 .lockedCard {
@@ -49,15 +48,15 @@
 }
 
 .badgePostponed {
-  background-color: var(--color-warning-bg, #f59e0b1a);
+  background-color: var(--color-warning-bg);
   color: var(--color-warning, #f59e0b);
-  border: 1px solid var(--color-warning-border, #f59e0b40);
+  border: 1px solid var(--color-warning-border);
 }
 
 .badgePending {
-  background-color: var(--color-warning-bg, #f59e0b1a);
+  background-color: var(--color-warning-bg);
   color: var(--color-warning, #f59e0b);
-  border: 1px solid var(--color-warning-border, #f59e0b40);
+  border: 1px solid var(--color-warning-border);
 }
 
 .status {
@@ -71,6 +70,10 @@
   border-radius: var(--radius-full);
   border: 1px solid transparent;
   white-space: nowrap;
+  transition:
+    background-color var(--duration-color) var(--ease-color),
+    color var(--duration-color) var(--ease-color),
+    border-color var(--duration-color) var(--ease-color);
 }
 
 .statusEmpty {
@@ -79,8 +82,9 @@
 }
 
 .statusDirty {
-  background-color: var(--color-warning);
-  color: var(--color-on-primary);
+  background-color: color-mix(in srgb, var(--color-warning) 20%, var(--color-surface));
+  border-color: var(--color-warning-border);
+  color: var(--color-warning);
 }
 
 .statusSaved {
@@ -100,6 +104,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
 }
 
 .teamAway {
@@ -114,11 +119,38 @@
   flex-shrink: 0;
 }
 
+.crestFallback {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm) var(--radius-sm) var(--radius-lg) var(--radius-lg);
+  background-color: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: 9px;
+  font-weight: var(--font-weight-bold);
+  letter-spacing: -0.02em;
+  line-height: 1;
+  overflow: hidden;
+}
+
 .teamName {
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
   color: var(--color-text-primary);
   line-height: var(--line-height-tight);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  -webkit-hyphens: auto;
+  hyphens: auto;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
 }
 
 .scoreArea {
@@ -255,16 +287,30 @@
   cursor: pointer;
   padding: 0;
   line-height: 1;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   transition:
-    background-color var(--transition-fast),
-    color var(--transition-fast),
-    border-color var(--transition-fast);
+    background-color var(--duration-color) var(--ease-color),
+    color var(--duration-color) var(--ease-color),
+    border-color var(--duration-color) var(--ease-color);
 }
 
-.stepBtn:hover:not(:disabled) {
+@media (hover: hover) and (pointer: fine) {
+  .stepBtn:hover:not(:disabled) {
+    background-color: var(--color-primary);
+    color: var(--color-on-primary);
+    border-color: var(--color-primary);
+  }
+}
+
+.stepBtn:active:not(:disabled) {
   background-color: var(--color-primary);
   color: var(--color-on-primary);
   border-color: var(--color-primary);
+  transition-duration: var(--duration-press-quick);
+  transition-timing-function: var(--ease-out);
 }
 
 .stepBtn:disabled {
@@ -345,11 +391,19 @@
   font-weight: var(--font-weight-semibold);
   cursor: pointer;
   transition:
-    background-color var(--transition-fast),
-    opacity var(--transition-fast);
+    background-color var(--duration-color) var(--ease-color),
+    opacity var(--duration-color) var(--ease-color),
+    transform var(--duration-press) var(--ease-out);
 }
 
-.saveBtn:hover:not(:disabled):not([aria-disabled='true']) {
+@media (hover: hover) and (pointer: fine) {
+  .saveBtn:hover:not(:disabled):not([aria-disabled='true']) {
+    background-color: var(--color-primary-hover);
+  }
+}
+
+.saveBtn:active:not(:disabled):not([aria-disabled='true']) {
+  transform: scale(var(--scale-press));
   background-color: var(--color-primary-hover);
 }
 
@@ -362,12 +416,29 @@
   cursor: progress;
 }
 
-.saveBtn.saveBtnDone,
-.saveBtn.saveBtnDone:hover {
+.saveBtn.saveBtnDone {
   background-color: transparent;
   color: var(--color-primary);
   box-shadow: inset 0 0 0 1px rgb(73 242 27 / 0.4);
   cursor: default;
+  transition-property: opacity, transform;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .saveCheck[data-just-saved] path {
+    stroke-dasharray: 100;
+    animation: drawCheck var(--duration-press) var(--ease-out);
+  }
+}
+
+@keyframes drawCheck {
+  from {
+    stroke-dashoffset: 100;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 
 .errorMsg {
@@ -400,12 +471,20 @@
   cursor: pointer;
   padding: var(--space-2) var(--space-3);
   transition:
-    border-color var(--transition-fast),
-    color var(--transition-fast),
-    background-color var(--transition-fast);
+    border-color var(--duration-color) var(--ease-color),
+    color var(--duration-color) var(--ease-color),
+    background-color var(--duration-color) var(--ease-color),
+    transform var(--duration-press) var(--ease-out);
 }
 
-.outcomeBtn:hover:not(:disabled) {
+@media (hover: hover) and (pointer: fine) {
+  .outcomeBtn:hover:not(:disabled) {
+    border-color: var(--color-primary);
+  }
+}
+
+.outcomeBtn:active:not(:disabled) {
+  transform: scale(var(--scale-press));
   border-color: var(--color-primary);
 }
 
@@ -421,6 +500,9 @@
 }
 
 .outcomeSaved {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   font-size: var(--font-size-xs);
   color: var(--color-primary);
 }
@@ -436,7 +518,7 @@
 .penaltyInline,
 .penaltyChipSlot {
   margin-left: auto;
-  animation: penaltyReveal 0.2s ease;
+  animation: penaltyReveal var(--duration-collapse) var(--ease-out);
 }
 
 .penaltyInline {
@@ -460,18 +542,11 @@
 @keyframes penaltyReveal {
   from {
     opacity: 0;
-    transform: translateX(-4px);
+    transform: translateX(calc(-1 * var(--offset-reveal)));
   }
   to {
     opacity: 1;
     transform: translateX(0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .penaltyInline,
-  .penaltyChipSlot {
-    animation: none;
   }
 }
 
@@ -486,12 +561,20 @@
   cursor: pointer;
   padding: var(--space-1) var(--space-2);
   transition:
-    border-color var(--transition-fast),
-    color var(--transition-fast),
-    background-color var(--transition-fast);
+    border-color var(--duration-color) var(--ease-color),
+    color var(--duration-color) var(--ease-color),
+    background-color var(--duration-color) var(--ease-color),
+    transform var(--duration-press) var(--ease-out);
 }
 
-.penaltyBtn:hover:not(:disabled) {
+@media (hover: hover) and (pointer: fine) {
+  .penaltyBtn:hover:not(:disabled) {
+    border-color: var(--color-primary);
+  }
+}
+
+.penaltyBtn:active:not(:disabled) {
+  transform: scale(var(--scale-press));
   border-color: var(--color-primary);
 }
 
@@ -564,6 +647,30 @@
 @media (max-width: 359px) {
   .card {
     padding-inline: var(--space-3);
+  }
+
+  .matchRow {
+    align-items: start;
+  }
+
+  .team {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: var(--space-1);
+  }
+
+  .teamAway {
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+  }
+
+  .scoreArea {
+    align-self: center;
+  }
+
+  .teamName {
+    max-width: 100%;
   }
 
   .inputRow {

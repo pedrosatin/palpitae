@@ -2,7 +2,7 @@
   align-items: center;
   display: flex;
   justify-content: center;
-  min-height: 100vh;
+  min-height: 100svh;
   padding: var(--space-6);
 }
 
@@ -89,9 +89,11 @@
   font-weight: var(--font-weight-medium);
 }
 
-.landingLink:hover {
-  color: var(--color-primary);
-  text-decoration: none;
+@media (hover: hover) and (pointer: fine) {
+  .landingLink:hover {
+    color: var(--color-primary);
+    text-decoration: none;
+  }
 }
 
 .landingButton {
@@ -108,9 +110,11 @@
   width: 100%;
 }
 
-.landingButton:hover {
-  background-color: var(--color-primary-hover);
-  text-decoration: none;
+@media (hover: hover) and (pointer: fine) {
+  .landingButton:hover {
+    background-color: var(--color-primary-hover);
+    text-decoration: none;
+  }
 }
 
 @media (max-width: 600px) {

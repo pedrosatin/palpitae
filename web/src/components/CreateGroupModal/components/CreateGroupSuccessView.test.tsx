@@ -201,6 +201,35 @@ describe('CreateGroupSuccessView', () => {
     })
   })
 
+  it('shows Copiado! only on the button that was tapped', async () => {
+    render(<CreateGroupSuccessView {...defaultProps} />)
+    const codeButton = screen.getByRole('button', { name: 'Copiar' })
+    const linkButton = screen.getByRole('button', { name: 'Copiar link' })
+
+    fireEvent.click(codeButton)
+    await waitFor(() => expect(codeButton).toHaveAccessibleName('Copiado!'))
+    expect(linkButton).toHaveAccessibleName('Copiar link')
+
+    await act(async () => {
+      vi.advanceTimersByTime(1500)
+    })
+    fireEvent.click(linkButton)
+    await waitFor(() => expect(linkButton).toHaveAccessibleName('Copiado!'))
+    expect(codeButton).toHaveAccessibleName('Copiar')
+
+    await act(async () => {
+      vi.advanceTimersByTime(1000)
+    })
+    expect(linkButton).toHaveAccessibleName('Copiado!')
+    await act(async () => {
+      vi.advanceTimersByTime(1000)
+    })
+    expect(linkButton).toHaveAccessibleName('Copiar link')
+    expect(codeButton).toHaveAccessibleName('Copiar')
+    expect(ga.trackEvent).toHaveBeenCalledWith('click_create_group_copiar_codigo')
+    expect(ga.trackEvent).toHaveBeenCalledWith('click_create_group_copiar_link')
+  })
+
   it('tracks Pronto and closes the modal', () => {
     render(<CreateGroupSuccessView {...defaultProps} />)
     const prontoButton = screen.getByRole('button', { name: 'Pronto' })

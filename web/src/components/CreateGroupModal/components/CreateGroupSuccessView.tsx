@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { trackShareInvite, type ShareInviteMethod } from '../../../analytics/funnel'
 import { trackEvent } from '../../../analytics/ga'
 import { buildInviteLink, buildInviteMessage } from '../../../lib/invite'
@@ -13,21 +13,27 @@ interface CreatedGroup {
   invite_code: string
 }
 
+type CopyMethod = Extract<ShareInviteMethod, 'copy_code' | 'copy_link'>
+
 interface CreateGroupSuccessViewProps {
   created: CreatedGroup
   onClose: () => void
 }
 
 export default function CreateGroupSuccessView({ created, onClose }: CreateGroupSuccessViewProps) {
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<CopyMethod | null>(null)
+  const resetTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const inviteLink = buildInviteLink(created.invite_code)
 
-  async function copy(text: string, event: string, method: ShareInviteMethod) {
+  useEffect(() => () => clearTimeout(resetTimer.current), [])
+
+  async function copy(text: string, event: string, method: CopyMethod) {
     await navigator.clipboard.writeText(text)
     trackEvent(event)
     trackShareInvite(method, 'create_group')
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+    setCopied(method)
+    clearTimeout(resetTimer.current)
+    resetTimer.current = setTimeout(() => setCopied(null), 2000)
   }
 
   function handleDone() {
@@ -41,49 +47,53 @@ export default function CreateGroupSuccessView({ created, onClose }: CreateGroup
       <h3 className={shared.successTitle}>Grupo criado!</h3>
       <p className={shared.successName}>{created.name}</p>
 
-      <WhatsAppShareButton
-        label="Chamar a galera no WhatsApp"
-        eventContext="create_group"
-        shareLink={inviteLink}
-        message={buildInviteMessage(created.name)}
-        prominent
-        onShared={(method) => trackShareInvite(method, 'create_group')}
-      />
-
-      <p className={styles.inviteLabel}>Ou compartilhe o código com seus amigos:</p>
-
-      <div className={styles.codeBox}>
-        <span className={styles.code}>{created.invite_code}</span>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => copy(created.invite_code, 'click_create_group_copiar_codigo', 'copy_code')}
-        >
-          {copied ? 'Copiado!' : 'Copiar'}
-        </Button>
+      <div className={shared.successCta}>
+        <WhatsAppShareButton
+          label="Chamar a galera no WhatsApp"
+          eventContext="create_group"
+          shareLink={inviteLink}
+          message={buildInviteMessage(created.name)}
+          prominent
+          onShared={(method) => trackShareInvite(method, 'create_group')}
+        />
       </div>
 
-      <div className={styles.linkRow}>
-        <span className={shared.linkText}>{inviteLink}</span>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => copy(inviteLink, 'click_create_group_copiar_link', 'copy_link')}
-        >
-          {copied ? 'Copiado!' : 'Copiar link'}
+      <div className={shared.successDetails}>
+        <p className={styles.inviteLabel}>Ou compartilhe o código com seus amigos:</p>
+
+        <div className={styles.codeBox}>
+          <span className={styles.code}>{created.invite_code}</span>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => copy(created.invite_code, 'click_create_group_copiar_codigo', 'copy_code')}
+          >
+            {copied === 'copy_code' ? 'Copiado!' : 'Copiar'}
+          </Button>
+        </div>
+
+        <div className={styles.linkRow}>
+          <span className={shared.linkText}>{inviteLink}</span>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => copy(inviteLink, 'click_create_group_copiar_link', 'copy_link')}
+          >
+            {copied === 'copy_link' ? 'Copiado!' : 'Copiar link'}
+          </Button>
+        </div>
+
+        <ShareButtons
+          shareLink={inviteLink}
+          eventContext="create_group"
+          message={buildInviteMessage(created.name)}
+          secondary
+        />
+
+        <Button variant="secondary" className={styles.doneBtn} onClick={handleDone}>
+          Pronto
         </Button>
       </div>
-
-      <ShareButtons
-        shareLink={inviteLink}
-        eventContext="create_group"
-        message={buildInviteMessage(created.name)}
-        secondary
-      />
-
-      <Button variant="secondary" className={styles.doneBtn} onClick={handleDone}>
-        Pronto
-      </Button>
     </div>
   )
 }

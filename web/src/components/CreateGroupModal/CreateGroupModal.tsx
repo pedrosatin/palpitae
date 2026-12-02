@@ -1,4 +1,5 @@
 import Button from '../Button'
+import Collapse from '../Collapse'
 import Modal from '../Modal'
 import Select from '../Select'
 import styles from './CreateGroupModal.module.css'
@@ -111,105 +112,107 @@ export default function CreateGroupModal({
 
   return (
     <Modal isOpen={isOpen} onClose={handleClose} title="Criar grupo" analyticsId="criar_grupo">
-      {created ? (
-        <CreateGroupSuccessView created={created} onClose={handleClose} />
-      ) : (
-        <form onSubmit={handleSubmit} className={shared.form}>
-          {error && <p className={shared.error}>{error}</p>}
+      <Collapse open resizeKey={created ? 'success' : 'form'}>
+        {created ? (
+          <CreateGroupSuccessView created={created} onClose={handleClose} />
+        ) : (
+          <form onSubmit={handleSubmit} className={shared.form}>
+            {error && <p className={shared.error}>{error}</p>}
 
-          <div className={shared.field}>
-            <label className={shared.label} htmlFor="group-name">
-              Nome do grupo
-            </label>
-            <input
-              id="group-name"
-              className={shared.input}
-              type="text"
-              placeholder="Ex: Os Craques do Bairro"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              maxLength={30}
-              required
-              autoFocus
-            />
-          </div>
-
-          <div className={shared.field}>
-            <label className={shared.label} htmlFor="group-competition">
-              Competição
-            </label>
-            {renderCompetitionControl()}
-            {preferredCompetitionUnavailable && (
-              <p id={UNAVAILABLE_HINT_ID} role="status" className={styles.statusHint}>
-                A competição do link ainda não está disponível. Escolha outra na lista.
-              </p>
-            )}
-            {selectedOngoing && (
-              <p id={ONGOING_HINT_ID} role="status" className={styles.statusHint}>
-                Esse campeonato já começou — dá para criar o grupo e palpitar as rodadas que
-                faltam.
-              </p>
-            )}
-            {selectedTesting && (
-              <p id={TESTING_HINT_ID} role="status" className={styles.statusHint}>
-                {COMPETITION_TESTING_NOTICE_TEXT}
-              </p>
-            )}
-          </div>
-
-          <ScoringRulesField
-            scoringPreset={scoringPreset}
-            setScoringPreset={setScoringPreset}
-            pointsExact={pointsExact}
-            setPointsExact={setPointsExact}
-            pointsWinner={pointsWinner}
-            setPointsWinner={setPointsWinner}
-            pointsPenalty={pointsPenalty}
-            setPointsPenalty={setPointsPenalty}
-            showPenaltyField={showPenaltyField}
-          />
-
-          {showPenaltyField && (
             <div className={shared.field}>
-              <label className={shared.label} htmlFor="points-classified">
-                Bônus classificado
+              <label className={shared.label} htmlFor="group-name">
+                Nome do grupo
               </label>
               <input
-                id="points-classified"
+                id="group-name"
                 className={shared.input}
-                type="number"
-                min={0}
-                max={10}
-                step={1}
-                value={pointsClassified}
-                onChange={(e) => setPointsClassified(Number(e.target.value))}
+                type="text"
+                placeholder="Ex: Os Craques do Bairro"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                maxLength={30}
+                required
+                autoFocus
               />
-              <p>
-                Por acertar quem avança no jogo decisivo. Em ida e volta, considera seus dois
-                palpites. 0 desliga.
-              </p>
             </div>
-          )}
 
-          <VisibilityField
-            predictionsVisibility={predictionsVisibility}
-            setPredictionsVisibility={setPredictionsVisibility}
-          />
+            <div className={shared.field}>
+              <label className={shared.label} htmlFor="group-competition">
+                Competição
+              </label>
+              {renderCompetitionControl()}
+              {preferredCompetitionUnavailable && (
+                <p id={UNAVAILABLE_HINT_ID} role="status" className={styles.statusHint}>
+                  A competição do link ainda não está disponível. Escolha outra na lista.
+                </p>
+              )}
+              {selectedOngoing && (
+                <p id={ONGOING_HINT_ID} role="status" className={styles.statusHint}>
+                  Esse campeonato já começou — dá para criar o grupo e palpitar as rodadas que
+                  faltam.
+                </p>
+              )}
+              {selectedTesting && (
+                <p id={TESTING_HINT_ID} role="status" className={styles.statusHint}>
+                  {COMPETITION_TESTING_NOTICE_TEXT}
+                </p>
+              )}
+            </div>
 
-          <div className={shared.actions}>
-            <Button type="button" variant="secondary" onClick={handleClose} disabled={submitting}>
-              Cancelar
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              disabled={submitting || !name.trim() || !competitionId}
-            >
-              {submitting ? 'Criando...' : 'Criar grupo'}
-            </Button>
-          </div>
-        </form>
-      )}
+            <ScoringRulesField
+              scoringPreset={scoringPreset}
+              setScoringPreset={setScoringPreset}
+              pointsExact={pointsExact}
+              setPointsExact={setPointsExact}
+              pointsWinner={pointsWinner}
+              setPointsWinner={setPointsWinner}
+              pointsPenalty={pointsPenalty}
+              setPointsPenalty={setPointsPenalty}
+              showPenaltyField={showPenaltyField}
+            />
+
+            {showPenaltyField && (
+              <div className={shared.field}>
+                <label className={shared.label} htmlFor="points-classified">
+                  Bônus classificado
+                </label>
+                <input
+                  id="points-classified"
+                  className={shared.input}
+                  type="number"
+                  min={0}
+                  max={10}
+                  step={1}
+                  value={pointsClassified}
+                  onChange={(e) => setPointsClassified(Number(e.target.value))}
+                />
+                <p>
+                  Por acertar quem avança no jogo decisivo. Em ida e volta, considera seus dois
+                  palpites. 0 desliga.
+                </p>
+              </div>
+            )}
+
+            <VisibilityField
+              predictionsVisibility={predictionsVisibility}
+              setPredictionsVisibility={setPredictionsVisibility}
+            />
+
+            <div className={shared.actions}>
+              <Button type="button" variant="secondary" onClick={handleClose} disabled={submitting}>
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={submitting || !name.trim() || !competitionId}
+              >
+                {submitting ? 'Criando...' : 'Criar grupo'}
+              </Button>
+            </div>
+          </form>
+        )}
+      </Collapse>
     </Modal>
   )
 }

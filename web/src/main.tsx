@@ -6,9 +6,11 @@ import './styles/global.css'
 import App from './App'
 import CookieConsent from './components/CookieConsent'
 import { initGa } from './analytics/ga'
+import { installChunkRecovery } from './lib/chunkRecovery'
 import { documentEntryPathname, rememberInviteDocument } from './lib/invite'
 import { appQueryClient } from './lib/queryClient'
 
+installChunkRecovery()
 initGa()
 rememberInviteDocument(documentEntryPathname())
 

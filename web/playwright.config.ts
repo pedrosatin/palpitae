@@ -29,7 +29,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: 'VITE_API_URL=http://localhost:5173/api npm run dev',
+      command: 'VITE_API_URL=http://localhost:5173/api VITE_TBBC_SITE_KEY=e2e npm run dev',
       url: 'http://localhost:5173',
       reuseExistingServer: !process.env.CI,
     },

@@ -27,14 +27,20 @@
   color: var(--color-text-muted);
   cursor: pointer;
   transition:
-    color 0.15s,
-    background-color 0.15s;
+    color var(--duration-color) var(--ease-color),
+    background-color var(--duration-color) var(--ease-color);
 }
 
-.iconBtn:hover,
 .iconBtn:focus-visible {
   color: var(--color-primary);
   background-color: color-mix(in srgb, var(--color-primary) 12%, transparent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .iconBtn:hover {
+    color: var(--color-primary);
+    background-color: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  }
 }
 
 .iconBtnOpen {
@@ -44,4 +50,9 @@
 .tooltip {
   left: 0;
   right: 0;
+  transform-origin: left bottom;
+}
+
+.tooltipEnd {
+  transform-origin: right bottom;
 }

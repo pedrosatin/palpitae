@@ -15,8 +15,8 @@
   border: 1px solid transparent;
   border-radius: var(--radius-full);
   transition:
-    background-color var(--transition-fast),
-    border-color var(--transition-fast);
+    background-color var(--duration-color) var(--ease-color),
+    border-color var(--duration-color) var(--ease-color);
 }
 
 .subtle {
@@ -27,9 +27,14 @@
   color: var(--color-text-secondary);
 }
 
-.subtle:hover,
 .subtle:focus-visible {
   border-color: color-mix(in srgb, var(--color-primary) 30%, transparent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .subtle:hover {
+    border-color: color-mix(in srgb, var(--color-primary) 30%, transparent);
+  }
 }
 
 .accent {
@@ -40,8 +45,10 @@
   color: var(--color-primary);
 }
 
-.accent:hover:not(:disabled) {
-  background-color: color-mix(in srgb, var(--color-primary) 20%, transparent);
+@media (hover: hover) and (pointer: fine) {
+  .accent:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--color-primary) 20%, transparent);
+  }
 }
 
 .accent:disabled {
@@ -52,4 +59,5 @@
 .tooltip {
   right: 0;
   width: max-content;
+  transform-origin: right bottom;
 }

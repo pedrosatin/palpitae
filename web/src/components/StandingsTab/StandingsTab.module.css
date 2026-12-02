@@ -27,24 +27,28 @@
   text-transform: uppercase;
   letter-spacing: 0.05em;
   cursor: pointer;
-  transition: color 0.15s;
+  transition: color var(--duration-color) var(--ease-color);
 }
 
-.groupHeader:hover {
-  color: var(--color-text-primary);
+@media (hover: hover) and (pointer: fine) {
+  .groupHeader:hover {
+    color: var(--color-text-primary);
+  }
 }
 
 .groupHeaderStatic {
   cursor: default;
 }
 
-.groupHeaderStatic:hover {
-  color: var(--color-text-secondary);
+@media (hover: hover) and (pointer: fine) {
+  .groupHeaderStatic:hover {
+    color: var(--color-text-secondary);
+  }
 }
 
 .groupHint {
   font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-normal);
+  font-weight: inherit;
   text-transform: none;
   letter-spacing: 0;
   color: var(--color-primary);
@@ -54,7 +58,7 @@
   margin: 0;
   padding: 0;
   font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-normal);
+  font-weight: var(--font-weight-regular);
   text-transform: none;
   letter-spacing: 0;
   color: var(--color-text-secondary);

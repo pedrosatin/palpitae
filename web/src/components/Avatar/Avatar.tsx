@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { graphemes } from '../../lib/graphemes'
 import styles from './Avatar.module.css'
 
 interface AvatarProps {
@@ -33,7 +34,7 @@ export default function Avatar({ name, src, className, fallbackClassName }: Avat
       className={[styles.fallback, className, fallbackClassName].filter(Boolean).join(' ')}
       aria-hidden="true"
     >
-      {Array.from(name)[0]?.toUpperCase()}
+      {graphemes(name.trim())[0]?.toLocaleUpperCase('pt-BR')}
     </span>
   )
 }

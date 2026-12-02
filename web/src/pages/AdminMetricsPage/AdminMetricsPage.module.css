@@ -71,8 +71,10 @@
   opacity: 0.85;
 }
 
-.bar:hover {
-  opacity: 1;
+@media (hover: hover) and (pointer: fine) {
+  .bar:hover {
+    opacity: 1;
+  }
 }
 
 .barPrimary {
@@ -80,8 +82,10 @@
   opacity: 0.85;
 }
 
-.barPrimary:hover {
-  opacity: 1;
+@media (hover: hover) and (pointer: fine) {
+  .barPrimary:hover {
+    opacity: 1;
+  }
 }
 
 .legend {

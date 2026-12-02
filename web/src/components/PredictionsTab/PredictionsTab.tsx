@@ -1,3 +1,4 @@
+import { useCallback, useRef } from 'react'
 import { trackEvent } from '../../analytics/ga'
 import { groupConsecutiveBy } from '../../lib/groupConsecutiveBy'
 import { leftoverMatchesText, previousLeftoverRound } from '../../lib/rounds'
@@ -120,6 +121,7 @@ export default function PredictionsTab({
     handleImport,
     handleSaved,
     handleCardSave,
+    pendingSaves,
     hasRawDraft,
     cardErrors,
     replicateTargets,
@@ -156,6 +158,13 @@ export default function PredictionsTab({
       }
     : undefined
 
+  const rootRef = useRef<HTMLDivElement>(null)
+  const handleSaveBarHeight = useCallback((height: number) => {
+    const root = rootRef.current
+    if (!root) return
+    root.style.paddingBottom = height > 0 ? `calc(${Math.ceil(height)}px + var(--space-3))` : ''
+  }, [])
+
   if (loading) {
     return <p className={styles.loading}>Carregando jogos...</p>
   }
@@ -172,6 +181,7 @@ export default function PredictionsTab({
 
   return (
     <div
+      ref={rootRef}
       className={`${styles.root} ${showSaveBar ? styles.rootWithSaveBar : ''} ${hasTallSaveBar ? styles.rootWithSaveBarTall : ''}`}
     >
       <PredictionsImportBar
@@ -264,6 +274,8 @@ export default function PredictionsTab({
         handleSaveAll={handleSaveAll}
         pendingCount={pendingCount}
         savingAll={savingAll}
+        roundKey={selectedRound}
+        onHeightChange={handleSaveBarHeight}
       />
 
       {hasSavedPredictions && <PredictionsFeedback />}
@@ -293,6 +305,7 @@ export default function PredictionsTab({
                   outcomeOnly={pointsExact === 0}
                   onSaved={handleSaved}
                   onSave={handleCardSave}
+                  savePending={pendingSaves.has(match.id)}
                   hasDraft={hasRawDraft(match.id)}
                   externalError={cardErrors.get(match.id) ?? null}
                   onDraftChange={handleDraftChange}

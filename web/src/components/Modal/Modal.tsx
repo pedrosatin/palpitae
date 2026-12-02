@@ -1,8 +1,12 @@
-import { useEffect, useRef } from 'react'
-import type { ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { trackEvent } from '../../analytics/ga'
+import { useBaseUiOverlays, type BaseUiOverlays } from '../../lib/loadBaseUiOverlays'
 import styles from './Modal.module.css'
 import Button from '../Button'
+import ModalFallback from './ModalFallback'
+
+const useIsomorphicLayoutEffect = typeof document !== 'undefined' ? useLayoutEffect : useEffect
 
 export type ModalAnalyticsId =
   | 'palpites_membro'
@@ -18,13 +22,110 @@ export type ModalAnalyticsId =
 interface ModalProps {
   isOpen: boolean
   onClose: () => void
+  onOpenChangeComplete?: (open: boolean) => void
   title: string
   analyticsId: ModalAnalyticsId
   children: ReactNode
 }
 
-export default function Modal({ isOpen, onClose, title, analyticsId, children }: ModalProps) {
-  const dialogRef = useRef<HTMLDivElement>(null)
+interface ModalDialogProps {
+  Dialog: BaseUiOverlays['Dialog']
+  backdropShown: boolean
+  isOpen: boolean
+  onClose: () => void
+  onOpenChangeComplete?: (open: boolean) => void
+  title: string
+  analyticsId: ModalAnalyticsId
+  openerRef: RefObject<HTMLElement | null>
+  children: ReactNode
+}
+
+function ModalDialog({
+  Dialog,
+  backdropShown,
+  isOpen,
+  onClose,
+  onOpenChangeComplete,
+  title,
+  analyticsId,
+  openerRef,
+  children,
+}: ModalDialogProps) {
+  const popupRef = useRef<HTMLDivElement>(null)
+  const [entered, setEntered] = useState(false)
+
+  useIsomorphicLayoutEffect(() => {
+    setEntered(true)
+  }, [])
+
+  function initialFocus() {
+    const popup = popupRef.current
+    const active = document.activeElement
+    return popup && active instanceof HTMLElement && popup.contains(active) ? active : popup
+  }
+
+  function finalFocus() {
+    const opener = openerRef.current
+    return opener?.isConnected ? opener : true
+  }
+
+  return (
+    <Dialog.Root
+      open={isOpen && entered}
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+      onOpenChangeComplete={onOpenChangeComplete}
+    >
+      <Dialog.Portal>
+        <Dialog.Backdrop
+          className={backdropShown ? `${styles.backdrop} ${styles.backdropShown}` : styles.backdrop}
+        />
+        <Dialog.Viewport className={styles.viewport}>
+          <Dialog.Popup
+            ref={popupRef}
+            className={styles.modal}
+            initialFocus={initialFocus}
+            finalFocus={finalFocus}
+          >
+            <div className={styles.header}>
+              <Dialog.Title className={styles.title}>{title}</Dialog.Title>
+              <Button
+                variant="ghost"
+                size="icon"
+                className={styles.closeBtn}
+                onClick={() => {
+                  trackEvent('click_modal_fechar', { modal: analyticsId })
+                  onClose()
+                }}
+                aria-label="Fechar"
+              >
+                X
+              </Button>
+            </div>
+            <div className={styles.body}>{children}</div>
+          </Dialog.Popup>
+        </Dialog.Viewport>
+      </Dialog.Portal>
+    </Dialog.Root>
+  )
+}
+
+export default function Modal({
+  isOpen,
+  onClose,
+  onOpenChangeComplete,
+  title,
+  analyticsId,
+  children,
+}: ModalProps) {
+  const { overlays, loading, failed, retry } = useBaseUiOverlays(isOpen)
+  const [waited, setWaited] = useState(false)
+  if (loading && !waited) setWaited(true)
+  if (!isOpen && waited) setWaited(false)
+
+  const shown = useRef({ title, children })
+  if (isOpen) shown.current = { title, children }
 
   const openerRef = useRef<HTMLElement | null>(null)
   const wasOpenRef = useRef(false)
@@ -33,50 +134,25 @@ export default function Modal({ isOpen, onClose, title, analyticsId, children }:
   }
   wasOpenRef.current = isOpen
 
-  useEffect(() => {
-    if (!isOpen) return
-    const dialog = dialogRef.current
-    if (dialog && !dialog.contains(document.activeElement)) dialog.focus()
-    const opener = openerRef.current
-    return () => opener?.focus({ preventScroll: true })
-  }, [isOpen])
-
-  useEffect(() => {
-    if (!isOpen) return
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, onClose])
-
-  if (!isOpen) return null
+  if (loading || failed) {
+    return (
+      <ModalFallback failed={failed} onRetry={retry} onClose={onClose} openerRef={openerRef} />
+    )
+  }
+  if (!overlays) return null
 
   return (
-    <div className={styles.overlay} onClick={onClose} role="dialog" aria-modal="true">
-      <div
-        className={styles.modal}
-        ref={dialogRef}
-        tabIndex={-1}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className={styles.header}>
-          <h2 className={styles.title}>{title}</h2>
-          <Button
-            variant="ghost"
-            size="icon"
-            className={styles.closeBtn}
-            onClick={() => {
-              trackEvent('click_modal_fechar', { modal: analyticsId })
-              onClose()
-            }}
-            aria-label="Fechar"
-          >
-            X
-          </Button>
-        </div>
-        <div className={styles.body}>{children}</div>
-      </div>
-    </div>
+    <ModalDialog
+      Dialog={overlays.Dialog}
+      backdropShown={waited}
+      isOpen={isOpen}
+      onClose={onClose}
+      onOpenChangeComplete={onOpenChangeComplete}
+      title={shown.current.title}
+      analyticsId={analyticsId}
+      openerRef={openerRef}
+    >
+      {shown.current.children}
+    </ModalDialog>
   )
 }

@@ -8,15 +8,20 @@
   border: 1px solid transparent;
   cursor: pointer;
   transition:
-    background-color 0.2s ease,
-    border-color 0.2s ease,
-    color 0.2s ease;
+    background-color var(--duration-color) var(--ease-color),
+    border-color var(--duration-color) var(--ease-color),
+    color var(--duration-color) var(--ease-color),
+    transform var(--duration-press) var(--ease-out);
   white-space: nowrap;
 }
 
 .button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.button:active:not(:disabled) {
+  transform: scale(var(--scale-press));
 }
 
 .size-md {
@@ -43,7 +48,14 @@
   border-color: var(--color-primary);
 }
 
-.primary:hover:not(:disabled) {
+@media (hover: hover) and (pointer: fine) {
+  .primary:hover:not(:disabled) {
+    background-color: var(--color-primary-hover);
+    border-color: var(--color-primary-hover);
+  }
+}
+
+.primary:active:not(:disabled) {
   background-color: var(--color-primary-hover);
   border-color: var(--color-primary-hover);
 }
@@ -54,7 +66,14 @@
   border-color: var(--color-border);
 }
 
-.secondary:hover:not(:disabled) {
+@media (hover: hover) and (pointer: fine) {
+  .secondary:hover:not(:disabled) {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+  }
+}
+
+.secondary:active:not(:disabled) {
   border-color: var(--color-primary);
   color: var(--color-primary);
 }
@@ -65,7 +84,14 @@
   color: var(--color-text-secondary);
 }
 
-.outline:hover:not(:disabled) {
+@media (hover: hover) and (pointer: fine) {
+  .outline:hover:not(:disabled) {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+  }
+}
+
+.outline:active:not(:disabled) {
   border-color: var(--color-primary);
   color: var(--color-primary);
 }
@@ -76,7 +102,14 @@
   color: var(--color-text-secondary);
 }
 
-.ghost:hover:not(:disabled) {
+@media (hover: hover) and (pointer: fine) {
+  .ghost:hover:not(:disabled) {
+    background-color: var(--color-surface-elevated);
+    color: var(--color-text-primary);
+  }
+}
+
+.ghost:active:not(:disabled) {
   background-color: var(--color-surface-elevated);
   color: var(--color-text-primary);
 }
@@ -87,7 +120,15 @@
   color: var(--color-text-secondary);
 }
 
-.danger:hover:not(:disabled) {
+@media (hover: hover) and (pointer: fine) {
+  .danger:hover:not(:disabled) {
+    border-color: #ff4d4f;
+    color: #ff4d4f;
+    background-color: color-mix(in srgb, #ff4d4f 8%, transparent);
+  }
+}
+
+.danger:active:not(:disabled) {
   border-color: #ff4d4f;
   color: #ff4d4f;
   background-color: color-mix(in srgb, #ff4d4f 8%, transparent);

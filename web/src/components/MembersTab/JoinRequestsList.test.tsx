@@ -47,6 +47,37 @@ describe('JoinRequestsList', () => {
     expect(await screen.findByText('Carla')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Aprovar' }))
     await waitFor(() => expect(trackApproveJoinRequest).toHaveBeenCalled())
-    expect(screen.queryByText('Carla')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText('Carla')).not.toBeInTheDocument())
+  })
+
+  it('depois de decidir, leva o foco ao mesmo botão do pedido seguinte e, sem pedidos, ao destino vazio', async () => {
+    const request = (id: string, name: string) => ({
+      id,
+      user_id: `u-${id}`,
+      display_name: name,
+      avatar_url: null,
+      created_at: '2026-11-18T12:00:00Z',
+    })
+    vi.mocked(apiFetch)
+      .mockResolvedValueOnce(Response.json({ requests: [request('req1', 'Carla'), request('req2', 'Davi')] }))
+      .mockResolvedValueOnce(Response.json({ group: { id: 'g1', name: 'Firma' } }))
+      .mockResolvedValueOnce(Response.json({}))
+    const emptyFocusRef = { current: document.createElement('p') }
+    emptyFocusRef.current.tabIndex = -1
+    document.body.append(emptyFocusRef.current)
+
+    renderWithQuery(<JoinRequestsList groupId="g1" emptyFocusRef={emptyFocusRef} />)
+    expect(await screen.findByText('Carla')).toBeInTheDocument()
+    await userEvent.click(screen.getAllByRole('button', { name: 'Aprovar' })[0])
+
+    await waitFor(() => {
+      const focused = document.activeElement as HTMLElement
+      expect(focused.textContent).toBe('Aprovar')
+      expect(focused.closest('li')?.textContent).toContain('Davi')
+    })
+
+    await userEvent.click(document.activeElement as HTMLElement)
+    await waitFor(() => expect(document.activeElement).toBe(emptyFocusRef.current))
+    emptyFocusRef.current.remove()
   })
 })

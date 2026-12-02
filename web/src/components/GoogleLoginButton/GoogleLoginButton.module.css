@@ -13,14 +13,16 @@
   justify-content: center;
   padding: var(--space-3) var(--space-5);
   transition:
-    background-color var(--transition-fast),
-    box-shadow var(--transition-fast);
+    background-color var(--duration-color) var(--ease-color),
+    box-shadow var(--duration-color) var(--ease-color);
   width: 100%;
 }
 
-.button:hover {
-  background-color: #f8f9fa;
-  box-shadow: var(--shadow-sm);
+@media (hover: hover) and (pointer: fine) {
+  .button:hover {
+    background-color: #f8f9fa;
+    box-shadow: var(--shadow-sm);
+  }
 }
 
 .button:active {

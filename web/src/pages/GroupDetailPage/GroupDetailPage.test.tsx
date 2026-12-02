@@ -203,10 +203,17 @@ describe('GroupDetailPage, confirmação de entrada', () => {
     try {
       mockGroupFetch()
       renderJoined({ joinedGroupName: 'Realidade do BR' })
-      await screen.findByRole('status')
+      const notice = await screen.findByRole('status')
+      expect(notice).toHaveTextContent('Você entrou em Realidade do BR')
 
       act(() => {
         vi.advanceTimersByTime(6000)
+      })
+
+      expect(screen.getByRole('status')).toHaveTextContent('Você entrou em Realidade do BR')
+
+      act(() => {
+        vi.advanceTimersByTime(250)
       })
 
       expect(screen.queryByRole('status')).not.toBeInTheDocument()
@@ -384,7 +391,7 @@ describe('GroupDetailPage – leave group', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: /opções do grupo/i }))
 
-    expect(screen.getByRole('menuitem', { name: /sair do grupo/i })).toBeInTheDocument()
+    expect(await screen.findByRole('menuitem', { name: /sair do grupo/i })).toBeInTheDocument()
   })
 
   it('shows edit/delete actions (not leave) in the options menu for admins', async () => {
@@ -394,8 +401,8 @@ describe('GroupDetailPage – leave group', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: /opções do grupo/i }))
 
-    expect(screen.getByRole('menuitem', { name: /configurações do grupo/i })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: /excluir grupo/i })).toBeInTheDocument()
+    expect(await screen.findByRole('menuitem', { name: /configurações do grupo/i })).toBeInTheDocument()
+    expect(await screen.findByRole('menuitem', { name: /excluir grupo/i })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: /sair do grupo/i })).not.toBeInTheDocument()
   })
 
@@ -405,7 +412,7 @@ describe('GroupDetailPage – leave group', () => {
     renderPage()
 
     await userEvent.click(await screen.findByRole('button', { name: /opções do grupo/i }))
-    await userEvent.click(screen.getByRole('menuitem', { name: /sair do grupo/i }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /sair do grupo/i }))
 
     expect(await screen.findByText('Tem certeza que deseja sair deste grupo?')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Sair' }))
@@ -514,7 +521,7 @@ describe('GroupDetailPage – admin: rename & delete', () => {
     renderPage()
 
     await userEvent.click(await screen.findByRole('button', { name: /opções do grupo/i }))
-    await userEvent.click(screen.getByRole('menuitem', { name: /configurações do grupo/i }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /configurações do grupo/i }))
     const bonus = screen.getByRole('spinbutton', { name: 'Bônus classificado' })
     await userEvent.clear(bonus)
     await userEvent.type(bonus, '4')
@@ -533,7 +540,7 @@ describe('GroupDetailPage – admin: rename & delete', () => {
     renderPage()
 
     await userEvent.click(await screen.findByRole('button', { name: /opções do grupo/i }))
-    await userEvent.click(screen.getByRole('menuitem', { name: /configurações do grupo/i }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /configurações do grupo/i }))
     const bonus = screen.getByRole('spinbutton', { name: 'Bônus classificado' })
     await userEvent.clear(bonus)
     await userEvent.type(bonus, '4')
@@ -554,7 +561,7 @@ describe('GroupDetailPage – admin: rename & delete', () => {
     renderPage()
 
     await userEvent.click(await screen.findByRole('button', { name: /opções do grupo/i }))
-    await userEvent.click(screen.getByRole('menuitem', { name: /configurações do grupo/i }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /configurações do grupo/i }))
 
     const input = screen.getByPlaceholderText('Nome do grupo')
     await userEvent.clear(input)
@@ -575,7 +582,7 @@ describe('GroupDetailPage – admin: rename & delete', () => {
     renderPage()
 
     await userEvent.click(await screen.findByRole('button', { name: /opções do grupo/i }))
-    await userEvent.click(screen.getByRole('menuitem', { name: /excluir grupo/i }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /excluir grupo/i }))
 
     expect(
       await screen.findByText(/deixará de aparecer para todos os membros/i),
@@ -608,7 +615,7 @@ describe('GroupDetailPage – analytics', () => {
     mockGroupFetch()
     renderPage()
     await userEvent.click(await screen.findByRole('button', { name: /opções do grupo/i }))
-    await userEvent.click(screen.getByRole('menuitem', { name: /sair do grupo/i }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /sair do grupo/i }))
     expect(mockTrackEvent).toHaveBeenCalledWith('click_group_detail_menu_sair')
   })
 
@@ -616,7 +623,7 @@ describe('GroupDetailPage – analytics', () => {
     mockGroupFetch({ ...baseGroup, is_admin: true })
     renderPage()
     await userEvent.click(await screen.findByRole('button', { name: /opções do grupo/i }))
-    await userEvent.click(screen.getByRole('menuitem', { name: /configurações do grupo/i }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /configurações do grupo/i }))
     expect(mockTrackEvent).toHaveBeenCalledWith('click_group_detail_menu_editar_nome')
   })
 
@@ -624,7 +631,7 @@ describe('GroupDetailPage – analytics', () => {
     mockGroupFetch({ ...baseGroup, is_admin: true })
     renderPage()
     await userEvent.click(await screen.findByRole('button', { name: /opções do grupo/i }))
-    await userEvent.click(screen.getByRole('menuitem', { name: /excluir grupo/i }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /excluir grupo/i }))
     expect(mockTrackEvent).toHaveBeenCalledWith('click_group_detail_menu_excluir')
   })
 
@@ -660,7 +667,7 @@ describe('GroupDetailPage – analytics', () => {
     renderPage()
 
     await userEvent.click(await screen.findByRole('button', { name: /opções do grupo/i }))
-    await userEvent.click(screen.getByRole('menuitem', { name: /configurações do grupo/i }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /configurações do grupo/i }))
 
     const input = screen.getByPlaceholderText('Nome do grupo')
     await userEvent.clear(input)
@@ -751,9 +758,9 @@ describe('GroupDetailPage, regras do grupo', () => {
 
     const kebab = await screen.findByRole('button', { name: 'Opções do grupo' })
     await user.click(kebab)
-    await user.click(screen.getByRole('menuitem', { name: 'Regras do grupo' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Regras do grupo' }))
 
-    const dialog = screen.getByRole('dialog')
+    const dialog = await screen.findByRole('dialog', { name: 'Regras do grupo' })
     expect(within(dialog).getByText('Placar exato vale 3 pontos.')).toBeInTheDocument()
     expect(
       within(dialog).getByText('Os palpites dos outros só aparecem depois que o jogo começa.'),
@@ -761,8 +768,8 @@ describe('GroupDetailPage, regras do grupo', () => {
 
     await user.keyboard('{Escape}')
 
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(kebab).toHaveFocus()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(kebab).toHaveFocus())
     expect(mockTrackEvent).toHaveBeenCalledWith('click_group_detail_regras')
   })
 
@@ -777,7 +784,7 @@ describe('GroupDetailPage, regras do grupo', () => {
     renderPage('/groups/00000000-0000-4000-8000-000000000001')
 
     await user.click(await screen.findByRole('button', { name: 'Opções do grupo' }))
-    await user.click(screen.getByRole('menuitem', { name: 'Regras do grupo' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Regras do grupo' }))
 
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByText(/Os palpites de todos ficam visíveis/)).toBeInTheDocument()

@@ -66,11 +66,13 @@
   text-align: center;
   text-decoration: none;
   overflow-wrap: anywhere;
-  transition: background-color var(--transition-fast);
+  transition: background-color var(--duration-color) var(--ease-color);
 }
 
-.action:hover {
-  background-color: var(--color-primary-hover);
+@media (hover: hover) and (pointer: fine) {
+  .action:hover {
+    background-color: var(--color-primary-hover);
+  }
 }
 
 .action:focus-visible {
@@ -100,11 +102,5 @@
 
   .action {
     width: 100%;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .action {
-    transition: none;
   }
 }
