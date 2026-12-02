@@ -1,6 +1,6 @@
-import { useState, useRef } from 'react'
+import { useRef } from 'react'
 import { trackEvent } from '../../analytics/ga'
-import { useOutsideClick } from '../../hooks/useOutsideClick'
+import LazyMenu from '../../components/LazyMenu/LazyMenu'
 import {
   COMPETITION_TESTING_NOTICE_TEXT,
   showsCompetitionTestingNotice,
@@ -47,80 +47,63 @@ function GroupMenu({
   onLeaveGroup,
   leaving,
 }: GroupMenuProps) {
-  const [menuOpen, setMenuOpen] = useState(false)
-  const menuRef = useRef<HTMLDivElement>(null)
-  const kebabRef = useRef<HTMLButtonElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
 
-  useOutsideClick(menuRef, menuOpen, () => setMenuOpen(false), { closeOnEscape: true })
+  function fromTrigger(action: () => void) {
+    return () => {
+      triggerRef.current?.focus()
+      action()
+    }
+  }
 
   return (
-    <div className={styles.menuWrap} ref={menuRef}>
-      <button
-        ref={kebabRef}
-        className={styles.kebabBtn}
-        onClick={() => setMenuOpen((o) => !o)}
-        aria-label="Opções do grupo"
-        aria-haspopup="menu"
-        aria-expanded={menuOpen}
-      >
-        ⋯
-      </button>
-      {menuOpen && (
-        <div className={styles.menu} role="menu">
+    <LazyMenu
+      triggerRef={triggerRef}
+      triggerClassName={styles.kebabBtn}
+      triggerAriaLabel="Opções do grupo"
+      triggerChildren="⋯"
+      positionerClassName={styles.menuPositioner}
+      popupClassName={styles.menu}
+      align="start"
+      sideOffset={8}
+      renderItems={(Menu) => (
+        <>
           {onOpenRules && (
-            <button
+            <Menu.Item
               className={styles.menuItemNeutral}
-              role="menuitem"
-              onClick={() => {
+              onClick={fromTrigger(() => {
                 trackEvent('click_group_detail_regras')
-                kebabRef.current?.focus()
-                setMenuOpen(false)
                 onOpenRules()
-              }}
+              })}
             >
               Regras do grupo
-            </button>
+            </Menu.Item>
           )}
           {isAdmin ? (
             <>
-              <button
-                className={styles.menuItemNeutral}
-                role="menuitem"
-                onClick={() => {
-                  setMenuOpen(false)
-                  onOpenRename()
-                }}
-              >
+              <Menu.Item className={styles.menuItemNeutral} onClick={fromTrigger(onOpenRename)}>
                 Configurações do grupo
-              </button>
-              <button
+              </Menu.Item>
+              <Menu.Item
                 className={styles.menuItem}
-                role="menuitem"
-                onClick={() => {
-                  setMenuOpen(false)
-                  onDeleteGroup()
-                }}
+                onClick={fromTrigger(onDeleteGroup)}
                 disabled={deleting}
               >
                 {deleting ? 'Excluindo...' : 'Excluir grupo'}
-              </button>
+              </Menu.Item>
             </>
           ) : (
-            <button
+            <Menu.Item
               className={styles.menuItem}
-              role="menuitem"
-              onClick={() => {
-                setMenuOpen(false)
-                onLeaveGroup()
-              }}
+              onClick={fromTrigger(onLeaveGroup)}
               disabled={leaving}
             >
               {leaving ? 'Saindo...' : 'Sair do grupo'}
-            </button>
+            </Menu.Item>
           )}
-        </div>
+        </>
       )}
-    </div>
+    />
   )
 }
 

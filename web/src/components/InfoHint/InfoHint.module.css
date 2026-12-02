@@ -50,4 +50,9 @@
 .tooltip {
   left: 0;
   right: 0;
+  transform-origin: left bottom;
+}
+
+.tooltipEnd {
+  transform-origin: right bottom;
 }

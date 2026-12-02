@@ -18,11 +18,11 @@ async function recordMotion(page: Page) {
     const records: Motion[] = []
     Object.assign(window, { motionRecords: records })
     function describe(element: HTMLElement) {
+      if (element.getAttribute('role') === 'dialog') return 'modal'
+      if (element.getAttribute('role') === 'presentation') return 'overlay'
       if (element.getAttribute('aria-hidden') === 'true') {
         return `chevron ${element.closest('button')?.textContent?.replace('▾', '').trim()}`
       }
-      if (element.getAttribute('role') === 'dialog') return 'overlay'
-      if (element.parentElement?.getAttribute('role') === 'dialog') return 'modal'
       return element.getAttribute('aria-label') ?? element.tagName
     }
     function record(event: Event) {
@@ -34,11 +34,18 @@ async function recordMotion(page: Page) {
       }
       const style = getComputedStyle(element)
       const isAnimation = event instanceof AnimationEvent
+      const property = isAnimation ? 'animation' : (event as TransitionEvent).propertyName
+      const curves = (
+        isAnimation ? style.animationTimingFunction : style.transitionTimingFunction
+      ).split(/,(?![^(]*\))/)
+      const index = isAnimation
+        ? 0
+        : Math.max(0, style.transitionProperty.split(', ').indexOf(property))
       records.push({
         type: event.type,
-        property: isAnimation ? 'animation' : (event as TransitionEvent).propertyName,
+        property,
         target: describe(element),
-        easing: isAnimation ? style.animationTimingFunction : style.transitionTimingFunction,
+        easing: curves[index % curves.length].trim(),
         opacity: style.opacity,
         transform: style.transform,
       })

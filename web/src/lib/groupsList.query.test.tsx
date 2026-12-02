@@ -223,7 +223,7 @@ describe('queries de grupos no TanStack Query', () => {
 
     await screen.findByRole('heading', { name: 'Grupo Antigo' })
     await runner.click(screen.getByRole('button', { name: /opções do grupo/i }))
-    await runner.click(screen.getByRole('menuitem', { name: /configurações do grupo/i }))
+    await runner.click(await screen.findByRole('menuitem', { name: /configurações do grupo/i }))
 
     const input = screen.getByPlaceholderText('Nome do grupo')
     await runner.clear(input)

@@ -1,8 +1,10 @@
+import { focusManager, QueryClient } from '@tanstack/react-query'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import * as ga from '../../analytics/ga'
 import { renderWithQuery } from '../../test-utils'
+import { memberPredictionsQueryKey } from './hooks/useMemberPredictions'
 import LeaderboardTab from './LeaderboardTab'
 
 vi.mock('../../analytics/ga', () => ({ trackEvent: vi.fn() }))
@@ -523,5 +525,55 @@ describe('LeaderboardTab regras', () => {
 
     await waitFor(() => screen.getByText('Ana'))
     expect(screen.queryByRole('button', { name: 'Como pontua' })).not.toBeInTheDocument()
+  })
+})
+
+describe('LeaderboardTab modal de palpites', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('desmonta o modal ao fechar e não refaz a consulta quando a janela volta ao foco', async () => {
+    mockFetch()
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: {
+          retry: false,
+          refetchOnWindowFocus: true,
+          staleTime: 0,
+          networkMode: 'always',
+        },
+      },
+    })
+    const predictionsFetches = () =>
+      vi
+        .mocked(globalThis.fetch)
+        .mock.calls.filter(([url]) => url.toString().includes('/predictions/user')).length
+
+    renderWithQuery(<LeaderboardTab groupId="g1" currentUserId="u1" />, { queryClient })
+    await waitFor(() => screen.getByText('Ana'))
+
+    const user = userEvent.setup()
+    await user.click(screen.getByText('Ana'))
+    expect(await screen.findByRole('dialog', { name: 'Palpites de Ana' })).toBeInTheDocument()
+    await waitFor(() => expect(predictionsFetches()).toBe(1))
+    expect(
+      queryClient.getQueryCache().find({ queryKey: memberPredictionsQueryKey('g1', 'u2') })?.getObserversCount(),
+    ).toBe(1)
+
+    await user.click(screen.getByRole('button', { name: 'Fechar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() =>
+      expect(
+        queryClient.getQueryCache().find({ queryKey: memberPredictionsQueryKey('g1', 'u2') })?.getObserversCount(),
+      ).toBe(0),
+    )
+
+    focusManager.setFocused(false)
+    focusManager.setFocused(true)
+    await queryClient.invalidateQueries({ queryKey: memberPredictionsQueryKey('g1', 'u2') })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    expect(predictionsFetches()).toBe(1)
   })
 })
