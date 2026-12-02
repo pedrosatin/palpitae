@@ -55,7 +55,7 @@
   color: var(--color-on-primary);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
-  transition: background-color var(--transition-fast);
+  transition: background-color var(--duration-color) var(--ease-color);
 }
 
 .navCta:hover {

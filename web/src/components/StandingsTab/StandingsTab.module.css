@@ -27,7 +27,7 @@
   text-transform: uppercase;
   letter-spacing: 0.05em;
   cursor: pointer;
-  transition: color 0.15s;
+  transition: color var(--duration-color) var(--ease-color);
 }
 
 .groupHeader:hover {

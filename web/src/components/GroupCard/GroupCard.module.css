@@ -237,8 +237,8 @@
   font-weight: var(--font-weight-semibold);
   cursor: pointer;
   transition:
-    color var(--transition-fast),
-    border-color var(--transition-fast);
+    color var(--duration-color) var(--ease-color),
+    border-color var(--duration-color) var(--ease-color);
 }
 
 .shareBtn:hover {

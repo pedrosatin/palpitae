@@ -83,10 +83,6 @@
   --shadow-lg: 0 8px 24px rgb(0 0 0 / 0.5);
   --shadow-glow-primary: 0 0 24px rgb(73 242 27 / 0.12);
 
-  --transition-fast: 120ms ease;
-  --transition-normal: 200ms ease;
-  --transition-slow: 300ms ease;
-
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-color: ease;

@@ -134,8 +134,8 @@
   line-height: 1;
   cursor: pointer;
   transition:
-    border-color 0.15s,
-    color 0.15s;
+    border-color var(--duration-color) var(--ease-color),
+    color var(--duration-color) var(--ease-color);
 }
 
 .kebabBtn:hover {
@@ -168,7 +168,7 @@
   font-family: var(--font-family-base);
   cursor: pointer;
   padding: var(--space-2) var(--space-3);
-  transition: background-color 0.15s;
+  transition: background-color var(--duration-color) var(--ease-color);
 }
 
 .menuItem:hover:not(:disabled) {
@@ -193,7 +193,7 @@
   font-family: var(--font-family-base);
   cursor: pointer;
   padding: var(--space-2) var(--space-3);
-  transition: background-color 0.15s;
+  transition: background-color var(--duration-color) var(--ease-color);
 }
 
 .menuItemNeutral:hover {
@@ -311,7 +311,7 @@
   .inviteChevron {
     color: var(--color-text-secondary);
     font-size: var(--font-size-sm);
-    transition: transform 0.15s ease;
+    transition: transform var(--duration-collapse) var(--ease-out);
     transform: rotate(-90deg);
   }
 
@@ -325,6 +325,12 @@
 
   .inviteSection:not([data-expanded]) .inviteBody {
     display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inviteChevron {
+    transition: none;
   }
 }
 
@@ -450,8 +456,8 @@
   white-space: nowrap;
   flex-shrink: 0;
   transition:
-    color 0.15s,
-    border-color 0.15s;
+    color var(--duration-color) var(--ease-color),
+    border-color var(--duration-color) var(--ease-color);
 }
 
 .tab:hover {

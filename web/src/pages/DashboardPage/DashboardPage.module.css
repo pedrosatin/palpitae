@@ -75,7 +75,7 @@
 .collapseChevron {
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
-  transition: transform 0.15s ease;
+  transition: transform var(--duration-collapse) var(--ease-out);
   transform: rotate(-90deg);
 }
 
