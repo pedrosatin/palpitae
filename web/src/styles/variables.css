@@ -24,6 +24,8 @@
   --color-on-primary: #000000;
 
   --color-warning: #ffd43b;
+  --color-warning-bg: #f59e0b1a;
+  --color-warning-border: #f59e0b40;
   --color-danger: #ff4d4f;
 
   --color-bg: #0d0d0d;
@@ -45,6 +47,10 @@
   --font-size-xl: 1.25rem;
   --font-size-2xl: 1.5rem;
   --font-size-3xl: 1.875rem;
+
+  --avatar-size: 2rem;
+  --avatar-color: var(--color-text-muted);
+  --avatar-font-size: var(--font-size-sm);
 
   --font-weight-regular: 400;
   --font-weight-medium: 500;
@@ -80,4 +86,35 @@
   --transition-fast: 120ms ease;
   --transition-normal: 200ms ease;
   --transition-slow: 300ms ease;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-color: ease;
+
+  --duration-press-quick: 100ms;
+  --duration-press: 160ms;
+  --duration-tooltip: 125ms;
+  --duration-color: 150ms;
+  --duration-menu: 180ms;
+  --duration-collapse: 200ms;
+  --duration-modal-in: 250ms;
+  --duration-modal-out: 150ms;
+
+  --scale-press: 0.97;
+  --scale-press-card: 0.98;
+  --scale-menu-from: 0.95;
+  --scale-modal-from: 0.96;
+  --scale-tooltip-from: 0.97;
+  --offset-reveal: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --scale-press: 1;
+    --scale-press-card: 1;
+    --scale-menu-from: 1;
+    --scale-modal-from: 1;
+    --scale-tooltip-from: 1;
+    --offset-reveal: 0px;
+  }
 }

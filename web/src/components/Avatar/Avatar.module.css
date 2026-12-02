@@ -1,8 +1,8 @@
 
 .photo,
 .fallback {
-  width: var(--avatar-size, 2rem);
-  height: var(--avatar-size, 2rem);
+  width: var(--avatar-size);
+  height: var(--avatar-size);
   border-radius: var(--radius-full);
   flex-shrink: 0;
 }
@@ -13,8 +13,8 @@
 
 .fallback {
   background-color: var(--color-surface-elevated);
-  color: var(--avatar-color, var(--color-text-muted));
-  font-size: var(--avatar-font-size, var(--font-size-sm));
+  color: var(--avatar-color);
+  font-size: var(--avatar-font-size);
   font-weight: var(--font-weight-bold);
   align-items: center;
   justify-content: center;
