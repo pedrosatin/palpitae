@@ -453,6 +453,7 @@ export function usePredictionsTab(
     onRequestedRoundApplied,
     confirmedRef,
   )
+  const groupsPending = useQuery(groupsListQueryOptions(userId)).isPending
 
   const allMatchesRef = useRef(matches)
   allMatchesRef.current = matches
@@ -699,7 +700,7 @@ export function usePredictionsTab(
     unsavedRounds,
     matches,
     predictions,
-    loading,
+    loading: loading || groupsPending,
     error,
     roundKeys,
     safeIndex,
