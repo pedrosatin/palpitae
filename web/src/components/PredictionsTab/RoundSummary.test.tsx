@@ -176,6 +176,18 @@ describe('RoundSummary', () => {
     expect(screen.queryByText(/ainda vale pontos/)).not.toBeInTheDocument()
   })
 
+  it('reserva o lugar da colocação e do compartilhar enquanto o grupo carrega', async () => {
+    mockGroupApi([groupPick('me', 'a', 2, 1, 3)])
+    renderSummary(matches, [own('a', 2, 1, 3)])
+    const region = screen.getByRole('region', { name: 'Resumo da rodada' })
+    expect(region).toHaveAttribute('aria-busy', 'true')
+    expect(region.querySelectorAll('[aria-hidden="true"]')).toHaveLength(3)
+
+    await screen.findByRole('button', { name: 'Compartilhar rodada' })
+    expect(region).not.toHaveAttribute('aria-busy')
+    expect(region.querySelectorAll('[aria-hidden="true"]')).toHaveLength(0)
+  })
+
   it('rodada com jogo adiado mostra o resumo parcial e o aviso', async () => {
     mockGroupApi([groupPick('me', 'a', 2, 1, 3)])
     renderSummary(
