@@ -1,3 +1,16 @@
+.hintSlot {
+  display: grid;
+  align-items: start;
+}
+
+.hintSlot > * {
+  grid-area: 1 / 1;
+}
+
+.hintSlot > [aria-hidden='true'] {
+  visibility: hidden;
+}
+
 .hint {
   font-size: var(--font-size-sm);
   color: var(--color-text-secondary);

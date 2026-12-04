@@ -5,6 +5,7 @@ import ShareButtons from '../../components/ShareButtons'
 import { buildGroupLink, buildGroupLinkMessage } from '../../lib/groupLink'
 import styles from './GroupDetailPage.module.css'
 import shared from '../../components/modal-shared.module.css'
+import StableLabel from '../../components/StableLabel'
 
 interface GroupLinkSectionProps {
   publicId: string
@@ -40,7 +41,9 @@ export default function GroupLinkSection({ publicId, groupName }: GroupLinkSecti
           <div className={styles.linkValueRow}>
             <span className={shared.linkText}>{link}</span>
             <Button variant="outline" size="sm" onClick={copyLink}>
-              {copied ? 'Copiado!' : 'Copiar link'}
+              <StableLabel reserve={['Copiado!', 'Copiar link']}>
+                {copied ? 'Copiado!' : 'Copiar link'}
+              </StableLabel>
             </Button>
           </div>
         </div>

@@ -10,6 +10,7 @@ import styles from './MatchCard.module.css'
 import { PREDICTION_STATUS_LABEL, type PredictionStatus } from './predictionStatus'
 import { useMatchCard, type UseMatchCardProps } from './useMatchCard'
 import { teamShortName, type Match, type Prediction, OUTCOMES, type Outcome } from './types'
+import StableLabel from '../StableLabel'
 
 
 interface MatchCardProps extends UseMatchCardProps {
@@ -541,7 +542,9 @@ function ScoreInputView({
         disabled={!canSave && !saveDone && !saving}
         aria-disabled={saveDone || (saving && !canSave) || undefined}
       >
-        {saveButtonLabel(saveDone, justSaved, saving && !canSave, hasPrediction)}
+        <StableLabel reserve={['Salvando palpite', 'Atualizar']}>
+          {saveButtonLabel(saveDone, justSaved, saving && !canSave, hasPrediction)}
+        </StableLabel>
       </button>
     </div>
   )

@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useMatchRounds } from '../../hooks/useMatchRounds'
 import { useNow } from '../../hooks/useNow'
 import {
@@ -142,7 +142,7 @@ export function useGroupPicksTab(
   const [roundIndex, setRoundIndex] = useState(0)
   const appliedDefaultRoundKey = useRef<string | null>(null)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!matchesQuery.data || matchesQuery.isFetching) return
     const key = `${groupId}:${competitionId}`
     if (appliedDefaultRoundKey.current === key) return

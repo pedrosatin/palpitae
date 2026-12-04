@@ -16,10 +16,12 @@ const HTML = `
 `
 
 describe('embutirCssDeEntrada', () => {
-  it('troca o <link rel="stylesheet"> por um <style> com o CSS de entrada', () => {
+  it('desliga o <link rel="stylesheet"> e embute o CSS de entrada num <style>', () => {
     const saida = embutirCssDeEntrada(HTML, '.hero{color:#0f0}')
-    expect(saida).not.toContain('rel="stylesheet"')
-    expect(saida).toContain('<style>.hero{color:#0f0}</style>')
+    expect(saida).toContain(
+      '<link rel="stylesheet" crossorigin href="/assets/index-AbCdEf.css" disabled><style>.hero{color:#0f0}</style>',
+    )
+    expect(saida.match(/rel="stylesheet"/g)).toHaveLength(1)
     expect(saida).toContain('html{background:#0d0d0d}')
     expect(saida).toContain('<div id="root"></div>')
   })

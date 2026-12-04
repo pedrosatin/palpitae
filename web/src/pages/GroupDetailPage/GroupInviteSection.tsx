@@ -7,6 +7,7 @@ import ShareButtons from '../../components/ShareButtons'
 import { buildInviteLink, buildInviteMessage } from '../../lib/invite'
 import styles from './GroupDetailPage.module.css'
 import shared from '../../components/modal-shared.module.css'
+import StableLabel from '../../components/StableLabel'
 
 interface GroupInviteSectionProps {
   inviteCode: string
@@ -87,7 +88,9 @@ function GroupInviteSection({
               <div className={styles.codeValueRow}>
                 <span className={styles.code}>{inviteCode}</span>
                 <Button variant="outline" size="sm" onClick={copyCode}>
-                  {copied === 'code' ? 'Copiado!' : 'Copiar'}
+                  <StableLabel reserve="Copiado!">
+                    {copied === 'code' ? 'Copiado!' : 'Copiar'}
+                  </StableLabel>
                 </Button>
               </div>
             </div>
@@ -96,7 +99,9 @@ function GroupInviteSection({
               <div className={styles.linkValueRow}>
                 <span className={shared.linkText}>{getShareLink()}</span>
                 <Button variant="outline" size="sm" onClick={copyLink}>
-                  {copied === 'link' ? 'Copiado!' : 'Copiar link'}
+                  <StableLabel reserve={['Copiado!', 'Copiar link']}>
+                    {copied === 'link' ? 'Copiado!' : 'Copiar link'}
+                  </StableLabel>
                 </Button>
               </div>
             </div>

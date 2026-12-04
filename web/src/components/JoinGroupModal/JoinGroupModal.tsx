@@ -9,6 +9,7 @@ import Collapse from '../Collapse'
 import Modal from '../Modal'
 import styles from './JoinGroupModal.module.css'
 import shared from '../modal-shared.module.css'
+import StableLabel from '../StableLabel'
 
 interface JoinedGroup {
   id: string
@@ -144,11 +145,12 @@ interface FormViewProps {
 function FormView({ code, setCode, submitting, error, onSubmit, onCancel }: FormViewProps) {
   return (
     <form onSubmit={onSubmit} className={shared.form}>
-      <p className={styles.hint}>
-        Cole o código de convite ou o link compartilhado pelo administrador do grupo.
-      </p>
-
-      {error && <p className={shared.error}>{error}</p>}
+      <div className={styles.hintSlot}>
+        <p className={styles.hint} aria-hidden={error ? true : undefined}>
+          Cole o código de convite ou o link compartilhado pelo administrador do grupo.
+        </p>
+        {error && <p className={shared.error}>{error}</p>}
+      </div>
 
       <div className={shared.field}>
         <label className={shared.label} htmlFor="invite-code">
@@ -175,7 +177,7 @@ function FormView({ code, setCode, submitting, error, onSubmit, onCancel }: Form
           Cancelar
         </Button>
         <Button type="submit" variant="primary" disabled={submitting || !code.trim()}>
-          {submitting ? 'Entrando...' : 'Entrar'}
+          <StableLabel reserve="Entrando...">{submitting ? 'Entrando...' : 'Entrar'}</StableLabel>
         </Button>
       </div>
     </form>

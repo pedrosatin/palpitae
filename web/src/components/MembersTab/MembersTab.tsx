@@ -12,7 +12,7 @@ import Avatar from '../Avatar'
 import Button from '../Button'
 import ErrorState from '../ErrorState'
 import MemberBadge from '../MemberBadge'
-import JoinRequestsList from './JoinRequestsList'
+import JoinRequestsList, { useJoinRequests } from './JoinRequestsList'
 import styles from './MembersTab.module.css'
 
 interface MembersTabProps {
@@ -122,6 +122,7 @@ export default function MembersTab({
     groupId,
     onMemberRemoved,
   )
+  const requestsPending = useJoinRequests(groupId).isPending
 
   function handleDecided(action: 'approve' | 'reject') {
     if (action === 'approve') {
@@ -131,7 +132,7 @@ export default function MembersTab({
     onJoinRequestDecided?.(action)
   }
 
-  if (loading) {
+  if (loading || requestsPending) {
     return <p className={styles.loading}>Carregando membros...</p>
   }
 

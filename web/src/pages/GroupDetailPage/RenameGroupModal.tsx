@@ -7,6 +7,7 @@ import { buildApiUrl } from '../../config'
 import { invalidateGroupsList } from '../../lib/groupsList'
 import { trackEvent } from '../../analytics/ga'
 import styles from './GroupDetailPage.module.css'
+import StableLabel from '../../components/StableLabel'
 
 interface RenameGroupModalProps {
   isOpen: boolean
@@ -159,7 +160,7 @@ export function RenameGroupModal({
             Cancelar
           </Button>
           <Button type="submit" disabled={renaming}>
-            {renaming ? 'Salvando...' : 'Salvar'}
+            <StableLabel reserve="Salvando...">{renaming ? 'Salvando...' : 'Salvar'}</StableLabel>
           </Button>
         </div>
       </form>
