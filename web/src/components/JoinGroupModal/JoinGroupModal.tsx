@@ -149,7 +149,7 @@ function FormView({ code, setCode, submitting, error, onSubmit, onCancel }: Form
         <p className={styles.hint} aria-hidden={error ? true : undefined}>
           Cole o código de convite ou o link compartilhado pelo administrador do grupo.
         </p>
-        {error && <p className={shared.error}>{error}</p>}
+        {error && <p className={`${shared.error} ${styles.slotError}`}>{error}</p>}
       </div>
 
       <div className={shared.field}>
