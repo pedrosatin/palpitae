@@ -145,11 +145,12 @@ interface FormViewProps {
 function FormView({ code, setCode, submitting, error, onSubmit, onCancel }: FormViewProps) {
   return (
     <form onSubmit={onSubmit} className={shared.form}>
-      <p className={styles.hint}>
-        Cole o código de convite ou o link compartilhado pelo administrador do grupo.
-      </p>
-
-      {error && <p className={shared.error}>{error}</p>}
+      <div className={styles.hintSlot}>
+        <p className={styles.hint} aria-hidden={error ? true : undefined}>
+          Cole o código de convite ou o link compartilhado pelo administrador do grupo.
+        </p>
+        {error && <p className={shared.error}>{error}</p>}
+      </div>
 
       <div className={shared.field}>
         <label className={shared.label} htmlFor="invite-code">
