@@ -742,6 +742,14 @@ describe('acabamento das páginas estáticas', () => {
     expect(html).not.toContain('Criar bolão</a></header>')
   })
 
+  it('reserva a altura das capturas antes de a imagem carregar', () => {
+    const css = parse(renderIndex()).querySelector('style')!.textContent ?? ''
+    const rule = css.match(/figure\.shot img\{([^}]*)\}/)![1]
+    expect(rule).toContain('width:100%')
+    expect(rule).toContain('height:auto')
+    expect(rule).not.toContain('width:auto')
+  })
+
   it('dá ao botão do topo alvo de 44 px, cor de botão primário e foco visível', () => {
     const css = parse(renderIndex()).querySelector('style')!.textContent ?? ''
     const rule = css.match(/header\.site \.navcta\{([^}]*)\}/)![1]

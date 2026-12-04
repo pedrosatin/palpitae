@@ -753,7 +753,7 @@ nav.related ul{list-style:none;display:flex;flex-direction:column;gap:10px}
 nav.related a{color:#49f21b;font-weight:500}
 section.faq h3{font-size:1.0625rem;line-height:1.35;margin:24px 0 8px}
 figure.shot{margin:8px 0 28px;padding:12px;background:#1a1a1a;border:1px solid #2a2a2a;border-radius:12px}
-figure.shot img{display:block;width:auto;max-width:100%;height:auto;margin:0 auto;border-radius:8px}
+figure.shot img{display:block;width:100%;max-width:100%;height:auto;margin:0 auto;border-radius:8px}
 figure.shot figcaption{margin-top:10px;color:#a3a3a3;font-size:.875rem;line-height:1.45}
 @media (prefers-reduced-motion:reduce){a.card,header.site .navcta{transition:none}a.card:hover{transform:none}}
 ${CONSENT_CSS}
