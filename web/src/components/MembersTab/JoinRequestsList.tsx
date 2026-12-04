@@ -64,12 +64,17 @@ function mergeWithExiting(
   return list
 }
 
-export default function JoinRequestsList({ groupId, onDecided, emptyFocusRef }: JoinRequestsListProps) {
-  const queryClient = useQueryClient()
-  const query = useQuery({
+export function useJoinRequests(groupId: string, refetchOnMount = true) {
+  return useQuery({
     queryKey: joinRequestsQueryKey(groupId),
     queryFn: ({ signal }) => fetchJoinRequests(groupId, signal),
+    refetchOnMount,
   })
+}
+
+export default function JoinRequestsList({ groupId, onDecided, emptyFocusRef }: JoinRequestsListProps) {
+  const queryClient = useQueryClient()
+  const query = useJoinRequests(groupId, false)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [exitingById, setExitingById] = useState<Map<string, ExitingEntry>>(() => new Map())
   const lastCountRef = useRef(0)
