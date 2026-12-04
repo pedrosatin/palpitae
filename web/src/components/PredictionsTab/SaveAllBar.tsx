@@ -3,6 +3,7 @@ import Button from '../Button'
 import Collapse from '../Collapse'
 import type { usePredictionsTab } from './usePredictionsTab'
 import styles from './PredictionsTab.module.css'
+import StableLabel from '../StableLabel'
 
 type SaveAllProps = Pick<
   ReturnType<typeof usePredictionsTab>,
@@ -136,7 +137,9 @@ export default function SaveAllBar({
         onClick={handleSaveAll}
         disabled={pendingCount === 0 || savingAll}
       >
-        {saveAllLabel(savingAll, savedAll, pendingCount)}
+        <StableLabel reserve={['Salvar todos (00)', 'Tudo salvo!']}>
+          {saveAllLabel(savingAll, savedAll, pendingCount)}
+        </StableLabel>
       </Button>
     </div>
   )

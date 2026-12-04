@@ -6,6 +6,7 @@ import Button from '../../Button'
 import ShareButtons, { WhatsAppShareButton } from '../../ShareButtons'
 import styles from '../CreateGroupModal.module.css'
 import shared from '../../modal-shared.module.css'
+import StableLabel from '../../StableLabel'
 
 interface CreatedGroup {
   id: string
@@ -68,7 +69,9 @@ export default function CreateGroupSuccessView({ created, onClose }: CreateGroup
             size="sm"
             onClick={() => copy(created.invite_code, 'click_create_group_copiar_codigo', 'copy_code')}
           >
-            {copied === 'copy_code' ? 'Copiado!' : 'Copiar'}
+            <StableLabel reserve="Copiado!">
+              {copied === 'copy_code' ? 'Copiado!' : 'Copiar'}
+            </StableLabel>
           </Button>
         </div>
 
@@ -79,7 +82,9 @@ export default function CreateGroupSuccessView({ created, onClose }: CreateGroup
             size="sm"
             onClick={() => copy(inviteLink, 'click_create_group_copiar_link', 'copy_link')}
           >
-            {copied === 'copy_link' ? 'Copiado!' : 'Copiar link'}
+            <StableLabel reserve={['Copiado!', 'Copiar link']}>
+              {copied === 'copy_link' ? 'Copiado!' : 'Copiar link'}
+            </StableLabel>
           </Button>
         </div>
 

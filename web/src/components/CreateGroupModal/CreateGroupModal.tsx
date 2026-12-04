@@ -13,6 +13,7 @@ import {
   showsCompetitionTestingNotice,
 } from '../../lib/competitionTestingNotice'
 import type { Competition, CreatedGroup } from './types'
+import StableLabel from '../StableLabel'
 
 interface CreateGroupModalProps {
   isOpen: boolean
@@ -207,7 +208,9 @@ export default function CreateGroupModal({
                 variant="primary"
                 disabled={submitting || !name.trim() || !competitionId}
               >
-                {submitting ? 'Criando...' : 'Criar grupo'}
+                <StableLabel reserve={['Criar grupo', 'Criando...']}>
+                  {submitting ? 'Criando...' : 'Criar grupo'}
+                </StableLabel>
               </Button>
             </div>
           </form>

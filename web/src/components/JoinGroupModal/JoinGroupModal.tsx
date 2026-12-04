@@ -9,6 +9,7 @@ import Collapse from '../Collapse'
 import Modal from '../Modal'
 import styles from './JoinGroupModal.module.css'
 import shared from '../modal-shared.module.css'
+import StableLabel from '../StableLabel'
 
 interface JoinedGroup {
   id: string
@@ -175,7 +176,7 @@ function FormView({ code, setCode, submitting, error, onSubmit, onCancel }: Form
           Cancelar
         </Button>
         <Button type="submit" variant="primary" disabled={submitting || !code.trim()}>
-          {submitting ? 'Entrando...' : 'Entrar'}
+          <StableLabel reserve="Entrando...">{submitting ? 'Entrando...' : 'Entrar'}</StableLabel>
         </Button>
       </div>
     </form>

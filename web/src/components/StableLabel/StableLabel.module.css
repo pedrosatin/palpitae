@@ -1,0 +1,27 @@
+.root {
+  display: inline-grid;
+  justify-items: center;
+  align-items: center;
+}
+
+.label,
+.root::before,
+.root::after {
+  grid-area: 1 / 1;
+}
+
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.root::before {
+  content: attr(data-reserve) / '';
+  visibility: hidden;
+}
+
+.root::after {
+  content: attr(data-reserve-alt) / '';
+  visibility: hidden;
+}
