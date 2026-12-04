@@ -57,19 +57,23 @@ function useGroupRoundData(groupId: string, enabled: boolean, finishedKey: strin
     enabled,
   })
   const body = query.data
+  const pending = enabled && query.isPending
   if (
     !enabled ||
     !body?.self_user_id ||
     !Array.isArray(body.members) ||
     !Array.isArray(body.predictions)
   ) {
-    return null
+    return { data: null, pending }
   }
   return {
-    key: finishedKey,
-    selfUserId: body.self_user_id,
-    members: body.members,
-    picks: body.predictions,
+    data: {
+      key: finishedKey,
+      selfUserId: body.self_user_id,
+      members: body.members,
+      picks: body.predictions,
+    },
+    pending: false,
   }
 }
 
@@ -117,6 +121,28 @@ function selfExactCrossing(input: {
   }
 }
 
+function GroupLinesPlaceholder() {
+  return (
+    <>
+      <p className={styles.line} aria-hidden="true">
+        <span className={styles.placeholderText} />
+      </p>
+      <p className={styles.line} aria-hidden="true">
+        <span className={`${styles.placeholderText} ${styles.placeholderTextLong}`} />
+        <span className={`${styles.placeholderText} ${styles.placeholderTextWrap}`} />
+      </p>
+    </>
+  )
+}
+
+function ShareActionsPlaceholder() {
+  return (
+    <div className={styles.actions} aria-hidden="true">
+      <span className={styles.placeholderButton} />
+    </div>
+  )
+}
+
 /**
  * Resumo da rodada encerrada, no topo da aba Palpitar. Só aparece com todos os jogos
  * encerrados, ou encerrados e adiados (resumo parcial). Os números do próprio usuário
@@ -138,11 +164,16 @@ export default function RoundSummary({
 }: RoundSummaryProps) {
   const scope = roundScope(roundMatches)
   const finishedKey = scope ? scope.finished.map((m) => m.id).join(',') : ''
-  const groupData = useGroupRoundData(groupId, scope !== null, finishedKey)
-  const { round: referenceRound, standings: roundStandings } = useRoundStandings(
+  const { data: groupData, pending: groupPending } = useGroupRoundData(
     groupId,
     scope !== null,
+    finishedKey,
   )
+  const {
+    round: referenceRound,
+    standings: roundStandings,
+    loading: standingsPending,
+  } = useRoundStandings(groupId, scope !== null)
 
   if (!scope) return null
 
@@ -174,41 +205,56 @@ export default function RoundSummary({
   const milestoneHighlight = exactMilestoneHighlightText(crossed)
   const unlikelyHighlight = unlikelyExactHighlightText(unlikelyExact)
   const shareLink = groupShareLink({ isOwner, inviteCode, publicId })
+  const pending = groupPending || standingsPending
 
   return (
-    <section className={styles.summary} aria-label="Resumo da rodada">
+    <section
+      className={styles.summary}
+      aria-label="Resumo da rodada"
+      aria-busy={pending || undefined}
+    >
       <h3 className={styles.title}>Resumo da rodada</h3>
       <RoundSummaryStats own={own} pointsExact={pointsExact} />
-      {self && standings && (
-        <p className={styles.line}>
-          <strong>
-            {self.position}º de {standings.length}
-          </strong>{' '}
-          no grupo nesta rodada, com {pointsLabel(self.points)}.
-        </p>
+      {pending ? (
+        <GroupLinesPlaceholder />
+      ) : (
+        <>
+          {self && standings && (
+            <p className={styles.line}>
+              <strong>
+                {self.position}º de {standings.length}
+              </strong>{' '}
+              no grupo nesta rodada, com {pointsLabel(self.points)}.
+            </p>
+          )}
+          {streak !== undefined && (
+            <p className={styles.line} title={STREAK_HELP}>
+              {streakLabel(streak)}.
+            </p>
+          )}
+          {highlight && <p className={styles.line}>{highlight}.</p>}
+          {milestoneHighlight && <p className={styles.milestone}>{milestoneHighlight}.</p>}
+          {unlikelyHighlight && <p className={styles.unlikely}>{unlikelyHighlight}.</p>}
+        </>
       )}
-      {streak !== undefined && (
-        <p className={styles.line} title={STREAK_HELP}>
-          {streakLabel(streak)}.
-        </p>
-      )}
-      {highlight && <p className={styles.line}>{highlight}.</p>}
-      {milestoneHighlight && <p className={styles.milestone}>{milestoneHighlight}.</p>}
-      {unlikelyHighlight && <p className={styles.unlikely}>{unlikelyHighlight}.</p>}
       {notice && <p className={styles.notice}>{notice}.</p>}
-      <RoundShareActions
-        groupName={groupName}
-        roundLabel={roundLabel}
-        streak={streak}
-        postponed={scope.postponed}
-        own={own}
-        standings={standings}
-        self={self}
-        crossed={crossed}
-        exactHits={exactHits}
-        unlikelyExact={unlikelyExact}
-        shareLink={shareLink}
-      />
+      {pending ? (
+        <ShareActionsPlaceholder />
+      ) : (
+        <RoundShareActions
+          groupName={groupName}
+          roundLabel={roundLabel}
+          streak={streak}
+          postponed={scope.postponed}
+          own={own}
+          standings={standings}
+          self={self}
+          crossed={crossed}
+          exactHits={exactHits}
+          unlikelyExact={unlikelyExact}
+          shareLink={shareLink}
+        />
+      )}
     </section>
   )
 }

@@ -146,10 +146,14 @@ function FormView({ code, setCode, submitting, error, onSubmit, onCancel }: Form
   return (
     <form onSubmit={onSubmit} className={shared.form}>
       <div className={styles.hintSlot}>
-        <p className={styles.hint} aria-hidden={error ? true : undefined}>
+        <p id="invite-code-hint" className={styles.hint} aria-hidden={error ? true : undefined}>
           Cole o código de convite ou o link compartilhado pelo administrador do grupo.
         </p>
-        {error && <p className={shared.error}>{error}</p>}
+        {error && (
+          <p id="invite-code-error" className={`${shared.error} ${styles.slotError}`}>
+            {error}
+          </p>
+        )}
       </div>
 
       <div className={shared.field}>
@@ -163,6 +167,8 @@ function FormView({ code, setCode, submitting, error, onSubmit, onCancel }: Form
           placeholder="Ex: ABCD-1234"
           value={code}
           onChange={(e) => setCode(e.target.value)}
+          aria-describedby={error ? 'invite-code-error' : 'invite-code-hint'}
+          aria-invalid={error ? true : undefined}
           autoFocus
           autoComplete="off"
           autoCorrect="off"

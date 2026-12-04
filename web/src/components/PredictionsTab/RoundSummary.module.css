@@ -48,6 +48,43 @@
   color: var(--color-text-primary);
 }
 
+.placeholderText {
+  display: inline-block;
+  width: 55%;
+  max-width: 18rem;
+  height: 1em;
+  vertical-align: middle;
+  border-radius: var(--radius-sm);
+  background: var(--color-border);
+}
+
+.placeholderTextLong {
+  width: 80%;
+  max-width: 26rem;
+}
+
+.placeholderTextWrap {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .placeholderTextLong {
+    width: 100%;
+  }
+
+  .placeholderTextWrap {
+    display: inline-block;
+  }
+}
+
+.placeholderButton {
+  display: block;
+  width: 11rem;
+  height: 44px;
+  border-radius: var(--radius-md);
+  background: var(--color-border);
+}
+
 .notice {
   margin: 0;
   font-size: var(--font-size-sm);

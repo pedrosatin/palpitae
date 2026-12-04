@@ -77,6 +77,23 @@ describe('JoinGroupModal', () => {
     })
   })
 
+  it('liga o campo à dica e, depois de um erro, à mensagem de erro', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: false,
+      json: async () => ({ error: 'Código inválido' }),
+    } as Response)
+
+    render(<JoinGroupModal {...defaultProps} />)
+    const field = screen.getByRole('textbox')
+    expect(field).toHaveAccessibleDescription(/cole o código de convite/i)
+
+    await userEvent.type(field, 'BAD')
+    await userEvent.click(screen.getByRole('button', { name: /entrar/i }))
+
+    await waitFor(() => expect(field).toHaveAccessibleDescription('Código inválido'))
+    expect(field).toHaveAttribute('aria-invalid', 'true')
+  })
+
   it('mostra a mensagem do 409 de teto de participações e mantém o código digitado', async () => {
     const capError = 'Você já participa de 50 grupos. Saia de um para entrar em outro.'
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
