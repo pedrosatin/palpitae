@@ -1,6 +1,6 @@
 /**
  * Injeta o HTML da landing, renderizado no build, dentro de `dist/index.html`,
- * e embute o CSS de entrada no `<head>`, no lugar do `<link rel="stylesheet">`
+ * e embute o CSS de entrada no `<head>`, ao lado do `<link rel="stylesheet">`
  * que o Vite injeta.
  *
  * Roda depois dos dois `vite build`: o do cliente, que produz o `index.html`
@@ -26,8 +26,8 @@ const ssrDir = new URL('../dist-ssr/', import.meta.url)
 const marker = '<div id="root"></div>'
 
 /**
- * Troca o `<link rel="stylesheet">` de entrada por um `<style>` com o mesmo
- * CSS. Devolve o HTML alterado; falha quando o link não existe, porque a
+ * Desliga o `<link rel="stylesheet">` de entrada e põe ao lado um `<style>` com
+ * o mesmo CSS. Devolve o HTML alterado; falha quando o link não existe, porque a
  * landing sem CSS embutido voltaria a bloquear a pintura sem ninguém notar.
  */
 export function embutirCssDeEntrada(html, css) {
@@ -41,7 +41,8 @@ export function embutirCssDeEntrada(html, css) {
   if (!link) {
     throw new Error('<link rel="stylesheet"> não encontrado em dist/index.html.')
   }
-  return html.replace(link[0], `<style>${css}</style>`)
+  const desligado = link[0].replace(/\s*\/?>$/, ' disabled>')
+  return html.replace(link[0], `${desligado}<style>${css}</style>`)
 }
 
 /** Lê o CSS de entrada (o chunk `index-*.css`) de `dist/assets`. */
