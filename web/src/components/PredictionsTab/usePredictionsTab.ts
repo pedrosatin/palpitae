@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type Dispatch,
@@ -153,7 +154,7 @@ function usePredictionsFetch(
     }
   }, [groupId, confirmedRef])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!matchesQuery.data || matchesQuery.isFetching) return
     const key = `${groupId}:${competitionId}`
     if (appliedDefaultRoundKey.current === key) return

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { buildApiUrl } from '../../../config'
 import { apiFetch } from '../../../lib/api'
 import { applyDefaultRound } from '../../../lib/rounds'
@@ -36,7 +36,7 @@ export function useMemberPredictions(groupId: string, userId: string) {
   const [modalRoundIndex, setModalRoundIndex] = useState(0)
   const appliedDefaultRoundKey = useRef<string | null>(null)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!query.data || query.isFetching) return
     const key = `${groupId}:${userId}`
     if (appliedDefaultRoundKey.current === key) return
