@@ -64,12 +64,13 @@
 }
 
 .preferences {
+  display: none;
   padding: var(--space-4);
   text-align: center;
 }
 
-.preferences:first-child {
-  display: none;
+:not(link, script, style, [style*='display: none']) ~ .preferences {
+  display: block;
 }
 .preferences button {
   background: transparent;
