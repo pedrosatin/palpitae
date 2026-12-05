@@ -162,7 +162,7 @@ test.describe('celular', () => {
     await expect(hidden).toHaveAttribute('aria-pressed', 'false')
     await expect(visible).toHaveCSS('background-color', 'rgb(22, 38, 23)')
     await expect(visible).toHaveCSS('border-top-color', 'rgb(74, 222, 128)')
-    await expect(hidden).toHaveCSS('background-color', 'rgb(25, 30, 27)')
+    await expect(hidden).toHaveCSS('background-color', 'rgb(35, 42, 37)')
   })
 })
 
