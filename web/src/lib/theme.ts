@@ -27,9 +27,7 @@ export function readThemePreference(): ThemePreference {
   try {
     const stored = localStorage.getItem(THEME_STORAGE_KEY)
     if (isPreference(stored)) return stored
-  } catch {
-    // modo restrito / private browsing
-  }
+  } catch {}
   return 'system'
 }
 
@@ -68,9 +66,7 @@ export function setThemePreference(preference: ThemePreference): ResolvedTheme {
     } else {
       localStorage.setItem(THEME_STORAGE_KEY, preference)
     }
-  } catch {
-    // storage indisponível: a sessão ainda muda o tema na memória/DOM
-  }
+  } catch {}
   const resolved = applyTheme(preference)
   for (const listener of listeners) listener()
   return resolved
