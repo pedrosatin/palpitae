@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { trackShareInvite } from '../../analytics/funnel'
 import { trackEvent } from '../../analytics/ga'
 import { buildInviteMessage } from '../../lib/invite'
@@ -104,6 +104,12 @@ export default function ShareButtons({
 }: ShareButtonsProps) {
   const [copied, setCopied] = useState(false)
 
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(() => setCopied(false), 2000)
+    return () => clearTimeout(timer)
+  }, [copied])
+
   const canWebShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
   const whatsappUrl = whatsappUrlFor(message, shareLink)
   const twitterUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(
@@ -115,7 +121,6 @@ export default function ShareButtons({
       await navigator.clipboard.writeText(shareLink)
       trackShareInvite('copy_link', eventContext)
       setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
     } catch {
       // Clipboard indisponível — silencioso.
     }
