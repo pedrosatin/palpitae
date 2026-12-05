@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { config } from '../../config'
@@ -33,7 +33,9 @@ describe('PredictionsFeedback', () => {
   it('explains the recipient before voting and dismisses without sending', async () => {
     const fetch = vi.spyOn(globalThis, 'fetch')
     const { rerender } = render(<PredictionsFeedback />)
-    expect(screen.getByText(/Sua avaliação será enviada e armazenada pela/)).toBeVisible()
+    await waitFor(() =>
+      expect(screen.getByText(/Sua avaliação será enviada e armazenada pela/)).toBeVisible(),
+    )
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Agora não' }))
     rerender(<PredictionsFeedback />)

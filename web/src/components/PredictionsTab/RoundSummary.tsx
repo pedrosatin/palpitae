@@ -124,7 +124,7 @@ function selfExactCrossing(input: {
 function GroupLinesPlaceholder() {
   return (
     <>
-      <p className={styles.line} aria-hidden="true">
+      <p className={`${styles.line} ${styles.placement}`} aria-hidden="true">
         <span className={styles.placeholderText} />
       </p>
       <p className={styles.line} aria-hidden="true">
@@ -220,7 +220,7 @@ export default function RoundSummary({
       ) : (
         <>
           {self && standings && (
-            <p className={styles.line}>
+            <p className={`${styles.line} ${styles.placement}`}>
               <strong>
                 {self.position}º de {standings.length}
               </strong>{' '}
