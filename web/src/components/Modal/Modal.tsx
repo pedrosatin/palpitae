@@ -5,6 +5,7 @@ import { useBaseUiOverlays, type BaseUiOverlays } from '../../lib/loadBaseUiOver
 import styles from './Modal.module.css'
 import Button from '../Button'
 import ModalFallback from './ModalFallback'
+import { CloseIcon } from '../Icons/Icons'
 
 const useIsomorphicLayoutEffect = typeof document !== 'undefined' ? useLayoutEffect : useEffect
 
@@ -101,7 +102,7 @@ function ModalDialog({
                 }}
                 aria-label="Fechar"
               >
-                X
+                <CloseIcon />
               </Button>
             </div>
             <div className={styles.body}>{children}</div>

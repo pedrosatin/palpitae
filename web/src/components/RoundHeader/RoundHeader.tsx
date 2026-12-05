@@ -2,6 +2,7 @@ import { leftoverMatchesMarker } from '../../lib/rounds'
 import styles from '../tab-shared.module.css'
 import Select from '../Select'
 import Button from '../Button'
+import { ChevronLeftIcon, ChevronRightIcon } from '../Icons/Icons'
 
 interface RoundHeaderProps {
   roundKeys: string[]
@@ -51,7 +52,7 @@ export default function RoundHeader({
         disabled={safeIndex === 0}
         aria-label="Rodada anterior"
       >
-        <span aria-hidden="true">‹</span>
+        <ChevronLeftIcon />
         <span className={styles.navBtnLabel}>Anterior</span>
       </Button>
       <Select
@@ -90,7 +91,7 @@ export default function RoundHeader({
         aria-label="Próxima rodada"
       >
         <span className={styles.navBtnLabel}>Próxima</span>
-        <span aria-hidden="true">›</span>
+        <ChevronRightIcon />
       </Button>
     </div>
   )

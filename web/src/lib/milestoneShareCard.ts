@@ -17,7 +17,6 @@ import {
   SHARE_CARD_HEIGHT,
   SHARE_CARD_WIDTH,
   drawEyebrow,
-  fillTracked,
   hline,
   renderCardBlob,
   stripScheme,
@@ -85,7 +84,7 @@ export function drawMilestoneShareCard(
 
   ctx.fillStyle = ASH
   ctx.font = `700 34px ${FONT}`
-  fillTracked(ctx, 'PLACARES EXATOS', W / 2, 280, 8)
+  ctx.fillText('PLACARES EXATOS', W / 2, 280)
 
   const heroY = 520
   ctx.textBaseline = 'middle'

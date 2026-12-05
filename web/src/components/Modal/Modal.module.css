@@ -110,7 +110,6 @@
 }
 
 .closeBtn {
-  font-size: var(--font-size-xl);
   padding: var(--space-3);
   min-width: 44px;
   min-height: 44px;

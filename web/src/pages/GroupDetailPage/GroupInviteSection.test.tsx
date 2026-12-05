@@ -112,6 +112,22 @@ describe('GroupInviteSection', () => {
     })
   })
 
+  it.each(['Copiar', 'Copiar link'])(
+    'não deixa timer pendente ao desmontar com o aviso de "%s"',
+    async (name) => {
+      vi.useFakeTimers()
+      const { unmount } = render(<GroupInviteSection {...defaultProps} />)
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name }))
+      })
+      expect(screen.getByRole('button', { name: 'Copiado!' })).toBeInTheDocument()
+      unmount()
+
+      expect(vi.getTimerCount()).toBe(0)
+    },
+  )
+
   it('mostra a sugestão de convidar quando o dono é o único membro', () => {
     const { rerender } = render(<GroupInviteSection {...defaultProps} memberCount={1} />)
     expect(screen.getByText(/ainda só tem você/)).toBeInTheDocument()

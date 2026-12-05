@@ -1,3 +1,4 @@
+import { formatPoints } from '../../lib/formatPoints'
 import { trackEvent } from '../../analytics/ga'
 import { roundReminder, type GroupMember } from '../../lib/groupReminder'
 import { groupConsecutiveBy } from '../../lib/groupConsecutiveBy'
@@ -97,11 +98,7 @@ function MatchPicksCard({
     <div className={styles.matchCard}>
       <div className={styles.matchHeader}>
         <span className={styles.team}>
-          <TeamCrest
-            src={match.home_team_logo}
-            shortName={match.home_team_short_name}
-            size="sm"
-          />
+          <TeamCrest src={match.home_team_logo} shortName={match.home_team_short_name} size="sm" />
           {match.home_team_short_name}
         </span>
         {isFinished ? (
@@ -113,11 +110,7 @@ function MatchPicksCard({
         )}
         <span className={`${styles.team} ${styles.teamAway}`}>
           {match.away_team_short_name}
-          <TeamCrest
-            src={match.away_team_logo}
-            shortName={match.away_team_short_name}
-            size="sm"
-          />
+          <TeamCrest src={match.away_team_logo} shortName={match.away_team_short_name} size="sm" />
         </span>
       </div>
 
@@ -160,7 +153,7 @@ function MatchPicksCard({
                   <span
                     className={`${styles.pickPoints} ${total > 0 ? styles.pointsGreen : styles.pointsZero}`}
                   >
-                    {total} pt
+                    {formatPoints(total)} {total === 1 ? 'pt' : 'pts'}
                   </span>
                 )}
               </li>

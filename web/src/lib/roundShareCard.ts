@@ -6,6 +6,7 @@
  * O cartão é público. Mostra só o primeiro nome dos outros membros, e um nome que
  * seja e-mail mascarado vira "Palpiteiro". Nenhum e-mail sai na imagem.
  */
+import { formatPoints } from './formatPoints'
 import { firstName } from './shareCard'
 import {
   ASH,
@@ -19,7 +20,6 @@ import {
   SHARE_CARD_WIDTH,
   drawEyebrow,
   drawFooter,
-  fillTracked,
   hline,
   renderCardBlob,
   stripScheme,
@@ -139,14 +139,14 @@ export function drawRoundShareCard(ctx: CanvasRenderingContext2D, data: RoundSha
 
   ctx.fillStyle = ASH
   ctx.font = `700 34px ${FONT}`
-  fillTracked(ctx, data.roundLabel.toUpperCase(), W / 2, 280, 8)
+  ctx.fillText(data.roundLabel.toUpperCase(), W / 2, 280)
 
   const showStreak = data.streak !== undefined && data.streak >= STREAK_BADGE_MIN
   const heroY = showStreak ? 464 : 500
   ctx.textBaseline = 'middle'
   ctx.fillStyle = LIME
   ctx.font = `800 360px ${FONT}`
-  ctx.fillText(String(data.points), W / 2, heroY)
+  ctx.fillText(formatPoints(data.points), W / 2, heroY)
   ctx.strokeStyle = LIME
   ctx.lineWidth = 6
   hline(ctx, W / 2 - 110, heroY + (showStreak ? 198 : 206), W / 2 + 110)
@@ -193,7 +193,7 @@ export function drawRoundShareCard(ctx: CanvasRenderingContext2D, data: RoundSha
     ctx.fillText(truncate(ctx, row.display, 560), PAD + 90, y)
     ctx.textAlign = 'right'
     ctx.font = `700 38px ${FONT}`
-    ctx.fillText(`${row.points}`, W - PAD, y)
+    ctx.fillText(formatPoints(row.points), W - PAD, y)
   }
 
   drawFooter(ctx, data.notice ?? 'dispute o topo da classificação', data.domain)

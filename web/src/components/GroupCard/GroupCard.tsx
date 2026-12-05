@@ -1,3 +1,5 @@
+import { formatPoints } from '../../lib/formatPoints'
+import { ChevronRightIcon } from '../Icons/Icons'
 import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Button from '../Button'
@@ -53,7 +55,8 @@ function finishedSummary(group: GroupWithStats) {
   const champion = group.podium?.find((entry) => entry.position === 1)
   return [
     'Encerrado',
-    champion && `campeão: ${champion.is_you ? 'você' : champion.display}, ${champion.points} pts`,
+    champion &&
+      `campeão: ${champion.is_you ? 'você' : champion.display}, ${formatPoints(champion.points)} pts`,
     group.user_position != null && `você ficou em ${group.user_position}º`,
   ]
     .filter(Boolean)
@@ -71,7 +74,7 @@ function groupSummary(group: GroupWithStats) {
   return [
     group.competition_name ?? group.competition_id,
     standing,
-    group.user_points == null ? null : `${group.user_points} pts`,
+    group.user_points == null ? null : `${formatPoints(group.user_points)} pts`,
   ]
     .filter(Boolean)
     .join(' · ')
@@ -132,7 +135,7 @@ export default function GroupCard({ group, nowMs, onClick }: GroupCardProps) {
           </span>
         )}
         <span aria-hidden="true" className={styles.chevron}>
-          ›
+          <ChevronRightIcon />
         </span>
       </Link>
 

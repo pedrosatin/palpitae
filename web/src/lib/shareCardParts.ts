@@ -8,11 +8,11 @@
 export const SHARE_CARD_WIDTH = 1080
 export const SHARE_CARD_HEIGHT = 1350
 
-export const INK = '#0d0d0d'
+export const INK = '#111412'
 export const LIME = '#49f21b'
 export const BONE = '#ffffff'
-export const ASH = '#a3a3a3'
-export const BORDER = '#2a2a2a'
+export const ASH = '#a9b5ac'
+export const BORDER = '#2a322c'
 
 export const FONT =
   "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif"
@@ -40,23 +40,6 @@ export function withSelfRow(
   return [...rows, { position: self.position, display: 'Você', points: self.points, isYou: true }]
 }
 
-/** Desenha texto com tracking (espaçamento entre letras) — canvas não tem nativo. */
-export function fillTracked(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  cx: number,
-  y: number,
-  tracking: number,
-): void {
-  const widths = [...text].map((ch) => ctx.measureText(ch).width + tracking)
-  const total = widths.reduce((a, w) => a + w, 0) - tracking
-  let x = cx - total / 2
-  for (let i = 0; i < text.length; i++) {
-    ctx.fillText(text[i], x, y)
-    x += widths[i]
-  }
-}
-
 /** Corta texto com reticências para caber em maxWidth. */
 export function truncate(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
   if (ctx.measureText(text).width <= maxWidth) return text
@@ -78,18 +61,12 @@ export function drawEyebrow(ctx: CanvasRenderingContext2D, title: string): void 
   ctx.textAlign = 'left'
   ctx.fillStyle = BONE
   ctx.font = `800 34px ${FONT}`
-  ctx.save()
-  let wx = PAD
-  for (const ch of 'PALPITAE') {
-    ctx.fillText(ch, wx, 118)
-    wx += ctx.measureText(ch).width + 4
-  }
-  ctx.restore()
+  ctx.fillText('Palpitae', PAD, 118)
 
   ctx.textAlign = 'right'
   ctx.fillStyle = ASH
   ctx.font = `600 28px ${FONT}`
-  ctx.fillText(truncate(ctx, title.toUpperCase(), 460), SHARE_CARD_WIDTH - PAD, 118)
+  ctx.fillText(truncate(ctx, title, 460), SHARE_CARD_WIDTH - PAD, 118)
 
   ctx.strokeStyle = BORDER
   ctx.lineWidth = 2

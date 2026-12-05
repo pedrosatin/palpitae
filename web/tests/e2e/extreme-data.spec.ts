@@ -67,7 +67,7 @@ test('pior caso a 320 px: nenhuma tela rola para o lado', async ({ page }) => {
   await page.goto(`${group}?tab=leaderboard`)
   const row = page.getByTitle(`Ver palpites de ${self}`)
   await expect(row.getByText('rei da rodada', { exact: true })).toBeVisible()
-  await expect(row.getByRole('cell', { name: '3800' })).toBeInViewport()
+  await expect(row.getByRole('cell', { name: '3.800' })).toBeInViewport()
   await expectInside(page.getByRole('table').locator('xpath=..'))
   await expectNoSideScroll(page)
 
@@ -141,8 +141,8 @@ test('abaixo de 360 px: seletor compacto, escudo com fallback, nome empilhado e 
   const next = page.getByRole('button', { name: 'Próxima rodada' })
   await expect(prev.getByText('Anterior')).toBeHidden()
   await expect(next.getByText('Próxima')).toBeHidden()
-  await expect(prev).toContainText('‹')
-  await expect(next).toContainText('›')
+  await expect(prev.locator('svg')).toBeVisible()
+  await expect(next.locator('svg')).toBeVisible()
 
   const roundSelect = page.getByRole('combobox').filter({ hasText: 'Rodada 19' })
   await expect(roundSelect).toHaveCSS('min-width', '0px')
@@ -320,4 +320,24 @@ test('navegação de rodada com o mesmo visual em Palpitar, Grupo e no modal', a
   await page.goto(`${group}?tab=leaderboard`)
   await page.getByTitle(`Ver palpites de ${christopher}`).tap()
   expect(await look(page.getByRole('dialog'))).toEqual(reference)
+})
+
+test('cabeçalho do grupo a 320 px: nome em uma linha, posição e pontos antes do campeonato', async ({
+  page,
+}) => {
+  await openSignedIn(page, { path: `${group}?tab=predictions`, dataset: 'worst-case' })
+  const name = page.getByRole('banner').getByRole('heading', { level: 1 })
+  await expect(name).toHaveAttribute('title', await name.innerText())
+  await expect(name).toHaveCSS('white-space', 'nowrap')
+  await expect(name).toHaveCSS('text-overflow', 'ellipsis')
+
+  const summary = name.locator('xpath=following-sibling::p')
+  await expect(summary).toHaveText('#1 · 3.800 pts · UEFA Europa League')
+  const numbersFit = await summary.evaluate((element) => {
+    const range = document.createRange()
+    range.setStart(element.firstChild!, 0)
+    range.setEnd(element.firstChild!, '#1 · 3.800 pts'.length)
+    return range.getBoundingClientRect().right <= element.getBoundingClientRect().right
+  })
+  expect(numbersFit).toBe(true)
 })

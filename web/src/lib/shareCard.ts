@@ -7,6 +7,7 @@
  * Renderiza num <canvas> — PNG real, compartilhável como arquivo em redes sociais.
  * Sem dependência de fonte externa (stack de sistema, coerente com a marca).
  */
+import { formatPoints } from './formatPoints'
 import type { RankedGroup } from './groupPosition'
 import {
   ASH,
@@ -20,7 +21,6 @@ import {
   SHARE_CARD_WIDTH,
   drawEyebrow,
   drawFooter,
-  fillTracked,
   hline,
   renderCardBlob,
   stripScheme,
@@ -87,15 +87,10 @@ export function drawShareCard(ctx: CanvasRenderingContext2D, data: ShareCardData
   drawEyebrow(ctx, data.competition)
 
   ctx.textAlign = 'center'
-  if (data.isChampion) {
-    ctx.font = `100px ${FONT}`
-    ctx.fillText('🏆', W / 2, 288)
-  }
-
   ctx.fillStyle = ASH
   ctx.font = `700 34px ${FONT}`
-  const label = data.isChampion ? 'CAMPEÃO DO BOLÃO' : 'FIQUEI EM'
-  fillTracked(ctx, label, W / 2, data.isChampion ? 372 : 360, 8)
+  const label = data.isChampion ? 'Campeão do bolão' : 'Fiquei em'
+  ctx.fillText(label, W / 2, 360)
 
   const heroY = 556
   const numStr = String(data.position)
@@ -140,7 +135,7 @@ export function drawShareCard(ctx: CanvasRenderingContext2D, data: ShareCardData
     ctx.textAlign = 'left'
     ctx.font = `700 34px ${FONT}`
     ctx.fillStyle = champ ? LIME : row.isYou ? LIME : ASH
-    ctx.fillText(champ ? '🏆' : `${row.position}`, PAD + 8, y)
+    ctx.fillText(`${row.position}`, PAD + 8, y)
 
     ctx.fillStyle = accent ? LIME : BONE
     ctx.font = `${row.isYou ? 700 : 500} 38px ${FONT}`
@@ -148,7 +143,7 @@ export function drawShareCard(ctx: CanvasRenderingContext2D, data: ShareCardData
 
     ctx.textAlign = 'right'
     ctx.font = `700 38px ${FONT}`
-    ctx.fillText(`${row.points}`, W - PAD, y)
+    ctx.fillText(formatPoints(row.points), W - PAD, y)
   }
 
   drawFooter(ctx, 'dispute o topo da classificação', data.domain)

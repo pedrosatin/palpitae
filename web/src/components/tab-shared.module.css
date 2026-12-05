@@ -89,10 +89,6 @@
     display: none;
   }
 
-  .compactNav .navBtn {
-    font-size: var(--font-size-2xl);
-  }
-
   .compactNav .navBtn,
   .compactNav .roundSelect {
     border-color: transparent;

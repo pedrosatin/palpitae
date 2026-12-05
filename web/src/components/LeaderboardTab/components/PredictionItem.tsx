@@ -1,3 +1,4 @@
+import { formatPoints } from '../../../lib/formatPoints'
 import TeamCrest from '../../TeamCrest'
 import styles from '../LeaderboardTab.module.css'
 import type { UserPrediction } from '../types'
@@ -66,7 +67,7 @@ export function PredictionItem({ prediction: p }: PredictionItemProps) {
             <span className={styles.predDate}>{formatDate(p.match_start_time)}</span>
             {isFinished && (
               <span className={totalPoints > 0 ? styles.predPointsGreen : styles.predPointsZero}>
-                {totalPoints} {totalPoints === 1 ? 'pt' : 'pts'}
+                {formatPoints(totalPoints)} {totalPoints === 1 ? 'pt' : 'pts'}
                 {(p.classified_points ?? 0) > 0 && ` (+${p.classified_points} classificado)`}
                 {(p.penalty_points ?? 0) > 0 && ` (+${p.penalty_points} pênalti)`}
               </span>

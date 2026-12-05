@@ -108,11 +108,9 @@
 }
 
 .groupName {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
   overflow: hidden;
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   margin: 0;
   font-size: var(--font-size-lg);
   line-height: 1.15;
@@ -147,8 +145,6 @@
   background: transparent;
   border: 0;
   color: var(--color-bar-muted);
-  font-size: var(--font-size-lg);
-  line-height: 1;
   cursor: pointer;
   touch-action: manipulation;
   transition:
@@ -185,6 +181,7 @@
   color: var(--color-on-action);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
 }
 
 @media (pointer: fine) {
