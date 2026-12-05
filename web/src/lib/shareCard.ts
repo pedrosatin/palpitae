@@ -89,7 +89,7 @@ export function drawShareCard(ctx: CanvasRenderingContext2D, data: ShareCardData
   ctx.textAlign = 'center'
   ctx.fillStyle = ASH
   ctx.font = `700 34px ${FONT}`
-  const label = data.isChampion ? 'CAMPEÃO DO BOLÃO' : 'FIQUEI EM'
+  const label = data.isChampion ? 'Campeão do bolão' : 'Fiquei em'
   ctx.fillText(label, W / 2, 360)
 
   const heroY = 556

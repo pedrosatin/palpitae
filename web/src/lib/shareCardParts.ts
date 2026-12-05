@@ -61,12 +61,12 @@ export function drawEyebrow(ctx: CanvasRenderingContext2D, title: string): void 
   ctx.textAlign = 'left'
   ctx.fillStyle = BONE
   ctx.font = `800 34px ${FONT}`
-  ctx.fillText('PALPITAE', PAD, 118)
+  ctx.fillText('Palpitae', PAD, 118)
 
   ctx.textAlign = 'right'
   ctx.fillStyle = ASH
   ctx.font = `600 28px ${FONT}`
-  ctx.fillText(truncate(ctx, title.toUpperCase(), 460), SHARE_CARD_WIDTH - PAD, 118)
+  ctx.fillText(truncate(ctx, title, 460), SHARE_CARD_WIDTH - PAD, 118)
 
   ctx.strokeStyle = BORDER
   ctx.lineWidth = 2

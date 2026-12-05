@@ -127,7 +127,7 @@ describe('drawShareCard', () => {
 
     const calls = (ctx.fillText as any).mock.calls.map((call: any[]) => call[0])
 
-    expect(calls).toContain('COPA 2026')
+    expect(calls).toContain('Copa 2026')
     expect(calls).toContain('5')
     expect(calls).toContain('de 8 no bolão')
     expect(calls).toContain('João')
@@ -140,8 +140,8 @@ describe('drawShareCard', () => {
     expect(calls).not.toContain('🏆')
 
     expect(ctx.stroke).toHaveBeenCalled()
-    expect(calls).toContain('PALPITAE')
-    expect(calls).toContain('FIQUEI EM')
+    expect(calls).toContain('Palpitae')
+    expect(calls).toContain('Fiquei em')
   })
 
   it('draws champion specifics when user is champion', () => {
@@ -150,7 +150,7 @@ describe('drawShareCard', () => {
     drawShareCard(ctx, champData)
 
     const calls = (ctx.fillText as any).mock.calls.map((call: any[]) => call[0])
-    expect(calls).toContain('CAMPEÃO DO BOLÃO')
+    expect(calls).toContain('Campeão do bolão')
     expect(calls).not.toContain('🏆')
     expect(ctx.fillText).toHaveBeenCalledWith('1', 80 + 8, expect.any(Number))
   })

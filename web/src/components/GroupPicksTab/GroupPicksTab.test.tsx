@@ -265,7 +265,7 @@ describe('GroupPicksTab', () => {
     render(<GroupPicksTab groupId="g1" competitionId="c1" />)
 
     await waitFor(() => {
-      expect(screen.getByText('6 pt')).toBeInTheDocument()
+      expect(screen.getByText('6 pts')).toBeInTheDocument()
       expect(screen.getByText(/classificado: ARG/)).toBeInTheDocument()
     })
   })
@@ -299,7 +299,7 @@ describe('GroupPicksTab', () => {
     render(<GroupPicksTab groupId="g1" competitionId="c1" />)
 
     await waitFor(() => {
-      expect(screen.getByText('3 pt')).toBeInTheDocument()
+      expect(screen.getByText('3 pts')).toBeInTheDocument()
     })
   })
 })
@@ -329,7 +329,7 @@ describe('GroupPicksTab member list', () => {
     }
   }
 
-  it('lists every member in a finished match, with 0 pt for members who did not predict', async () => {
+  it('lists every member in a finished match, with 0 pts for members who did not predict', async () => {
     const matches = [
       makeMatch({ id: 'm1', round: '1', status: 'finished', home_score: 1, away_score: 0 }),
     ]
@@ -347,12 +347,12 @@ describe('GroupPicksTab member list', () => {
     await waitFor(() => {
       expect(screen.getAllByRole('listitem')).toHaveLength(4)
     })
-    expect(screen.getByText('Pedro').closest('li')).toHaveTextContent('5 pt')
+    expect(screen.getByText('Pedro').closest('li')).toHaveTextContent('5 pts')
     expect(screen.getByText('Isabelly').closest('li')).toHaveTextContent('1 × 0')
     for (const name of ['Bruno', 'Carla']) {
       const li = screen.getByText(name).closest('li') as HTMLElement
       expect(within(li).getByText('sem palpite')).toBeInTheDocument()
-      expect(li).toHaveTextContent('0 pt')
+      expect(li).toHaveTextContent('0 pts')
     }
     expect(screen.queryByText(/aparecem quando o jogo começar/i)).not.toBeInTheDocument()
   })
