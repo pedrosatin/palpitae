@@ -17,6 +17,13 @@ function box(locator: Locator) {
   })
 }
 
+function horizontal(locator: Locator) {
+  return locator.evaluate((element) => {
+    const { left, right } = element.getBoundingClientRect()
+    return { left: Math.round(left), right: Math.round(right) }
+  })
+}
+
 function roundSelect(scope: Page | Locator) {
   return scope.getByRole('combobox').filter({ hasText: /Rodada \d+/ })
 }
@@ -182,6 +189,77 @@ test.describe('com toque', () => {
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
     await expect.poll(async () => Math.round((await box(header)).top)).toBe(0)
     expect((await box(tabs)).bottom).toBeCloseTo((await box(header)).bottom, 0)
+  })
+})
+
+test.describe('em paisagem com entalhe', () => {
+  test.use({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true })
+
+  const side = 47
+  const width = 844
+
+  async function expectEdgeToEdge(bar: Locator, firstControl: Locator) {
+    await expect(firstControl).toBeVisible()
+    await expect.poll(() => horizontal(bar)).toEqual({ left: 0, right: width })
+    await expect.poll(async () => (await horizontal(firstControl)).left).toBe(side)
+  }
+
+  async function expectInsideInsets(page: Page) {
+    const controls = page
+      .getByRole('main')
+      .locator('h1, h2, h3, p, a, button, input, select, [role="combobox"]')
+      .filter({ visible: true })
+    await expect(controls.first()).toBeVisible()
+    for (const control of await controls.all()) {
+      const { left, right } = await horizontal(control)
+      if (right - left <= 1) continue
+      expect(left).toBeGreaterThanOrEqual(side)
+      expect(right).toBeLessThanOrEqual(width - side)
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await emulateNotch(page, { top: 0, bottom: 21, left: side, right: side })
+  })
+
+  test('barras de borda a borda e conteúdo fora do recuo nas telas logadas', async ({ page }) => {
+    await openSignedIn(page, { path: predictions })
+    await expect(page.getByRole('group', { name: /^Flamengo contra Palmeiras/ })).toBeVisible()
+    const header = page.getByRole('banner')
+    const home = header.getByRole('link', { name: /voltar aos grupos/i })
+    await expectEdgeToEdge(header, home)
+    const firstTab = page.getByRole('link', { name: 'Palpitar', exact: true })
+    await expect.poll(() => horizontal(firstTab.locator('..'))).toEqual({ left: 0, right: width })
+    expect((await horizontal(firstTab)).left).toBe(side)
+    await expectInsideInsets(page)
+
+    for (const tab of ['leaderboard', 'members']) {
+      await page.goto(`/grupos/${DEMO.ownerGroupId}?tab=${tab}`)
+      await expect(page.getByRole('main').getByText('Rafa').first()).toBeVisible()
+      await expectInsideInsets(page)
+    }
+
+    for (const [path, ready] of [
+      ['/', 'Seus grupos'],
+      ['/configuracoes', 'Configurações'],
+    ]) {
+      await page.goto(path)
+      await expect(page.getByRole('heading', { name: ready })).toBeVisible()
+      await expectEdgeToEdge(header, header.getByRole('link').first())
+      await expectInsideInsets(page)
+    }
+  })
+
+  test('barra de borda a borda e conteúdo fora do recuo nas telas públicas', async ({ page }) => {
+    await page.route('**/api/**', (route) => route.fulfill({ json: { authenticated: false } }))
+    for (const path of ['/', '/entrar']) {
+      await page.goto(path)
+      const header = page.getByRole('banner')
+      const logo = path === '/' ? header.getByRole('link').first() : header.getByRole('img').first()
+      await expectEdgeToEdge(header, logo)
+      await expectInsideInsets(page)
+    }
   })
 })
 

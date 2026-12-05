@@ -446,23 +446,28 @@ export async function holdPress(page: Page, selector: string, ms: number) {
 }
 
 /** Emula áreas seguras no Chromium e desenha as obstruções para a gravação. */
-export async function emulateNotch(page: Page, { top = 47, bottom = 34 } = {}) {
+export async function emulateNotch(
+  page: Page,
+  { top = 47, bottom = 34, left = 0, right = 0 } = {},
+) {
   const cdp = await page.context().newCDPSession(page)
-  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, bottom } })
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top, bottom, left, right } })
   await page.addInitScript(
-    ({ top, bottom }) => {
+    ({ top, bottom, left }) => {
       document.addEventListener('DOMContentLoaded', () => {
-        const fixed =
-          'position:fixed;left:50%;translate:-50% 0;pointer-events:none;z-index:2147483647'
+        const fixed = 'position:fixed;pointer-events:none;z-index:2147483647'
+        const centered = `${fixed};left:50%;translate:-50% 0`
         const notch = document.createElement('div')
         notch.setAttribute('aria-hidden', 'true')
-        notch.style.cssText = `${fixed};top:0;height:${top}px;width:45%;background:#000;border-radius:0 0 20px 20px`
+        notch.style.cssText = left
+          ? `${fixed};left:0;top:50%;translate:0 -50%;width:${(left * 2) / 3}px;height:45%;background:#000;border-radius:0 20px 20px 0`
+          : `${centered};top:0;height:${top}px;width:45%;background:#000;border-radius:0 0 20px 20px`
         const indicator = document.createElement('div')
         indicator.setAttribute('aria-hidden', 'true')
-        indicator.style.cssText = `${fixed};bottom:${Math.max(0, bottom / 4)}px;height:${bottom ? 5 : 0}px;width:35%;background:#fff;border-radius:8px`
+        indicator.style.cssText = `${centered};bottom:${Math.max(0, bottom / 4)}px;height:${bottom ? 5 : 0}px;width:35%;background:#fff;border-radius:8px`
         document.body.append(notch, indicator)
       })
     },
-    { top, bottom },
+    { top, bottom, left },
   )
 }
