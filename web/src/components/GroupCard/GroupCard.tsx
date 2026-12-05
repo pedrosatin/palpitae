@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import Card from '../Card'
+import { useId, useState } from 'react'
+import { Link } from 'react-router-dom'
+import Button from '../Button'
 import ShareGroupModal from '../ShareGroupModal'
 import { trackEvent } from '../../analytics/ga'
 import {
@@ -9,7 +10,7 @@ import {
   type DeadlineMatch,
   type RoundAgreement,
 } from '../../lib/dashboardStatus'
-import { hasPosition, positionLabel } from '../../lib/groupPosition'
+import { hasPosition } from '../../lib/groupPosition'
 import styles from './GroupCard.module.css'
 
 export interface PodiumEntry {
@@ -44,123 +45,127 @@ export interface GroupWithStats {
 
 interface GroupCardProps {
   group: GroupWithStats
+  nowMs: number
   onClick: () => void
 }
 
-/**
- * Pódio de um grupo encerrado. Substitui os stats "como vou" pela resposta que
- * importa quando o campeonato acaba: quem venceu. #1 recebe a coroa (lime), o
- * resto fica em texto secundário. Se o usuário ficou fora do top-3, anexamos a
- * linha dele separada, para ele não perder a própria colocação.
- */
-function Podium({ group }: { group: GroupWithStats }) {
-  const podium = group.podium ?? []
-  const youInPodium = podium.some((entry) => entry.is_you)
-
-  return (
-    <ol className={styles.podium}>
-      {podium.map((entry) => (
-        <li
-          key={entry.position}
-          className={styles.podiumRow}
-          data-champion={entry.position === 1 || undefined}
-          data-you={entry.is_you || undefined}
-        >
-          <span className={styles.podiumRank} aria-hidden="true">
-            {entry.position === 1 ? '🏆' : entry.position}
-          </span>
-          <span className={styles.podiumName} title={entry.is_you ? undefined : entry.display}>
-            {entry.is_you ? 'Você' : entry.display}
-            {entry.position === 1 && <span className="sr-only"> — campeão</span>}
-          </span>
-          <span className={styles.podiumPoints}>{entry.points}</span>
-        </li>
-      ))}
-
-      {!youInPodium && (
-        <li className={styles.podiumRow} data-you data-outside>
-          <span className={styles.podiumRank} aria-hidden="true">
-            {positionLabel(group.user_position)}
-          </span>
-          <span className={styles.podiumName}>Você</span>
-          <span className={styles.podiumPoints}>{group.user_points}</span>
-        </li>
-      )}
-    </ol>
-  )
+function finishedSummary(group: GroupWithStats) {
+  const champion = group.podium?.find((entry) => entry.position === 1)
+  return [
+    'Encerrado',
+    champion && `campeão: ${champion.is_you ? 'você' : champion.display}, ${champion.points} pts`,
+    group.user_position != null && `você ficou em ${group.user_position}º`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }
 
-export default function GroupCard({ group, onClick }: GroupCardProps) {
-  const isOwner = group.is_admin
-  const isFinished = group.competition_status === 'finished'
+function groupSummary(group: GroupWithStats) {
+  const members = group.member_count === 1 ? '1 membro' : `${group.member_count} membros`
+  const standing =
+    group.user_position != null
+      ? `${group.user_position}º${group.member_count == null ? '' : ` de ${group.member_count}`}`
+      : group.member_count == null
+        ? null
+        : members
+  return [
+    group.competition_name ?? group.competition_id,
+    standing,
+    group.user_points == null ? null : `${group.user_points} pts`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+export default function GroupCard({ group, nowMs, onClick }: GroupCardProps) {
+  const descriptionId = useId()
+  const statusId = useId()
   const [shareOpen, setShareOpen] = useState(false)
-  const status = isFinished ? null : groupRoundStatus(group)
-  const nowMs = Date.now()
-  const statusText = status ? groupRoundStatusText(status, nowMs) : null
-  const openLabel = status
-    ? `Abrir grupo ${group.name}, ${groupRoundStatusLabel(status, nowMs)}`
-    : `Abrir grupo ${group.name}`
+  const finished = group.competition_status === 'finished'
+  const status = finished ? null : groupRoundStatus(group)
+  const canShare =
+    finished &&
+    group.user_position != null &&
+    hasPosition(group) &&
+    group.member_count != null &&
+    group.user_points != null
+  const pending = status?.kind === 'pending'
+  const summary = finished ? finishedSummary(group) : groupSummary(group)
 
   return (
-    <Card hoverable className={isFinished ? `${styles.card} ${styles.finished}` : styles.card}>
-      <a className={styles.cardBtn} href={`/grupos/${group.id}`} onClick={(event) => {
-        if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0) {
-          event.preventDefault()
-          onClick()
-        }
-      }} aria-label={openLabel}>
-        <div className={styles.header}>
-          <h3 className={styles.name}>{group.name}</h3>
-          <div className={styles.badges}>
-            {isOwner && <span className={styles.ownerBadge}>Admin</span>}
-            <span className={styles.badge}>{group.competition_name ?? group.competition_id}</span>
-          </div>
-        </div>
-
-        {isFinished ? (
-          <Podium group={group} />
-        ) : (
-          <div className={styles.stats}>
-            <div className={styles.statItem}>
-              <span className={styles.statLabel}>Membros</span>
-              <span className={styles.statValue}>{group.member_count}</span>
-            </div>
-            <div className={styles.statItem}>
-              <span className={styles.statLabel}>Sua posição</span>
-              <span className={styles.statValue}>{positionLabel(group.user_position)}</span>
-            </div>
-            <div className={styles.statItem}>
-              <span className={styles.statLabel}>Seus pontos</span>
-              <span className={styles.statValue}>{group.user_points}</span>
-            </div>
-          </div>
-        )}
-
-        {status && statusText && (
-          <p className={styles.status} data-kind={status.kind}>
-            {statusText}
+    <li className={styles.row}>
+      <Link
+        className={styles.groupLink}
+        to={`/grupos/${group.id}`}
+        aria-label={`Abrir grupo ${group.name}`}
+        aria-describedby={status ? `${descriptionId} ${statusId}` : descriptionId}
+        onClick={(event) => {
+          if (
+            !event.ctrlKey &&
+            !event.metaKey &&
+            !event.shiftKey &&
+            !event.altKey &&
+            event.button === 0
+          ) {
+            onClick()
+          }
+        }}
+      >
+        <div className={styles.details}>
+          <h3 className={styles.name} title={group.name}>
+            {group.name}
+          </h3>
+          <p id={descriptionId} className={styles.summary} title={summary}>
+            {summary}
           </p>
+          {status && !pending && (
+            <StatusLine
+              id={statusId}
+              text={groupRoundStatusText(status, nowMs)}
+              label={groupRoundStatusLabel(status, nowMs)}
+            />
+          )}
+        </div>
+        {pending && (
+          <span id={statusId} className={styles.pending}>
+            {status.count === 1 ? 'falta 1' : `faltam ${status.count}`}
+          </span>
         )}
-      </a>
+        <span aria-hidden="true" className={styles.chevron}>
+          ›
+        </span>
+      </Link>
 
-      {isFinished && hasPosition(group) && (
-        <div className={styles.finishedFooter}>
-          <button
-            type="button"
-            className={styles.shareBtn}
+      {canShare && (
+        <>
+          <Button
+            variant="ghost"
+            className={styles.shareButton}
             onClick={() => {
               trackEvent('click_groupcard_compartilhar')
               setShareOpen(true)
             }}
           >
-            <span aria-hidden="true">↗</span> Compartilhar resultado
-          </button>
-        </div>
+            Compartilhar resultado
+          </Button>
+          <ShareGroupModal isOpen={shareOpen} onClose={() => setShareOpen(false)} group={group} />
+        </>
       )}
+    </li>
+  )
+}
 
-      {isFinished && hasPosition(group) && (
-        <ShareGroupModal isOpen={shareOpen} onClose={() => setShareOpen(false)} group={group} />
-      )}
-    </Card>
+function StatusLine({ id, text, label }: { id: string; text: string; label: string }) {
+  if (text === label)
+    return (
+      <p id={id} className={styles.summary}>
+        {text}
+      </p>
+    )
+  return (
+    <p id={id} className={styles.summary}>
+      <span aria-hidden="true">{text}</span>
+      <span className="sr-only">{label}</span>
+    </p>
   )
 }

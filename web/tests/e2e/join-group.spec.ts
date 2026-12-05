@@ -90,7 +90,7 @@ test.describe('Join Group Flow', () => {
 
     await page.goto('/')
 
-    await page.getByRole('button', { name: /Entrar em grupo/i }).click()
+    await page.getByRole('button', { name: 'Usar código' }).click()
 
     const modal = page.getByRole('dialog')
     await expect(modal).toBeVisible()

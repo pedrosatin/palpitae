@@ -117,7 +117,7 @@ test.describe('com toque', () => {
     await emulateNotch(page, { top: 47, bottom: 34 })
     await openSignedIn(page, { path: predictions })
     const header = page.getByRole('banner')
-    const logo = header.getByRole('link').first()
+    const logo = header.getByRole('link', { name: 'Palpitaê: voltar aos grupos' })
     await expect(logo).toBeVisible()
     expect((await box(logo)).top).toBeGreaterThanOrEqual(47)
     for (const action of await header.getByRole('button').all()) {

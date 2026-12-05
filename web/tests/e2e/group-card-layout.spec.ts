@@ -24,7 +24,17 @@ function group(id: string, name: string, competition_name: string, overrides = {
 }
 
 const groups = [
-  group('1', 'Champions', 'Liga dos Campeões'),
+  group('1', 'Champions', 'Liga dos Campeões', {
+    pending_predictions: 8,
+    next_deadline: {
+      match_id: 'm1',
+      start_time: '2026-12-06T01:00:00Z',
+      round: '19',
+      round_label: 'Rodada 19',
+      home_team: 'Flamengo',
+      away_team: 'Palmeiras',
+    },
+  }),
   group('2', 'Copa BR', 'Copa do Brasil'),
   group('3', 'Classificado Copa 19-10', 'Copa do Brasil'),
   group('4', 'Bolãodafamíliadosatinedosamigo', 'Campeonato Brasileiro Série A'),
@@ -39,7 +49,9 @@ async function mockDashboard(page: Page) {
   await page.route('**/auth/me', async (route) => {
     await route.fulfill({
       headers: corsHeaders,
-      json: { user: { id: 'user-1', email: 'test@example.com' } },
+      json: {
+        user: { id: 'user-1', email: 'test@example.com', feature_flags: { create_group: true } },
+      },
     })
   })
   await page.route('**/api/groups**', async (route) => {
@@ -50,82 +62,52 @@ async function mockDashboard(page: Page) {
   })
 }
 
-function measureHeaders(page: Page) {
-  return page.locator('a[href^="/grupos/"] h3').evaluateAll((titles) =>
-    titles.map((title) => {
-      const lineRects = (element: Element) => {
-        const range = document.createRange()
-        range.selectNodeContents(element)
-        return [...range.getClientRects()]
-      }
-      const countLines = (rects: DOMRect[]) =>
-        new Set(rects.map((rect) => Math.round(rect.top))).size
-      const textRects = lineRects(title)
-      const badgeRects = [...title.parentElement!.querySelectorAll('span')].map((badge) =>
-        badge.getBoundingClientRect(),
-      )
-
-      const link = title.closest('a')!
-      const linkBox = link.getBoundingClientRect()
-      const linkStyle = getComputedStyle(link)
-      const left = linkBox.left + parseFloat(linkStyle.paddingLeft)
-      const right = linkBox.right - parseFloat(linkStyle.paddingRight)
-      const isInside = (rect: DOMRect) => rect.left >= left - 0.5 && rect.right <= right + 0.5
-      const titleBottom = Math.max(...textRects.map((rect) => rect.bottom))
-      const competition = title.nextElementSibling!.lastElementChild as HTMLElement
-
-      return {
-        name: title.textContent,
-        lines: countLines(textRects),
-        badges: badgeRects.length,
-        overlaps: textRects.some((text) =>
-          badgeRects.some(
-            (badge) =>
-              text.left < badge.right &&
-              badge.left < text.right &&
-              text.top < badge.bottom &&
-              badge.top < text.bottom,
-          ),
-        ),
-        textInsideCard: textRects.every(isInside),
-        badgesInsideCard: badgeRects.every(isInside),
-        badgesBelowTitle: badgeRects.every((badge) => badge.top >= titleBottom - 0.5),
-        competitionTruncated: competition.scrollWidth > competition.clientWidth + 0.5,
-        competitionLines: countLines(lineRects(competition)),
-      }
-    }),
-  )
-}
-
-test.describe('Cabeçalho do card de grupo', () => {
-  for (const width of [320, 360, 390, 412, 1024, 1491]) {
-    test(`badges abaixo do título, sem sobreposição nem corte, em ${width}px`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 800 })
+test.describe('Painel', () => {
+  for (const [width, height] of [
+    [320, 740],
+    [360, 740],
+    [390, 844],
+    [1440, 900],
+  ]) {
+    test(`prazo, ação e primeiro grupo cabem em ${width} × ${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height })
+      await page.clock.setFixedTime(new Date('2026-12-05T16:00:00Z'))
       await mockDashboard(page)
       await page.goto('/')
-      await expect(page.getByRole('heading', { name: 'Champions', exact: true })).toBeVisible()
 
-      const headers = await measureHeaders(page)
+      const primary = page.getByRole('link', { name: /^Palpitar agora em / })
+      const ongoing = page.getByRole('region', { name: 'Seus grupos' })
+      const finished = page.getByRole('region', { name: 'Grupos encerrados' })
+      const first = ongoing.getByRole('link', { name: 'Abrir grupo Champions', exact: true })
 
-      expect(headers).toHaveLength(groups.length)
-      for (const header of headers) {
-        expect(header.badges, header.name ?? '').toBeGreaterThan(0)
-        expect(header, header.name ?? '').toMatchObject({
-          overlaps: false,
-          textInsideCard: true,
-          badgesInsideCard: true,
-          badgesBelowTitle: true,
-          competitionTruncated: false,
-        })
+      await expect(page.getByRole('heading', { name: 'Faltam 8 palpites' })).toBeInViewport({
+        ratio: 1,
+      })
+      await expect(page.getByText('hoje às 22:00')).toBeInViewport({ ratio: 1 })
+      await expect(primary).toBeInViewport({ ratio: 1 })
+      await expect(primary).toHaveAttribute('href', '/grupos/1?rodada=19')
+      await expect(first).toBeInViewport({ ratio: 1 })
+      for (const name of ['Usar código', 'Criar grupo']) {
+        const button = page.getByRole('button', { name })
+        await expect(button).toBeInViewport({ ratio: 1 })
+        expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44)
       }
-
-      expect(headers.find((header) => header.name === 'Champions')?.lines).toBe(1)
-
-      if (width >= 1024) {
-        for (const header of headers) {
-          expect(header.competitionLines, header.name ?? '').toBe(1)
-        }
+      await expect(first).toHaveAccessibleDescription(
+        'Liga dos Campeões · 1º de 6 · 7 pts faltam 8',
+      )
+      await expect(
+        finished.getByText('Encerrado · campeão: Ana, 10 pts · você ficou em 1º'),
+      ).toBeVisible()
+      await expect(finished.getByRole('button', { name: 'Compartilhar resultado' })).toBeVisible()
+      const activeBox = (await ongoing.boundingBox())!
+      const finishedBox = (await finished.boundingBox())!
+      if (width >= 900) {
+        expect(finishedBox.x).toBeGreaterThan(activeBox.x + activeBox.width)
+        expect(finishedBox.y).toBe(activeBox.y)
+      } else {
+        expect(finishedBox.y).toBeGreaterThan(activeBox.y + activeBox.height)
       }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
     })
   }
 })

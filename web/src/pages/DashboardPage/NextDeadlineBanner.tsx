@@ -1,20 +1,9 @@
-import { useId } from 'react'
 import { Link } from 'react-router-dom'
 import { trackEvent } from '../../analytics/ga'
-import {
-  allPredictedWord,
-  formatLongWhen,
-  pendingCountText,
-  roundName,
-  type DeadlineBanner,
-} from '../../lib/dashboardStatus'
+import { allPredictedWord, formatLongWhen, type DeadlineBanner } from '../../lib/dashboardStatus'
 import { predictionsPath } from '../../lib/rounds'
 import styles from './NextDeadlineBanner.module.css'
 
-/**
- * Faixa do topo do painel. Com jogo sem palpite, mostra o que fecha primeiro e
- * leva ao grupo mais urgente. Sem pendência, diz que a rodada está toda palpitada.
- */
 export default function NextDeadlineBanner({
   banner,
   nowMs,
@@ -22,44 +11,48 @@ export default function NextDeadlineBanner({
   banner: DeadlineBanner
   nowMs: number
 }) {
-  const labelId = useId()
-
-  if (banner.kind === 'clear') {
+  if (banner.kind !== 'pending') {
     return (
       <section className={styles.banner} data-kind="clear" aria-label="Próximo prazo">
-        <p className={styles.clear}>
-          <span className={styles.check} aria-hidden="true">
-            ✓
-          </span>
-          {banner.round.label} {allPredictedWord(banner.round.agreement)}
-        </p>
+        <div className={styles.text}>
+          <h1>Tudo palpitado</h1>
+          <p>
+            {banner.round.label} {allPredictedWord(banner.round.agreement)}
+          </p>
+        </div>
       </section>
     )
   }
 
-  const { match } = banner
-  const pendingText = pendingCountText(banner.totalPending, banner.groupsWithPending)
-  const roundLabel = match && roundName(match.round_label, match.round_agreement)?.label
+  const { match, totalPending, groupsWithPending } = banner
 
   return (
-    <section className={styles.banner} data-kind="pending" aria-labelledby={labelId}>
+    <section className={styles.banner} data-kind="pending" aria-label="Próximo prazo">
       <div className={styles.text}>
-        <h2 id={labelId} className={styles.label}>
-          Próximo prazo
-        </h2>
-        {match && (
-          <p className={styles.match}>
-            {match.home_team} × {match.away_team} fecha {formatLongWhen(match.start_time, nowMs)}
+        <h1>{totalPending === 1 ? 'Falta 1 palpite' : `Faltam ${totalPending} palpites`}</h1>
+        {(match || groupsWithPending > 1) && (
+          <p>
+            {match && (
+              <>
+                <span className={styles.teams} title={`${match.home_team} × ${match.away_team}`}>
+                  {match.home_team} × {match.away_team}
+                </span>
+                {' fecha '}
+                <strong>{formatLongWhen(match.start_time, nowMs)}</strong>
+              </>
+            )}
+            {groupsWithPending > 1 && `${match ? ' · ' : ''}em ${groupsWithPending} grupos`}
           </p>
         )}
-        <p className={styles.meta}>{roundLabel ? `${roundLabel} · ${pendingText}` : pendingText}</p>
       </div>
       <Link
         className={styles.action}
         to={predictionsPath(banner.groupId, match?.round ?? null)}
+        title={`Palpitar em ${banner.groupName}`}
+        aria-label={`Palpitar agora em ${banner.groupName}`}
         onClick={() => trackEvent('click_dashboard_proximo_prazo')}
       >
-        Palpitar em {banner.groupName}
+        Palpitar agora
       </Link>
     </section>
   )

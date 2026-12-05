@@ -3,6 +3,18 @@ import { DEMO, emulateNotch, holdPress, openSignedIn } from './support/mockApi.t
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
+test('Palpitar agora abre o grupo e a rodada do próximo prazo', async ({ page }) => {
+  await openSignedIn(page, { path: '/' })
+
+  const action = page.getByRole('link', { name: /^Palpitar agora em / })
+  const path = await action.getAttribute('href')
+  expect(path).toMatch(/^\/grupos\/[^?]+\?rodada=/)
+  await action.tap()
+
+  await expect(page).toHaveURL(new URL(path!, page.url()).href)
+  await expect(page.getByRole('group', { name: /^Flamengo contra Palmeiras/ })).toBeVisible()
+})
+
 test('abre as telas logadas e salva um palpite com a API simulada', async ({ page }) => {
   const errors: string[] = []
   page.on('console', (message) => {
@@ -16,7 +28,7 @@ test('abre as telas logadas e salva um palpite com a API simulada', async ({ pag
   await emulateNotch(page, { top: 47, bottom: 34 })
   await openSignedIn(page)
   const owner = page.getByRole('link', { name: /Abrir grupo Resenha da Rodada/ })
-  await expect(page.getByRole('heading', { name: 'Próximo prazo' })).toBeVisible()
+  await expect(page.getByRole('link', { name: /^Palpitar agora em / })).toBeVisible()
   await expect(owner).toBeVisible()
   await expect(page.getByRole('link', { name: /Abrir grupo Palpite de Bar/ })).toBeVisible()
   await owner.tap()
