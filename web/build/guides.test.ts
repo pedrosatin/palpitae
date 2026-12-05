@@ -467,7 +467,7 @@ describe('guide analytics (Consent Mode v2)', () => {
       .map((s) => s.textContent)
       .join('\n')
     expect(css).toContain('.consent p a{text-decoration:underline')
-    expect(css).toContain('.consent p a:focus-visible{outline:2px solid #49f21b')
+    expect(css).toContain('.consent p a:focus-visible{outline:2px solid var(--color-focus)')
   })
 
   it('sublinha o link da política de privacidade no CSS do aviso do app', () => {
@@ -716,7 +716,7 @@ describe('acabamento das páginas estáticas', () => {
   ]
 
   it('abre cada cartão de /guias/ pelo assunto, sem “clique aqui”', () => {
-    const teasers = [...parse(renderIndex()).querySelectorAll('a.card .card-teaser')].map(
+    const teasers = [...parse(renderIndex()).querySelectorAll('ul.rows .row-teaser')].map(
       (el) => el.textContent ?? '',
     )
     expect(teasers).toHaveLength(guides.length)
@@ -742,6 +742,26 @@ describe('acabamento das páginas estáticas', () => {
     expect(html).not.toContain('Criar bolão</a></header>')
   })
 
+  it.each(pages)('%s declara a paleta de variables.css e não escreve cor fora dos tokens', (_path, html) => {
+    const css = parse(html).querySelector('style')!.textContent ?? ''
+    const sheet = readFileSync(join(process.cwd(), 'src/styles/variables.css'), 'utf8')
+    for (const selector of [':root', ':root[data-theme="light"]']) {
+      const source = sheet.slice(sheet.indexOf(`\n${selector} {`)).split('\n}')[0]!
+      const start = css.indexOf(`${selector}{`)
+      const block = css.slice(start + selector.length + 1, css.indexOf('}', start))
+      const declarations = block.split(';').filter(Boolean)
+      expect(declarations.length).toBeGreaterThan(10)
+      for (const declaration of declarations) {
+        const [name, value] = declaration.split(/:\s*(.*)/s)
+        expect(source).toContain(`${name}: ${value!.trim()};`)
+      }
+    }
+    const rules = css.replace(/:root(\[data-theme="light"\])?\{[^}]*\}/g, '')
+    expect(rules).not.toMatch(/#[0-9a-f]{3,8}\b(?![\w-]*\s*\{)|\b(?:rgba?|hsla?)\(/i)
+    const used = [...rules.matchAll(/var\((--(?:color|shadow)-[\w-]+)\)/g)].map(([, name]) => name!)
+    for (const name of used) expect(css, name).toContain(`${name}:`)
+  })
+
   it('reserva a altura das capturas antes de a imagem carregar', () => {
     const css = parse(renderIndex()).querySelector('style')!.textContent ?? ''
     const rule = css.match(/figure\.shot img\{([^}]*)\}/)![1]
@@ -754,10 +774,10 @@ describe('acabamento das páginas estáticas', () => {
     const css = parse(renderIndex()).querySelector('style')!.textContent ?? ''
     const rule = css.match(/header\.site \.navcta\{([^}]*)\}/)![1]
     expect(rule).toContain('min-height:44px')
-    expect(rule).toContain('background:#49f21b')
-    expect(rule).toContain('color:#000')
-    expect(rule).toContain('border-radius:9999px')
-    expect(css).toMatch(/header\.site a:focus-visible[^{]*\{outline:2px solid #49f21b/)
+    expect(rule).toContain('background:var(--color-action)')
+    expect(rule).toContain('color:var(--color-on-action)')
+    expect(rule).toContain('border-radius:.5rem')
+    expect(css).toMatch(/header\.site a:focus-visible[^{]*\{outline:2px solid var\(--color-bar-accent\)/)
   })
 
   it.each(pages.filter(([path]) => path !== '404'))(

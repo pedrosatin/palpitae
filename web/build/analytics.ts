@@ -32,17 +32,17 @@ function validId(gaId: string): boolean {
 export const CONSENT_CSS = `
 html{scroll-padding-bottom:var(--consent-banner-height,0px)}
 body{padding-bottom:var(--consent-banner-height,0px)}
-.consent{position:fixed;left:16px;right:16px;bottom:calc(8px + env(safe-area-inset-bottom, 0px));z-index:1000;display:flex;align-items:center;justify-content:space-between;gap:8px;max-width:720px;margin:0 auto;padding:12px;background:#252525;border:1px solid #2a2a2a;border-radius:12px;box-shadow:0 8px 24px rgb(0 0 0 / .5)}
+.consent{position:fixed;left:16px;right:16px;bottom:calc(8px + env(safe-area-inset-bottom, 0px));z-index:1000;display:flex;align-items:center;justify-content:space-between;gap:8px;max-width:720px;margin:0 auto;padding:12px;background:var(--color-surface-elevated);border:1px solid var(--color-border);border-radius:12px;box-shadow:var(--shadow-lg)}
 .cookie-preferences{text-align:center;padding:16px}
-#cookie-preferences{background:transparent;border:0;color:#a3a3a3;font:inherit;font-size:.875rem;text-decoration:underline;min-height:44px;cursor:pointer}
+#cookie-preferences{background:transparent;border:0;color:var(--color-text-secondary);font:inherit;font-size:.875rem;text-decoration:underline;min-height:44px;cursor:pointer}
 .consent[hidden]{display:none}
-.consent p{margin:0;color:#a3a3a3;font-size:.875rem;line-height:1.5}
+.consent p{margin:0;color:var(--color-text-secondary);font-size:.875rem;line-height:1.5}
 .consent p a{text-decoration:underline;text-underline-offset:3px}
-.consent p a:focus-visible{outline:2px solid #49f21b;outline-offset:2px}
+.consent p a:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
 .consent .actions{display:grid;grid-template-columns:1fr 1fr;flex-shrink:0;gap:8px}
-.consent button{min-height:44px;padding:8px 16px;background:transparent;border:1px solid #b3b3b3;border-radius:9999px;color:#fff;font:inherit;font-size:.875rem;font-weight:600;cursor:pointer}
-.consent button:hover{background:#1a1a1a}
-.consent button:focus-visible,#cookie-preferences:focus-visible{outline:2px solid #49f21b;outline-offset:2px}
+.consent button{min-height:44px;padding:8px 16px;background:transparent;border:1px solid var(--color-text-secondary);border-radius:9999px;color:var(--color-text-primary);font:inherit;font-size:.875rem;font-weight:600;cursor:pointer}
+@media (hover:hover) and (pointer:fine){.consent button:hover{background:var(--color-surface)}}
+.consent button:focus-visible,#cookie-preferences:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
 @media (max-width:560px){.consent{flex-direction:column;align-items:stretch;gap:8px}}
 `.trim()
 

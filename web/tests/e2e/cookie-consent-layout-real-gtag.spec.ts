@@ -88,7 +88,7 @@ for (const path of ['/', '/guias/bolao-do-brasileirao/']) {
       await page.getByRole('link', { name: /Ver como funciona/ }).click()
       await page.getByRole('link', { name: 'Entrar', exact: true }).first().click()
     } else {
-      await page.getByRole('link', { name: 'Criar bolão', exact: true }).first().click()
+      await page.getByRole('link', { name: 'Criar bolão no Palpitae', exact: true }).first().click()
     }
     await expect(page).toHaveURL(/\/entrar/)
     await page.getByRole('link', { name: /Conheça o Palpitae/ }).click()
