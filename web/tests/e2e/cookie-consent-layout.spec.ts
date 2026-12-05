@@ -99,7 +99,7 @@ for (const [width, height] of [
     await expect(submit).toBeEnabled()
     await expectUncovered(submit, banner)
     await page.goto(`/grupos/${GROUP_ID}`)
-    const save = page.getByRole('button', { name: /^(Salvar|Tudo salvo)/ })
+    const save = page.getByRole('button', { name: /^(Salvar|Tudo salvo|Nenhum palpite)/ })
     await expect(save).toBeVisible()
     await expectUncovered(save, banner)
     const bar = save.locator('..')
@@ -129,7 +129,9 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height })
     await mock(page)
     await page.goto(`/grupos/${GROUP_ID}`)
-    await expect(page.getByRole('button', { name: /^(Salvar|Tudo salvo)/ })).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: /^(Salvar|Tudo salvo|Nenhum palpite)/ }),
+    ).toBeVisible()
     await page.getByRole('button', { name: 'Recusar', exact: true }).click()
     const preferences = page.getByRole('button', { name: 'Preferências de cookies' })
     await preferences.scrollIntoViewIfNeeded()

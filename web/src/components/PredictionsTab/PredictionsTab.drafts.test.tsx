@@ -246,7 +246,7 @@ describe('PredictionsTab – rascunho guardado no navegador', () => {
     mockApi([makeMatch({ id: 'm1' })])
 
     renderTab()
-    await screen.findByRole('button', { name: 'Tudo salvo' })
+    await screen.findByRole('button', { name: 'Nenhum palpite novo' })
     await userEvent.click(screen.getByRole('button', { name: /Aumentar placar Argentina/i }))
     await userEvent.click(screen.getByRole('button', { name: /Diminuir placar Brasil/i }))
     expect(screen.getByRole('button', { name: 'Salvar 1 palpite' })).toBeEnabled()
@@ -433,7 +433,7 @@ describe('PredictionsTab – jogo que começa com a aba aberta', () => {
       await screen.findByRole('group', { name: 'Brasil contra Argentina, bloqueado' }),
     ).toBeVisible()
     expect(screen.queryByLabelText('Placar Brasil')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Tudo salvo' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Nenhum palpite novo' })).toBeDisabled()
   })
 
   it('depois do início, o rascunho sai do seletor, do aviso de saída e do storage', async () => {

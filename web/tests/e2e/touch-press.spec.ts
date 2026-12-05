@@ -135,7 +135,7 @@ test.describe('com toque', () => {
 
   test('botão desabilitado não pressiona', async ({ page }) => {
     await openSignedIn(page, { path: predictions })
-    const save = page.getByRole('button', { name: 'Tudo salvo' })
+    const save = page.getByRole('button', { name: 'Nenhum palpite novo' })
     await expect(save).toBeDisabled()
     const rest = await look(save)
     await press(page, save, async () => {

@@ -148,7 +148,7 @@ describe('usePredictionsTab', () => {
 
     await waitFor(() => expect(result.current.loading).toBe(false))
 
-    expect(result.current.saveState).toMatchObject({ label: 'Tudo salvo', canSave: false })
+    expect(result.current.saveState).toMatchObject({ label: 'Nenhum palpite novo', canSave: false })
 
     act(() => {
       result.current.handleDraftChange('m1', '2', '1')

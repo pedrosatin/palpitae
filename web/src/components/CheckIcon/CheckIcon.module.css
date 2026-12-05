@@ -1,0 +1,16 @@
+@media (prefers-reduced-motion: no-preference) {
+  .icon[data-just-saved] path {
+    stroke-dasharray: 100;
+    animation: drawCheck var(--duration-press) var(--ease-out);
+  }
+}
+
+@keyframes drawCheck {
+  from {
+    stroke-dashoffset: 100;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}

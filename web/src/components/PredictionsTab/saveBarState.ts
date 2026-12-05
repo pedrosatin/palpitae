@@ -15,6 +15,7 @@ interface SaveBarInput {
   sendable: RoundDraftPayload[]
   pending: ReadonlyMap<string, unknown>
   cardErrors: ReadonlyMap<string, SaveError>
+  confirmed: ReadonlyMap<string, unknown>
   otherRoundsUnsaved: boolean
   now: number
 }
@@ -39,9 +40,20 @@ function hasIncompletePick({
   })
 }
 
+function savedSomething({ roundMatches, predictions, confirmed, now }: SaveBarInput) {
+  return (
+    roundMatches.some((match) => confirmed.has(match.id)) ||
+    roundMatches.every((match) => {
+      const prediction = predictions.get(match.id)
+      return prediction !== undefined || isMatchLocked(match, prediction, now)
+    })
+  )
+}
+
 /**
  * "Tudo salvo" só aparece quando a rodada não tem envio em curso, palpite a
- * enviar, jogo pela metade nem erro na tela.
+ * enviar, jogo pela metade nem erro na tela, e houve um envio confirmado nela ou
+ * todo jogo aberto já tem palpite salvo.
  */
 export function saveBarState(input: SaveBarInput): SaveBarState {
   const { roundMatches, savingAll, sendable, pending, cardErrors, otherRoundsUnsaved } = input
@@ -60,6 +72,7 @@ export function saveBarState(input: SaveBarInput): SaveBarState {
   if (roundMatches.some((match) => cardErrors.has(match.id))) {
     return { label: 'Nada a salvar', ...idle }
   }
+  if (!savedSomething(input)) return { label: 'Nenhum palpite novo', ...idle }
   const label = otherRoundsUnsaved ? 'Tudo salvo nesta rodada' : 'Tudo salvo'
   return { ...idle, label, done: true }
 }
