@@ -24,7 +24,7 @@ interface ModalProps {
   isOpen: boolean
   onClose: () => void
   onOpenChangeComplete?: (open: boolean) => void
-  title: string
+  title: ReactNode
   analyticsId: ModalAnalyticsId
   children: ReactNode
 }
@@ -35,7 +35,7 @@ interface ModalDialogProps {
   isOpen: boolean
   onClose: () => void
   onOpenChangeComplete?: (open: boolean) => void
-  title: string
+  title: ReactNode
   analyticsId: ModalAnalyticsId
   openerRef: RefObject<HTMLElement | null>
   children: ReactNode

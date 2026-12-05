@@ -68,8 +68,8 @@ describe('PredictionItem', () => {
     expect(screen.getByText('Palpite')).toBeInTheDocument()
     expect(screen.getByText('Resultado')).toBeInTheDocument()
     expect(screen.getAllByText('2 × 1').length).toBe(2)
-    expect(screen.getByText('5 pt')).toBeInTheDocument()
-    expect(screen.getByText('5 pt')).toHaveAttribute(
+    expect(screen.getByText('5 pts')).toBeInTheDocument()
+    expect(screen.getByText('5 pts')).toHaveAttribute(
       'class',
       expect.stringMatching(/predPointsGreen/),
     )
@@ -90,8 +90,8 @@ describe('PredictionItem', () => {
     expect(screen.getByText('2 × 1')).toBeInTheDocument()
     expect(screen.getByText('Resultado')).toBeInTheDocument()
     expect(screen.getByText('0 × 2')).toBeInTheDocument()
-    expect(screen.getByText('0 pt')).toBeInTheDocument()
-    expect(screen.getByText('0 pt')).toHaveAttribute(
+    expect(screen.getByText('0 pts')).toBeInTheDocument()
+    expect(screen.getByText('0 pts')).toHaveAttribute(
       'class',
       expect.stringMatching(/predPointsZero/),
     )
@@ -115,7 +115,25 @@ describe('PredictionItem', () => {
       />,
     )
 
-    expect(screen.getByText('8 pt (+4 classificado) (+1 pênalti)')).toBeInTheDocument()
+    expect(screen.getByText('8 pts (+4 classificado) (+1 pênalti)')).toBeInTheDocument()
     expect(screen.getByText('Classificado previsto: CRO')).toBeInTheDocument()
+  })
+
+  it('keeps the singular for exactly one point', () => {
+    render(
+      <PredictionItem
+        prediction={{
+          ...basePrediction,
+          match_status: 'finished',
+          predicted_home_score: 1,
+          predicted_away_score: 0,
+          home_score: 2,
+          away_score: 0,
+          points_awarded: 1,
+        }}
+      />,
+    )
+
+    expect(screen.getByText('1 pt')).toBeInTheDocument()
   })
 })

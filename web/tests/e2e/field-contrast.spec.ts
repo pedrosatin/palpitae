@@ -107,12 +107,14 @@ for (const { theme, surface } of [
     })
 
     test('selects da aba Grupo e de importar com traço de 3:1', async ({ page }) => {
+      await page.setViewportSize({ width: 800, height: 844 })
       await openSignedIn(page, { path: `/grupos/${DEMO.ownerGroupId}?tab=group-picks` })
       await expect(page.getByRole('region', { name: 'Palpites da rodada' })).toBeVisible()
       const round = page.getByRole('combobox').filter({ hasText: /Rodada \d+/ })
       await expectStroke(round)
       await expectSingleRing(page, round)
 
+      await page.setViewportSize({ width: 390, height: 844 })
       await page.goto(`/grupos/${DEMO.memberGroupId}?tab=predictions`)
       const source = page.getByRole('combobox').filter({ hasText: 'Resenha da Rodada' })
       await expectStroke(source)

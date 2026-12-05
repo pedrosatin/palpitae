@@ -10,6 +10,7 @@ import PenaltyBadge from '../PenaltyBadge'
 import RoundHeader from '../RoundHeader/RoundHeader'
 import TeamCrest from '../TeamCrest'
 import { MatchPickers, RoundReminderSummary } from './GroupPicksPresence'
+import shared from '../tab-shared.module.css'
 import styles from './GroupPicksTab.module.css'
 import {
   groupPredictionsByMatch,
@@ -241,6 +242,7 @@ export default function GroupPicksTab({
     <div className={styles.root}>
       <RoundHeader
         id="picks-round-select"
+        className={shared.compactNav}
         safeIndex={safeIndex}
         selectedRound={selectedRound}
         roundKeys={roundKeys}

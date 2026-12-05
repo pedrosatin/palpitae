@@ -248,3 +248,76 @@ test('escudo que falha mostra a sigla na aba Grupo, na Tabela e no modal', async
   await item.scrollIntoViewIfNeeded()
   await expectCrestFallback(item, sheffieldShort)
 })
+
+test('modal de palpites: cada par de placar numa linha, sem card e título em duas linhas', async ({
+  page,
+}) => {
+  const [, christopher] = WORST_PEOPLE.map(({ value }) => value)
+  const fullTitle = `Palpites de ${christopher}`
+
+  await openSignedIn(page, { path: `${group}?tab=leaderboard`, dataset: 'worst-case' })
+  await page.getByTitle(`Ver palpites de ${christopher}`).tap()
+  const dialog = page.getByRole('dialog', { name: fullTitle })
+  const item = dialog.getByRole('listitem').first()
+  await expect(item.getByText('Resultado')).toBeVisible()
+
+  for (const label of ['Palpite', 'Resultado']) {
+    const pairs = dialog.getByText(label, { exact: true }).locator('..')
+    const lines = await pairs.evaluateAll((elements) =>
+      elements.map((element) => {
+        const range = document.createRange()
+        range.selectNodeContents(element)
+        const boxes = [...range.getClientRects()]
+        return (
+          Math.max(...boxes.map(({ top }) => top)) < Math.min(...boxes.map(({ bottom }) => bottom))
+        )
+      }),
+    )
+    expect(lines.length).toBeGreaterThan(0)
+    expect(lines.every(Boolean)).toBe(true)
+    await expect(dialog.getByText(label, { exact: true }).first()).toHaveCSS(
+      'text-transform',
+      'none',
+    )
+  }
+  await expect(item).toHaveCSS('border-top-width', '0px')
+  await expect(item).toHaveCSS('box-shadow', /inset/)
+  await expect(dialog.getByRole('listitem').last()).toHaveCSS('box-shadow', 'none')
+
+  const title = dialog.getByTitle(fullTitle)
+  await expect(title).toHaveCSS('-webkit-line-clamp', '2')
+  const titleLines = await title.evaluate(
+    (element) => element.clientHeight / parseFloat(getComputedStyle(element).lineHeight),
+  )
+  expect(titleLines).toBeLessThanOrEqual(2.1)
+  await expectInside(item)
+})
+
+test('navegação de rodada com o mesmo visual em Palpitar, Grupo e no modal', async ({ page }) => {
+  const [, christopher] = WORST_PEOPLE.map(({ value }) => value)
+
+  async function look(scope: Page | Locator) {
+    const prev = scope.getByRole('button', { name: 'Rodada anterior' })
+    await expect(prev.getByText('Anterior')).toBeHidden()
+    const select = scope.getByRole('combobox').filter({ hasText: 'Rodada 19' })
+    const read = (element: Element) => {
+      const style = getComputedStyle(element)
+      return [style.borderTopColor, style.backgroundColor, style.fontSize, style.fontWeight]
+    }
+    const next = scope.getByRole('button', { name: 'Próxima rodada' })
+    await page.mouse.move(0, 0)
+    return [await next.evaluate(read), await select.evaluate(read)]
+  }
+
+  await openSignedIn(page, { path: `${group}?tab=predictions`, dataset: 'worst-case' })
+  const reference = await look(page)
+  expect(reference[0].slice(0, 2)).toEqual(['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)'])
+  expect(reference[1].slice(0, 2)).toEqual(['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)'])
+
+  await page.goto(`${group}?tab=group-picks`)
+  expect(await look(page)).toEqual(reference)
+
+  await page.goto(`${group}?tab=leaderboard`)
+  await page.getByTitle(`Ver palpites de ${christopher}`).tap()
+  expect(await look(page.getByRole('dialog'))).toEqual(reference)
+})
