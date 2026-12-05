@@ -152,6 +152,7 @@ test.describe('celular', () => {
   })
 
   test('a opção de visibilidade marcada ganha fundo e borda de destaque', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' })
     await openSignedIn(page)
     const dialog = await openCreateGroup(page)
     const hidden = dialog.getByRole('button', { name: /Oculto até o jogo começar/ })

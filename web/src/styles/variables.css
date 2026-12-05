@@ -4,7 +4,7 @@
  * Single source of truth for all visual values used across the app.
  * All tokens are defined as CSS custom properties on :root.
  *
- * COLOR PALETTE — dark by default, light with data-theme="light".
+ * COLOR PALETTE — dark by default; light via prefers-color-scheme or data-theme.
  *
  * USAGE:
  *   Import this file at the top of global.css (already done).
@@ -46,6 +46,15 @@
   --color-text-muted: #8e9a91;
   --color-info: #78bfff;
   --color-on-danger: #30100d;
+  --color-chart-1: #4ade80;
+  --color-chart-2: #78bfff;
+  --color-chart-3: #f3c15a;
+  --color-chart-4: #ff938a;
+  --color-chart-5: #b197fc;
+  --color-chart-6: #63e6be;
+  --color-chart-7: #ffa94d;
+  --color-chart-8: #f783ac;
+  --color-chart-other: #868e96;
 
   --color-action-hover: #3dd617;
   --color-warning-border: color-mix(in srgb, var(--color-warning) 45%, transparent);
@@ -130,6 +139,53 @@
   --offset-celebrate: 8px;
 }
 
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+
+    --color-bg: #f6f7f4;
+    --color-surface: #ffffff;
+    --color-surface-elevated: #edf0ea;
+    --color-border: #e2e6de;
+    --color-edge: #707b73;
+    --color-text-primary: #121712;
+    --color-text-secondary: #4d584f;
+    --color-action: #49f21b;
+    --color-on-action: #0a1208;
+    --color-accent: #157a38;
+    --color-tab: #111612;
+    --color-focus: #111612;
+    --color-progress: #15803d;
+    --color-mine: #ebf7e6;
+    --color-on-mine: #121712;
+    --color-warning: #8a4b06;
+    --color-warning-bg: #fcefd3;
+    --color-danger: #b42318;
+    --color-bar: #0d0d0d;
+    --color-on-bar: #ffffff;
+    --color-bar-muted: #b9c3bb;
+    --color-bar-accent: #49f21b;
+    --color-bar-line: #0d0d0d;
+    --color-band: #ffffff;
+    --color-on-band: #121712;
+    --color-band-muted: #4d584f;
+    --color-band-accent: #136c35;
+    --color-on-band-accent: #ffffff;
+    --color-text-muted: #58635a;
+    --color-info: #155f94;
+    --color-on-danger: #ffffff;
+    --color-chart-1: #157a38;
+    --color-chart-2: #155f94;
+    --color-chart-3: #8a4b06;
+    --color-chart-4: #b42318;
+    --color-chart-5: #6941c6;
+    --color-chart-6: #0f766e;
+    --color-chart-7: #b54708;
+    --color-chart-8: #c11574;
+    --color-chart-other: #667085;
+  }
+}
+
 :root[data-theme="light"] {
   color-scheme: light;
 
@@ -164,6 +220,15 @@
   --color-text-muted: #58635a;
   --color-info: #155f94;
   --color-on-danger: #ffffff;
+  --color-chart-1: #157a38;
+  --color-chart-2: #155f94;
+  --color-chart-3: #8a4b06;
+  --color-chart-4: #b42318;
+  --color-chart-5: #6941c6;
+  --color-chart-6: #0f766e;
+  --color-chart-7: #b54708;
+  --color-chart-8: #c11574;
+  --color-chart-other: #667085;
 }
 
 @media (prefers-reduced-motion: reduce) {

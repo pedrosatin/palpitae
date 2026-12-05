@@ -34,6 +34,21 @@ const isLogoutAll = (call: unknown[]) =>
 describe('SettingsPage', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
+    localStorage.clear()
+    document.documentElement.removeAttribute('data-theme')
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      configurable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    })
     Object.assign(config as { apiUrl: string; authUrl: string }, {
       apiUrl: 'http://localhost:8787',
       authUrl: 'http://localhost:8787',
@@ -47,6 +62,20 @@ describe('SettingsPage', () => {
 
     const toggle = await screen.findByRole('checkbox')
     await waitFor(() => expect(toggle).toBeChecked())
+  })
+
+  it('troca o tema no seletor e registra o evento', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(mockResponse({ round_reminders: true }))
+    localStorage.clear()
+
+    renderPage()
+
+    const light = await screen.findByRole('radio', { name: 'Claro' })
+    await userEvent.click(light)
+
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light')
+    expect(localStorage.getItem('palpitae:tema')).toBe('light')
+    expect(mockTrackEvent).toHaveBeenCalledWith('click_settings_tema', { theme: 'light' })
   })
 
   it('shows the toggle off when the user is unsubscribed', async () => {

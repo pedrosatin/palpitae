@@ -17,6 +17,12 @@ import {
   setNotificationPreferencesCache,
 } from '../../lib/notificationPreferences'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
+import { useTheme } from '../../hooks/useTheme'
+import {
+  THEME_LABELS,
+  THEME_PREFERENCES,
+  type ThemePreference,
+} from '../../lib/theme'
 import type { User } from '../../types'
 import styles from './SettingsPage.module.css'
 
@@ -169,6 +175,13 @@ export default function SettingsPage({ user, onLogout, onLogoutAll }: SettingsPa
     handleConfirm,
   } = useNotificationPreferences()
   const logoutAll = useLogoutAll(onLogoutAll)
+  const { preference, setPreference } = useTheme()
+
+  function handleThemeChange(next: ThemePreference) {
+    if (next === preference) return
+    trackEvent('click_settings_tema', { theme: next })
+    setPreference(next)
+  }
 
   return (
     <>
@@ -202,6 +215,28 @@ export default function SettingsPage({ user, onLogout, onLogoutAll }: SettingsPa
           )}
 
           <section className={styles.section}>
+            <h2 className={styles.sectionTitle}>Aparência</h2>
+            <fieldset className={styles.themeFieldset}>
+              <legend className="sr-only">Tema</legend>
+              <div className={styles.themeList}>
+                {THEME_PREFERENCES.map((option) => (
+                  <label key={option} className={styles.themeOption}>
+                    <input
+                      type="radio"
+                      name="tema"
+                      className={styles.themeRadio}
+                      value={option}
+                      checked={preference === option}
+                      onChange={() => handleThemeChange(option)}
+                    />
+                    <span className={styles.rowLabel}>{THEME_LABELS[option]}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          </section>
+
+          <section className={styles.section}>
             <h2 className={styles.sectionTitle}>E-mails</h2>
 
             <label className={styles.row}>
@@ -226,7 +261,7 @@ export default function SettingsPage({ user, onLogout, onLogoutAll }: SettingsPa
             </div>
           </Collapse>
 
-          <section className={`${styles.section} ${styles.accountSection}`}>
+          <section className={styles.section}>
             <h2 className={styles.sectionTitle}>Conta</h2>
 
             {logoutAll.error && <ErrorState>{logoutAll.error}</ErrorState>}

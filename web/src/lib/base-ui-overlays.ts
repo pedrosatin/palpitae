@@ -18,4 +18,8 @@ export const Menu = {
   Popup: BaseMenu.Popup,
   Item: BaseMenu.Item,
   LinkItem: BaseMenu.LinkItem,
+  Group: BaseMenu.Group,
+  GroupLabel: BaseMenu.GroupLabel,
+  RadioGroup: BaseMenu.RadioGroup,
+  RadioItem: BaseMenu.RadioItem,
 }

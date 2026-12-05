@@ -321,3 +321,5 @@ Para aceitar um parâmetro novo em produção, adicione a chave correspondente e
 | `click_landing_guia` | `guia` |
 | `click_settings_toggle_lembretes` | `enabled` |
 | `click_settings_confirmar_lembretes` | `enabled` |
+| `click_settings_tema` | `theme` |
+| `click_header_tema` | `theme` |

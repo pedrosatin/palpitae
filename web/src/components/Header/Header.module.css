@@ -126,6 +126,29 @@
   background-color: var(--color-surface-elevated);
 }
 
+.dropdownItem[data-checked] {
+  color: var(--color-accent);
+  font-weight: var(--font-weight-semibold);
+}
+
+.dropdownItem[data-checked]::after {
+  content: '✓';
+  float: right;
+}
+
+.themeGroup {
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+  padding: var(--space-1) 0;
+}
+
+.themeGroupLabel {
+  display: block;
+  padding: var(--space-2) var(--space-4) var(--space-1);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
 .logoLink {
   display: flex;
   min-height: 44px;

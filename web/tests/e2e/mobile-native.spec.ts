@@ -105,6 +105,7 @@ test.describe('com toque', () => {
   })
 
   test('controles nativos no tema escuro e viewport que cobre a tela', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' })
     await openSignedIn(page, { path: predictions })
     await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark')
     await expect(page.locator('meta[name="viewport"]')).toHaveAttribute(

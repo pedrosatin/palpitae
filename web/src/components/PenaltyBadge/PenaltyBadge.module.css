@@ -27,10 +27,6 @@
   color: var(--color-text-secondary);
 }
 
-.subtle:focus-visible {
-  border-color: color-mix(in srgb, var(--color-focus) 30%, transparent);
-}
-
 @media (hover: hover) and (pointer: fine) {
   .subtle:hover {
     border-color: color-mix(in srgb, var(--color-accent) 30%, transparent);

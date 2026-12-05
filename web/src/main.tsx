@@ -9,10 +9,13 @@ import { initGa } from './analytics/ga'
 import { installChunkRecovery } from './lib/chunkRecovery'
 import { documentEntryPathname, rememberInviteDocument } from './lib/invite'
 import { appQueryClient } from './lib/queryClient'
+import { applyTheme, bindThemeListeners, readThemePreference } from './lib/theme'
 
 installChunkRecovery()
 initGa()
 rememberInviteDocument(documentEntryPathname())
+applyTheme(readThemePreference())
+bindThemeListeners()
 
 const rootEl = document.getElementById('root')
 if (!rootEl) throw new Error('#root element not found in document')
