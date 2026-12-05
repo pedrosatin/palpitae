@@ -54,7 +54,7 @@ describe('Header', () => {
   it('renders action buttons', () => {
     renderHeader()
     expect(screen.getByRole('button', { name: 'Criar grupo' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Usar código' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Entrar com código' })).toBeInTheDocument()
   })
 
   it('calls onCreateGroup when Criar grupo is clicked', async () => {
@@ -64,10 +64,10 @@ describe('Header', () => {
     expect(onCreateGroup).toHaveBeenCalledOnce()
   })
 
-  it('calls onJoinGroup when Usar código is clicked', async () => {
+  it('calls onJoinGroup when Entrar com código is clicked', async () => {
     const onJoinGroup = vi.fn()
     renderHeader({ onJoinGroup })
-    await userEvent.click(screen.getByRole('button', { name: 'Usar código' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Entrar com código' }))
     expect(onJoinGroup).toHaveBeenCalledOnce()
   })
 
@@ -145,7 +145,7 @@ describe('Header', () => {
 
   it('shows the action labels as button text', () => {
     renderHeader()
-    for (const name of ['Usar código', 'Criar grupo']) {
+    for (const name of ['Entrar com código', 'Criar grupo']) {
       const button = screen.getByRole('button', { name })
       expect(button).toHaveTextContent(name)
     }
@@ -238,9 +238,9 @@ describe('Header', () => {
 describe('Header – analytics', () => {
   beforeEach(() => mockTrackEvent.mockClear())
 
-  it('fires click_header_entrar_grupo when Usar código is clicked', async () => {
+  it('fires click_header_entrar_grupo when Entrar com código is clicked', async () => {
     renderHeader()
-    await userEvent.click(screen.getByRole('button', { name: 'Usar código' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Entrar com código' }))
     expect(mockTrackEvent).toHaveBeenCalledWith('click_header_entrar_grupo')
   })
 

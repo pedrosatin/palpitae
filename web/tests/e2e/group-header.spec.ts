@@ -68,3 +68,32 @@ test('barra compacta, convite sob demanda e pedidos no menu a 320 px', async ({
   await reject.tap()
   await expect(banner.getByRole('button', { name: 'Opções do grupo', exact: true })).toBeVisible()
 })
+
+test.describe('no computador', () => {
+  test.use({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false })
+
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test(`o avatar da barra do grupo tem as cores do avatar do painel no tema ${colorScheme}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme })
+      const look = () =>
+        page
+          .getByRole('banner')
+          .getByRole('button', { name: /^Menu de / })
+          .locator('span[aria-hidden="true"]')
+          .first()
+          .evaluate((element) => {
+            const style = getComputedStyle(element)
+            return [style.backgroundColor, style.color, style.width, style.height]
+          })
+      await openSignedIn(page)
+      await expect(page.getByRole('button', { name: /^Menu de / })).toBeVisible()
+      const dashboard = await look()
+
+      await page.goto(`/grupos/${DEMO.ownerGroupId}`)
+      await expect(page.getByRole('link', { name: 'Palpitar' })).toBeVisible()
+      expect(await look()).toEqual(dashboard)
+    })
+  }
+})

@@ -5,6 +5,8 @@ import Button from '../../components/Button'
 import type { User } from './types'
 import { trackEvent } from '../../analytics/ga'
 import LazyMenu from '../../components/LazyMenu/LazyMenu'
+import { MenuSection, ThemeMenuGroup } from '../../components/MenuGroups/MenuGroups'
+import { useTheme } from '../../hooks/useTheme'
 import {
   COMPETITION_TESTING_NOTICE_TEXT,
   showsCompetitionTestingNotice,
@@ -76,6 +78,7 @@ function GroupMenu({
 }: GroupMenuProps) {
   const triggerRef = useRef<HTMLButtonElement>(null)
   const desktop = useSyncExternalStore(subscribeToDesktop, isDesktopViewport, () => false)
+  const theme = useTheme()
 
   function fromTrigger(action: () => void) {
     return () => {
@@ -108,57 +111,59 @@ function GroupMenu({
       sideOffset={8}
       renderItems={(Menu) => (
         <>
-          <div className={styles.menuGroupName}>{name}</div>
-          {membersHref && (
-            <Menu.LinkItem
-              className={styles.menuItemNeutral}
-              closeOnClick
-              render={
-                <a
-                  href={membersHref}
-                  onClick={onMembersClick}
-                  aria-current={membersActive ? 'page' : undefined}
-                />
-              }
-            >
-              Membros{pendingCount > 0 && ` · ${pendingLabel}`}
-            </Menu.LinkItem>
-          )}
-          {onOpenRules && (
-            <Menu.Item
-              className={styles.menuItemNeutral}
-              onClick={fromTrigger(() => {
-                trackEvent('click_group_detail_regras')
-                onOpenRules()
-              })}
-            >
-              Regras do grupo
-            </Menu.Item>
-          )}
-          {isAdmin ? (
-            <>
-              <Menu.Item className={styles.menuItemNeutral} onClick={fromTrigger(onOpenRename)}>
-                Configurações do grupo
+          <MenuSection Menu={Menu} label="Grupo" labelClassName={styles.menuLabel}>
+            <div className={styles.menuGroupName}>{name}</div>
+            {membersHref && (
+              <Menu.LinkItem
+                className={styles.menuItemNeutral}
+                closeOnClick
+                render={
+                  <a
+                    href={membersHref}
+                    onClick={onMembersClick}
+                    aria-current={membersActive ? 'page' : undefined}
+                  />
+                }
+              >
+                Membros{pendingCount > 0 && ` · ${pendingLabel}`}
+              </Menu.LinkItem>
+            )}
+            {onOpenRules && (
+              <Menu.Item
+                className={styles.menuItemNeutral}
+                onClick={fromTrigger(() => {
+                  trackEvent('click_group_detail_regras')
+                  onOpenRules()
+                })}
+              >
+                Regras do grupo
               </Menu.Item>
+            )}
+            {isAdmin ? (
+              <>
+                <Menu.Item className={styles.menuItemNeutral} onClick={fromTrigger(onOpenRename)}>
+                  Configurações do grupo
+                </Menu.Item>
+                <Menu.Item
+                  className={styles.menuItem}
+                  onClick={fromTrigger(onDeleteGroup)}
+                  disabled={deleting}
+                >
+                  {deleting ? 'Excluindo...' : 'Excluir grupo'}
+                </Menu.Item>
+              </>
+            ) : (
               <Menu.Item
                 className={styles.menuItem}
-                onClick={fromTrigger(onDeleteGroup)}
-                disabled={deleting}
+                onClick={fromTrigger(onLeaveGroup)}
+                disabled={leaving}
               >
-                {deleting ? 'Excluindo...' : 'Excluir grupo'}
+                {leaving ? 'Saindo...' : 'Sair do grupo'}
               </Menu.Item>
-            </>
-          ) : (
-            <Menu.Item
-              className={styles.menuItem}
-              onClick={fromTrigger(onLeaveGroup)}
-              disabled={leaving}
-            >
-              {leaving ? 'Saindo...' : 'Sair do grupo'}
-            </Menu.Item>
-          )}
+            )}
+          </MenuSection>
           {account && (
-            <>
+            <MenuSection Menu={Menu} label="Conta" labelClassName={styles.menuLabel}>
               <Menu.Item
                 className={styles.menuItemNeutral}
                 onClick={fromTrigger(() => {
@@ -166,7 +171,7 @@ function GroupMenu({
                   account.onJoin()
                 })}
               >
-                Entrar em grupo
+                Entrar com código
               </Menu.Item>
               {account.user.feature_flags?.create_group && (
                 <Menu.Item
@@ -179,8 +184,13 @@ function GroupMenu({
                   Criar grupo
                 </Menu.Item>
               )}
-              {!desktop && <AccountMenuItems Menu={Menu} onLogout={account.onLogout} />}
-            </>
+              <AccountMenuItems
+                Menu={Menu}
+                theme={theme}
+                onLogout={account.onLogout}
+                themeOnly={desktop}
+              />
+            </MenuSection>
           )}
         </>
       )}
@@ -190,36 +200,51 @@ function GroupMenu({
 
 function AccountMenuItems({
   Menu,
+  theme,
   onLogout,
+  themeOnly = false,
 }: {
   Menu: BaseUiOverlays['Menu']
+  theme: ReturnType<typeof useTheme>
   onLogout: () => void
+  themeOnly?: boolean
 }) {
   return (
     <>
-      <Menu.LinkItem
-        className={styles.menuItemNeutral}
-        closeOnClick
-        render={<Link to="/configuracoes" />}
-        onClick={() => trackEvent('click_header_configuracoes')}
-      >
-        Configurações
-      </Menu.LinkItem>
-      <Menu.Item
-        className={styles.menuItemNeutral}
-        onClick={() => {
-          trackEvent('click_header_logout')
-          onLogout()
-        }}
-      >
-        Sair
-      </Menu.Item>
+      {!themeOnly && (
+        <Menu.LinkItem
+          className={styles.menuItemNeutral}
+          closeOnClick
+          render={<Link to="/configuracoes" />}
+          onClick={() => trackEvent('click_header_configuracoes')}
+        >
+          Configurações
+        </Menu.LinkItem>
+      )}
+      <ThemeMenuGroup
+        Menu={Menu}
+        theme={theme}
+        itemClassName={styles.menuItemNeutral}
+        labelClassName={styles.menuLabel}
+      />
+      {!themeOnly && (
+        <Menu.Item
+          className={styles.menuItemNeutral}
+          onClick={() => {
+            trackEvent('click_header_logout')
+            onLogout()
+          }}
+        >
+          Sair
+        </Menu.Item>
+      )}
     </>
   )
 }
 
 function AccountMenu({ account }: { account: GroupAccount }) {
   const name = account.user.nickname?.trim() || account.user.email
+  const theme = useTheme()
   return (
     <div className={styles.desktopAccount}>
       <LazyMenu
@@ -234,7 +259,9 @@ function AccountMenu({ account }: { account: GroupAccount }) {
         onOpenChange={(open) => {
           if (open) trackEvent('click_header_user_menu')
         }}
-        renderItems={(Menu) => <AccountMenuItems Menu={Menu} onLogout={account.onLogout} />}
+        renderItems={(Menu) => (
+          <AccountMenuItems Menu={Menu} theme={theme} onLogout={account.onLogout} />
+        )}
       />
     </div>
   )

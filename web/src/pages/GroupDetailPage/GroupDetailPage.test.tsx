@@ -38,7 +38,7 @@ vi.mock('../../components/Header', () => ({
   }) => (
     <header data-testid="header">
       <button onClick={onCreateGroup}>Criar grupo</button>
-      <button onClick={onJoinGroup}>Entrar em grupo</button>
+      <button onClick={onJoinGroup}>Entrar com código</button>
     </header>
   ),
 }))
@@ -368,7 +368,7 @@ describe('GroupDetailPage – Header modals', () => {
     renderPage()
 
     await userEvent.click(await screen.findByRole('button', { name: /opções do grupo/i }))
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Entrar em grupo' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Entrar com código' }))
 
     expect(screen.getByRole('dialog', { name: /entrar em grupo/i })).toBeInTheDocument()
   })
