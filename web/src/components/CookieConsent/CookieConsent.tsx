@@ -80,7 +80,7 @@ export default function CookieConsent() {
           }}
         >
           <p className={styles.text}>
-            Cookies do Google Analytics medem o uso para melhorar o site. <a href="/privacidade">Política de privacidade</a>.
+            Cookies do Google Analytics medem o uso para melhorar o site. Você decide. <a href="/privacidade">Política de privacidade</a>.
           </p>
           <div className={styles.actions}>
             <button
