@@ -175,6 +175,26 @@ test('o botão desenha o check e a cor entra e sai com transição', async ({ pa
   expect(await textLeft(page)).toBe(flashed)
 })
 
+test('alterar e desfazer um placar durante a confirmação não redesenha o check', async ({
+  page,
+}) => {
+  await openSignedIn(page, { path: predictions(DEMO.ownerGroupId) })
+  await fillGame(page, 'Flamengo', 'Palmeiras')
+  await saveButton(page).tap()
+  const check = saveButton(page).locator('svg path')
+  await expect(check).toHaveCSS('animation-name', /drawCheck/)
+
+  const click = (name: string) =>
+    page.getByRole('button', { name }).evaluate((element) => (element as HTMLButtonElement).click())
+  await click('Aumentar placar Flamengo')
+  await expect(saveButton(page)).toHaveText('Salvar 1 palpite')
+  await expect(check).toHaveCount(0)
+  await click('Diminuir placar Flamengo')
+  await expect(saveButton(page)).toHaveText('Tudo salvo')
+  await page.waitForTimeout(500)
+  expect(await check.count()).toBe(0)
+})
+
 test('rodada sem palpite diz "Nenhum palpite novo" e não anima ao montar', async ({ page }) => {
   await observeSaveButton(page)
   await openSignedIn(page, { path: predictions(DEMO.ownerGroupId), latencyMs: 100 })

@@ -56,15 +56,19 @@ export default function SaveBar({
   })
   const lastBulkErrorRef = useRef<string | null>(bulkError)
   const flashedRef = useRef(false)
+  const interruptedRef = useRef(false)
 
   if (lastRoundRef.current !== roundKey) {
     lastRoundRef.current = roundKey
     flashedRef.current = false
+    interruptedRef.current = false
     lastStatusRef.current = { replicating: false, replicateFeedback: [], canRetryReplicate: false }
     lastBulkErrorRef.current = null
   }
 
-  const flashing = savedAll && saveState.done
+  if (saveState.saving || !savedAll) interruptedRef.current = false
+  else if (!saveState.done) interruptedRef.current = true
+  const flashing = savedAll && saveState.done && !interruptedRef.current
   if (flashing) flashedRef.current = true
   else if (!saveState.done) flashedRef.current = false
   const flashClass = flashing ? styles.buttonSaved : flashedRef.current && styles.buttonSettled

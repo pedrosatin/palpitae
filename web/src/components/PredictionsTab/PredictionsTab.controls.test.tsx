@@ -82,7 +82,9 @@ describe('PredictionsTab – barra de salvar', () => {
     mockApi(matches, predictions)
     const { container } = renderTab()
     await waitForCards()
-    expect(screen.queryByRole('button', { name: /^(Salvar|Tudo salvo)/ })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /^(Salvar|Tudo salvo|Nenhum palpite novo)/ }),
+    ).not.toBeInTheDocument()
     expect(container.firstElementChild).not.toHaveClass('rootWithSaveBar')
   })
 
@@ -93,7 +95,9 @@ describe('PredictionsTab – barra de salvar', () => {
     ])
     renderTab()
     await waitForCards()
-    expect(screen.queryByRole('button', { name: /^(Salvar|Tudo salvo)/ })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /^(Salvar|Tudo salvo|Nenhum palpite novo)/ }),
+    ).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /próxima rodada/i }))
     expect(await screen.findByRole('button', { name: 'Nenhum palpite novo' })).toBeInTheDocument()
   })
@@ -113,7 +117,9 @@ describe('PredictionsTab – barra de salvar', () => {
     expect(screen.getByRole('button', { name: 'Salvar 1 palpite' })).toBeEnabled()
 
     await userEvent.click(screen.getByRole('button', { name: /rodada anterior/i }))
-    expect(screen.queryByRole('button', { name: /^(Salvar|Tudo salvo)/ })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /^(Salvar|Tudo salvo|Nenhum palpite novo)/ }),
+    ).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: /próxima rodada/i }))
     expect(await screen.findByRole('button', { name: 'Salvar 1 palpite' })).toBeEnabled()
