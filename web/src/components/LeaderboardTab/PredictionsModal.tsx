@@ -4,6 +4,7 @@ import { groupConsecutiveBy } from '../../lib/groupConsecutiveBy'
 import { STREAK_BADGE_MIN, streakLabel, STREAK_HELP } from '../../lib/roundSummary'
 import Modal from '../Modal'
 import RoundHeader from '../RoundHeader/RoundHeader'
+import shared from '../tab-shared.module.css'
 import styles from './LeaderboardTab.module.css'
 import type { Member, UserPrediction } from './types'
 import { useMemberPredictions } from './hooks/useMemberPredictions'
@@ -53,12 +54,18 @@ export default function PredictionsModal({
     next: 'click_leaderboard_proxima_rodada',
   })
 
+  const title = `Palpites de ${member.display_name}`
+
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
       onOpenChangeComplete={onOpenChangeComplete}
-      title={`Palpites de ${member.display_name}`}
+      title={
+        <span className={styles.modalTitle} title={title}>
+          {title}
+        </span>
+      }
       analyticsId="palpites_membro"
     >
       {highlights.length > 0 && <p className={styles.modalHighlights}>{highlights.join(' · ')}</p>}
@@ -76,7 +83,7 @@ export default function PredictionsModal({
         <>
           <RoundHeader
             id="leaderboard-round-select"
-            className={styles.modalRoundNav}
+            className={`${styles.modalRoundNav} ${shared.compactNav}`}
             roundKeys={modalRoundKeys}
             safeIndex={safeModalIndex}
             selectedRound={selectedModalRound}

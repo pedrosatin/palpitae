@@ -44,17 +44,19 @@ export function PredictionItem({ prediction: p }: PredictionItemProps) {
       {hasPrediction ? (
         <>
           <div className={styles.predScores}>
-            <span className={styles.predLabel}>Palpite</span>
-            <span className={styles.predScore}>
-              {p.predicted_home_score} × {p.predicted_away_score}
+            <span className={styles.predPair}>
+              <span className={styles.predLabel}>Palpite</span>
+              <span className={styles.predScore}>
+                {p.predicted_home_score} × {p.predicted_away_score}
+              </span>
             </span>
             {isFinished && (
-              <>
+              <span className={styles.predPair}>
                 <span className={styles.predLabel}>Resultado</span>
                 <span className={styles.predScore}>
                   {p.home_score ?? '–'} × {p.away_score ?? '–'}
                 </span>
-              </>
+              </span>
             )}
           </div>
           {classifiedTeam && (
@@ -64,7 +66,7 @@ export function PredictionItem({ prediction: p }: PredictionItemProps) {
             <span className={styles.predDate}>{formatDate(p.match_start_time)}</span>
             {isFinished && (
               <span className={totalPoints > 0 ? styles.predPointsGreen : styles.predPointsZero}>
-                {totalPoints} pt
+                {totalPoints} {totalPoints === 1 ? 'pt' : 'pts'}
                 {(p.classified_points ?? 0) > 0 && ` (+${p.classified_points} classificado)`}
                 {(p.penalty_points ?? 0) > 0 && ` (+${p.penalty_points} pênalti)`}
               </span>

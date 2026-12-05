@@ -93,4 +93,14 @@
   .compactNav .navBtn {
     font-size: var(--font-size-2xl);
   }
+
+  .compactNav .navBtn,
+  .compactNav .roundSelect {
+    border-color: transparent;
+    background-color: transparent;
+  }
+
+  .compactNav .roundSelect {
+    font-weight: var(--font-weight-bold);
+  }
 }
