@@ -83,6 +83,41 @@ describe('theme', () => {
     expect(document.documentElement.getAttribute('data-theme')).toBe('light')
   })
 
+  it('suspende as transições só até o próximo quadro', () => {
+    const frames: FrameRequestCallback[] = []
+    const spy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) => {
+      frames.push(frame)
+      return frames.length
+    })
+
+    applyTheme('light')
+    expect(document.documentElement.classList.contains('theme-switching')).toBe(true)
+    for (const frame of frames) frame(0)
+    expect(document.documentElement.classList.contains('theme-switching')).toBe(false)
+
+    spy.mockRestore()
+  })
+
+  it('o bootstrap atualiza a meta quando o sistema muda sem escolha salva', () => {
+    const listeners: (() => void)[] = []
+    const media = {
+      matches: false,
+      addEventListener: (_: string, listener: () => void) => listeners.push(listener),
+    }
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      configurable: true,
+      value: () => media,
+    })
+    const meta = () => document.querySelector('meta[name="theme-color"]')?.getAttribute('content')
+
+    new Function(THEME_BOOTSTRAP_SCRIPT)()
+    expect(meta()).toBe(THEME_COLOR.dark)
+    media.matches = true
+    for (const listener of listeners) listener()
+    expect(meta()).toBe(THEME_COLOR.light)
+  })
+
   it('persiste claro e escuro e limpa a chave no sistema', () => {
     setThemePreference('light')
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('light')
