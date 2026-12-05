@@ -12,7 +12,7 @@ export const THEME_LABELS: Record<ThemePreference, string> = {
 }
 
 export const THEME_COLOR = {
-  light: '#f6f7f4',
+  light: '#0d0d0d',
   dark: '#111412',
 } as const
 
@@ -51,12 +51,15 @@ function themeColorMeta(): HTMLMetaElement | null {
 export function applyTheme(preference: ThemePreference = readThemePreference()): ResolvedTheme {
   const resolved = resolveTheme(preference)
   const root = document.documentElement
+  root.classList.add('theme-switching')
   if (preference === 'system') {
     root.removeAttribute('data-theme')
   } else {
     root.setAttribute('data-theme', preference)
   }
   themeColorMeta()?.setAttribute('content', THEME_COLOR[resolved])
+  void getComputedStyle(root).color
+  requestAnimationFrame(() => root.classList.remove('theme-switching'))
   return resolved
 }
 
@@ -129,4 +132,4 @@ export function bindThemeListeners(): () => void {
  * Script inline do `<head>` (index.html e guias). Qualquer mudança aqui ou no
  * HTML precisa de `npm run build && npm run csp:verify` para atualizar o hash.
  */
-export const THEME_BOOTSTRAP_SCRIPT = `(function(){var K='${THEME_STORAGE_KEY}',L='${THEME_COLOR.light}',D='${THEME_COLOR.dark}';var p=null;try{p=localStorage.getItem(K)}catch(e){}var root=document.documentElement;if(p==='light'||p==='dark'){root.setAttribute('data-theme',p)}else{root.removeAttribute('data-theme');p='system'}var resolved=p==='light'||p==='dark'?p:(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');var meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute('content',resolved==='light'?L:D)})();`
+export const THEME_BOOTSTRAP_SCRIPT = `(function(){var K='${THEME_STORAGE_KEY}',L='${THEME_COLOR.light}',D='${THEME_COLOR.dark}';var p=null;try{p=localStorage.getItem(K)}catch(e){}var root=document.documentElement;if(p==='light'||p==='dark'){root.setAttribute('data-theme',p)}else{root.removeAttribute('data-theme');p='system'}var meta=document.querySelector('meta[name="theme-color"]');var media=window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)');function paint(){var light=p==='light'||(p==='system'&&media&&media.matches);if(meta)meta.setAttribute('content',light?L:D)}paint();if(p==='system'&&media&&media.addEventListener)media.addEventListener('change',paint)})();`

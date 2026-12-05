@@ -103,7 +103,7 @@ describe('index.html inline scripts', () => {
     runTheme()
     expect(document.documentElement.hasAttribute('data-theme')).toBe(false)
     expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe(
-      '#f6f7f4',
+      '#0d0d0d',
     )
   })
 
@@ -113,7 +113,7 @@ describe('index.html inline scripts', () => {
     runTheme()
     expect(document.documentElement.getAttribute('data-theme')).toBe('light')
     expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe(
-      '#f6f7f4',
+      '#0d0d0d',
     )
   })
 

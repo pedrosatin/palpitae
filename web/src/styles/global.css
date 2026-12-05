@@ -50,6 +50,13 @@ a {
   }
 }
 
+:root.theme-switching,
+:root.theme-switching *,
+:root.theme-switching *::before,
+:root.theme-switching *::after {
+  transition: none !important;
+}
+
 button {
   cursor: pointer;
   font-family: inherit;
