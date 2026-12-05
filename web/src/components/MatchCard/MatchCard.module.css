@@ -24,31 +24,6 @@
   flex-direction: row-reverse;
 }
 
-.crest {
-  width: 28px;
-  height: 28px;
-  object-fit: contain;
-  flex-shrink: 0;
-}
-
-.crestFallback {
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-sm) var(--radius-sm) var(--radius-lg) var(--radius-lg);
-  background-color: var(--color-surface-elevated);
-  border: 1px solid var(--color-border);
-  color: var(--color-text-secondary);
-  font-size: 9px;
-  font-weight: var(--font-weight-bold);
-  letter-spacing: -0.02em;
-  line-height: 1;
-  overflow: hidden;
-}
-
 .teamName {
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);

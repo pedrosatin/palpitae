@@ -16,6 +16,7 @@ import {
 import ErrorState from '../ErrorState'
 import { type Match } from '../MatchCard/types'
 import Modal from '../Modal'
+import TeamCrest from '../TeamCrest'
 import styles from './StandingsTab.module.css'
 
 export {
@@ -151,12 +152,7 @@ function StandingsTable({ teams }: { teams: TeamStanding[] }) {
             <tr key={t.team_id}>
               <td className={styles.colPos}>{i + 1}</td>
               <td className={styles.colCrest}>
-                <img
-                  className={styles.crest}
-                  src={t.team_logo}
-                  alt={t.team_short_name}
-                  loading="lazy"
-                />
+                <TeamCrest src={t.team_logo} shortName={t.team_short_name} size="sm" />
               </td>
               <td className={styles.colTeam} title={t.team_name}>
                 {t.team_name}

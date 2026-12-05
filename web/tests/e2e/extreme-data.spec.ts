@@ -205,3 +205,46 @@ test('abaixo de 360 px: seletor compacto, escudo com fallback, nome empilhado e 
   expect(nameBox && rejectBox && rejectBox.y >= nameBox.y + nameBox.height - 1).toBe(true)
   expect(nameBox && approveBox && approveBox.y >= nameBox.y + nameBox.height - 1).toBe(true)
 })
+
+async function expectCrestFallback(scope: Locator, shortName: string) {
+  const fallback = scope.locator('span[aria-hidden="true"]').getByText(shortName, { exact: true })
+  await expect(fallback.first()).toBeVisible()
+  await expect(scope.locator(`img[alt="${shortName}"]`)).toHaveCount(0)
+  await expect
+    .poll(() =>
+      scope
+        .locator('img')
+        .evaluateAll(
+          (images) =>
+            images.filter((image) => {
+              const img = image as HTMLImageElement
+              return img.complete && img.naturalWidth === 0
+            }).length,
+        ),
+    )
+    .toBe(0)
+  const box = await fallback.first().boundingBox()
+  expect(box && [box.width, box.height]).toEqual([20, 20])
+}
+
+test('escudo que falha mostra a sigla na aba Grupo, na Tabela e no modal', async ({ page }) => {
+  const [sheffield, sheffieldShort] = WORST_TEAMS[5].value
+  const [, christopher] = WORST_PEOPLE.map(({ value }) => value)
+
+  await openSignedIn(page, { path: `${group}?tab=group-picks`, dataset: 'worst-case' })
+  const picks = page.getByRole('main')
+  await picks.getByText(sheffieldShort).first().scrollIntoViewIfNeeded()
+  await expectCrestFallback(picks, sheffieldShort)
+
+  await page.goto(`${group}?tab=standings`)
+  const standingsRow = page.getByRole('row').filter({ hasText: sheffield })
+  await standingsRow.scrollIntoViewIfNeeded()
+  await expectCrestFallback(standingsRow, sheffieldShort)
+
+  await page.goto(`${group}?tab=leaderboard`)
+  await page.getByTitle(`Ver palpites de ${christopher}`).tap()
+  const dialog = page.getByRole('dialog')
+  const item = dialog.getByRole('listitem').filter({ hasText: sheffieldShort }).first()
+  await item.scrollIntoViewIfNeeded()
+  await expectCrestFallback(item, sheffieldShort)
+})
