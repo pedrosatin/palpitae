@@ -113,3 +113,79 @@ test.describe('Landing e guias no celular', () => {
     })
   }
 })
+
+test.describe('Landing: salto e motion', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/auth/me', (route) =>
+      route.fulfill({ status: 401, json: { message: 'Unauthorized' } }),
+    )
+  })
+
+  test('a 1280 px a captura do hero tem a caixa reservada antes de o img existir', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/')
+    const picture = page.locator('main section picture').first()
+    await expect(picture.locator('img')).toHaveJSProperty('complete', true)
+    const title = page.getByRole('heading', { level: 1 })
+    const loaded = { picture: await picture.boundingBox(), title: await title.boundingBox() }
+
+    await picture.locator('img').evaluate((img) => img.remove())
+
+    expect(await picture.boundingBox()).toEqual(loaded.picture)
+    expect(await title.boundingBox()).toEqual(loaded.title)
+  })
+
+  test('os links do topo fazem o mesmo fade de cor do botão Entrar', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/')
+    const link = page.locator('header').getByRole('link', { name: 'Recursos' })
+    await expect(link).toHaveCSS('transition-property', 'color, transform')
+    await expect(link).toHaveCSS('transition-duration', '0.15s, 0.16s')
+  })
+
+  for (const { reducedMotion, offset } of [
+    { reducedMotion: 'no-preference', offset: -4 },
+    { reducedMotion: 'reduce', offset: 0 },
+  ] as const) {
+    test(`a resposta do FAQ entra com reveal (prefers-reduced-motion: ${reducedMotion})`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion })
+      await page.goto('/')
+      await page.evaluate(() =>
+        document.addEventListener(
+          'animationstart',
+          (event) => {
+            const element = event.target as HTMLElement
+            const [animation] = element.getAnimations()
+            animation.pause()
+            animation.currentTime = 0
+            const style = getComputedStyle(element)
+            Object.assign(window, {
+              faqReveal: {
+                duration: style.animationDuration,
+                easing: style.animationTimingFunction,
+                opacity: style.opacity,
+                offset: new DOMMatrix(style.transform).f,
+              },
+            })
+          },
+          true,
+        ),
+      )
+
+      await page.getByText('Preciso instalar algum aplicativo?').click()
+
+      await expect
+        .poll(() => page.evaluate(() => (window as unknown as { faqReveal?: unknown }).faqReveal))
+        .toEqual({
+          duration: '0.2s',
+          easing: 'cubic-bezier(0.23, 1, 0.32, 1)',
+          opacity: '0',
+          offset,
+        })
+    })
+  }
+})

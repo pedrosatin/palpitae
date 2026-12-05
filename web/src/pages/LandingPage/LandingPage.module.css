@@ -55,7 +55,9 @@
   color: var(--color-bar-muted);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
-  transition: transform var(--duration-press) var(--ease-out);
+  transition:
+    color var(--duration-color) var(--ease-color),
+    transform var(--duration-press) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -172,6 +174,10 @@
   padding: var(--space-2);
   border-radius: var(--radius-xl);
   background-color: var(--color-surface-elevated);
+}
+
+.hero > .shot {
+  aspect-ratio: 376 / 540;
 }
 
 .shot img {
@@ -335,6 +341,17 @@
 .faqAnswer {
   padding: 0 var(--space-4) var(--space-4);
   color: var(--color-text-secondary);
+}
+
+.faqItem[open] > .faqAnswer {
+  animation: faqReveal var(--duration-collapse) var(--ease-out);
+}
+
+@keyframes faqReveal {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--offset-reveal)));
+  }
 }
 
 .guideRow {
