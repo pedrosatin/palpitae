@@ -1,4 +1,11 @@
-import { ChartLegend, OTHER_COLOR, SERIES_COLORS, StackedBarChart, type StackedDay } from './charts'
+import {
+  ChartLegend,
+  getOtherColor,
+  getSeriesColors,
+  SERIES_COLOR_COUNT,
+  StackedBarChart,
+  type StackedDay,
+} from './charts'
 import { lastDays } from './dates'
 import { formatCount, formatSince, isNewerThanPeriod } from './format'
 import { competitionLabel } from './labels'
@@ -33,7 +40,6 @@ export interface CompetitionActivityResponse {
   }[]
 }
 
-const MAX_SERIES = SERIES_COLORS.length
 const OTHERS = 'outros'
 const NO_LEAGUE = 'sem-liga'
 
@@ -72,6 +78,8 @@ export function buildGroupsDailySeries(data: CompetitionActivityResponse) {
   const rows = data.groupsDaily ?? []
   const axis = lastDays(data.days)
   const inAxis = new Set(axis)
+  const seriesColors = getSeriesColors()
+  const otherColor = getOtherColor()
 
   const keyOf = (id: string) => id || NO_LEAGUE
   const totals = new Map<string, number>()
@@ -90,8 +98,8 @@ export function buildGroupsDailySeries(data: CompetitionActivityResponse) {
   const ranked = [...totals.entries()]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .map(([key]) => key)
-  const top = ranked.slice(0, MAX_SERIES)
-  const colorFor = new Map(top.map((key, i) => [key, SERIES_COLORS[i]]))
+  const top = ranked.slice(0, SERIES_COLOR_COUNT)
+  const colorFor = new Map(top.map((key, i) => [key, seriesColors[i]]))
   const order = ranked.length > top.length ? [...top, OTHERS] : top
 
   const byDay = new Map<string, Map<string, number>>()
@@ -109,11 +117,11 @@ export function buildGroupsDailySeries(data: CompetitionActivityResponse) {
       .map((key) => ({
         type: key,
         value: Math.round((byDay.get(label)?.get(key) ?? 0) * 100) / 100,
-        color: colorFor.get(key) ?? OTHER_COLOR,
+        color: colorFor.get(key) ?? otherColor,
       }))
       .filter((seg) => seg.value > 0),
   }))
-  const legend = order.map((key) => ({ key, color: colorFor.get(key) ?? OTHER_COLOR }))
+  const legend = order.map((key) => ({ key, color: colorFor.get(key) ?? otherColor }))
   return { days, legend, outsideAxis: Math.round(outsideAxis * 100) / 100 }
 }
 

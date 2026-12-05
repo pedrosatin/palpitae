@@ -93,17 +93,18 @@ test.describe('Landing e guias no celular', () => {
   })
 
   for (const path of ['/', '/guias/', '/guias/bolao-do-brasileirao/', '/privacidade']) {
-    test(`${path}: sem rolagem lateral a 320 px e paleta clara pelo atributo`, async ({ page }) => {
+    test(`${path}: sem rolagem lateral a 320 px e paleta clara pelo sistema`, async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 640 })
       await page.emulateMedia({ colorScheme: 'light' })
       await page.goto(path)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 
       const body = page.locator('body')
-      await expect(body).toHaveCSS('background-color', 'rgb(17, 20, 18)')
-      await page.locator('html').evaluate((el) => el.setAttribute('data-theme', 'light'))
       await expect(body).toHaveCSS('background-color', 'rgb(246, 247, 244)')
       await expect(page.locator('header').first()).toHaveCSS('background-color', 'rgb(13, 13, 13)')
+
+      await page.locator('html').evaluate((el) => el.setAttribute('data-theme', 'dark'))
+      await expect(body).toHaveCSS('background-color', 'rgb(17, 20, 18)')
 
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

@@ -133,3 +133,6 @@ Regras de motion, toque, cor e dados extremos do app web (`web/`). Cada regra tr
 - **Página estática (guias, privacidade, 404) não tem paleta própria: `web/build/guides.ts` lê os tokens de `variables.css` no build e os declara em `:root` e `:root[data-theme="light"]`.** Check: `guides.test.ts` › "declara a paleta de variables.css e não escreve cor fora dos tokens".
   Why: o CSS à parte ficou com as cores antigas depois que o app trocou de paleta.
   <!-- 2026-12-05: ticket 07 do redesign Caderneta: "o `PAGE_CSS` passa a declarar os mesmos tokens da paleta A" -->
+- **Tema segue o sistema no primeiro acesso (`prefers-color-scheme`). A escolha Sistema, Claro ou Escuro fica no aparelho; `data-theme` no `<html>` vale sobre o sistema; um script inline aplica a escolha antes da primeira pintura, inclusive nas páginas estáticas.** Check: `theme.test.ts`, e2e `theme-preference.spec.ts`, `csp:verify`.
+  Why: o operador pediu seguir o sistema desde o primeiro acesso, sem flash e sem divergência de hidratação ao ligar o tema claro em produção.
+  <!-- 2026-12-05: redesign Caderneta, ticket 09; spec, decisão 2 -->

@@ -3,9 +3,10 @@ import indexHtml from '../index.html?raw'
 import { catalogFaqAnswer } from './pages/LandingPage/competitionCatalog'
 
 const inlineScripts = [...indexHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1])
-const [headScript, bodyScript] = inlineScripts
+const [themeScript, headScript, bodyScript] = inlineScripts
 
 const KNOWN_SESSION_KEY = 'palpitae:sessao-conhecida'
+const THEME_STORAGE_KEY = 'palpitae:tema'
 
 function visit(path: string) {
   window.history.replaceState(null, '', path)
@@ -46,22 +47,84 @@ describe('index.html viewport', () => {
   })
 })
 
+function mockMatchMedia(light: boolean) {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    configurable: true,
+    value: (query: string) => ({
+      matches: light && query.includes('prefers-color-scheme: light'),
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+      addListener() {},
+      removeListener() {},
+      dispatchEvent() {
+        return false
+      },
+    }),
+  })
+}
+
+function runTheme() {
+  new Function(themeScript)()
+}
+
 describe('index.html inline scripts', () => {
   beforeEach(() => {
     localStorage.clear()
     sessionStorage.clear()
     document.documentElement.classList.remove('descartar-prerender')
+    document.documentElement.removeAttribute('data-theme')
+    let meta = document.querySelector('meta[name="theme-color"]')
+    if (!meta) {
+      meta = document.createElement('meta')
+      meta.setAttribute('name', 'theme-color')
+      document.head.appendChild(meta)
+    }
+    meta.setAttribute('content', '#111412')
+    mockMatchMedia(false)
   })
 
   afterEach(() => {
     visit('/')
     document.body.innerHTML = ''
+    document.documentElement.removeAttribute('data-theme')
   })
 
-  it('finds both inline scripts', () => {
-    expect(inlineScripts).toHaveLength(2)
+  it('finds the theme, head and body inline scripts', () => {
+    expect(inlineScripts).toHaveLength(3)
+    expect(themeScript).toContain(THEME_STORAGE_KEY)
     expect(headScript).toContain('descartar-prerender')
     expect(bodyScript).toContain('data-prerender')
+  })
+
+  it('applies light from the system without data-theme', () => {
+    mockMatchMedia(true)
+    runTheme()
+    expect(document.documentElement.hasAttribute('data-theme')).toBe(false)
+    expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe(
+      '#f6f7f4',
+    )
+  })
+
+  it('honors a saved light preference over a dark system', () => {
+    mockMatchMedia(false)
+    localStorage.setItem(THEME_STORAGE_KEY, 'light')
+    runTheme()
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light')
+    expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe(
+      '#f6f7f4',
+    )
+  })
+
+  it('honors a saved dark preference over a light system', () => {
+    mockMatchMedia(true)
+    localStorage.setItem(THEME_STORAGE_KEY, 'dark')
+    runTheme()
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
+    expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe(
+      '#111412',
+    )
   })
 
   it('keeps the pre-rendered landing at "/" for a new visitor', () => {

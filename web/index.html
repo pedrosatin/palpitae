@@ -3,12 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#111412" />
 
     <!-- Fundo escuro no primeiro paint, antes do CSS externo carregar, pra
          nunca haver flash branco enquanto JS/CSS e o auth resolvem -->
     <style>
       html {
-        background-color: #0d0d0d;
+        background-color: #111412;
+      }
+
+      @media (prefers-color-scheme: light) {
+        html:not([data-theme='dark']) {
+          background-color: #f6f7f4;
+        }
+      }
+
+      html[data-theme='light'] {
+        background-color: #f6f7f4;
       }
 
       /* O build embute a landing dentro do #root (ver scripts/prerender.mjs).
@@ -24,6 +35,33 @@
         visibility: hidden;
       }
     </style>
+    <script>
+      ;(function () {
+        var K = 'palpitae:tema',
+          L = '#f6f7f4',
+          D = '#111412'
+        var p = null
+        try {
+          p = localStorage.getItem(K)
+        } catch (e) {}
+        var root = document.documentElement
+        if (p === 'light' || p === 'dark') {
+          root.setAttribute('data-theme', p)
+        } else {
+          root.removeAttribute('data-theme')
+          p = 'system'
+        }
+        var resolved =
+          p === 'light' || p === 'dark'
+            ? p
+            : window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches
+              ? 'light'
+              : 'dark'
+        var meta = document.querySelector('meta[name="theme-color"]')
+        if (meta) meta.setAttribute('content', resolved === 'light' ? L : D)
+      })()
+    </script>
+
     <!-- Os scripts e o <style> inline desta página têm hash na CSP de
          public/_headers. Ao mudar qualquer um deles (inclusive comentários
          dentro do bloco), rode `npm run build && npm run csp:verify`: a falha
@@ -120,9 +158,6 @@
       name="twitter:image:alt"
       content="Palpitae | Bolão de futebol online grátis com os amigos"
     />
-
-    <!-- Cor do browser (mobile) -->
-    <meta name="theme-color" content="#0d0d0d" />
 
     <!-- Preload da imagem hero em WebP (é o elemento de LCP); navegadores sem
          suporte a WebP ignoram o preload e carregam o PNG pelo fallback do

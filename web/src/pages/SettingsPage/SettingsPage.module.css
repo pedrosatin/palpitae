@@ -21,6 +21,10 @@
   padding: var(--space-6);
 }
 
+.section + .section {
+  margin-top: var(--space-6);
+}
+
 .sectionTitle {
   font-size: 0.875rem;
   text-transform: uppercase;
@@ -29,9 +33,39 @@
   margin: 0 0 var(--space-4);
 }
 
-.accountSection {
-  margin-top: var(--space-6);
+.themeFieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
 }
+
+.themeList {
+  display: flex;
+  flex-direction: column;
+}
+
+.themeOption {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.themeOption + .themeOption {
+  border-top: 1px solid var(--color-border);
+}
+
+.themeRadio {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  accent-color: var(--color-progress);
+  cursor: pointer;
+}
+
+
 
 .row {
   display: flex;

@@ -20,6 +20,7 @@ import type { Connect, Plugin } from 'vite'
 import { analyticsHead, consentBanner, CONSENT_CSS, normalizeGaId } from './analytics'
 import { PRIVACY_PATH, privacyPolicy } from './privacy'
 import { CONTACT_EMAIL } from '../src/lib/contact'
+import { THEME_BOOTSTRAP_SCRIPT, THEME_COLOR } from '../src/lib/theme'
 
 const SITE_URL = 'https://palpitae.com.br'
 const OG_IMAGE_URL = `${SITE_URL}/og-image-brasileirao-2026.png`
@@ -762,8 +763,15 @@ const TOKENS_CSS = [':root', ':root[data-theme="light"]']
   .map((selector) => themeTokens(VARIABLES_CSS, selector))
   .join('\n')
 
+const LIGHT_TOKEN_BODY = themeTokens(VARIABLES_CSS, ':root[data-theme="light"]').slice(
+  ':root[data-theme="light"]{'.length,
+  -1,
+)
+const LIGHT_SYSTEM_CSS = `@media (prefers-color-scheme: light){:root:not([data-theme]){${LIGHT_TOKEN_BODY}}}`
+
 const PAGE_CSS = `
 ${TOKENS_CSS}
+${LIGHT_SYSTEM_CSS}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 html{background:var(--color-bg);font-size:16px;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 body{background:var(--color-bg);color:var(--color-text-primary);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Oxygen,Ubuntu,Cantarell,sans-serif;line-height:1.6;overflow-wrap:break-word;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
@@ -844,7 +852,8 @@ function head(
     <meta name="twitter:title" content="${escapeHtml(title)}" />
     <meta name="twitter:description" content="${escapeHtml(description)}" />
     <meta name="twitter:image" content="${imageUrl}" />
-    <meta name="theme-color" content="#0d0d0d" />
+    <meta name="theme-color" content="${THEME_COLOR.dark}" />
+    <script>${THEME_BOOTSTRAP_SCRIPT}</script>
     <style>${PAGE_CSS}</style>
     ${analyticsHead(gaId)}
     ${ld}`
@@ -1140,7 +1149,8 @@ export function render404(): string {
     <meta name="robots" content="noindex, follow" />
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#0d0d0d" />
+    <meta name="theme-color" content="${THEME_COLOR.dark}" />
+    <script>${THEME_BOOTSTRAP_SCRIPT}</script>
     <style>${PAGE_CSS}
 .not-found{padding:56px 0 0}</style>
   </head>

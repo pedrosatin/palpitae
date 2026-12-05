@@ -36,12 +36,16 @@ const textPairs = [
   ['accent', 'surface'],
   ['accent', 'mine'],
   ['accent', 'surface-elevated'],
+  ['danger', 'bg'],
+  ['danger', 'surface'],
   ['danger', 'surface-elevated'],
+  ['danger', 'mine'],
   ['on-mine', 'mine'],
   ['warning', 'surface'],
   ['warning', 'bg'],
   ['warning', 'warning-bg'],
-  ['danger', 'surface'],
+  ['warning', 'surface-elevated'],
+  ['info', 'surface'],
   ['on-danger', 'danger'],
   ['on-band', 'band'],
   ['band-muted', 'band'],
@@ -53,10 +57,13 @@ const textPairs = [
 ]
 const controlPairs = [
   ...surfaces.map((surface) => ['focus', surface]),
+  ['focus', 'band'],
   ['edge', 'surface'],
   ['edge', 'surface-elevated'],
   ['tab', 'bg'],
+  ['tab', 'surface-elevated'],
   ['progress', 'surface'],
+  ['progress', 'surface-elevated'],
 ]
 
 const dark = readTokens(':root')

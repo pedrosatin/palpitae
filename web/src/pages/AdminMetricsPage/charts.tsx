@@ -1,21 +1,45 @@
 import styles from './AdminMetricsPage.module.css'
 import { eventLabel } from './labels'
 
+const SERIES_VARS = [
+  '--color-chart-1',
+  '--color-chart-2',
+  '--color-chart-3',
+  '--color-chart-4',
+  '--color-chart-5',
+  '--color-chart-6',
+  '--color-chart-7',
+  '--color-chart-8',
+] as const
 
-/** Paleta para séries por tipo de evento (contraste ok no fundo escuro). */
-export const SERIES_COLORS = [
-  '#49f21b',
-  '#4dabf7',
-  '#ffd43b',
-  '#ff8787',
+const FALLBACK_SERIES = [
+  '#4ade80',
+  '#78bfff',
+  '#f3c15a',
+  '#ff938a',
   '#b197fc',
   '#63e6be',
   '#ffa94d',
   '#f783ac',
 ] as const
+const FALLBACK_OTHER = '#868e96'
+
+export const SERIES_COLOR_COUNT = SERIES_VARS.length
+
+function readToken(name: string, fallback: string): string {
+  if (typeof document === 'undefined') return fallback
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback
+}
+
+/** Paleta das séries, lida dos tokens do tema ativo. */
+export function getSeriesColors(): string[] {
+  return SERIES_VARS.map((name, i) => readToken(name, FALLBACK_SERIES[i]))
+}
 
 /** Cor do agrupamento "outros" quando há mais tipos que cores. */
-export const OTHER_COLOR = '#868e96'
+export function getOtherColor(): string {
+  return readToken('--color-chart-other', FALLBACK_OTHER)
+}
 
 export interface StackedDay {
   label: string

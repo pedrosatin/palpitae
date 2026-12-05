@@ -33,6 +33,24 @@ function renderHeader(props?: Partial<Parameters<typeof Header>[0]>) {
 }
 
 describe('Header', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    document.documentElement.removeAttribute('data-theme')
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      configurable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    })
+  })
+
   it('renders action buttons', () => {
     renderHeader()
     expect(screen.getByRole('button', { name: 'Criar grupo' })).toBeInTheDocument()
@@ -108,11 +126,21 @@ describe('Header', () => {
     const settings = await screen.findByRole('menuitem', { name: 'Configurações' })
     await waitFor(() => expect(settings).toHaveFocus())
     await user.keyboard('{ArrowDown}')
+    expect(screen.getByRole('menuitemradio', { name: 'Sistema' })).toHaveFocus()
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}')
     expect(screen.getByRole('menuitem', { name: 'Sair' })).toHaveFocus()
 
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
     expect(trigger).toHaveFocus()
+  })
+
+  it('troca o tema pelo atalho do menu do avatar', async () => {
+    renderHeader()
+    await userEvent.click(screen.getByText('TestUser'))
+    await userEvent.click(await screen.findByRole('menuitemradio', { name: 'Claro' }))
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light')
+    expect(mockTrackEvent).toHaveBeenCalledWith('click_header_tema', { theme: 'light' })
   })
 
   it('shows the action labels as button text', () => {

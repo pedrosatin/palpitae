@@ -213,6 +213,8 @@ export const EVENT_ALLOWED_PARAMS: Record<string, readonly string[]> = {
   click_landing_guia: ['guia'],
   click_settings_toggle_lembretes: ['enabled'],
   click_settings_confirmar_lembretes: ['enabled'],
+  click_settings_tema: ['theme'],
+  click_header_tema: ['theme'],
 }
 
 function filterEventParams(name: string, params?: EventParams): EventParams | undefined {

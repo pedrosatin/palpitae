@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import AdminPills from '../AdminPills'
 import shared from '../admin-shared.module.css'
-import { SERIES_COLORS } from './charts'
+import { getSeriesColors } from './charts'
 import { DAY_MS, formatCount } from './format'
 import styles from './AdminMetricsPage.module.css'
 
@@ -57,7 +57,7 @@ const MEASURES: {
   noun: string
   field: 'predictions' | 'prediction_saves' | 'logins'
   event: 'prediction_saved' | 'login_success'
-  color: string
+  chartIndex: number
 }[] = [
   {
     value: 'predictions',
@@ -65,7 +65,7 @@ const MEASURES: {
     noun: 'palpites salvos',
     field: 'predictions',
     event: 'prediction_saved',
-    color: SERIES_COLORS[0],
+    chartIndex: 0,
   },
   {
     value: 'saves',
@@ -73,7 +73,7 @@ const MEASURES: {
     noun: 'envios de palpites',
     field: 'prediction_saves',
     event: 'prediction_saved',
-    color: SERIES_COLORS[0],
+    chartIndex: 0,
   },
   {
     value: 'logins',
@@ -81,9 +81,13 @@ const MEASURES: {
     noun: 'logins',
     field: 'logins',
     event: 'login_success',
-    color: SERIES_COLORS[1],
+    chartIndex: 1,
   },
 ]
+
+function measureColor(measure: (typeof MEASURES)[number]): string {
+  return getSeriesColors()[measure.chartIndex]
+}
 
 function parseUtc(ts: string): number {
   const iso = ts.includes('T') ? ts : ts.replace(' ', 'T')
@@ -216,7 +220,7 @@ function Grid({
                     style={
                       value > 0
                         ? {
-                            backgroundColor: `color-mix(in srgb, ${measure.color} ${pct}%, transparent)`,
+                            backgroundColor: `color-mix(in srgb, ${measureColor(measure)} ${pct}%, transparent)`,
                           }
                         : undefined
                     }
@@ -286,7 +290,7 @@ function HeatmapBody({
               <>
                 <span
                   className={styles.seriesDot}
-                  style={{ backgroundColor: m.color }}
+                  style={{ backgroundColor: measureColor(m) }}
                   aria-hidden="true"
                 />
                 {m.label}

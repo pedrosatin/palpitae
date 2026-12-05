@@ -1,11 +1,9 @@
-import { OTHER_COLOR, SERIES_COLORS } from './charts'
+import { getOtherColor, getSeriesColors, SERIES_COLOR_COUNT } from './charts'
 import { lastDays } from './dates'
 import { parseSqlUtc } from './format'
 import { evaluateLoginFailureAlert } from './loginFailureAlert'
 import { totalHttpFailures, type OpsResponse } from './ProviderOpsSection'
 import type { ArchiveFile, BusinessResponse, MetricsAlert, OverviewResponse } from './types'
-
-const MAX_CHART_TYPES = SERIES_COLORS.length
 
 /**
  * Monta as barras empilhadas: um segmento por tipo de evento por dia, tipos
@@ -17,9 +15,11 @@ export function buildStackedSeries(
   totals: OverviewResponse['totals'],
   days: number,
 ) {
+  const seriesColors = getSeriesColors()
+  const otherColor = getOtherColor()
   const ranked = totals.map((t) => t.event_type)
-  const top = ranked.slice(0, MAX_CHART_TYPES)
-  const colorFor = new Map(top.map((type, i) => [type, SERIES_COLORS[i]]))
+  const top = ranked.slice(0, SERIES_COLOR_COUNT)
+  const colorFor = new Map(top.map((type, i) => [type, seriesColors[i]]))
   const hasOthers = ranked.length > top.length
 
   const byDay = new Map<string, Map<string, number>>()
@@ -40,7 +40,7 @@ export function buildStackedSeries(
         .map((type) => ({
           type,
           value: perType?.get(type) ?? 0,
-          color: colorFor.get(type) ?? OTHER_COLOR,
+          color: colorFor.get(type) ?? otherColor,
         }))
         .filter((s) => s.value > 0),
     }
@@ -48,7 +48,7 @@ export function buildStackedSeries(
 
   const legend = order.map((type) => ({
     type,
-    color: colorFor.get(type) ?? OTHER_COLOR,
+    color: colorFor.get(type) ?? otherColor,
   }))
   return { series, legend }
 }

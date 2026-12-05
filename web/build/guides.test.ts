@@ -756,7 +756,9 @@ describe('acabamento das páginas estáticas', () => {
         expect(source).toContain(`${name}: ${value!.trim()};`)
       }
     }
-    const rules = css.replace(/:root(\[data-theme="light"\])?\{[^}]*\}/g, '')
+    const rules = css
+      .replace(/:root(\[data-theme="light"\])?\{[^}]*\}/g, '')
+      .replace(/@media \(prefers-color-scheme: light\)\{:root:not\(\[data-theme\]\)\{[^}]*\}\}/g, '')
     expect(rules).not.toMatch(/#[0-9a-f]{3,8}\b(?![\w-]*\s*\{)|\b(?:rgba?|hsla?)\(/i)
     const used = [...rules.matchAll(/var\((--(?:color|shadow)-[\w-]+)\)/g)].map(([, name]) => name!)
     for (const name of used) expect(css, name).toContain(`${name}:`)
