@@ -1,8 +1,8 @@
 .error {
-  background-color: rgba(255, 77, 79, 0.08);
-  border: 1px solid rgba(255, 77, 79, 0.3);
+  background-color: color-mix(in srgb, var(--color-danger) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-danger) 30%, transparent);
   border-radius: var(--radius-md);
-  color: #ff4d4f;
+  color: var(--color-danger);
   font-size: var(--font-size-sm);
   padding: var(--space-3) var(--space-4);
   margin: 0;
@@ -39,7 +39,7 @@
 
 .successName {
   font-size: var(--font-size-lg);
-  color: var(--color-primary);
+  color: var(--color-accent);
   font-weight: var(--font-weight-medium);
   margin: 0;
   max-width: 100%;
@@ -140,5 +140,5 @@
 }
 
 .input:focus {
-  border-color: var(--color-primary);
+  border-color: var(--color-focus);
 }

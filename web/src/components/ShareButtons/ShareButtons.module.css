@@ -13,8 +13,8 @@
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-md);
   border: 1px solid transparent;
-  background-color: var(--color-primary);
-  color: var(--color-on-primary, #fff);
+  background-color: var(--color-action);
+  color: var(--color-on-action);
   font-family: var(--font-family-base);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
@@ -29,7 +29,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .shareBtn:hover {
-    background-color: var(--color-primary-hover, var(--color-primary));
+    background-color: var(--color-action-hover);
   }
 }
 
@@ -54,8 +54,8 @@
 @media (hover: hover) and (pointer: fine) {
   .quietBtn:hover {
     background-color: transparent;
-    border-color: var(--color-primary);
-    color: var(--color-primary);
+    border-color: var(--color-accent);
+    color: var(--color-accent);
   }
 }
 
@@ -78,8 +78,8 @@
 
 @media (hover: hover) and (pointer: fine) {
   .iconBtn:hover {
-    border-color: var(--color-primary);
-    color: var(--color-primary);
+    border-color: var(--color-accent);
+    color: var(--color-accent);
   }
 }
 

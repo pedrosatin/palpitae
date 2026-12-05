@@ -79,7 +79,7 @@
   margin: 0;
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
-  color: var(--color-warning, #f59e0b);
+  color: var(--color-warning);
   text-align: center;
 }
 
@@ -145,7 +145,7 @@
 }
 
 .initialSelf {
-  border-color: var(--color-primary);
+  border-color: var(--color-accent);
 }
 
 .pickersNames {
@@ -253,7 +253,7 @@
 }
 
 .pointsGreen {
-  color: var(--color-primary);
+  color: var(--color-accent);
 }
 
 .pointsZero {

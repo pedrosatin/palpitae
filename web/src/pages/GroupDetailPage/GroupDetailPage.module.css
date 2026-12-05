@@ -1,6 +1,6 @@
 .joinedNotice {
-  background-color: color-mix(in srgb, var(--color-primary) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--color-primary) 35%, transparent);
+  background-color: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-accent) 35%, transparent);
   border-radius: var(--radius-md);
   color: var(--color-text-primary);
   font-size: var(--font-size-sm);
@@ -34,7 +34,7 @@
 }
 
 .backLink:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
   border-radius: var(--radius-sm);
 }
@@ -57,7 +57,7 @@
 .competition {
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
-  color: var(--color-primary);
+  color: var(--color-accent);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
@@ -166,7 +166,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   padding: var(--space-1);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--shadow-lg);
   transform-origin: var(--transform-origin);
   transition:
     opacity var(--duration-menu) var(--ease-out),
@@ -190,7 +190,7 @@
   background: none;
   border: none;
   border-radius: var(--radius-sm);
-  color: #ff9c9c;
+  color: var(--color-danger);
   font-size: var(--font-size-sm);
   font-family: var(--font-family-base);
   cursor: pointer;
@@ -200,8 +200,8 @@
 }
 
 .menuItem[data-highlighted]:not([data-disabled]) {
-  background-color: rgba(255, 122, 122, 0.12);
-  color: #ffffff;
+  background-color: color-mix(in srgb, var(--color-danger) 12%, transparent);
+  color: var(--color-danger);
 }
 
 .menuItem[data-disabled] {
@@ -260,12 +260,12 @@
 }
 
 .renameInput:focus {
-  border-color: var(--color-primary);
+  border-color: var(--color-focus);
 }
 
 .renameError {
   margin: 0;
-  color: #ff4d4f;
+  color: var(--color-danger);
   font-size: var(--font-size-sm);
 }
 
@@ -326,7 +326,7 @@
   }
 
   .inviteToggle:focus-visible {
-    outline: 2px solid var(--color-primary);
+    outline: 2px solid var(--color-focus);
     outline-offset: -2px;
   }
 
@@ -442,7 +442,7 @@
   font-family: 'Courier New', Courier, monospace;
   font-size: var(--font-size-lg);
   font-weight: var(--font-weight-bold);
-  color: var(--color-primary);
+  color: var(--color-accent);
   letter-spacing: 0.1em;
   flex: 1;
 }
@@ -456,15 +456,15 @@
   -webkit-mask-image: linear-gradient(
     to right,
     transparent 0,
-    #000 var(--fade-start, 0px),
-    #000 calc(100% - var(--fade-end, 0px)),
+    var(--color-mask-opaque) var(--fade-start, 0px),
+    var(--color-mask-opaque) calc(100% - var(--fade-end, 0px)),
     transparent 100%
   );
   mask-image: linear-gradient(
     to right,
     transparent 0,
-    #000 var(--fade-start, 0px),
-    #000 calc(100% - var(--fade-end, 0px)),
+    var(--color-mask-opaque) var(--fade-start, 0px),
+    var(--color-mask-opaque) calc(100% - var(--fade-end, 0px)),
     transparent 100%
   );
   border-bottom: 1px solid var(--color-border);
@@ -506,13 +506,13 @@
 }
 
 .tab:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--color-focus);
   outline-offset: -2px;
 }
 
 .tabActive {
-  color: var(--color-primary);
-  border-bottom-color: var(--color-primary);
+  color: var(--color-accent);
+  border-bottom-color: var(--color-tab);
 }
 
 .tabBadge {
@@ -524,8 +524,8 @@
   margin-left: var(--space-2);
   padding: 0 var(--space-1);
   border-radius: 999px;
-  background: var(--color-primary);
-  color: var(--color-on-primary, #fff);
+  background: var(--color-action);
+  color: var(--color-on-action);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-bold);
   line-height: 1;

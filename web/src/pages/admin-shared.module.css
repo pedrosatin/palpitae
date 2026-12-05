@@ -36,8 +36,8 @@
 }
 
 .periodActive {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
 }
 
 .retryButton {

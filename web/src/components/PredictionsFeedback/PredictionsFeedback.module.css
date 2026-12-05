@@ -30,7 +30,7 @@
 }
 
 .notice a {
-  color: var(--color-primary);
+  color: var(--color-accent);
   text-decoration: underline;
 }
 
@@ -55,7 +55,7 @@
 }
 
 .comment:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 

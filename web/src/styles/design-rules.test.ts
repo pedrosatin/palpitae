@@ -19,28 +19,6 @@ const layoutProperty =
 
 const tokenSheet = './variables.css'
 
-const rawColorBaseline: Record<string, number> = {
-  '../components/Button/Button.module.css': 6,
-  '../components/ConfirmModal/ConfirmModal.module.css': 7,
-  '../components/CreateGroupModal/CreateGroupModal.module.css': 1,
-  '../components/ErrorState/ErrorState.module.css': 2,
-  '../components/GoogleLoginButton/GoogleLoginButton.module.css': 5,
-  '../components/GroupPicksTab/GroupPicksTab.module.css': 1,
-  '../components/Header/Header.module.css': 1,
-  '../components/LeaderboardTab/LeaderboardTab.module.css': 2,
-  '../components/MatchCard/MatchCard.module.css': 13,
-  '../components/Modal/Modal.module.css': 1,
-  '../components/PredictionsTab/PredictionsTab.module.css': 2,
-  '../components/ShareButtons/ShareButtons.module.css': 1,
-  '../components/StandingsTab/StandingsTab.module.css': 2,
-  '../components/Tooltip/Tooltip.module.css': 1,
-  '../components/modal-shared.module.css': 3,
-  '../pages/AdminRadarPage/AdminRadarPage.module.css': 4,
-  '../pages/GroupDetailPage/GroupDetailPage.module.css': 10,
-  '../pages/LandingPage/LandingPage.module.css': 1,
-  '../pages/SettingsPage/SettingsPage.module.css': 1,
-}
-
 const allowedBaseUi = new Set(['@base-ui/react/dialog', '@base-ui/react/menu'])
 
 function stripComments(css: string) {
@@ -101,7 +79,7 @@ function rawColors(css: string) {
     ([, value]) => value.replace(/url\([^)]*\)/g, ''),
   )
   return values.flatMap((value) =>
-    [...value.matchAll(/#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(/g)].map(([match]) => match),
+    [...value.matchAll(/#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/gi)].map(([match]) => match),
   )
 }
 
@@ -149,7 +127,7 @@ it('reconhece cada violação numa amostra, para a regra não apodrecer em silê
   expect(
     rawColors('.a { color: hsl(120 50% 50%); background: hsla(120, 50%, 50%, 0.5); }'),
   ).toHaveLength(2)
-  expect(rawColors('.a { color: var(--color-primary); } /* #fff */ #root { top: 0; }')).toEqual([])
+  expect(rawColors('.a { color: var(--color-accent); } /* #fff */ #root { top: 0; }')).toEqual([])
   expect(rawColors('#dead { top: 0; } a:not(#abc):hover { mask: url(#fade); }')).toEqual([])
   expect(rawColors('.a { background: linear-gradient(#fff, #000) }')).toHaveLength(2)
 })
@@ -189,15 +167,6 @@ it('traz do Base UI só Dialog e Menu, e nunca o Sonner', () => {
   expect(dependencies).not.toContain('@base-ui-components/react')
 })
 
-it('conta as cores escritas à mão por folha e não deixa nenhuma passar da sua contagem', () => {
-  const counts = Object.fromEntries(
-    Object.entries(stylesheets)
-      .filter(([path]) => path !== tokenSheet)
-      .map(([path, css]) => [path, rawColors(css).length] as const)
-      .filter(([, count]) => count > 0),
-  )
-  const over = Object.entries(counts)
-    .filter(([path, count]) => count > (rawColorBaseline[path] ?? 0))
-    .map(([path, count]) => `${path}: ${count} > ${rawColorBaseline[path] ?? 0}`)
-  expect(over).toEqual([])
+it('proíbe cores escritas à mão fora de variables.css', () => {
+  expect(nonStylesheetOffenders(rawColors, (path) => path === tokenSheet)).toEqual([])
 })

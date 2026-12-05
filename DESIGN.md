@@ -93,6 +93,9 @@ Regras de motion, toque, cor e dados extremos do app web (`web/`). Cada regra tr
 
 ## Color
 
-- **Cor só por token de `variables.css`. Hex, `rgb()`, `rgba()`, `hsl()` e `hsla()` nunca em folha de componente, nem dentro de `color-mix()`.** Check: `design-rules.test.ts` › "conta as cores escritas à mão por folha e não deixa nenhuma passar da sua contagem". O teste é um ratchet por arquivo: guarda a contagem atual de cada folha (hoje 64 cores em 19 arquivos) e falha se um arquivo passar da sua contagem ou se um arquivo novo tiver alguma. Ao trocar uma cor por token, baixe a contagem do arquivo no teste.
-  Why: o cabeçalho de `variables.css` já pede "Do not use raw color/spacing values in component stylesheets", e a #838 trocou o verde de "Tudo salvo!" por token; a regra existia e o código a descumpria.
-  <!-- 2026-12-02: resposta do operador por Q&A ao item 11 da #843: regra estrita e ratchet por arquivo, sem corrigir os componentes nesta PR; variables.css, cabeçalho; PR #838 -->
+- **Cor só por token de `variables.css`. Hex e funções de cor literal ficam na folha de tokens, inclusive quando usados dentro de `color-mix()`.** Check: `design-rules.test.ts` › "proíbe cores escritas à mão fora de variables.css".
+  Why: os dois temas compartilham as mesmas folhas de componente. O teste exige zero cores literais por folha.
+  <!-- 2026-12-05: redesign Caderneta, ticket 01; limite por folha baixado a zero -->
+- **Verde-limão preenche ações e selos com texto escuro. No tema escuro, também marca foco, aba e progresso. Links e texto verde usam `--color-accent`. Nenhum tema usa brilho verde.** Check: `tokens.test.ts` mede contraste dos pares da paleta A.
+  Why: sobre branco, o verde-limão mede 1,5:1. Os tokens de texto, controles e traços precisam de contraste nos dois temas.
+  <!-- 2026-12-05: redesign Caderneta, contrato visual da direção A -->

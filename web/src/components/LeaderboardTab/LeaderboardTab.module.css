@@ -63,17 +63,18 @@
 }
 
 .rowSelf {
-  background-color: color-mix(in srgb, var(--color-primary) 6%, transparent);
+  background-color: var(--color-mine);
+  color: var(--color-on-mine);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .rowSelf:hover {
-    background-color: color-mix(in srgb, var(--color-primary) 10%, transparent);
+    background-color: color-mix(in srgb, var(--color-mine) 75%, var(--color-surface-elevated));
   }
 }
 
 .rowSelf:active {
-  background-color: color-mix(in srgb, var(--color-primary) 10%, transparent);
+  background-color: color-mix(in srgb, var(--color-mine) 75%, var(--color-surface-elevated));
 }
 
 .table td {
@@ -98,7 +99,7 @@
 }
 
 .changeUp {
-  color: var(--color-primary);
+  color: var(--color-accent);
 }
 
 .changeDown {
@@ -155,7 +156,7 @@
 }
 
 .kingBadge {
-  background-color: color-mix(in srgb, var(--color-warning) 15%, transparent);
+  background-color: var(--color-warning-bg);
   color: var(--color-warning);
 }
 
@@ -165,12 +166,12 @@
 }
 
 .milestoneBadge {
-  background-color: color-mix(in srgb, var(--color-primary) 14%, transparent);
-  color: var(--color-primary);
+  background-color: var(--color-surface);
+  color: var(--color-accent);
 }
 
 .unlikelyBadge {
-  background-color: color-mix(in srgb, var(--color-warning) 12%, transparent);
+  background-color: var(--color-warning-bg);
   color: var(--color-warning);
 }
 
@@ -291,7 +292,7 @@
 }
 
 .modalError {
-  color: #ff4d4f;
+  color: var(--color-danger);
   font-size: var(--font-size-sm);
   text-align: center;
   padding: var(--space-4) 0;
@@ -404,7 +405,7 @@
 
 .predPointsGreen {
   font-weight: var(--font-weight-semibold);
-  color: #52c41a;
+  color: var(--color-accent);
   margin-left: auto;
 }
 
@@ -445,7 +446,7 @@
   padding: 0;
   background: none;
   border: none;
-  color: var(--color-primary);
+  color: var(--color-accent);
   font: inherit;
   text-decoration: underline;
   cursor: pointer;

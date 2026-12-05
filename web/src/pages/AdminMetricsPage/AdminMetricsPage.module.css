@@ -40,7 +40,7 @@
 .kpiValue {
   font-size: var(--font-size-2xl);
   font-weight: var(--font-weight-bold);
-  color: var(--color-primary);
+  color: var(--color-accent);
   font-variant-numeric: tabular-nums;
 }
 
@@ -78,7 +78,7 @@
 }
 
 .barPrimary {
-  fill: var(--color-primary);
+  fill: var(--color-progress);
   opacity: 0.85;
 }
 
@@ -156,7 +156,7 @@
 }
 
 .statusOk {
-  color: var(--color-primary);
+  color: var(--color-accent);
 }
 
 .statusError {
@@ -227,8 +227,8 @@
 }
 
 .statusChipOk {
-  color: var(--color-primary);
-  border-color: var(--color-primary);
+  color: var(--color-accent);
+  border-color: var(--color-accent);
 }
 
 .statusChipWarn {
@@ -264,7 +264,7 @@
 
 .miniBarFill {
   height: 100%;
-  background-color: var(--color-primary);
+  background-color: var(--color-progress);
   border-radius: var(--radius-full);
 }
 

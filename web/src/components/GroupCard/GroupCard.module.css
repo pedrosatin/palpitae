@@ -7,7 +7,7 @@
 
 .card:has(.cardBtn:active) {
   transform: scale(var(--scale-press-card));
-  border-color: var(--color-primary);
+  border-color: var(--color-accent);
   background-color: var(--color-surface-elevated);
 }
 
@@ -56,8 +56,8 @@
 }
 
 .badge {
-  background-color: var(--color-primary);
-  color: var(--color-on-primary);
+  background-color: var(--color-action);
+  color: var(--color-on-action);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
   padding: var(--space-1) var(--space-3);
@@ -70,8 +70,8 @@
 
 .ownerBadge {
   background-color: transparent;
-  border: 1px solid var(--color-primary);
-  color: var(--color-primary);
+  border: 1px solid var(--color-accent);
+  color: var(--color-accent);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
   padding: var(--space-1) var(--space-3);
@@ -108,7 +108,7 @@
 .statValue {
   font-size: var(--font-size-lg);
   font-weight: var(--font-weight-bold);
-  color: var(--color-primary);
+  color: var(--color-accent);
 }
 
 .status {
@@ -125,9 +125,9 @@
 }
 
 .status[data-kind='pending'] {
-  background-color: color-mix(in srgb, var(--color-primary) 14%, var(--color-bg));
-  border-color: color-mix(in srgb, var(--color-primary) 35%, transparent);
-  color: var(--color-primary);
+  background-color: var(--color-mine);
+  border-color: color-mix(in srgb, var(--color-accent) 35%, transparent);
+  color: var(--color-accent);
 }
 
 .status[data-kind='live'] {
@@ -208,7 +208,7 @@
 }
 
 .podiumRow[data-champion] {
-  color: var(--color-primary);
+  color: var(--color-accent);
 }
 
 .podiumRow[data-champion] .podiumName {
@@ -252,8 +252,8 @@
 
 @media (hover: hover) and (pointer: fine) {
   .shareBtn:hover {
-    color: var(--color-primary);
-    border-color: var(--color-primary);
+    color: var(--color-accent);
+    border-color: var(--color-accent);
   }
 }
 
