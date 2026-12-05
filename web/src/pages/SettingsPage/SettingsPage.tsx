@@ -1,3 +1,4 @@
+import CheckIcon from '../../components/CheckIcon'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -220,6 +221,7 @@ export default function SettingsPage({ user, onLogout, onLogoutAll }: SettingsPa
 
           <Collapse open={success}>
             <div className={styles.successMessage} role="status">
+              <CheckIcon />
               Configuração salva com sucesso.
             </div>
           </Collapse>

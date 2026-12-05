@@ -213,7 +213,7 @@ export default function AdminRadarPage() {
 
         {staleSync && (
           <p className={styles.staleWarning}>
-            ⚠️ Último snapshot em {data?.lastSync} (UTC) — o cron do radar pode estar parado.
+            O último snapshot em {data?.lastSync} (UTC) indica que o cron do radar pode estar parado.
           </p>
         )}
 

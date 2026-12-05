@@ -1,5 +1,5 @@
 .error {
-  background-color: color-mix(in srgb, var(--color-danger) 8%, transparent);
+  background-color: var(--color-surface-elevated);
   border: 1px solid color-mix(in srgb, var(--color-danger) 30%, transparent);
   border-radius: var(--radius-md);
   color: var(--color-danger);
@@ -24,8 +24,10 @@
 }
 
 .successIcon {
-  font-size: 2.5rem;
-  line-height: 1;
+  display: block;
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--color-accent);
   animation: celebrateFade var(--duration-press) var(--ease-out) both;
 }
 

@@ -86,9 +86,9 @@ Regras de motion, toque, cor e dados extremos do app web (`web/`). Cada regra tr
 - **Overlay pesado (modal, menu) e qualquer dependência do mesmo porte carrega em chunk próprio, no primeiro uso. Nunca entra no chunk de uma tela que não o abre.**
   Why: separar o Base UI levou o Header de 48,8 para 3,1 kB gzip (#835).
   <!-- 2026-12-02: resposta do operador por Q&A ao item 9 da #843: regra geral de dependência para overlay pesado, citando o ganho da #835 (Header de 48,8 para 3,1 kB gzip) -->
-- **Fundo com desfoque (o tooltip) fica opaco e sem desfoque com `prefers-reduced-transparency: reduce`.** Check: e2e `overlays.spec.ts` › "com transparência reduzida, o tooltip tem fundo opaco e sem desfoque".
-  Why: o usuário precisa "ler o texto sem o desfoque atrás".
-  <!-- 2026-12-01: spec, história 20: "quero o tooltip com fundo opaco, para ler o texto sem o desfoque atrás" -->
+- **O tooltip tem fundo opaco. O app e as páginas estáticas não usam `backdrop-filter`.** Check: `style-rules.test.ts` e e2e `overlays.spec.ts` › "o tooltip tem fundo opaco e sem desfoque".
+  Why: o fundo opaco dá contraste constante ao texto sobre qualquer conteúdo.
+  <!-- 2026-12-05: redesign Caderneta, ticket 08 -->
 
 ## Layout
 

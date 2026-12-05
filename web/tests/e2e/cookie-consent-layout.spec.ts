@@ -80,6 +80,7 @@ async function expectUncovered(button: Locator, banner: Locator) {
 }
 
 for (const [width, height] of [
+  [320, 640],
   [360, 740],
   [390, 664],
   [390, 844],

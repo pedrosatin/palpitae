@@ -241,7 +241,7 @@ function HealthSection({
     <section className={styles.section}>
       <h2 className={styles.sectionTitle}>Saúde dos crons</h2>
       {overview.lastRuns.length === 0 ? (
-        <p className={styles.hint}>Nenhuma execução de cron no período. ⚠️</p>
+        <p className={styles.hint}>Nenhuma execução de cron no período.</p>
       ) : (
         <table className={styles.table}>
           <tbody>
@@ -253,7 +253,7 @@ function HealthSection({
                   <td>{info?.label ?? r.event_type}</td>
                   <td className={`${styles.num} ${stale ? styles.statusError : ''}`}>
                     {formatAgo(r.last_run)}
-                    {stale && ' ⚠️'}
+                    {stale && ' (atrasado)'}
                   </td>
                 </tr>
               )
@@ -421,7 +421,7 @@ function LoginFailuresSection({ overview }: { overview: OverviewResponse }) {
         docs/observability.md.
       </p>
       {overview.loginFailures.length === 0 ? (
-        <p className={styles.hint}>Nenhuma falha no período. 🎉</p>
+        <p className={styles.hint}>Nenhuma falha no período.</p>
       ) : (
         <table className={styles.table}>
           <tbody>
@@ -443,7 +443,7 @@ function RecentErrorsSection({ overview }: { overview: OverviewResponse }) {
     <section className={styles.section}>
       <h2 className={styles.sectionTitle}>Erros recentes</h2>
       {overview.recentErrors.length === 0 ? (
-        <p className={styles.hint}>Nenhum erro no período. 🎉</p>
+        <p className={styles.hint}>Nenhum erro no período.</p>
       ) : (
         <table className={styles.table}>
           <thead>
@@ -642,7 +642,7 @@ export default function AdminMetricsPage() {
 
             {isSampling && (
               <p className={styles.samplingWarning}>
-                ⚠️ Analytics Engine está amostrando (média de _sample_interval ={' '}
+                Analytics Engine está amostrando (média de _sample_interval ={' '}
                 {avgSample.toFixed(2)}) — os números do período são estimativa e o volume de eventos
                 merece atenção.
               </p>

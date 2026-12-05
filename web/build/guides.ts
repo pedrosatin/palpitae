@@ -739,7 +739,7 @@ const PAGE_TOKENS = [
 ]
 
 const TOKEN_LINE = new RegExp(
-  `^(?:color-scheme|--color-(?:${PAGE_TOKENS.join('|')})|--shadow-lg|--ease-(?:out|color)|--duration-(?:color|press)|--scale-press):[^;]+;$`,
+  `^(?:color-scheme|--color-(?:${PAGE_TOKENS.join('|')})|--shadow-lg|--ease-(?:out|color)|--duration-(?:color|press)|--scale-press|--font-size-xs|--line-height-tight):[^;]+;$`,
 )
 
 function themeTokens(sheet: string, selector: string): string {
