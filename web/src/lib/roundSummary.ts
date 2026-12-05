@@ -1,3 +1,4 @@
+import { formatPoints } from './formatPoints'
 import type { Match } from '../components/MatchCard/types'
 import { joinNames, type GroupMember } from './groupReminder'
 import { isGroupStageRound } from './rounds'
@@ -150,7 +151,7 @@ export const STREAK_HELP =
 const LEADER_NAMES = 3
 
 export function pointsLabel(n: number): string {
-  return `${n} ${n === 1 ? 'ponto' : 'pontos'}`
+  return `${formatPoints(n)} ${n === 1 ? 'ponto' : 'pontos'}`
 }
 
 /**

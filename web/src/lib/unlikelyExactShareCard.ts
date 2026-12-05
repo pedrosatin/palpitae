@@ -17,7 +17,6 @@ import {
   SHARE_CARD_HEIGHT,
   SHARE_CARD_WIDTH,
   drawEyebrow,
-  fillTracked,
   hline,
   renderCardBlob,
   stripScheme,
@@ -78,7 +77,7 @@ export function drawUnlikelyExactShareCard(
 
   ctx.fillStyle = ASH
   ctx.font = `700 34px ${FONT}`
-  fillTracked(ctx, 'NA COMPETIÇÃO INTEIRA', W / 2, 280, 8)
+  ctx.fillText('NA COMPETIÇÃO INTEIRA', W / 2, 280)
 
   const heroY = 480
   ctx.textBaseline = 'middle'

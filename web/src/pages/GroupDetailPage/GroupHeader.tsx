@@ -12,6 +12,8 @@ import {
   showsCompetitionTestingNotice,
 } from '../../lib/competitionTestingNotice'
 import { positionLabel } from '../../lib/groupPosition'
+import { formatPoints } from '../../lib/formatPoints'
+import { MoreIcon } from '../../components/Icons/Icons'
 import type { BaseUiOverlays } from '../../lib/loadBaseUiOverlays'
 import styles from './GroupDetailPage.module.css'
 
@@ -97,7 +99,7 @@ function GroupMenu({
       triggerAriaLabel={pendingCount ? `Opções do grupo, ${pendingLabel}` : 'Opções do grupo'}
       triggerChildren={
         <>
-          ⋯
+          <MoreIcon />
           {pendingCount > 0 && (
             <span className={styles.pendingBadge} aria-hidden="true">
               {pendingCount}
@@ -298,7 +300,7 @@ export function GroupHeaderPlaceholder() {
 }
 
 export function GroupHeader({ group, tabs, onOpenInvite, ...menuProps }: GroupHeaderProps) {
-  const summary = `${group.competition_name ?? group.competition_id} · ${positionLabel(group.user_position ?? null)} · ${group.user_points ?? 0} pts`
+  const summary = `${positionLabel(group.user_position ?? null)} · ${formatPoints(group.user_points ?? 0)} pts · ${group.competition_name ?? group.competition_id}`
   return (
     <GroupHeaderFrame>
       <div className={styles.groupMeta}>

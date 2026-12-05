@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { config } from '../../config'
@@ -47,6 +47,7 @@ describe('PredictionsFeedback', () => {
     expect(screen.getByText(/Sua avaliação será enviada e armazenada pela/)).toBeVisible()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Agora não' }))
+    await waitFor(() => expect(screen.queryByRole('region')).not.toBeInTheDocument())
     rerender(<PredictionsFeedback />)
     expect(screen.queryByRole('region')).not.toBeInTheDocument()
     expect(fetch).not.toHaveBeenCalled()
@@ -99,7 +100,7 @@ describe('PredictionsFeedback', () => {
     expect(fetch).toHaveBeenCalledTimes(1)
   })
 
-  it('sends only one vote on repeated clicks and aborts when dismissed', () => {
+  it('sends only one vote on repeated clicks and aborts when dismissed', async () => {
     const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(
       (_url, init) =>
         new Promise((_resolve, reject) => {
@@ -108,7 +109,7 @@ describe('PredictionsFeedback', () => {
           )
         }),
     )
-    render(<PredictionsFeedback />)
+    renderEntered()
     const yes = screen.getByRole('button', { name: 'Sim' })
     fireEvent.click(yes)
     fireEvent.click(yes)
@@ -117,7 +118,18 @@ describe('PredictionsFeedback', () => {
     const signal = fetch.mock.calls[0][1]!.signal!
     fireEvent.click(screen.getByRole('button', { name: 'Agora não' }))
     expect(signal.aborted).toBe(true)
-    expect(screen.queryByRole('region')).not.toBeInTheDocument()
+    expect(screen.getByRole('region')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('region')).not.toBeInTheDocument())
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('sends nothing from a vote tapped while the survey is collapsing', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch')
+    renderEntered()
+    fireEvent.click(screen.getByRole('button', { name: 'Agora não' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Sim' }))
+    expect(fetch).not.toHaveBeenCalled()
+    await waitFor(() => expect(screen.queryByRole('region')).not.toBeInTheDocument())
   })
 
   it.each([

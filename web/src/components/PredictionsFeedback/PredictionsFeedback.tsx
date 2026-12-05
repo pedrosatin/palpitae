@@ -10,7 +10,12 @@ function FeedbackForm({ site, onDismiss }: { site: string; onDismiss: () => void
   const commentId = useId()
   const noticeId = useId()
   const [text, setText] = useState('')
-  const { ratingId, pending, error, done, vote, comment } = usePredictionsFeedback(site)
+  const { ratingId, pending, error, done, vote, comment, close } = usePredictionsFeedback(site)
+
+  function dismiss() {
+    close()
+    onDismiss()
+  }
 
   return (
     <section className={styles.root} aria-labelledby={titleId} aria-describedby={noticeId}>
@@ -18,7 +23,7 @@ function FeedbackForm({ site, onDismiss }: { site: string; onDismiss: () => void
         <h3 id={titleId} className={styles.title}>
           Foi fácil salvar seus palpites?
         </h3>
-        <Button type="button" variant="ghost" size="sm" onClick={onDismiss}>
+        <Button type="button" variant="ghost" size="sm" onClick={dismiss}>
           {ratingId ? 'Fechar avaliação' : 'Agora não'}
         </Button>
       </div>
@@ -53,7 +58,7 @@ function FeedbackForm({ site, onDismiss }: { site: string; onDismiss: () => void
             <Button type="submit" size="sm" disabled={pending || !text.trim()}>
               {pending ? 'Enviando comentário...' : 'Enviar comentário'}
             </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={onDismiss}>
+            <Button type="button" variant="ghost" size="sm" onClick={dismiss}>
               Concluir sem comentário
             </Button>
           </div>
@@ -92,9 +97,9 @@ function FeedbackForm({ site, onDismiss }: { site: string; onDismiss: () => void
 
 export default function PredictionsFeedback() {
   const [dismissed, setDismissed] = useState(false)
-  if (dismissed || !config.tbbcSiteKey) return null
+  if (!config.tbbcSiteKey) return null
   return (
-    <Collapse open appear>
+    <Collapse open={!dismissed} appear>
       <FeedbackForm site={config.tbbcSiteKey} onDismiss={() => setDismissed(true)} />
     </Collapse>
   )

@@ -51,7 +51,9 @@ describe('feedback after confirmed prediction persistence', () => {
     await waitFor(() => expect(screen.getByText('Foi fácil salvar seus palpites?')).toBeVisible())
     expect(fetch.mock.calls.some(([url]) => String(url).includes('tbbc.app'))).toBe(false)
     await userEvent.click(screen.getByRole('button', { name: 'Agora não' }))
-    expect(screen.queryByText('Foi fácil salvar seus palpites?')).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.queryByText('Foi fácil salvar seus palpites?')).not.toBeInTheDocument(),
+    )
   })
 
   it('does not offer feedback when saving a winner-only pick fails', async () => {

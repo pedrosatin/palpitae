@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 const API = 'https://tbbc.app/api/rating'
 const REQUEST_TIMEOUT_MS = 10_000
@@ -14,13 +14,20 @@ export function usePredictionsFeedback(site: string) {
   const request = useRef<AbortController | null>(null)
   const commentAttempt = useRef<CommentAttempt | null>(null)
 
-  useEffect(() => {
-    return () => {
-      const controller = request.current
-      request.current = null
-      controller?.abort()
-    }
+  const closed = useRef(false)
+
+  const abort = useCallback(() => {
+    const controller = request.current
+    request.current = null
+    controller?.abort()
   }, [])
+
+  useEffect(() => abort, [abort])
+
+  function close() {
+    closed.current = true
+    abort()
+  }
 
   async function send(
     path: string,
@@ -28,7 +35,7 @@ export function usePredictionsFeedback(site: string) {
     expectedStatus: number,
     accept: (reply: Reply) => void,
   ) {
-    if (request.current) return
+    if (closed.current || request.current) return
     const controller = new AbortController()
     request.current = controller
     const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
@@ -96,5 +103,5 @@ export function usePredictionsFeedback(site: string) {
     )
   }
 
-  return { ratingId, pending, error, done, vote, comment }
+  return { ratingId, pending, error, done, vote, comment, close }
 }

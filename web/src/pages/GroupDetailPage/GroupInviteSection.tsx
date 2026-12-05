@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { trackShareInvite } from '../../analytics/funnel'
 import { trackEvent } from '../../analytics/ga'
 import Button from '../../components/Button'
@@ -25,6 +25,12 @@ function GroupInviteSection({
 }: GroupInviteSectionProps) {
   const [copied, setCopied] = useState<'code' | 'link' | null>(null)
   const ownerIsAlone = memberCount === 1
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(() => setCopied(null), 2000)
+    return () => clearTimeout(timer)
+  }, [copied])
+
   function getShareLink() {
     return buildInviteLink(inviteCode)
   }
@@ -34,7 +40,6 @@ function GroupInviteSection({
     trackEvent('click_group_detail_copiar_codigo')
     trackShareInvite('copy_code', 'group_detail')
     setCopied('code')
-    setTimeout(() => setCopied(null), 2000)
   }
 
   async function copyLink() {
@@ -42,7 +47,6 @@ function GroupInviteSection({
     trackEvent('click_group_detail_copiar_link')
     trackShareInvite('copy_link', 'group_detail')
     setCopied('link')
-    setTimeout(() => setCopied(null), 2000)
   }
 
   return (

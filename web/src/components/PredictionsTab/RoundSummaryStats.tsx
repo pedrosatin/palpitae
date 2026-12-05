@@ -1,3 +1,4 @@
+import { formatPoints } from '../../lib/formatPoints'
 import type { RoundTally } from '../../lib/roundSummary'
 import styles from './RoundSummary.module.css'
 
@@ -12,7 +13,7 @@ export function RoundSummaryStats({ own, pointsExact }: RoundSummaryStatsProps) 
     <>
       <div className={styles.stats}>
         <div className={styles.stat}>
-          <span className={styles.value}>{own.points}</span>
+          <span className={styles.value}>{formatPoints(own.points)}</span>
           <span className={styles.label}>{own.points === 1 ? 'ponto' : 'pontos'}</span>
         </div>
         {pointsExact > 0 && (

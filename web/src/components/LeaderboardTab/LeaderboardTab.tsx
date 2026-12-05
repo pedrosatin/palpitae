@@ -1,3 +1,4 @@
+import { formatPoints } from '../../lib/formatPoints'
 import { useCallback, useMemo, useState } from 'react'
 import { trackEvent } from '../../analytics/ga'
 import { useGroupMembers } from '../../hooks/useGroupMembers'
@@ -38,7 +39,8 @@ function RoundPoints({ standing }: { standing: RoundStanding | undefined }) {
       </>
     )
   }
-  return <>{standing.round_points > 0 ? `+${standing.round_points}` : standing.round_points}</>
+  const points = formatPoints(standing.round_points)
+  return <>{standing.round_points > 0 ? `+${points}` : points}</>
 }
 
 function PositionChange({ change }: { change: number | null | undefined }) {
@@ -248,7 +250,7 @@ export default function LeaderboardTab({
                       <RoundPoints standing={standingByUser.get(member.user_id)} />
                     </td>
                   )}
-                  <td className={styles.tdPts}>{member.total_points}</td>
+                  <td className={styles.tdPts}>{formatPoints(member.total_points)}</td>
                   <td className={styles.tdExact}>{member.exact_hits}</td>
                 </tr>
               )

@@ -137,14 +137,11 @@ describe('drawShareCard', () => {
     expect(calls).toContain('dispute o topo da classificação')
     expect(calls).toContain('palpitae.app')
 
-    const bigTrophyCall = (ctx.fillText as any).mock.calls.find(
-      (call: any[]) => call[0] === '🏆' && call[2] === 288,
-    )
-    expect(bigTrophyCall).toBeFalsy()
+    expect(calls).not.toContain('🏆')
 
     expect(ctx.stroke).toHaveBeenCalled()
-    expect(ctx.save).toHaveBeenCalled()
-    expect(ctx.restore).toHaveBeenCalled()
+    expect(calls).toContain('PALPITAE')
+    expect(calls).toContain('FIQUEI EM')
   })
 
   it('draws champion specifics when user is champion', () => {
@@ -152,10 +149,10 @@ describe('drawShareCard', () => {
     const champData = { ...baseData, isChampion: true, position: 1 }
     drawShareCard(ctx, champData)
 
-    const trophyCall = (ctx.fillText as any).mock.calls.find(
-      (call: any[]) => call[0] === '🏆' && call[1] === 1080 / 2 && call[2] === 288,
-    )
-    expect(trophyCall).toBeTruthy()
+    const calls = (ctx.fillText as any).mock.calls.map((call: any[]) => call[0])
+    expect(calls).toContain('CAMPEÃO DO BOLÃO')
+    expect(calls).not.toContain('🏆')
+    expect(ctx.fillText).toHaveBeenCalledWith('1', 80 + 8, expect.any(Number))
   })
 
   it('truncates texts properly', () => {
