@@ -23,6 +23,7 @@ import { CONTACT_EMAIL } from '../src/lib/contact'
 import { THEME_BOOTSTRAP_SCRIPT, THEME_COLOR } from '../src/lib/theme'
 
 const SITE_URL = 'https://palpitae.com.br'
+const SITE_IMAGE_ALT = 'Palpitae | Bolão de futebol online grátis com os amigos'
 const OG_IMAGE_URL = `${SITE_URL}/og-home-2026-12.png`
 export const guideOgImagePath = (slug: string) => `/og/guias/${slug}-2026-12.png`
 const LOGIN_PATH = '/entrar'
@@ -849,6 +850,7 @@ function head(
     <meta property="og:image" content="${imageUrl}" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="${escapeHtml(ogType === 'article' ? title : SITE_IMAGE_ALT)}" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="${escapeHtml(title)}" />
     <meta name="twitter:description" content="${escapeHtml(description)}" />

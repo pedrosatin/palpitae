@@ -365,6 +365,15 @@ describe('guide social meta', () => {
     }
   })
 
+  it('describes the preview image with the guide title, and the site image elsewhere', () => {
+    expect(renderGuide(guides[0])).toContain(
+      `<meta property="og:image:alt" content="${escapeHtml(guides[0].title)}" />`,
+    )
+    expect(renderIndex()).toContain(
+      '<meta property="og:image:alt" content="Palpitae | Bolão de futebol online grátis com os amigos" />',
+    )
+  })
+
   it('uses website og:type on the /guias/ index', () => {
     const html = renderIndex()
     expect(html).toContain('<meta property="og:type" content="website" />')
