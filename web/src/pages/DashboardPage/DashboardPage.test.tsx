@@ -115,6 +115,25 @@ describe('DashboardPage', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
+  it.each([
+    { groups: {} },
+    { groups: [null] },
+    { groups: [{ id: 'g1', name: 'Grupo', next_match_at: 'data inválida' }] },
+  ])(
+    'mostra a opção de tentar novamente quando a resposta de grupos é inválida (%j)',
+    async (body) => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(mockResponse(body))
+      render(
+        <MemoryRouter>
+          <DashboardPage user={user} onLogout={vi.fn()} />
+        </MemoryRouter>,
+      )
+
+      expect(await screen.findByText('Falha ao carregar grupos')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeInTheDocument()
+    },
+  )
+
   it('shows the success screen after creation and closes on "Pronto"', async () => {
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
@@ -342,7 +361,7 @@ describe('DashboardPage – analytics', () => {
         <DashboardPage user={user} onLogout={vi.fn()} />
       </MemoryRouter>,
     )
-    await waitFor(() => screen.getByText('Em andamento'))
+    await waitFor(() => screen.getByText('Seus grupos'))
     expect(screen.getByText('Encerrados')).toBeInTheDocument()
     expect(screen.getByText('Bolão Ativo')).toBeInTheDocument()
     expect(screen.getByText('Bolão Copa')).toBeInTheDocument()
@@ -465,7 +484,13 @@ describe('DashboardPage, próximo prazo e ordem por urgência', () => {
         }),
         ongoingGroup('borracharia', 'Borracharia', {
           pending_predictions: 2,
-          next_deadline: { ...deadline, match_id: 'm-r35', start_time: '2026-11-18T22:00:00Z', round: '35', round_label: 'Rodada 35' },
+          next_deadline: {
+            ...deadline,
+            match_id: 'm-r35',
+            start_time: '2026-11-18T22:00:00Z',
+            round: '35',
+            round_label: 'Rodada 35',
+          },
           next_match_at: '2026-11-14T21:30:00Z',
         }),
         ongoingGroup('copa', 'Copa BR', { live_matches: 1, next_match_at: '2026-11-19T22:00:00Z' }),
@@ -490,18 +515,18 @@ describe('DashboardPage, próximo prazo e ordem por urgência', () => {
 
     const banner = await screen.findByRole('region', { name: 'Próximo prazo' })
     expect(fetchSpy).toHaveBeenCalledTimes(1)
-    expect(within(banner).getByText('Chapecoense × Vasco fecha sáb, 14/11 às 18:30')).toBeInTheDocument()
-    expect(within(banner).getByText('Rodada 21 · 12 sem palpite em 2 grupos')).toBeInTheDocument()
-    const action = within(banner).getByRole('link', { name: 'Palpitar em Realidade do BR' })
+    expect(within(banner).getByText('sáb, 14/11 às 18:30')).toBeInTheDocument()
+    expect(within(banner).getByRole('heading', { name: 'Faltam 12 palpites' })).toBeInTheDocument()
+    const action = within(banner).getByRole('link', { name: 'Palpitar agora' })
     expect(action).toHaveAttribute('href', '/grupos/realidade?rodada=21')
 
-    const ongoingSection = screen.getByRole('heading', { name: 'Em andamento' }).closest('section')!
+    const ongoingSection = screen.getByRole('heading', { name: 'Seus grupos' }).closest('section')!
     expect(
       within(ongoingSection)
         .getAllByRole('heading', { level: 3 })
         .map((heading) => heading.textContent),
     ).toEqual(['Realidade do BR', 'Borracharia', 'Copa BR', 'Champions'])
-    expect(within(ongoingSection).getByText('10 sem palpite · fecha sáb 18:30')).toBeInTheDocument()
+    expect(within(ongoingSection).getByText('faltam 10')).toBeInTheDocument()
     expect(within(ongoingSection).getByText('1 jogo ao vivo')).toBeInTheDocument()
     expect(
       within(ongoingSection).getByText('Fase de pontos completa ✓ · próximo jogo hoje 17:00'),
@@ -568,13 +593,15 @@ describe('DashboardPage, próximo prazo e ordem por urgência', () => {
     )
 
     const banner = await screen.findByRole('region', { name: 'Próximo prazo' })
-    expect(within(banner).getByText('3 sem palpite')).toBeInTheDocument()
+    expect(within(banner).getByRole('heading', { name: 'Faltam 3 palpites' })).toBeInTheDocument()
     expect(document.body).not.toHaveTextContent('LEAGUE_STAGE_2')
     expect(screen.getByText('Tudo palpitado ✓ · próximo jogo sáb 18:30')).toBeInTheDocument()
   })
 
   it('busca o painel de novo depois do início do jogo de prazo, sem tela de carregamento', async () => {
-    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+    vi.useFakeTimers({
+      toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+    })
     vi.spyOn(Math, 'random').mockReturnValue(0.5)
     vi.setSystemTime(new Date('2026-11-12T15:00:00Z'))
     const kickoff = { ...deadline, start_time: '2026-11-12T16:00:00Z' }
@@ -604,7 +631,7 @@ describe('DashboardPage, próximo prazo e ordem por urgência', () => {
     expect(screen.getByRole('region', { name: 'Próximo prazo' })).toHaveTextContent(
       'Chapecoense × Vasco fecha hoje às 13:00',
     )
-    expect(screen.getByText('1 sem palpite · fecha hoje 13:00')).toBeInTheDocument()
+    expect(screen.getByText('falta 1')).toBeInTheDocument()
 
     await act(() => vi.advanceTimersByTimeAsync(60 * 60 * 1000))
     expect(fetchSpy).toHaveBeenCalledTimes(1)
@@ -649,7 +676,9 @@ describe('DashboardPage, próximo prazo e ordem por urgência', () => {
   }
 
   it('tenta uma vez de novo, 30 s depois, quando a API ainda devolve o horário que passou', async () => {
-    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+    vi.useFakeTimers({
+      toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+    })
     vi.setSystemTime(new Date('2026-11-12T15:00:00Z'))
     vi.spyOn(Math, 'random').mockReturnValue(1)
     const fetchSpy = renderWithGroups([
@@ -676,7 +705,9 @@ describe('DashboardPage, próximo prazo e ordem por urgência', () => {
   })
 
   it('lista que já chega com horário passado ganha uma busca só', async () => {
-    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+    vi.useFakeTimers({
+      toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+    })
     vi.setSystemTime(new Date('2026-11-12T15:00:00Z'))
     vi.spyOn(Math, 'random').mockReturnValue(0)
     const fetchSpy = renderWithGroups([

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useState } from 'react'
+import { useId, useCallback, useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Button from '../../components/Button'
 import Collapse from '../../components/Collapse'
@@ -46,11 +46,6 @@ function EmptyState({
   return (
     <div className={styles.emptyState}>
       <h2>Nenhum grupo ainda</h2>
-      <p>
-        {canCreateGroup
-          ? 'Comece a competir criando ou se juntando a um grupo'
-          : 'Comece a competir entrando em um grupo com convite'}
-      </p>
       <div className={styles.ctaButtons}>
         {canCreateGroup && (
           <Button
@@ -77,51 +72,46 @@ function EmptyState({
   )
 }
 
-function GroupsGrid({ groups }: { groups: GroupWithStats[] }) {
-  const navigate = useNavigate()
-
+function GroupRows({ groups, nowMs }: { groups: GroupWithStats[]; nowMs: number }) {
   return (
-    <div className={styles.groupsGrid}>
+    <ul className={styles.groupRows} role="list">
       {groups.map((group) => (
         <GroupCard
           key={group.id}
           group={group}
-          onClick={() => {
-            trackEvent('click_dashboard_grupo')
-            navigate(`/grupos/${group.id}`)
-          }}
+          nowMs={nowMs}
+          onClick={() => trackEvent('click_dashboard_grupo')}
         />
       ))}
-    </div>
+    </ul>
   )
 }
 
-function FinishedGroupsSection({ groups }: { groups: GroupWithStats[] }) {
+function FinishedGroupsSection({ groups, nowMs }: { groups: GroupWithStats[]; nowMs: number }) {
   const [open, setOpen] = useState(true)
+  const bodyId = useId()
 
   return (
-    <section className={styles.groupsContainer}>
-      <button
-        type="button"
-        className={styles.collapseToggle}
-        aria-expanded={open}
-        onClick={() => {
-          trackEvent('click_dashboard_encerrados_toggle', { open: !open })
-          setOpen((v) => !v)
-        }}
-      >
-        <span className={styles.collapseChevron} data-open={open || undefined} aria-hidden="true">
-          ▾
-        </span>
-        <span className={styles.sectionTitle} role="heading" aria-level={2}>
+    <section className={styles.groupsContainer} aria-label="Grupos encerrados">
+      <h2 className={styles.sectionTitle}>
+        <button
+          type="button"
+          className={styles.collapseToggle}
+          aria-expanded={open}
+          aria-controls={bodyId}
+          onClick={() => {
+            trackEvent('click_dashboard_encerrados_toggle', { open: !open })
+            setOpen((v) => !v)
+          }}
+        >
+          <span className={styles.collapseChevron} data-open={open || undefined} aria-hidden="true">
+            ▾
+          </span>
           Encerrados
-        </span>
-        <span className={styles.sectionCount}>{groups.length}</span>
-      </button>
-      <Collapse open={open}>
-        <div className={styles.finishedBody}>
-          <GroupsGrid groups={groups} />
-        </div>
+        </button>
+      </h2>
+      <Collapse id={bodyId} open={open}>
+        <GroupRows groups={groups} nowMs={nowMs} />
       </Collapse>
     </section>
   )
@@ -131,31 +121,23 @@ function GroupsList({ groups, nowMs }: { groups: GroupWithStats[]; nowMs: number
   const ongoing = sortByUrgency(groups.filter((g) => g.competition_status !== 'finished'))
   const finished = groups.filter((g) => g.competition_status === 'finished')
   const banner = deadlineBanner(ongoing)
-  const bannerNode = banner && <NextDeadlineBanner banner={banner} nowMs={nowMs} />
-
-  if (finished.length === 0) {
-    return (
-      <>
-        {bannerNode}
-        <div className={styles.groupsContainer}>
-          <h2 className={styles.sectionTitle}>Seus grupos</h2>
-          <GroupsGrid groups={ongoing} />
-        </div>
-      </>
-    )
-  }
 
   return (
     <>
-      {bannerNode}
-      <div className={styles.sections}>
+      {ongoing.length > 0 && <NextDeadlineBanner banner={banner} nowMs={nowMs} />}
+      <div
+        className={styles.sections}
+        data-columns={ongoing.length > 0 && finished.length > 0 ? 2 : 1}
+      >
         {ongoing.length > 0 && (
-          <section className={styles.groupsContainer}>
-            <h2 className={styles.sectionTitle}>Em andamento</h2>
-            <GroupsGrid groups={ongoing} />
+          <section className={styles.groupsContainer} aria-labelledby="dashboard-groups-title">
+            <h2 id="dashboard-groups-title" className={styles.sectionTitle}>
+              Seus grupos
+            </h2>
+            <GroupRows groups={ongoing} nowMs={nowMs} />
           </section>
         )}
-        <FinishedGroupsSection groups={finished} />
+        {finished.length > 0 && <FinishedGroupsSection groups={finished} nowMs={nowMs} />}
       </div>
     </>
   )
@@ -182,7 +164,7 @@ function DashboardContent({
 }) {
   if (loading) {
     return (
-      <div className={styles.loadingContainer}>
+      <div className={styles.loadingContainer} role="status">
         <p>Carregando...</p>
       </div>
     )
@@ -292,7 +274,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
   }, [matchedInviteGroupId, openGroupFromInvite])
 
   return (
-    <>
+    <div className={styles.root}>
       <Header
         user={user}
         onCreateGroup={() => setCreateOpen(true)}
@@ -300,7 +282,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
         onLogout={onLogout}
       />
 
-      <main className={styles.root}>
+      <main className={styles.main}>
         <DashboardContent
           loading={loading || Boolean(matchedInviteGroupId)}
           error={error}
@@ -328,6 +310,6 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
         initialCode={pendingInvite}
         autoSubmit={autoJoin && !!pendingInvite}
       />
-    </>
+    </div>
   )
 }

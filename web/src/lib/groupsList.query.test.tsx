@@ -40,7 +40,10 @@ function renderApp(queryClient = createTestQueryClient()) {
       <NavProbe />
       <Routes>
         <Route path="/" element={<DashboardPage user={user} onLogout={vi.fn()} />} />
-        <Route path="/grupos/:groupId" element={<GroupDetailPage user={user} onLogout={vi.fn()} />} />
+        <Route
+          path="/grupos/:groupId"
+          element={<GroupDetailPage user={user} onLogout={vi.fn()} />}
+        />
       </Routes>
     </MemoryRouter>,
     { queryClient },
@@ -128,7 +131,7 @@ describe('queries de grupos no TanStack Query', () => {
 
     const app = renderApp()
 
-    expect(await screen.findByRole('link', { name: /Abrir grupo Bolão da Firma, 2 sem palpite/i })).toBeInTheDocument()
+    expect(await screen.findByText('faltam 2')).toBeInTheDocument()
     expect(listCalls).toBe(1)
 
     const runner = userEvent.setup()
@@ -146,8 +149,8 @@ describe('queries de grupos no TanStack Query', () => {
 
     act(() => app.goHome())
 
-    expect(await screen.findByRole('link', { name: /Abrir grupo Bolão da Firma, 1 sem palpite/i })).toBeInTheDocument()
-    expect(screen.queryByText('2 sem palpite')).not.toBeInTheDocument()
+    expect(await screen.findByText('falta 1')).toBeInTheDocument()
+    expect(screen.queryByText('faltam 2')).not.toBeInTheDocument()
     expect(listCalls).toBeGreaterThanOrEqual(2)
   })
 

@@ -53,7 +53,7 @@ test('pior caso a 320 px: nenhuma tela rola para o lado', async ({ page }) => {
   const [home, away] = WORST_TEAMS.map(({ value: [name] }) => name)
 
   await openSignedIn(page, { path: '/', dataset: 'worst-case' })
-  await expect(page.getByRole('heading', { name: 'Em andamento' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Seus grupos' })).toBeVisible()
   await expect(page.getByText('Encerrados')).toBeVisible()
   await expectNoSideScroll(page)
 

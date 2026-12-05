@@ -36,7 +36,7 @@ describe('Header', () => {
   it('renders action buttons', () => {
     renderHeader()
     expect(screen.getByRole('button', { name: 'Criar grupo' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Entrar em grupo' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Usar código' })).toBeInTheDocument()
   })
 
   it('calls onCreateGroup when Criar grupo is clicked', async () => {
@@ -46,10 +46,10 @@ describe('Header', () => {
     expect(onCreateGroup).toHaveBeenCalledOnce()
   })
 
-  it('calls onJoinGroup when Entrar em grupo is clicked', async () => {
+  it('calls onJoinGroup when Usar código is clicked', async () => {
     const onJoinGroup = vi.fn()
     renderHeader({ onJoinGroup })
-    await userEvent.click(screen.getByRole('button', { name: 'Entrar em grupo' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Usar código' }))
     expect(onJoinGroup).toHaveBeenCalledOnce()
   })
 
@@ -115,11 +115,11 @@ describe('Header', () => {
     expect(trigger).toHaveFocus()
   })
 
-  it('keeps the action labels as accessible names next to decorative icons', () => {
+  it('shows the action labels as button text', () => {
     renderHeader()
-    for (const name of ['Entrar em grupo', 'Criar grupo']) {
+    for (const name of ['Usar código', 'Criar grupo']) {
       const button = screen.getByRole('button', { name })
-      expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+      expect(button).toHaveTextContent(name)
     }
   })
 
@@ -210,9 +210,9 @@ describe('Header', () => {
 describe('Header – analytics', () => {
   beforeEach(() => mockTrackEvent.mockClear())
 
-  it('fires click_header_entrar_grupo when Entrar em grupo is clicked', async () => {
+  it('fires click_header_entrar_grupo when Usar código is clicked', async () => {
     renderHeader()
-    await userEvent.click(screen.getByRole('button', { name: 'Entrar em grupo' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Usar código' }))
     expect(mockTrackEvent).toHaveBeenCalledWith('click_header_entrar_grupo')
   })
 

@@ -126,11 +126,11 @@ test.describe('com toque', () => {
     await expectColorPress(page, page.getByTitle('Ver palpites de Rafa'))
   })
 
-  test('card do grupo encolhe menos que os botões', async ({ page }) => {
+  test('linha do grupo pressiona só com cor', async ({ page }) => {
     await openSignedIn(page, { path: '/' })
     const link = groupCardLink(page)
     await expect(link).toBeVisible()
-    await expectScalePress(page, link, 0.98, link.locator('xpath=..'))
+    await expectColorPress(page, link)
   })
 
   test('botão desabilitado não pressiona', async ({ page }) => {
@@ -178,7 +178,7 @@ test.describe('com mouse', () => {
     await openSignedIn(page, { path: '/' })
     const link = groupCardLink(page)
     await expect(link).toBeVisible()
-    await expectHoverChanges(page, link, link.locator('xpath=..'))
+    await expectHoverChanges(page, link)
     await expectHoverChanges(page, page.getByRole('button', { name: 'Criar grupo' }))
 
     await page.getByRole('button', { name: /^Menu de / }).click()

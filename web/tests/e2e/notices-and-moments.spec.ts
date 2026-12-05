@@ -8,7 +8,7 @@ test.describe('Avisos, seções recolhíveis e momentos únicos', () => {
     page,
   }) => {
     await openSignedIn(page, { path: '/', latencyMs: 50 })
-    await page.getByRole('button', { name: 'Entrar em grupo' }).click()
+    await page.getByRole('button', { name: 'Usar código' }).click()
     const dialog = page.getByRole('dialog', { name: 'Entrar em grupo' })
     await dialog.locator('#invite-code').fill(DEMO.inviteCode)
     await dialog.getByRole('button', { name: 'Entrar', exact: true }).click()
@@ -260,9 +260,7 @@ test.describe('Avisos, seções recolhíveis e momentos únicos', () => {
     expect(overflow).toBeLessThanOrEqual(0)
   })
 
-  test('linhas de replicação na barra de salvar atualizam o respiro inferior', async ({
-    page,
-  }) => {
+  test('linhas de replicação na barra de salvar atualizam o respiro inferior', async ({ page }) => {
     await openSignedIn(page, {
       path: `/grupos/${DEMO.ownerGroupId}?tab=predictions`,
       latencyMs: 50,

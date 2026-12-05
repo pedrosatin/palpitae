@@ -31,15 +31,14 @@ export default function Header({ user, onCreateGroup, onJoinGroup, onLogout }: H
 
         <div className={styles.actions}>
           <Button
-            variant="secondary"
+            variant="ghost"
             className={`${styles.actionButton} ${styles.joinButton}`}
             onClick={() => {
               trackEvent('click_header_entrar_grupo')
               onJoinGroup()
             }}
           >
-            <LogInIcon className={styles.actionIcon} />
-            <span className="sr-only-mobile">Entrar em grupo</span>
+            Usar código
           </Button>
           {canCreateGroup && (
             <Button
@@ -50,8 +49,7 @@ export default function Header({ user, onCreateGroup, onJoinGroup, onLogout }: H
                 onCreateGroup()
               }}
             >
-              <PlusIcon className={styles.actionIcon} />
-              <span className="sr-only-mobile">Criar grupo</span>
+              Criar grupo
             </Button>
           )}
 
@@ -106,44 +104,5 @@ export default function Header({ user, onCreateGroup, onJoinGroup, onLogout }: H
         </div>
       </div>
     </header>
-  )
-}
-
-function LogInIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      className={className}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
-      <polyline points="10 17 15 12 10 7" />
-      <line x1="15" y1="12" x2="3" y2="12" />
-    </svg>
-  )
-}
-
-function PlusIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      className={className}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <line x1="12" y1="5" x2="12" y2="19" />
-      <line x1="5" y1="12" x2="19" y2="12" />
-    </svg>
   )
 }

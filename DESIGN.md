@@ -56,7 +56,7 @@ Regras de motion, toque, cor e dados extremos do app web (`web/`). Cada regra tr
 - **Hover só em `@media (hover: hover) and (pointer: fine)`.** Check: `style-rules.test.ts` › "deixa todo :hover dentro do media query de mouse, para o toque não prender o estado".
   Why: "Depois de tocar no '+' do placar, o botão fica verde até a pessoa tocar em outro lugar."
   <!-- 2026-12-01: DECISOES.md, regras comuns: "hover só em `@media (hover: hover) and (pointer: fine)`"; spec, Problem Statement -->
-- **Todo pressionável tem estado de pressão: `:active` com `transform: scale(var(--scale-press))` em `--duration-press` (`--scale-press-card` no card do grupo). O stepper do placar e as linhas de lista pressionam só com cor. `-webkit-tap-highlight-color: transparent` só entra junto da pressão.** Check: e2e `touch-press.spec.ts`.
+- **Todo pressionável tem estado de pressão: `:active` com `transform: scale(var(--scale-press))` em `--duration-press`. O stepper do placar e as linhas de lista pressionam só com cor. `-webkit-tap-highlight-color: transparent` só entra junto da pressão.** Check: e2e `touch-press.spec.ts`.
   Why: o stepper divide borda com o campo do placar e a escala "abriria fresta entre eles"; sem estado de pressão o app dava só um retorno visual, o hover preso.
   <!-- 2026-12-01: DECISOES.md, regras comuns: "`:active` com `scale(0.97)` em botões; `-webkit-tap-highlight-color: transparent` com estado próprio de pressão"; spec, Toque e plataforma: "pressão só de cor se a escala abrir fresta entre os segmentos"; spec, Problem Statement: "Só um botão do app responde à pressão" -->
 - **Controle desabilitado e linha sem ação não pressionam: o `:active` fica em `:not(:disabled)` e fora de `[aria-disabled='true']`.**
@@ -109,6 +109,10 @@ Regras de motion, toque, cor e dados extremos do app web (`web/`). Cada regra tr
 - **A tabela do campeonato não rola de lado no celular: abaixo de 680 px ficam posição, time, P, J, V, E e D.** Check: e2e `ranking-column.spec.ts`.
   Why: a 320 px a tabela cortava colunas.
   <!-- 2026-12-05: redesign Caderneta, ticket 04 -->
+
+- **No painel, a faixa de prazo fica acima das listas. A partir de 900 px, grupos ativos e encerrados ocupam duas colunas quando ambos existem, dentro de 1120 px.** Check: e2e `group-card-layout.spec.ts`.
+  Why: o prazo, a ação de palpitar e o primeiro grupo precisam caber na primeira tela do celular.
+  <!-- 2026-12-05: redesign Caderneta, ticket 05 -->
 
 ## Color
 

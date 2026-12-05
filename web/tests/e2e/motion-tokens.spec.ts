@@ -91,7 +91,7 @@ async function revealPenaltyPicker(page: Page) {
 
 async function openCreateGroup(page: Page) {
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Próximo prazo' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Palpitar agora' })).toBeVisible()
   await recordMotion(page)
   await page.getByRole('button', { name: 'Criar grupo' }).first().tap()
   return page.getByRole('dialog')
@@ -170,7 +170,7 @@ test('com movimento reduzido, o banner de prazo mantém a troca de cor', async (
   await openSignedIn(page)
   const action = page
     .getByRole('region', { name: 'Próximo prazo' })
-    .getByRole('link', { name: /^Palpitar em/ })
+    .getByRole('link', { name: 'Palpitar agora' })
   await expect(action).toBeVisible()
   await recordMotion(page)
   await action.hover()
