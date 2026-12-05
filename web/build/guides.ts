@@ -739,7 +739,7 @@ const PAGE_TOKENS = [
 ]
 
 const TOKEN_LINE = new RegExp(
-  `^(?:color-scheme|--color-(?:${PAGE_TOKENS.join('|')})|--shadow-lg):[^;]+;$`,
+  `^(?:color-scheme|--color-(?:${PAGE_TOKENS.join('|')})|--shadow-lg|--ease-(?:out|color)|--duration-(?:color|press)|--scale-press):[^;]+;$`,
 )
 
 function themeTokens(sheet: string, selector: string): string {
@@ -775,7 +775,7 @@ header.site{background:var(--color-bar);border-bottom:1px solid var(--color-bar-
 header.site .inner{display:flex;align-items:center;justify-content:space-between;gap:16px;max-width:720px;min-height:60px;margin:0 auto;padding:4px max(20px,env(safe-area-inset-right)) 4px max(20px,env(safe-area-inset-left))}
 header.site .brand{display:flex;align-items:center;min-height:44px}
 header.site .brand img{height:26px;width:auto}
-header.site .navcta{display:inline-flex;align-items:center;flex-shrink:0;min-height:44px;padding:8px 20px;border-radius:.5rem;background:var(--color-action);color:var(--color-on-action);font-size:.875rem;font-weight:600;line-height:1.25;transition:background-color 150ms ease,transform 160ms cubic-bezier(.23,1,.32,1)}
+header.site .navcta{display:inline-flex;align-items:center;flex-shrink:0;min-height:44px;padding:8px 20px;border-radius:.5rem;background:var(--color-action);color:var(--color-on-action);font-size:.875rem;font-weight:600;line-height:1.25;transition:background-color var(--duration-color) var(--ease-color),transform var(--duration-press) var(--ease-out)}
 header.site a:focus-visible{outline:2px solid var(--color-bar-accent);outline-offset:2px}
 nav.crumbs{font-size:.875rem;color:var(--color-text-secondary);padding:16px 0 4px}
 nav.crumbs a{color:var(--color-text-secondary);text-decoration:underline;text-underline-offset:3px}
@@ -786,13 +786,13 @@ p{margin:0 0 16px}
 .cta{margin:32px 0 8px;padding:20px;background:var(--color-surface);border-radius:1rem}
 .cta strong{display:block;font-size:1.125rem;line-height:1.35}
 .cta p{margin:4px 0 16px;color:var(--color-text-secondary)}
-.cta a.btn{display:flex;align-items:center;justify-content:center;min-height:48px;max-width:360px;padding:12px 24px;background:var(--color-action);color:var(--color-on-action);font-weight:700;text-align:center;border-radius:.75rem;transition:background-color 150ms ease,transform 160ms cubic-bezier(.23,1,.32,1)}
-header.site .navcta:active,.cta a.btn:active{background:var(--color-action-hover);transform:scale(.97)}
+.cta a.btn{display:flex;align-items:center;justify-content:center;min-height:48px;max-width:360px;padding:12px 24px;background:var(--color-action);color:var(--color-on-action);font-weight:700;text-align:center;border-radius:.75rem;transition:background-color var(--duration-color) var(--ease-color),transform var(--duration-press) var(--ease-out)}
+header.site .navcta:active,.cta a.btn:active{background:var(--color-action-hover);transform:scale(var(--scale-press))}
 footer.site{margin-top:48px;padding-top:24px;border-top:1px solid var(--color-border);color:var(--color-text-secondary);font-size:.875rem}
 footer.site a{text-decoration:underline;text-underline-offset:3px}
 ul.rows{list-style:none;margin-top:12px;background:var(--color-surface);border-radius:1rem;overflow:hidden}
 ul.rows li+li{border-top:1px solid var(--color-border)}
-ul.rows a{display:block;padding:14px 16px;transition:background-color 150ms ease}
+ul.rows a{display:block;padding:14px 16px;transition:background-color var(--duration-color) var(--ease-color)}
 ul.rows a:focus-visible{outline-offset:-2px}
 ul.rows a:active{background:var(--color-surface-elevated);text-decoration:none}
 ul.rows .row-title{display:block;font-size:1.0625rem;font-weight:600;line-height:1.35}
@@ -806,7 +806,7 @@ figure.shot picture,figure.shot>img{display:block;padding:8px;background:var(--c
 figure.shot img{display:block;width:100%;max-width:100%;height:auto;margin:0 auto;border-radius:.75rem}
 figure.shot figcaption{margin-top:8px;color:var(--color-text-secondary);font-size:.875rem;line-height:1.45}
 @media (hover:hover) and (pointer:fine){a:hover{text-decoration:underline}header.site .navcta:hover,.cta a.btn:hover{background:var(--color-action-hover);text-decoration:none}ul.rows a:hover{background:var(--color-surface-elevated);text-decoration:none}}
-@media (prefers-reduced-motion:reduce){header.site .navcta:active,.cta a.btn:active{transform:none}}
+@media (prefers-reduced-motion:reduce){:root{--scale-press:1}}
 ${CONSENT_CSS}
 `.trim()
 

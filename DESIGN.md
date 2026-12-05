@@ -118,7 +118,7 @@ Regras de motion, toque, cor e dados extremos do app web (`web/`). Cada regra tr
   Why: quem chega por um link precisa identificar o bolão antes de decidir se entra.
   <!-- 2026-12-05: redesign Caderneta, ticket 06 -->
 
-- **Imagem do produto na landing e nos guias é recorte de tela de celular a 360 px de CSS, gravado em 2x, e aparece perto de 1:1. Tela de desktop reduzida nunca.** Check: e2e `landing.spec.ts` › "a 390 px cabe em 5.000 px, com login na primeira tela e capturas em tamanho legível".
+- **Imagem do produto na landing e nos guias é recorte de tela de celular a 360 px de CSS, gravado com pelo menos 1,75x de densidade, e aparece perto de 1:1. Tela de desktop reduzida nunca.** Check: e2e `landing.spec.ts` › "a 390 px cabe em 5.000 px, com login na primeira tela e capturas em tamanho legível".
   Why: a landing tinha 8.853 px no celular e "as 'capturas do produto' são telas de desktop reduzidas, ilegíveis".
   <!-- 2026-12-05: ticket 07 do redesign Caderneta; diagnostico.md, item 10 -->
 
