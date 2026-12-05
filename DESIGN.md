@@ -129,6 +129,12 @@ Regras de motion, toque, cor e dados extremos do app web (`web/`). Cada regra tr
 - **Cor só por token de `variables.css`. Hex e funções de cor literal ficam na folha de tokens, inclusive quando usados dentro de `color-mix()`.** Check: `design-rules.test.ts` › "proíbe cores escritas à mão fora de variables.css".
   Why: os dois temas compartilham as mesmas folhas de componente. O teste exige zero cores literais por folha.
   <!-- 2026-12-05: redesign Caderneta, ticket 01; limite por folha baixado a zero -->
+- **Botão não tem contorno. `secondary` e `outline` preenchem com `--color-surface-elevated`; `danger` em repouso é texto `--color-danger` sobre o mesmo preenchimento; o vermelho cheio só aparece na confirmação. Recusar e Aceitar dos cookies são iguais entre si.** Check: `style-rules.test.ts` › "não desenha contorno nos botões nem nas escolhas de cookies" e e2e `button-variants.spec.ts`.
+  Why: o contorno cinza era sobra do visual antigo, e o perigo tinha duas aparências.
+  <!-- 2026-12-05: polimento pós-redesign, decisão do coordenador: "`secondary`/`outline` viram preenchimento `--color-surface-elevated` sem borda; `danger` em repouso é texto `--color-danger` sobre `--color-surface-elevated`; vermelho preenchido só na confirmação" -->
+- **Controle desabilitado usa `--opacity-disabled`. O botão primário desabilitado, como o da barra de salvar, troca o verde por `--color-surface-elevated` com `--color-text-secondary`, sem opacidade.** Check: `style-rules.test.ts` › "desabilita com a mesma opacidade, pelo token".
+  Why: havia três opacidades (0,35, 0,5 e 0,7) e o verde-limão a 50% ainda parecia acionável.
+  <!-- 2026-12-05: polimento pós-redesign, achado 15 da auditoria de consistência -->
 - **Verde-limão preenche ações e selos com texto escuro. No tema escuro, também marca foco, aba e progresso. Links e texto verde usam `--color-accent`. Nenhum tema usa brilho verde.** Check: `tokens.test.ts` mede contraste dos pares da paleta A.
   Why: sobre branco, o verde-limão mede 1,5:1. Os tokens de texto, controles e traços precisam de contraste nos dois temas.
   <!-- 2026-12-05: redesign Caderneta, contrato visual da direção A -->

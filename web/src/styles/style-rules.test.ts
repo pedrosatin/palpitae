@@ -216,3 +216,46 @@ it('proíbe backdrop-filter no app e nas páginas estáticas', () => {
     .map(([path]) => path)
   expect(usesBackdrop).toEqual([])
 })
+
+const buttonSheets = [
+  '../components/Button/Button.module.css',
+  '../components/ConfirmModal/ConfirmModal.module.css',
+  '../components/CookieConsent/CookieConsent.module.css',
+]
+
+function rules(css: string) {
+  return [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
+    ([, selector, body]) => ({ selector: selector.trim(), body }),
+  )
+}
+
+it('não desenha contorno nos botões nem nas escolhas de cookies', () => {
+  const outlined = buttonSheets.flatMap((path) =>
+    rules(stylesheets[path])
+      .filter(({ selector }) => !selector.includes('.banner'))
+      .flatMap(({ selector, body }) =>
+        [...body.matchAll(/(?:^|[;\s])(border(?:-color)?)\s*:\s*([^;]+)/g)]
+          .filter(([, , value]) => !/^(?:0|none|transparent|1px solid transparent)$/.test(value.trim()))
+          .map(([, property, value]) => `${path} ${selector}: ${property}: ${value.trim()}`),
+      ),
+  )
+  expect(outlined).toEqual([])
+  expect(stylesheets['../components/tab-shared.module.css']).not.toMatch(
+    /\.navBtn\s*\{[^}]*border:\s*1px/,
+  )
+})
+
+it('desabilita com a mesma opacidade, pelo token', () => {
+  const disabled = Object.entries(stylesheets).flatMap(([path, css]) =>
+    rules(css)
+      .filter(({ selector }) => /:disabled|\[data-disabled\]|:read-only/.test(selector))
+      .filter(({ selector }) => !selector.includes(':not('))
+      .flatMap(({ selector, body }) =>
+        [...body.matchAll(/(?:^|[;\s])opacity\s*:\s*([^;]+)/g)]
+          .filter(([, value]) => !['1', 'var(--opacity-disabled)'].includes(value.trim()))
+          .map(([, value]) => `${path} ${selector}: ${value.trim()}`),
+      ),
+  )
+  expect(disabled).toEqual([])
+  expect(tokens['--opacity-disabled']).toBe('0.5')
+})

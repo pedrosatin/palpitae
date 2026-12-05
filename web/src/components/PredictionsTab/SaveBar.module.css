@@ -111,12 +111,6 @@
   transition: transform var(--duration-press) var(--ease-out);
 }
 
-.bar .button:disabled {
-  background-color: var(--color-surface-elevated);
-  color: var(--color-text-secondary);
-  opacity: 1;
-}
-
 .bar .button.buttonSaved {
   background-color: var(--color-mine);
   color: var(--color-on-mine);

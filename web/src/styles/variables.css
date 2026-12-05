@@ -18,6 +18,7 @@
   --color-bg: #111412;
   --color-surface: #191e1b;
   --color-surface-elevated: #232a25;
+  --color-button-fill: color-mix(in srgb, var(--color-text-primary) 10%, var(--color-surface-elevated));
   --color-border: #2a322c;
   --color-edge: #76857a;
   --color-text-primary: #f1f4f1;
@@ -129,6 +130,8 @@
   --delay-stagger-1: 50ms;
   --delay-stagger-2: 90ms;
   --delay-stagger-3: 120ms;
+
+  --opacity-disabled: 0.5;
 
   --scale-press: 0.97;
   --scale-press-card: 0.98;
