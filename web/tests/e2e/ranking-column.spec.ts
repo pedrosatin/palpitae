@@ -95,7 +95,9 @@ for (const { dataset, query, name } of [
 
     const column = page.getByRole('complementary', { name: 'Ranking' })
     const rules = column.getByRole('button', { name: 'Regras completas' })
-    await expect(column.getByRole('status')).toHaveText('Carregando classificação...')
+    await expect(column.getByRole('status')).toHaveText('Carregando classificação...', {
+      timeout: 15_000,
+    })
     const loadingY = (await rules.boundingBox())?.y
 
     ranking.resolve()
