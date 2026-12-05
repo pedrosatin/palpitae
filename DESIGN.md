@@ -114,6 +114,10 @@ Regras de motion, toque, cor e dados extremos do app web (`web/`). Cada regra tr
   Why: o prazo, a ação de palpitar e o primeiro grupo precisam caber na primeira tela do celular.
   <!-- 2026-12-05: redesign Caderneta, ticket 05 -->
 
+- **Convite, link do grupo e Entrar têm a logo completa na barra escura nos dois temas. O conteúdo fica em uma coluna aberta, com divisórias entre as linhas da ficha do grupo.**
+  Why: quem chega por um link precisa identificar o bolão antes de decidir se entra.
+  <!-- 2026-12-05: redesign Caderneta, ticket 06 -->
+
 ## Color
 
 - **Cor só por token de `variables.css`. Hex e funções de cor literal ficam na folha de tokens, inclusive quando usados dentro de `color-mix()`.** Check: `design-rules.test.ts` › "proíbe cores escritas à mão fora de variables.css".

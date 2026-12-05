@@ -156,8 +156,8 @@ describe('lookupInvite', () => {
 
 describe('describeScoring', () => {
   it.each([
-    [3, 1, '3 pontos no placar exato, 1 no resultado'],
-    [1, 1, '1 ponto no placar exato, 1 no resultado'],
+    [3, 1, '3 no placar exato, 1 no resultado'],
+    [1, 1, '1 no placar exato, 1 no resultado'],
     [3, 0, '3 pontos só no placar exato'],
     [0, 1, '1 ponto por acertar o vencedor'],
     [0, 2, '2 pontos por acertar o vencedor'],

@@ -129,8 +129,7 @@ it('lista a propriedade de cada transição, sem all e sem token solto', () => {
 })
 
 const firstScreens = [
-  '../pages/LoginPage/LoginPage.module.css',
-  '../pages/InvitePage/InvitePage.module.css',
+  '../components/PublicEntry/PublicEntry.module.css',
   '../pages/LandingPage/LandingPage.module.css',
 ]
 

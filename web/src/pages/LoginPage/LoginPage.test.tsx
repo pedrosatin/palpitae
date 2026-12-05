@@ -96,3 +96,48 @@ describe('LoginPage – avisos', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })
+
+describe('LoginPage em navegador embutido', () => {
+  it.each([
+    'Mozilla/5.0 WhatsApp/2.26',
+    'Mozilla/5.0 Instagram 321.0',
+    'Mozilla/5.0 [FB_IAB/FB4A;FBAV/321.0;]',
+    'Mozilla/5.0 [FBAN/MessengerForiOS;]',
+    'Mozilla/5.0 (Linux; Android 15; Pixel 8; wv) Chrome/138.0',
+  ])('mantém o destino no link para reabrir a página em %s', (userAgent) => {
+    const agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent)
+    try {
+      render(
+        <MemoryRouter initialEntries={['/entrar?convite=ABCD-EF23']}>
+          <LoginPage />
+        </MemoryRouter>,
+      )
+
+      expect(screen.getByText(/escolha “Abrir no navegador”/)).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Link desta página' })).toHaveAttribute(
+        'href',
+        '/entrar?convite=ABCD-EF23',
+      )
+      expect(screen.queryByRole('button', { name: 'Entrar com Google' })).not.toBeInTheDocument()
+    } finally {
+      agent.mockRestore()
+    }
+  })
+
+  it('mantém o botão no Chrome para Android sem o marcador de WebView', () => {
+    const agent = vi
+      .spyOn(navigator, 'userAgent', 'get')
+      .mockReturnValue('Mozilla/5.0 (Linux; Android 15; Pixel 8) Chrome/138.0 Mobile Safari/537.36')
+    try {
+      render(
+        <MemoryRouter>
+          <LoginPage />
+        </MemoryRouter>,
+      )
+      expect(screen.getByRole('button', { name: 'Entrar com Google' })).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: 'Link desta página' })).not.toBeInTheDocument()
+    } finally {
+      agent.mockRestore()
+    }
+  })
+})

@@ -46,10 +46,10 @@ function renderPage(code: string = CODE) {
 function expectInviteDetails() {
   expect(screen.getByRole('heading', { level: 1, name: 'Realidade do BR' })).toBeInTheDocument()
   expect(screen.getByText('Brasileirão Série A')).toBeInTheDocument()
-  expect(screen.getByText('Pedro')).toBeInTheDocument()
-  expect(screen.getByText('6')).toBeInTheDocument()
-  expect(screen.getByText('3 pontos no placar exato, 1 no resultado')).toBeInTheDocument()
-  expect(screen.getByText('Grátis, sem apostas')).toBeInTheDocument()
+  expect(screen.getByText('Pedro te chamou para o bolão')).toBeInTheDocument()
+  expect(screen.getByText('6 pessoas')).toBeInTheDocument()
+  expect(screen.getByText('3 no placar exato, 1 no resultado')).toBeInTheDocument()
+  expect(screen.getByText('Grátis, entre amigos, sem apostas.')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: CTA })).toBeInTheDocument()
 }
 
@@ -115,7 +115,7 @@ describe('InvitePage com convite válido', () => {
     renderPage()
 
     expect(screen.queryByText('Quem administra')).not.toBeInTheDocument()
-    expect(screen.queryByText('Pontuação')).not.toBeInTheDocument()
+    expect(screen.queryByText('Pontos')).not.toBeInTheDocument()
     expect(screen.queryByText('Campeonato')).not.toBeInTheDocument()
   })
 
@@ -244,6 +244,29 @@ describe('InvitePage com a API indisponível', () => {
     expect(screen.queryByText('Este convite não vale mais')).not.toBeInTheDocument()
     const main = screen.getByRole('main')
     expect(within(main).getByRole('button', { name: CTA })).toBeInTheDocument()
+  })
+
+  it('mostra o estado indisponível quando o corpo da resposta 200 não é uma prévia', async () => {
+    mockApi(200, { invite: { group_name: { text: 'Bolão' } } })
+    renderPage()
+
+    expect(
+      await screen.findByRole('heading', { name: 'Você recebeu um convite para um bolão' }),
+    ).toBeInTheDocument()
+  })
+
+  it('orienta a reabertura do mesmo convite no Instagram', () => {
+    embedInvite(CODE)
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 Instagram 321.0')
+    renderPage()
+
+    expect(screen.getByRole('link', { name: 'Link desta página' })).toHaveAttribute(
+      'href',
+      `/convite/${CODE}`,
+    )
+    expect(screen.queryByRole('button', { name: CTA })).not.toBeInTheDocument()
+    expect(screen.queryByText('Depois do login, você já entra no grupo.')).not.toBeInTheDocument()
+    expect(sessionStorage.getItem('palpitae:convite-aceito')).toBeNull()
   })
 
   it('não grava a marca nem promete entrada automática sem ter visto o grupo', async () => {

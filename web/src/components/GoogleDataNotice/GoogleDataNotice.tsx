@@ -8,15 +8,13 @@ import styles from './GoogleDataNotice.module.css'
  */
 export default function GoogleDataNotice() {
   return (
-    <div className={styles.notice}>
-      <p className={styles.text}>
-        Para entrar, você precisa de uma conta Google. O Google envia ao Palpitae seu nome, e-mail,
-        foto de perfil e o identificador da conta. Nada é publicado na sua conta Google, e seus
-        palpites só aparecem para quem participa dos seus grupos.
-      </p>
+    <p className={styles.text}>
+      Para entrar, você precisa de uma conta Google. O Google envia ao Palpitae seu nome, e-mail,
+      foto de perfil e o identificador da conta. Nada é publicado na sua conta Google, e seus
+      palpites só aparecem para quem participa dos seus grupos.{' '}
       <a href="/privacidade" className={styles.link}>
         Como usamos seus dados
       </a>
-    </div>
+    </p>
   )
 }

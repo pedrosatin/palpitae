@@ -83,8 +83,7 @@ function pointsLabel(value: number): string {
 /** Regra de pontuação em uma linha. Null quando não há regra para mostrar. */
 export function describeScoring(exact: number | null, winner: number | null): string | null {
   if (exact === null || winner === null) return null
-  if (exact > 0 && winner > 0)
-    return `${pointsLabel(exact)} no placar exato, ${winner} no resultado`
+  if (exact > 0 && winner > 0) return `${exact} no placar exato, ${winner} no resultado`
   if (exact > 0) return `${pointsLabel(exact)} só no placar exato`
   if (winner > 0) return `${pointsLabel(winner)} por acertar o vencedor`
   return null
