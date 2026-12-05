@@ -260,10 +260,8 @@ describe('InvitePage com a API indisponível', () => {
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 Instagram 321.0')
     renderPage()
 
-    expect(screen.getByRole('link', { name: 'Link desta página' })).toHaveAttribute(
-      'href',
-      `/convite/${CODE}`,
-    )
+    expect(screen.getByText(`${window.location.origin}/convite/${CODE}`)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Copiar link' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: CTA })).not.toBeInTheDocument()
     expect(screen.queryByText('Depois do login, você já entra no grupo.')).not.toBeInTheDocument()
     expect(sessionStorage.getItem('palpitae:convite-aceito')).toBeNull()

@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import * as ga from '../../analytics/ga'
 import LoginPage from './LoginPage'
+import PublicGoogleLogin from '../../components/PublicEntry/PublicGoogleLogin'
 
 vi.mock('../../analytics/ga', () => ({ trackEvent: vi.fn() }))
 const mockTrackEvent = vi.mocked(ga.trackEvent)
@@ -104,7 +105,7 @@ describe('LoginPage em navegador embutido', () => {
     'Mozilla/5.0 [FB_IAB/FB4A;FBAV/321.0;]',
     'Mozilla/5.0 [FBAN/MessengerForiOS;]',
     'Mozilla/5.0 (Linux; Android 15; Pixel 8; wv) Chrome/138.0',
-  ])('mantém o destino no link para reabrir a página em %s', (userAgent) => {
+  ])('mostra o link absoluto para reabrir a página fora de %s', (userAgent) => {
     const agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent)
     try {
       render(
@@ -114,11 +115,68 @@ describe('LoginPage em navegador embutido', () => {
       )
 
       expect(screen.getByText(/escolha “Abrir no navegador”/)).toBeInTheDocument()
-      expect(screen.getByRole('link', { name: 'Link desta página' })).toHaveAttribute(
-        'href',
-        '/entrar?convite=ABCD-EF23',
-      )
+      expect(
+        screen.getByText(`${window.location.origin}/entrar?convite=ABCD-EF23`),
+      ).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Copiar link' })).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Entrar com Google' })).not.toBeInTheDocument()
+    } finally {
+      agent.mockRestore()
+    }
+  })
+
+  it('no Android, abre o navegador do sistema por intent sem perder o destino', () => {
+    const agent = vi
+      .spyOn(navigator, 'userAgent', 'get')
+      .mockReturnValue('Mozilla/5.0 (Linux; Android 15; Pixel 8; wv) Chrome/138.0 WhatsApp/2.26')
+    try {
+      render(
+        <MemoryRouter initialEntries={['/convite/ABCD-EF23']}>
+          <PublicGoogleLogin label="Entrar com Google" />
+        </MemoryRouter>,
+      )
+      const href = screen.getByRole('link', { name: 'Abrir no navegador' }).getAttribute('href')
+      expect(href).toMatch(/^intent:\/\/[^/]+\/convite\/ABCD-EF23#Intent;scheme=https;/)
+      expect(href).toContain(encodeURIComponent(`${window.location.origin}/convite/ABCD-EF23`))
+    } finally {
+      agent.mockRestore()
+    }
+  })
+
+  it('copia o link absoluto e avisa', async () => {
+    const agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 Instagram 321.0')
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    try {
+      render(
+        <MemoryRouter initialEntries={['/convite/ABCD-EF23']}>
+          <PublicGoogleLogin label="Entrar com Google" />
+        </MemoryRouter>,
+      )
+      expect(screen.queryByRole('link', { name: 'Abrir no navegador' })).not.toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Copiar link' }))
+      expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/convite/ABCD-EF23`)
+      expect(screen.getByRole('status')).toHaveTextContent('Link copiado')
+    } finally {
+      agent.mockRestore()
+    }
+  })
+
+  it.each([
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1',
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0 Mobile/15E148 Safari/604.1',
+    'Mozilla/5.0 (Linux; Android 15; SM-S921B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/27.0 Chrome/125.0 Mobile Safari/537.36',
+    'Mozilla/5.0 (Android 15; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0',
+  ])('mantém o botão do Google em navegador comum (%s)', (userAgent) => {
+    const agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent)
+    try {
+      render(
+        <MemoryRouter>
+          <LoginPage />
+        </MemoryRouter>,
+      )
+      expect(screen.getByRole('button', { name: 'Entrar com Google' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Copiar link' })).not.toBeInTheDocument()
     } finally {
       agent.mockRestore()
     }
@@ -135,7 +193,7 @@ describe('LoginPage em navegador embutido', () => {
         </MemoryRouter>,
       )
       expect(screen.getByRole('button', { name: 'Entrar com Google' })).toBeInTheDocument()
-      expect(screen.queryByRole('link', { name: 'Link desta página' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Copiar link' })).not.toBeInTheDocument()
     } finally {
       agent.mockRestore()
     }

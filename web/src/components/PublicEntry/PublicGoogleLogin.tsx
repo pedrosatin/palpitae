@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from 'react'
+import { useState, type ComponentProps, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import GoogleDataNotice from '../GoogleDataNotice'
 import GoogleLoginButton from '../GoogleLoginButton'
@@ -6,6 +6,7 @@ import styles from './PublicEntry.module.css'
 
 const EMBEDDED_APP = /\b(?:WhatsApp[\s/]|Instagram[\s/]|FBAN\/|FBAV\/|FB_IAB\/)/i
 const ANDROID_WEBVIEW = /\bAndroid\b[^)]*;\s*wv\)/i
+const ANDROID = /\bAndroid\b/i
 
 export default function PublicGoogleLogin({
   children,
@@ -16,17 +17,7 @@ export default function PublicGoogleLogin({
   const embedded = EMBEDDED_APP.test(agent) || ANDROID_WEBVIEW.test(agent)
 
   if (embedded) {
-    return (
-      <div className={styles.browserNotice}>
-        <p>
-          Para entrar com Google, abra esta página no navegador do celular. No menu deste app,
-          escolha “Abrir no navegador” ou copie o link abaixo.
-        </p>
-        <a className={styles.landingLink} href={`${pathname}${search}${hash}`}>
-          Link desta página
-        </a>
-      </div>
-    )
+    return <EmbeddedNotice path={`${pathname}${search}${hash}`} android={ANDROID.test(agent)} />
   }
 
   return (
@@ -37,5 +28,41 @@ export default function PublicGoogleLogin({
       </div>
       {children}
     </>
+  )
+}
+
+function EmbeddedNotice({ path, android }: { path: string; android: boolean }) {
+  const [copied, setCopied] = useState(false)
+  const url = `${window.location.origin}${path}`
+  const intent = `intent://${window.location.host}${path}#Intent;scheme=https;S.browser_fallback_url=${encodeURIComponent(url)};end`
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopied(true)
+    } catch {
+      setCopied(false)
+    }
+  }
+
+  return (
+    <div className={styles.browserNotice}>
+      <p>
+        Para entrar com Google, abra esta página no navegador do celular. No menu deste app,
+        escolha “Abrir no navegador” ou copie o link e cole no navegador.
+      </p>
+      <p className={styles.pageUrl}>{url}</p>
+      {android && (
+        <a className={styles.landingButton} href={intent}>
+          Abrir no navegador
+        </a>
+      )}
+      <button type="button" className={styles.copyButton} onClick={copy}>
+        Copiar link
+      </button>
+      <p role="status" className={styles.copyStatus}>
+        {copied ? 'Link copiado. Cole no navegador do celular.' : ''}
+      </p>
+    </div>
   )
 }

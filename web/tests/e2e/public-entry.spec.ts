@@ -30,10 +30,8 @@ test('o convite abre em navegador embutido com o bolão e o mesmo link para reab
   await page.goto(invitePath)
   await expect(page.getByRole('heading', { name: groupName })).toBeVisible()
   await expect(page.getByText('Marina te chamou para o bolão')).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Link desta página' })).toHaveAttribute(
-    'href',
-    invitePath,
-  )
+  await expect(page.getByText(new URL(invitePath, page.url()).href, { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Copiar link' })).toBeVisible()
   await expect(page.getByRole('button', { name: /Entrar com Google/i })).toHaveCount(0)
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
 })
