@@ -9,6 +9,7 @@
     "csp:verify": "node scripts/csp-verify.mjs",
     "catalog:verify": "node scripts/catalog-verify.mjs",
     "og:build": "node scripts/og-images.mjs",
+    "guides:screenshots": "node scripts/guide-screenshots.mjs",
     "preview": "vite preview",
     "type-check": "tsc --noEmit && tsc --noEmit -p functions",
     "test": "vitest run",
