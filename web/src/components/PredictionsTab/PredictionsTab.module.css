@@ -42,6 +42,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
+  font-variant-numeric: tabular-nums;
   font-weight: var(--font-weight-semibold);
 }
 
@@ -55,6 +56,7 @@
 
 .progressClosing {
   color: var(--color-warning);
+  font-variant-numeric: tabular-nums;
   font-weight: var(--font-weight-semibold);
 }
 
@@ -209,6 +211,32 @@
   margin: 0;
   padding: var(--space-8) 0;
   text-align: center;
+}
+
+@media (max-width: 419px) {
+  .root {
+    gap: var(--space-1);
+  }
+
+  .roundHeading {
+    gap: 0;
+  }
+
+  .roundProgress {
+    flex-direction: column;
+  }
+
+  .roundProgress > [aria-hidden='true'] {
+    display: none;
+  }
+
+  .day {
+    gap: 2px;
+  }
+
+  .dayHeader {
+    padding-top: 0;
+  }
 }
 
 @media (max-width: 600px) {

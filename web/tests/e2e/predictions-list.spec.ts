@@ -18,6 +18,17 @@ function firstScreen(page: Page) {
   })
 }
 
+const progressLine = (page: Page) => page.locator('p').filter({ has: page.getByRole('status') })
+
+async function progressLayout(page: Page) {
+  return {
+    height: (await progressLine(page).boundingBox())!.height,
+    listTop: await games(page)
+      .first()
+      .evaluate((element) => element.getBoundingClientRect().top + window.scrollY),
+  }
+}
+
 test.use({ isMobile: true, hasTouch: true })
 
 test('primeiro jogo a até 215 px em 390x844', async ({ page }) => {
@@ -54,6 +65,50 @@ test('a 320 px o controle de placar mantém 44 px e o estado de erro não rola d
   await expect(page.getByRole('alert')).toHaveText('Erro de conexão. Tente novamente.')
 
   expect((await firstScreen(page)).sideScroll).toBeLessThanOrEqual(0)
+})
+
+for (const width of [320, 412]) {
+  test(`a ${width} px a lista não muda de y quando o prazo vira "menos de 1 min"`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 640 })
+    const start = Date.now()
+    await page.clock.install({ time: start })
+    await openSignedIn(page, { path: predictions })
+    await expect(games(page)).toHaveCount(10)
+    await page.clock.pauseAt(start + 27.5 * 60_000)
+
+    const line = progressLine(page)
+    await expect(line).toContainText('o próximo fecha em 2 min')
+    await expect(line.getByRole('status')).toHaveCSS('font-variant-numeric', 'tabular-nums')
+    await expect(line.locator('strong')).toHaveCSS('font-variant-numeric', 'tabular-nums')
+    const initial = await progressLayout(page)
+
+    for (const text of ['em 1 min', 'em menos de 1 min', /Faltam 7.*em 59 min/]) {
+      await page.clock.fastForward('01:00')
+      await expect(line).toContainText(text)
+      expect(await progressLayout(page)).toEqual(initial)
+    }
+  })
+}
+
+test('a 320 px "Rodada completa" não muda a altura da linha', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await openSignedIn(page, { path: predictions, latencyMs: 50 })
+  await expect(games(page)).toHaveCount(10)
+  const line = progressLine(page)
+  await expect(line).toContainText('Faltam 8')
+  const initial = await progressLayout(page)
+
+  for (const step of await page.getByRole('button', { name: /^Aumentar placar/ }).all())
+    await step.tap()
+  const knockout = page.getByRole('group', { name: /^Mirassol contra Bragantino/ })
+  await knockout.getByRole('radio', { name: 'MIR' }).tap()
+  await page.getByRole('button', { name: /^Salvar \d+ palpites?$/ }).tap()
+
+  await expect(line.getByRole('status')).toHaveText('Rodada completa')
+  await expect(line.getByRole('status')).toHaveCSS('font-variant-numeric', 'tabular-nums')
+  expect(await progressLayout(page)).toEqual(initial)
 })
 
 test.describe('no computador', () => {
