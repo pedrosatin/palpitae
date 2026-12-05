@@ -446,4 +446,9 @@
   font: inherit;
   text-decoration: underline;
   cursor: pointer;
+  transition: transform var(--duration-press) var(--ease-out);
+}
+
+.rulesLink:active:not(:disabled) {
+  transform: scale(var(--scale-press));
 }

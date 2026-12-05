@@ -29,7 +29,8 @@
   transition:
     border-color var(--duration-color) var(--ease-color),
     color var(--duration-color) var(--ease-color),
-    background-color var(--duration-color) var(--ease-color);
+    background-color var(--duration-color) var(--ease-color),
+    transform var(--duration-press) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -42,6 +43,19 @@
   border-color: var(--color-accent);
   color: var(--color-accent);
   background-color: var(--color-mine);
+}
+
+.presetBtn:active:not(:disabled),
+.visibilityOption:active:not(:disabled) {
+  transform: scale(var(--scale-press));
+  border-color: var(--color-accent);
+}
+
+@media (pointer: coarse) {
+  .presetBtn,
+  .pointsInput {
+    min-height: 44px;
+  }
 }
 
 .pointsRow {
@@ -110,7 +124,8 @@
   font-family: var(--font-family-base);
   transition:
     border-color var(--duration-color) var(--ease-color),
-    background-color var(--duration-color) var(--ease-color);
+    background-color var(--duration-color) var(--ease-color),
+    transform var(--duration-press) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {

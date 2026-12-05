@@ -51,6 +51,12 @@
   gap: var(--space-3);
   min-height: 44px;
   cursor: pointer;
+  transition: background-color var(--duration-press-quick) var(--ease-color);
+}
+
+.themeOption:active,
+label.row:active:not(:has(:disabled)) {
+  background-color: var(--color-surface-elevated);
 }
 
 .themeOption + .themeOption {
@@ -71,6 +77,7 @@
   justify-content: space-between;
   gap: var(--space-6);
   cursor: pointer;
+  transition: background-color var(--duration-press-quick) var(--ease-color);
 }
 
 .rowText {
