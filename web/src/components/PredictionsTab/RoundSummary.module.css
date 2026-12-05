@@ -64,6 +64,13 @@
   display: none;
 }
 
+@media (width < 600px) {
+  .placement {
+    line-height: var(--line-height-normal);
+    min-height: 2lh;
+  }
+}
+
 @media (max-width: 600px) {
   .placeholderTextLong {
     width: 100%;

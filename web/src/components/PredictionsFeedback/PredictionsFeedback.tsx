@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { config } from '../../config'
 import Button from '../Button'
+import Collapse from '../Collapse'
 import { usePredictionsFeedback } from './usePredictionsFeedback'
 import styles from './PredictionsFeedback.module.css'
 
@@ -92,5 +93,9 @@ function FeedbackForm({ site, onDismiss }: { site: string; onDismiss: () => void
 export default function PredictionsFeedback() {
   const [dismissed, setDismissed] = useState(false)
   if (dismissed || !config.tbbcSiteKey) return null
-  return <FeedbackForm site={config.tbbcSiteKey} onDismiss={() => setDismissed(true)} />
+  return (
+    <Collapse open appear>
+      <FeedbackForm site={config.tbbcSiteKey} onDismiss={() => setDismissed(true)} />
+    </Collapse>
+  )
 }
