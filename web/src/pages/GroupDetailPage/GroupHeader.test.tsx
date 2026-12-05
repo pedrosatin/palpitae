@@ -1,7 +1,9 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 import { describe, it, expect, vi } from 'vitest'
 import { getBaseUiOverlays, resetBaseUiOverlaysForTest } from '../../lib/loadBaseUiOverlays'
+import { setThemePreference } from '../../lib/theme'
 import { GroupHeader, GroupTestingNotice } from './GroupHeader'
 
 describe('GroupHeader', () => {
@@ -163,6 +165,68 @@ describe('GroupHeader', () => {
       const deleteBtn = await screen.findByRole('menuitem', { name: 'Excluindo...' })
       expect(deleteBtn).toHaveAttribute('aria-disabled', 'true')
     })
+  })
+
+  describe('GroupMenu - Grupo e Conta', () => {
+    const account = {
+      user: { id: 'u1', email: 'ana@example.com', feature_flags: { create_group: true } },
+      onLogout: vi.fn(),
+      onCreate: vi.fn(),
+      onJoin: vi.fn(),
+    }
+    const itemNames = (group: HTMLElement) =>
+      Array.from(group.querySelectorAll('[role^="menuitem"]'), (item) => item.textContent)
+
+    it.each([
+      [true, 'Excluir grupo'],
+      [false, 'Sair do grupo'],
+    ])('separa as ações e deixa %s por último no bloco do grupo', async (isAdmin, last) => {
+      const user = userEvent.setup({ delay: null })
+      render(
+        <MemoryRouter>
+          <GroupHeader
+            {...defaultProps}
+            isAdmin={isAdmin}
+            onOpenRules={vi.fn()}
+            account={account}
+          />
+        </MemoryRouter>,
+      )
+
+      await user.click(screen.getByRole('button', { name: 'Opções do grupo' }))
+
+      const group = await screen.findByRole('group', { name: 'Grupo' })
+      expect(itemNames(group).at(-1)).toBe(last)
+      expect(itemNames(screen.getByRole('group', { name: 'Conta' }))).toEqual([
+        'Entrar com código',
+        'Criar grupo',
+        'Configurações',
+        'Sistema',
+        'Claro',
+        'Escuro',
+        'Sair',
+      ])
+    })
+
+    it.each(['Opções do grupo', 'Menu de ana@example.com'])(
+      'oferece o bloco Tema em %s',
+      async (trigger) => {
+        const user = userEvent.setup({ delay: null })
+        render(
+          <MemoryRouter>
+            <GroupHeader {...defaultProps} account={account} />
+          </MemoryRouter>,
+        )
+
+        await user.click(screen.getByRole('button', { name: trigger }))
+
+        const theme = await screen.findByRole('group', { name: 'Tema' })
+        expect(itemNames(theme)).toEqual(['Sistema', 'Claro', 'Escuro'])
+        await user.click(screen.getByRole('menuitemradio', { name: 'Claro' }))
+        expect(localStorage.getItem('palpitae:tema')).toBe('light')
+        setThemePreference('system')
+      },
+    )
   })
 
   describe('GroupMenu - Interactions', () => {

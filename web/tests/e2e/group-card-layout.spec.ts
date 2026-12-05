@@ -87,7 +87,7 @@ test.describe('Painel', () => {
       await expect(primary).toBeInViewport({ ratio: 1 })
       await expect(primary).toHaveAttribute('href', '/grupos/1?rodada=19')
       await expect(first).toBeInViewport({ ratio: 1 })
-      for (const name of ['Usar código', 'Criar grupo']) {
+      for (const name of ['Entrar com código', 'Criar grupo']) {
         const button = page.getByRole('button', { name })
         await expect(button).toBeInViewport({ ratio: 1 })
         expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44)
@@ -111,3 +111,19 @@ test.describe('Painel', () => {
     })
   }
 })
+
+for (const width of [320, 360, 390]) {
+  test(`a ${width} px a barra do painel guarda o logo e fica com 60 px de conteúdo`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 740 })
+    await mockDashboard(page)
+    await page.goto('/')
+
+    await expect(page.getByRole('button', { name: 'Entrar com código' })).toBeVisible()
+    const header = page.getByRole('banner')
+    const logo = (await header.getByRole('link', { name: 'Ir para a home' }).boundingBox())!
+    expect(logo.width).toBeGreaterThanOrEqual(80)
+    expect((await header.boundingBox())!.height).toBeLessThanOrEqual(61)
+  })
+}

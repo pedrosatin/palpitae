@@ -266,7 +266,7 @@ function Faq() {
         <FaqItem
           q="Como entro em um grupo?"
           a={
-            'Peça o código ou o link de convite ao admin do grupo e use a opção "Entrar em grupo".'
+            'Peça o código ou o link de convite ao admin do grupo e use a opção "Entrar com código".'
           }
         />
         <FaqItem

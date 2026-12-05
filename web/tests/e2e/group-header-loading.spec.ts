@@ -40,7 +40,7 @@ test.describe('grupo inexistente a 390 px', () => {
 
     await page.goto(`/grupos/${DEMO.ownerGroupId}`)
     await expect(page.getByText('Grupo não encontrado')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Usar código' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Entrar com código' })).toBeVisible()
     await expect(page.locator('header[aria-busy="true"]')).toHaveCount(0)
     await expect(page.getByRole('navigation', { name: 'Abas do grupo' })).toHaveCount(0)
   })

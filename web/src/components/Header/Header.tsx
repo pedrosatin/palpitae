@@ -2,9 +2,9 @@ import { Link } from 'react-router-dom'
 import Avatar from '../Avatar'
 import Button from '../Button'
 import LazyMenu from '../LazyMenu/LazyMenu'
+import { ThemeMenuGroup } from '../MenuGroups/MenuGroups'
 import { trackEvent } from '../../analytics/ga'
 import { useTheme } from '../../hooks/useTheme'
-import { THEME_LABELS, THEME_PREFERENCES, type ThemePreference } from '../../lib/theme'
 import type { User } from '../../types'
 import styles from './Header.module.css'
 
@@ -18,13 +18,7 @@ interface HeaderProps {
 export default function Header({ user, onCreateGroup, onJoinGroup, onLogout }: HeaderProps) {
   const canCreateGroup = user.feature_flags?.create_group ?? false
   const displayName = user.nickname?.trim() || user.email
-  const { preference, setPreference } = useTheme()
-
-  function handleThemeChange(next: ThemePreference) {
-    if (next === preference) return
-    trackEvent('click_header_tema', { theme: next })
-    setPreference(next)
-  }
+  const theme = useTheme()
 
   return (
     <header className={styles.header}>
@@ -47,7 +41,7 @@ export default function Header({ user, onCreateGroup, onJoinGroup, onLogout }: H
               onJoinGroup()
             }}
           >
-            Usar código
+            Entrar com código
           </Button>
           {canCreateGroup && (
             <Button
@@ -97,25 +91,7 @@ export default function Header({ user, onCreateGroup, onJoinGroup, onLogout }: H
                   >
                     Configurações
                   </Menu.LinkItem>
-                  <Menu.Group className={styles.themeGroup}>
-                    <Menu.GroupLabel className={styles.themeGroupLabel}>Tema</Menu.GroupLabel>
-                    <Menu.RadioGroup
-                      value={preference}
-                      onValueChange={(value) => handleThemeChange(value as ThemePreference)}
-                    >
-                      {THEME_PREFERENCES.map((option) => (
-                        <Menu.RadioItem
-                          key={option}
-                          value={option}
-                          label={THEME_LABELS[option]}
-                          className={styles.dropdownItem}
-                          closeOnClick
-                        >
-                          {THEME_LABELS[option]}
-                        </Menu.RadioItem>
-                      ))}
-                    </Menu.RadioGroup>
-                  </Menu.Group>
+                  <ThemeMenuGroup Menu={Menu} theme={theme} itemClassName={styles.dropdownItem} />
                   <Menu.Item
                     className={styles.dropdownItem}
                     onClick={() => {

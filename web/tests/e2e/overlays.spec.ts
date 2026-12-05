@@ -132,7 +132,7 @@ test.describe('desktop', () => {
     })
 
     await openSignedIn(page, { path: '/' })
-    const trigger = page.getByRole('button', { name: 'Usar código' })
+    const trigger = page.getByRole('button', { name: 'Entrar com código' })
     await expect(trigger).toBeVisible()
     expect(overlayRequests).toEqual([])
 
@@ -163,7 +163,7 @@ test.describe('desktop', () => {
     })
 
     await openSignedIn(page, { path: '/' })
-    const trigger = page.getByRole('button', { name: 'Usar código' })
+    const trigger = page.getByRole('button', { name: 'Entrar com código' })
     await Promise.all([page.waitForEvent('load'), trigger.click()])
     await expect(page.getByRole('alertdialog')).toHaveCount(0)
 
@@ -178,7 +178,7 @@ test.describe('desktop', () => {
   }) => {
     await page.route(/base-ui-overlays/, (route) => route.abort('failed'))
     await openSignedIn(page, { path: '/' })
-    const trigger = page.getByRole('button', { name: 'Usar código' })
+    const trigger = page.getByRole('button', { name: 'Entrar com código' })
     await Promise.all([page.waitForEvent('load'), trigger.click()])
     await trigger.click()
     const notice = page.getByRole('alertdialog', { name: 'Não foi possível abrir agora.' })
@@ -192,7 +192,7 @@ test.describe('desktop', () => {
 
   test('Tab fica no modal, Escape fecha e o foco volta ao gatilho', async ({ page }) => {
     await openSignedIn(page, { path: '/' })
-    const trigger = page.getByRole('button', { name: 'Usar código' })
+    const trigger = page.getByRole('button', { name: 'Entrar com código' })
     await trigger.focus()
     await page.keyboard.press('Enter')
     const dialog = page.getByRole('dialog', { name: 'Entrar em grupo' })
@@ -218,7 +218,7 @@ test.describe('desktop', () => {
       await page.keyboard.press('Enter')
       const menu = page.getByRole('menu')
       await expect(menu).toBeVisible()
-      const items = menu.getByRole('menuitem')
+      const items = menu.locator('[role^="menuitem"]')
       await expect(items.first()).toBeFocused()
       await page.keyboard.press('ArrowDown')
       await expect(items.nth(1)).toBeFocused()

@@ -8,7 +8,7 @@ test.describe('Avisos, seções recolhíveis e momentos únicos', () => {
     page,
   }) => {
     await openSignedIn(page, { path: '/', latencyMs: 50 })
-    await page.getByRole('button', { name: 'Usar código' }).click()
+    await page.getByRole('button', { name: 'Entrar com código' }).click()
     const dialog = page.getByRole('dialog', { name: 'Entrar em grupo' })
     await dialog.locator('#invite-code').fill(DEMO.inviteCode)
     await dialog.getByRole('button', { name: 'Entrar', exact: true }).click()

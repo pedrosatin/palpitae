@@ -155,6 +155,40 @@ test.describe('troca de tema com a página aberta', () => {
     }
   })
 
+  for (const [menu, viewport] of [
+    [/^Opções do grupo/, { width: 390, height: 844 }],
+    [/^Opções do grupo/, { width: 1280, height: 900 }],
+    [/^Menu de /, { width: 1280, height: 900 }],
+  ] as const) {
+    test(`o tema troca por ${menu.source} a ${viewport.width} px sem transição`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport)
+      await openSignedIn(page, { path: `/grupos/${DEMO.ownerGroupId}` })
+      await expect(page.getByRole('group', { name: /Flamengo contra Palmeiras/ })).toBeVisible({
+        timeout: 15_000,
+      })
+
+      for (const [name, theme] of [
+        ['Claro', 'light'],
+        ['Escuro', 'dark'],
+      ] as const) {
+        await page.getByRole('button', { name: menu }).click()
+        const option = page
+          .getByRole('group', { name: 'Tema' })
+          .getByRole('menuitemradio', { name })
+        await expect(option).toBeVisible()
+        await expect.poll(() => runningTransitions(page)).toBe(0)
+
+        expect(await clickAndCountAnimations(option), name).toBe(0)
+        expect(await animationsAfterTwoFrames(page), name).toBe(0)
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+        await expect(page.getByRole('menu')).toBeHidden()
+        expect(await page.evaluate((key) => localStorage.getItem(key), THEME_KEY)).toBe(theme)
+      }
+    })
+  }
+
   test('o sistema mudando na aba Palpitar não dispara transição', async ({ page }) => {
     await openSignedIn(page, { path: `/grupos/${DEMO.ownerGroupId}` })
     await expect(page.getByRole('group', { name: /Flamengo contra Palmeiras/ })).toBeVisible({

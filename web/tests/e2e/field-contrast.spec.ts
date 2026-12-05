@@ -79,7 +79,7 @@ for (const { theme, surface } of [
 
     test('Entrar em grupo: traço de 3:1 e um anel de foco', async ({ page }) => {
       await openSignedIn(page)
-      await page.getByRole('button', { name: 'Usar código' }).first().click()
+      await page.getByRole('button', { name: 'Entrar com código' }).first().click()
       const dialog = page.getByRole('dialog', { name: 'Entrar em grupo' })
       await expect(dialog).toHaveCSS('background-color', surface)
       const code = dialog.getByLabel('Código ou link de convite')
