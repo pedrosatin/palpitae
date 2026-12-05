@@ -401,9 +401,8 @@ export function usePredictionsSave({
     const sameRound = status.roundViewRef.current === roundView
 
     if (result.kind !== 'ok' || !isBulkResponse(result.body)) {
-      const kind = result.kind === 'ok' ? 'failed' : result.kind
       const message = result.kind === 'ok' ? UNEXPECTED_RESPONSE : result.message
-      reject(items, tokens, kind, () => ({ message, announce: false }))
+      reject(items, tokens, 'failed', () => ({ message, announce: false }))
       if (sameRound) status.setBulkError(message)
       return
     }

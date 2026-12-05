@@ -158,7 +158,7 @@ test('erro de rede mantém os valores e o rascunho depois de recarregar', async 
   await expect(saveButton(page)).toHaveText('Tudo salvo')
 })
 
-test('4xx do envio devolve o placar salvo e mostra o motivo no jogo', async ({ page }) => {
+test('4xx do envio inteiro mantém o placar digitado e o motivo no jogo', async ({ page }) => {
   await openSignedIn(page, { path: predictions(DEMO.ownerGroupId), latencyMs: 100 })
   await page.getByRole('button', { name: 'Aumentar placar Botafogo' }).tap()
   const save = await holdSave(page, 'predictions/bulk', { status: 403, error: 'Acesso negado' })
@@ -167,8 +167,9 @@ test('4xx do envio devolve o placar salvo e mostra o motivo no jogo', async ({ p
   save.reply()
 
   await expect(game(page, 'Botafogo').getByText('Acesso negado')).toBeVisible()
-  await expect(score(page, 'Botafogo')).toHaveValue('2')
-  await expect(saveButton(page)).toHaveText('Nada a salvar')
+  await expect(score(page, 'Botafogo')).toHaveValue('3')
+  await expect(game(page, 'Botafogo').getByText('não salvo')).toBeVisible()
+  await expect(saveButton(page)).toHaveText('Salvar 1 palpite')
 })
 
 test('grupo só vencedor mantém a escolha no erro 500 e reenvia pelo botão', async ({ page }) => {

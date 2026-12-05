@@ -144,7 +144,8 @@ describe('PredictionsTab – barra de salvar', () => {
       finish(new Response(JSON.stringify({ error: 'Jogo já começou' }), { status: 409 }))
     })
     expect(await screen.findByRole('alert')).toHaveTextContent('Jogo já começou')
-    expect(screen.getByRole('button', { name: 'Nada a salvar' })).toBeDisabled()
+    expect(screen.getByLabelText('Placar Argentina')).toHaveValue(1)
+    expect(screen.getByRole('button', { name: 'Salvar palpites' })).toBeDisabled()
   })
 })
 
@@ -182,7 +183,7 @@ describe('PredictionsTab – resultado do envio em lote', () => {
     expect(screen.getByLabelText('Placar Palmeiras')).toHaveValue(1)
     expect(screen.getByLabelText('Placar Bahia')).toHaveValue(0)
     expect(screen.getByLabelText('Placar Cruzeiro')).toHaveValue(0)
-    expect(screen.getAllByText('salvo')).toHaveLength(3)
+    expect(screen.getAllByText('salvo')).toHaveLength(1)
     expect(screen.getByText('Jogo já bloqueado. Palpite não salvo.')).toBeInTheDocument()
     expect(
       screen.getByText('Jogo não encontrado neste campeonato. Palpite não salvo.'),

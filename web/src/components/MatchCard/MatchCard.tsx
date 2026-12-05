@@ -81,7 +81,8 @@ export default function MatchCard(props: MatchCardProps) {
     />
   )
 
-  const statusText = <StatusText status={status} justSaved={justSaved} />
+  const statusText =
+    error && status === 'saved' ? null : <StatusText status={status} justSaved={justSaved} />
   const groupLabel = `${match.home_team_name} contra ${match.away_team_name}, ${stateLabel(locked, isFinished, status, resultPending)}`
 
   return (

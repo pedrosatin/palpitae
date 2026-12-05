@@ -35,9 +35,9 @@ Regras de motion, toque, cor e dados extremos do app web (`web/`). Cada regra tr
 - **A aba Palpitar tem um só botão de salvar. Ele diz "Tudo salvo" só quando a rodada exibida não tem envio em curso, palpite a enviar, jogo pela metade nem erro na tela.** Check: `PredictionsTab.save.test.tsx`.
   Why: um "Salvar" por jogo mais um "Salvar todos" davam onze botões para uma ação, e "Tudo salvo" ao lado de um jogo recusado afirmaria o que o servidor não confirmou.
   <!-- 2026-12-05: redesign Caderneta, decisão 3 do operador: "um botão "Salvar N palpites" que vira "Tudo salvo"" -->
-- **Falha que aceita nova tentativa (rede, tempo esgotado, 5xx, 401, 408, 429) mantém o valor digitado e o rascunho, com o erro junto ao jogo. Recusa (demais 4xx, jogo travado ou inexistente) devolve o palpite salvo sem nenhum quadro com o valor recusado. O rascunho enviado só sai depois da resposta.** Check: `PredictionsTab.save.test.tsx` e e2e `save-confirmation.spec.ts`.
-  Why: o palpite digitado não pode se perder numa falha passageira, e o valor recusado não pode parecer valer.
-  <!-- 2026-12-05: redesign Caderneta, ticket 03: "O rascunho local continua intacto em erro"; #841 e #842: devolução do placar no 4xx -->
+- **Falha do envio inteiro (rede, tempo esgotado, qualquer 5xx ou 4xx) mantém o valor digitado e o rascunho, com o erro junto a cada jogo enviado. Só a recusa de um jogo (travado ou inexistente na resposta do lote, ou 4xx no envio de um jogo só) devolve o palpite salvo, sem nenhum quadro com o valor recusado. O rascunho enviado só sai depois da resposta.** Check: `PredictionsTab.save.test.tsx` e e2e `save-confirmation.spec.ts`.
+  Why: o palpite digitado não pode se perder por um erro do envio, e o valor recusado de um jogo não pode parecer valer.
+  <!-- 2026-12-05: redesign Caderneta, ticket 03: "O rascunho local continua intacto em erro"; #841 e #842: devolução do placar no 4xx; revisão da #849: 4xx do lote inteiro apagava os palpites digitados -->
 - **Jogo sem palpite mostra o campo vazio com "–" e o texto "sem palpite", nunca "0 × 0" preenchido.** Check: `MatchCard.test.tsx` › "jogo sem palpite começa com os campos vazios".
   Why: o 0 × 0 de enfeite parece palpite feito.
   <!-- 2026-12-05: redesign Caderneta, ticket 03 -->

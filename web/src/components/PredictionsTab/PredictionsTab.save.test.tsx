@@ -206,44 +206,15 @@ describe('PredictionsTab – botão único de salvar', () => {
     expect(button('Nada a salvar')).toBeDisabled()
   })
 
-  it('4xx no lote inteiro devolve o placar salvo sem nenhum quadro com o recusado', async () => {
-    const api = setupApi([m1, m2], [savedPick('m1', 1, 0), savedPick('m2', 2, 1)])
-    const frames: { scores: string[]; dirty: number }[] = []
-    const record = () =>
-      frames.push({
-        scores: screen
-          .queryAllByLabelText(/^Placar /)
-          .map((input) => (input as HTMLInputElement).value),
-        dirty: screen.queryAllByText('não salvo').length,
-      })
-    render(
-      <Profiler id="predictions-tab" onRender={record}>
-        <PredictionsTab groupId="g1" competitionId="c1" userId="u1" />
-      </Profiler>,
-    )
-    const user = userEvent.setup()
-    await screen.findByText('Flamengo')
-    await user.click(button('Aumentar placar Flamengo'))
-    await user.click(button('Aumentar placar Corinthians'))
-    await user.click(button('Salvar 2 palpites'))
-    frames.length = 0
-
-    await api.puts[0].respond(json({ error: 'Jogo já começou' }, 409))
-
-    const expected = { scores: ['1', '0', '2', '1'], dirty: 0 }
-    expect(frames[0]).toEqual(expected)
-    expect(frames).toEqual(frames.map(() => expected))
-    expect(screen.getByRole('alert')).toHaveTextContent('Jogo já começou')
-    expect(within(game('Flamengo')).getByText('Jogo já começou')).toBeInTheDocument()
-    expect(button('Nada a salvar')).toBeDisabled()
-    expect(screen.queryByText(/Tudo salvo/)).not.toBeInTheDocument()
-  })
-
   it.each<[string, (put: Put) => Promise<void>, string]>([
     ['erro de rede', (put) => put.fail(), CONNECTION_ERROR],
     ['500', (put) => put.respond(json({ error: 'Banco fora' }, 500)), 'Banco fora'],
     ['429', (put) => put.respond(json({ error: 'Limite diário' }, 429)), 'Limite diário'],
     ['401', (put) => put.respond(json({ error: 'Sessão expirada' }, 401)), 'Sessão expirada'],
+    ['408', (put) => put.respond(json({ error: 'Tempo esgotado' }, 408)), 'Tempo esgotado'],
+    ['403', (put) => put.respond(json({ error: 'Acesso negado' }, 403)), 'Acesso negado'],
+    ['409', (put) => put.respond(json({ error: 'Jogo já começou' }, 409)), 'Jogo já começou'],
+    ['422', (put) => put.respond(json({ error: 'Palpite inválido' }, 422)), 'Palpite inválido'],
     [
       '502 em HTML',
       (put) => put.respond(new Response('<html>', { status: 502 })),
