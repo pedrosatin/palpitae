@@ -154,13 +154,7 @@ test.describe('com toque', () => {
     await expectColorPress(page, page.getByRole('button', { name: /^Opções do grupo/ }))
 
     await page.goto('/')
-    const link = groupCardLink(page)
-    const groupCard = link.locator('xpath=..')
-    const rest = colors(await look(groupCard))
-    await press(page, link, async () => {
-      await expect.poll(async () => colors(await look(groupCard))).not.toEqual(rest)
-      expect(IDENTITY).toContain((await look(groupCard)).transform)
-    })
+    await expectColorPress(page, groupCardLink(page))
   })
 })
 

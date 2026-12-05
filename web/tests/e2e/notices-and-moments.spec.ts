@@ -80,7 +80,7 @@ test.describe('Avisos, seções recolhíveis e momentos únicos', () => {
     await expect(finishedToggle).toBeVisible()
 
     const sectionCheck = await finishedToggle.evaluate((button) => {
-      const collapse = button.nextElementSibling as HTMLElement
+      const collapse = document.getElementById(button.getAttribute('aria-controls')!)!
       const transitionProperty = getComputedStyle(collapse).transitionProperty
       button.click()
       const animatedProps = collapse
@@ -206,7 +206,7 @@ test.describe('Avisos, seções recolhíveis e momentos únicos', () => {
           minAfterReopen: number
           finalHeight: number
         }>((resolve) => {
-          const collapse = button.nextElementSibling as HTMLElement
+          const collapse = document.getElementById(button.getAttribute('aria-controls')!)!
           const fullHeight = collapse.getBoundingClientRect().height
           button.click()
 
