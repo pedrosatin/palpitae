@@ -61,6 +61,12 @@ for (const { theme, surface } of [
       await page.getByRole('button', { name: 'Criar grupo' }).first().click()
       const dialog = page.getByRole('dialog', { name: 'Criar grupo' })
       await expect(dialog).toHaveCSS('background-color', surface)
+      for (const option of [
+        dialog.getByRole('button', { name: 'Só vencedor' }),
+        dialog.getByRole('button', { name: /^Sempre visível/ }),
+      ]) {
+        await expect(option).not.toHaveCSS('background-color', surface)
+      }
       const name = dialog.getByLabel('Nome do grupo')
       const competition = dialog.getByRole('combobox', { name: 'Competição' })
       await expectStroke(name)
@@ -87,8 +93,12 @@ for (const { theme, surface } of [
       await page.getByRole('menuitem', { name: 'Configurações do grupo' }).click()
       const dialog = page.getByRole('dialog', { name: 'Configurar grupo' })
       await expect(dialog).toHaveCSS('background-color', surface)
-      await expect(dialog.locator('label', { hasText: 'Nome do grupo' })).toBeVisible()
+      const label = dialog.locator('label', { hasText: 'Nome do grupo' })
+      await expect(label).toBeVisible()
       const name = dialog.getByRole('textbox', { name: 'Nome do grupo' })
+      await name.blur()
+      await label.click()
+      await expect(name).toBeFocused()
       const bonus = dialog.getByRole('spinbutton', { name: 'Bônus classificado' })
       for (const field of [name, bonus]) {
         await expectStroke(field)
