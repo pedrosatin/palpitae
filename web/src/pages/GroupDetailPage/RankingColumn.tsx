@@ -33,6 +33,7 @@ export default function RankingColumn({
           currentUserId={userId}
           compact
           defaultExpanded={expanded}
+          expectedRows={group.member_count}
         />
       </ErrorBoundary>
       <h2 className={`${styles.rankingTitle} ${styles.rulesHeading}`}>Como pontua</h2>

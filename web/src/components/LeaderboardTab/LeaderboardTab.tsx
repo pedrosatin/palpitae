@@ -18,6 +18,7 @@ interface LeaderboardTabProps {
   onOpenRules?: () => void
   compact?: boolean
   defaultExpanded?: boolean
+  expectedRows?: number
 }
 
 function roundKings(standings: RoundStanding[]): Set<string> {
@@ -57,6 +58,73 @@ function PositionChange({ change }: { change: number | null | undefined }) {
   )
 }
 
+function RankingHead({ round }: { round: string | null | undefined }) {
+  return (
+    <thead>
+      <tr>
+        <th className={styles.thPos}>
+          <span aria-hidden="true">#</span>
+          <span className="sr-only">Posição</span>
+        </th>
+        <th className={styles.thName}>Nome</th>
+        {round !== null && (
+          <th className={styles.thRound}>
+            {round !== undefined && (
+              <>
+                <span aria-hidden="true">{`R${round}`}</span>
+                <span className="sr-only">{`Pontos na rodada ${round}`}</span>
+              </>
+            )}
+          </th>
+        )}
+        <th className={styles.thPts}>
+          <span aria-hidden="true">Pts</span>
+          <span className="sr-only">Pontos</span>
+        </th>
+        <th className={styles.thExact}>
+          <span aria-hidden="true">Exat.</span>
+          <span className="sr-only">Placares exatos</span>
+        </th>
+      </tr>
+    </thead>
+  )
+}
+
+function CompactPlaceholder({ rows, hasMore }: { rows: number; hasMore: boolean }) {
+  return (
+    <>
+      <p className="sr-only" role="status">
+        Carregando classificação...
+      </p>
+      <div className={styles.root} aria-hidden="true">
+        <table className={styles.table}>
+          <RankingHead round={undefined} />
+          <tbody>
+            {Array.from({ length: rows }, (_, index) => (
+              <tr key={index}>
+                <td className={styles.tdPos}>{index + 1}</td>
+                <td className={styles.tdName}>
+                  <div className={styles.nameCell}>
+                    <span className={styles.placeholderAvatar} />
+                    <span className={styles.placeholderName} />
+                  </div>
+                </td>
+                <td />
+                <td />
+                <td className={styles.tdExact} />
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {hasMore && <div className={styles.placeholderMore} aria-hidden="true" />}
+      <p className={styles.rulesNote} aria-hidden="true">
+        <span>&nbsp;</span>
+      </p>
+    </>
+  )
+}
+
 export default function LeaderboardTab({
   groupId,
   currentUserId,
@@ -64,6 +132,7 @@ export default function LeaderboardTab({
   onOpenRules,
   compact = false,
   defaultExpanded = false,
+  expectedRows,
 }: LeaderboardTabProps) {
   const { members, loading, error } = useGroupMembers(groupId)
   const { round, standings, loading: roundLoading } = useRoundStandings(groupId)
@@ -105,6 +174,11 @@ export default function LeaderboardTab({
   }
 
   if (loading || roundLoading) {
+    if (compact && expectedRows !== undefined) {
+      const hasMore = expectedRows > COMPACT_ROWS
+      const rows = hasMore && !expanded ? COMPACT_ROWS : expectedRows
+      return <CompactPlaceholder rows={rows} hasMore={hasMore} />
+    }
     return <p className={styles.loading}>Carregando classificação...</p>
   }
 
@@ -123,29 +197,7 @@ export default function LeaderboardTab({
     <>
       <div className={styles.root}>
         <table className={styles.table}>
-          <thead>
-            <tr>
-              <th className={styles.thPos}>
-                <span aria-hidden="true">#</span>
-                <span className="sr-only">Posição</span>
-              </th>
-              <th className={styles.thName}>Nome</th>
-              {round !== null && (
-                <th className={styles.thRound}>
-                  <span aria-hidden="true">{`R${round}`}</span>
-                  <span className="sr-only">{`Pontos na rodada ${round}`}</span>
-                </th>
-              )}
-              <th className={styles.thPts}>
-                <span aria-hidden="true">Pts</span>
-                <span className="sr-only">Pontos</span>
-              </th>
-              <th className={styles.thExact}>
-                <span aria-hidden="true">Exat.</span>
-                <span className="sr-only">Placares exatos</span>
-              </th>
-            </tr>
-          </thead>
+          <RankingHead round={round} />
           <tbody>
             {visibleMembers.map((member, index) => {
               const isSelf = member.user_id === currentUserId
@@ -219,9 +271,10 @@ export default function LeaderboardTab({
         </button>
       )}
 
-      {(tiebreakNote || onOpenRules || showArrowsNote) && (
+      {(compact || tiebreakNote || onOpenRules || showArrowsNote) && (
         <p className={styles.rulesNote}>
           {tiebreakNote && <span>{tiebreakNote}</span>}
+          {compact && !showArrowsNote && <span aria-hidden="true">&nbsp;</span>}
           {showArrowsNote && (
             <span>{`As setas comparam com a posição antes da rodada ${round}.`}</span>
           )}
