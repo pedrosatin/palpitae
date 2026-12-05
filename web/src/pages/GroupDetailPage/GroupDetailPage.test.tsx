@@ -123,7 +123,10 @@ const baseGroup = {
   predictions_visibility: 'hidden',
 }
 
-function mockGroupFetch(group = baseGroup, ok = true) {
+function mockGroupFetch(
+  group: typeof baseGroup & { public_id?: string; join_requests_enabled?: boolean } = baseGroup,
+  ok = true,
+) {
   vi.spyOn(globalThis, 'fetch').mockResolvedValue({
     ok,
     json: async () => ({ group }),
@@ -149,7 +152,10 @@ function LocationProbe() {
   return <output data-testid="location">{location.pathname + location.search}</output>
 }
 
-function renderPage(path = '/groups/00000000-0000-4000-8000-000000000001', routePattern = '/groups/:groupId') {
+function renderPage(
+  path = '/groups/00000000-0000-4000-8000-000000000001',
+  routePattern = '/groups/:groupId',
+) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <LocationProbe />
@@ -176,7 +182,9 @@ describe('GroupDetailPage, confirmação de entrada', () => {
 
   function renderJoined(state: unknown) {
     return render(
-      <MemoryRouter initialEntries={[{ pathname: '/groups/00000000-0000-4000-8000-000000000001', state }]}>
+      <MemoryRouter
+        initialEntries={[{ pathname: '/groups/00000000-0000-4000-8000-000000000001', state }]}
+      >
         <Routes>
           <Route
             path="/groups/:groupId"
@@ -278,7 +286,9 @@ describe('GroupDetailPage – rodada do painel', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Aplicar rodada 21' }))
 
-    expect(screen.getByTestId('location')).toHaveTextContent('/groups/00000000-0000-4000-8000-000000000001?x=1')
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      '/groups/00000000-0000-4000-8000-000000000001?x=1',
+    )
     expect(screen.queryByRole('button', { name: /Aplicar rodada/ })).not.toBeInTheDocument()
   })
 })
@@ -298,18 +308,11 @@ describe('GroupDetailPage – tabs', () => {
     })
   })
 
-  it('keeps the tabs bar configured as a sticky secondary header', async () => {
-    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(72)
+  it('coloca as abas dentro da única barra do grupo', async () => {
     mockGroupFetch()
-
     renderPage()
-
-    await waitFor(() => {
-      expect(screen.getByTestId('predictions-tab')).toBeInTheDocument()
-    })
-
-    const tabs = screen.getByTestId('group-tabs')
-    expect(tabs).toHaveStyle('--tabs-offset: 72px')
+    const tabs = await screen.findByRole('navigation', { name: 'Abas do grupo' })
+    expect(screen.getByRole('banner')).toContainElement(tabs)
   })
 
   it('switches to Ranking tab when that button is clicked', async () => {
@@ -348,30 +351,24 @@ describe('GroupDetailPage – Header modals', () => {
     vi.restoreAllMocks()
   })
 
-  it('opens the create group modal when the Header emits onCreateGroup', async () => {
+  it('opens the create group modal from the group menu', async () => {
     mockGroupFetch()
 
     renderPage()
 
-    await waitFor(() => {
-      expect(screen.getByTestId('header')).toBeInTheDocument()
-    })
-
-    await userEvent.click(screen.getByRole('button', { name: 'Criar grupo' }))
+    await userEvent.click(await screen.findByRole('button', { name: /opções do grupo/i }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Criar grupo' }))
 
     expect(screen.getByRole('dialog', { name: /criar grupo/i })).toBeInTheDocument()
   })
 
-  it('opens the join group modal when the Header emits onJoinGroup', async () => {
+  it('opens the join group modal from the group menu', async () => {
     mockGroupFetch()
 
     renderPage()
 
-    await waitFor(() => {
-      expect(screen.getByTestId('header')).toBeInTheDocument()
-    })
-
-    await userEvent.click(screen.getByRole('button', { name: 'Entrar em grupo' }))
+    await userEvent.click(await screen.findByRole('button', { name: /opções do grupo/i }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Entrar em grupo' }))
 
     expect(screen.getByRole('dialog', { name: /entrar em grupo/i })).toBeInTheDocument()
   })
@@ -401,7 +398,9 @@ describe('GroupDetailPage – leave group', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: /opções do grupo/i }))
 
-    expect(await screen.findByRole('menuitem', { name: /configurações do grupo/i })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('menuitem', { name: /configurações do grupo/i }),
+    ).toBeInTheDocument()
     expect(await screen.findByRole('menuitem', { name: /excluir grupo/i })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: /sair do grupo/i })).not.toBeInTheDocument()
   })
@@ -428,27 +427,19 @@ describe('GroupDetailPage – invite section', () => {
     vi.restoreAllMocks()
   })
 
-  it('shows the invite (collapsed on mobile) to the admin of an ongoing group, above the tabs', async () => {
-    mockGroupFetch({ ...baseGroup, is_admin: true })
-
-    renderPage()
-
-    const toggle = await screen.findByRole('button', { name: /convidar membros/i })
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.getByText('INV001')).toBeInTheDocument()
-
-    const tabs = screen.getByTestId('group-tabs')
-    expect(toggle.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  })
-
-  it('opens the invite when the admin is the only member', async () => {
+  it('só mostra o convite no modal, inclusive para o dono sozinho', async () => {
     mockGroupFetch({ ...baseGroup, is_admin: true, member_count: 1 })
-
     renderPage()
 
-    const toggle = await screen.findByRole('button', { name: /convidar membros/i })
-    expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByText(/ainda só tem você/)).toBeInTheDocument()
+    const trigger = await screen.findByRole('button', { name: 'Convidar' })
+    expect(screen.queryByText('INV001')).not.toBeInTheDocument()
+    await userEvent.click(trigger)
+    const dialog = await screen.findByRole('dialog', { name: 'Convidar membros' })
+    expect(within(dialog).getByText('INV001')).toBeInTheDocument()
+    expect(within(dialog).getByText(/ainda só tem você/)).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(dialog).not.toBeInTheDocument())
+    expect(trigger).toHaveFocus()
   })
 
   it('hides the invite from non-admin members', async () => {
@@ -457,8 +448,18 @@ describe('GroupDetailPage – invite section', () => {
     renderPage()
 
     await screen.findByTestId('group-tabs')
-    expect(screen.queryByRole('button', { name: /convidar membros/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Convidar' })).not.toBeInTheDocument()
     expect(screen.queryByText('INV001')).not.toBeInTheDocument()
+  })
+
+  it('oferece a membros apenas o link para pedir entrada', async () => {
+    mockGroupFetch({ ...baseGroup, public_id: 'a'.repeat(32), join_requests_enabled: true })
+    renderPage()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Convidar' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Convidar membros' })
+    expect(within(dialog).getByRole('heading', { name: 'Link do grupo' })).toBeInTheDocument()
+    expect(within(dialog).queryByText('INV001')).not.toBeInTheDocument()
   })
 
   it('hides the invite when the competition is finished', async () => {
@@ -467,8 +468,8 @@ describe('GroupDetailPage – invite section', () => {
     renderPage()
 
     await screen.findByTestId('group-tabs')
-    expect(screen.queryByRole('button', { name: /convidar membros/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: /convidar membros/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Convidar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Convidar' })).not.toBeInTheDocument()
     expect(screen.queryByText('INV001')).not.toBeInTheDocument()
   })
 })
@@ -492,7 +493,10 @@ describe('GroupDetailPage – group not found', () => {
   })
 
   it('mostra erro com saída quando o grupo chega fora do formato', async () => {
-    mockGroupFetch({ id: '00000000-0000-4000-8000-000000000001', name: 42 } as unknown as typeof baseGroup)
+    mockGroupFetch({
+      id: '00000000-0000-4000-8000-000000000001',
+      name: 42,
+    } as unknown as typeof baseGroup)
 
     renderPage()
 
@@ -527,7 +531,7 @@ describe('GroupDetailPage – admin: rename & delete', () => {
     await userEvent.type(bonus, '4')
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))
 
-    expect(await screen.findByText('14')).toBeInTheDocument()
+    expect(await screen.findByText(/14 pts/)).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
@@ -641,6 +645,7 @@ describe('GroupDetailPage – analytics', () => {
     })
     mockGroupFetch({ ...baseGroup, is_admin: true })
     renderPage()
+    await userEvent.click(await screen.findByRole('button', { name: 'Convidar' }))
     const copyBtn = await screen.findByRole('button', { name: /^Copiar$/ })
     await userEvent.click(copyBtn)
     expect(mockTrackEvent).toHaveBeenCalledWith('click_group_detail_copiar_codigo')
@@ -652,6 +657,7 @@ describe('GroupDetailPage – analytics', () => {
     })
     mockGroupFetch({ ...baseGroup, is_admin: true })
     renderPage()
+    await userEvent.click(await screen.findByRole('button', { name: 'Convidar' }))
     const copyLinkBtn = await screen.findByRole('button', {
       name: /Copiar link/,
     })
@@ -723,7 +729,7 @@ describe('GroupDetailPage – standings tab gate (competition_type)', () => {
     })
     renderPage('/groups/00000000-0000-4000-8000-000000000001?tab=standings')
     expect(await screen.findByTestId('standings-tab')).toHaveTextContent('StandingsTab:comp-1')
-    expect(screen.getByRole('link', { name: /Tabela/i })).toHaveClass(/tabActive/i)
+    expect(screen.getByRole('link', { name: /Tabela/i })).toHaveAttribute('aria-current', 'page')
   })
 
   it('hides the Tabela tab for ordinary cup competitions without eligible code', async () => {
@@ -742,7 +748,7 @@ describe('GroupDetailPage – standings tab gate (competition_type)', () => {
     renderPage('/groups/00000000-0000-4000-8000-000000000001?tab=standings')
     await screen.findByRole('link', { name: /Ranking/i })
     expect(screen.queryByTestId('standings-tab')).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Palpitar/i })).toHaveClass(/tabActive/i)
+    expect(screen.getByRole('link', { name: /Palpitar/i })).toHaveAttribute('aria-current', 'page')
   })
 })
 

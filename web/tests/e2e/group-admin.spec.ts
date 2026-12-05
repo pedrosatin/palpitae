@@ -97,13 +97,12 @@ test.describe('Group Admin and Member Tools', () => {
     await page.goto(`/grupos/${GROUP_ID}`)
 
     await page.getByRole('link', { name: /Ranking/i }).click()
-    await page.getByRole('link', { name: /Membros/i }).click()
+    await page.getByRole('button', { name: /^Opções do grupo/ }).click()
+    await page.getByRole('menuitem', { name: /^Membros/ }).click()
 
+    await expect(page.getByRole('menu')).toBeHidden()
+    await page.getByRole('button', { name: /^Opções do grupo/ }).click()
     const editMenuText = page.getByRole('menuitem', { name: 'Configurações do grupo' })
-    if (!(await editMenuText.isVisible())) {
-      await page.getByRole('button', { name: 'Opções do grupo' }).click()
-    }
-
     await editMenuText.click()
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()
@@ -160,7 +159,7 @@ test.describe('Group Admin and Member Tools', () => {
 
     const leaveGroupBtn = page.getByText(/Sair do grupo/i)
     if (!(await leaveGroupBtn.isVisible())) {
-      await page.getByRole('button', { name: 'Opções do grupo' }).click()
+      await page.getByRole('button', { name: /^Opções do grupo/ }).click()
     }
 
     await expect(page.getByRole('menuitem', { name: 'Configurações do grupo' })).toHaveCount(0)

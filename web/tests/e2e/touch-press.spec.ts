@@ -88,13 +88,11 @@ test.describe('com toque', () => {
     await card.getByRole('button', { name: 'Aumentar placar Palmeiras' }).tap()
 
     const scaled = [
+      page.getByRole('button', { name: 'Convidar' }),
       card.getByRole('button', { name: 'Salvar', exact: true }),
-      page.getByRole('button', { name: 'Criar grupo' }),
-      page.getByRole('button', { name: 'Entrar em grupo' }),
       page.getByRole('button', { name: 'Rodada anterior' }),
       page.getByRole('button', { name: 'Próxima rodada' }),
-      page.getByRole('button', { name: 'Opções do grupo' }),
-      page.getByRole('button', { name: /^Menu de / }),
+      page.getByRole('button', { name: /^Opções do grupo/ }),
     ]
     for (const target of scaled) {
       await expect(target).toBeEnabled()
@@ -153,7 +151,7 @@ test.describe('com toque', () => {
     await card.getByRole('button', { name: 'Aumentar placar Flamengo' }).tap()
     await card.getByRole('button', { name: 'Aumentar placar Palmeiras' }).tap()
     await expectColorPress(page, card.getByRole('button', { name: 'Salvar', exact: true }))
-    await expectColorPress(page, page.getByRole('button', { name: 'Opções do grupo' }))
+    await expectColorPress(page, page.getByRole('button', { name: /^Opções do grupo/ }))
 
     await page.goto('/')
     const link = groupCardLink(page)

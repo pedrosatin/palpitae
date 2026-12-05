@@ -26,7 +26,7 @@ function touchTargets(page: Page) {
     page.getByRole('button', { name: 'Rodada anterior' }),
     roundSelect(page),
     page.getByRole('button', { name: 'Próxima rodada' }),
-    page.getByRole('button', { name: 'Opções do grupo' }),
+    page.getByRole('button', { name: /^Opções do grupo/ }),
   ]
 }
 
@@ -133,10 +133,8 @@ test.describe('com toque', () => {
 
     const tabs = page.getByRole('link', { name: 'Palpitar', exact: true })
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
-    await expect
-      .poll(async () => Math.round((await box(tabs)).top - (await box(header)).bottom))
-      .toBeGreaterThanOrEqual(-1)
-    expect((await box(tabs)).top - (await box(header)).bottom).toBeLessThanOrEqual(1)
+    await expect.poll(async () => Math.round((await box(header)).top)).toBe(0)
+    expect((await box(tabs)).bottom).toBeCloseTo((await box(header)).bottom, 0)
   })
 })
 

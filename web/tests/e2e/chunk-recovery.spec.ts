@@ -74,7 +74,7 @@ test.describe('chunk ausente depois de um deploy', () => {
     const loads = countLoads(page)
 
     await openSignedIn(page, { path: `/grupos/${DEMO.ownerGroupId}` })
-    const trigger = page.getByRole('button', { name: 'Opções do grupo' })
+    const trigger = page.getByRole('button', { name: /^Opções do grupo/ })
     await Promise.all([page.waitForEvent('load'), trigger.click()])
 
     await trigger.click()
@@ -92,7 +92,7 @@ test.describe('chunk ausente depois de um deploy', () => {
     const loads = countLoads(page)
 
     await openSignedIn(page, { path: `/grupos/${DEMO.ownerGroupId}` })
-    const trigger = page.getByRole('button', { name: 'Opções do grupo' })
+    const trigger = page.getByRole('button', { name: /^Opções do grupo/ })
     await Promise.all([page.waitForEvent('load'), trigger.click()])
 
     await trigger.click()

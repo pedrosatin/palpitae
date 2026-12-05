@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi } from 'vitest'
 import { getBaseUiOverlays, resetBaseUiOverlaysForTest } from '../../lib/loadBaseUiOverlays'
-import { GroupHeader } from './GroupHeader'
+import { GroupHeader, GroupTestingNotice } from './GroupHeader'
 
 describe('GroupHeader', () => {
   const defaultGroup = {
@@ -24,54 +24,59 @@ describe('GroupHeader', () => {
     leaving: false,
   }
 
-  it('renders group metadata and stats correctly', () => {
+  it('mostra o nome completo, o resumo e o link para o painel', () => {
     render(<GroupHeader {...defaultProps} />)
-
-    expect(screen.getByText('Competition One')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'My Group' })).toBeInTheDocument()
-
-    expect(screen.getByText('42')).toBeInTheDocument()
-    expect(screen.getByText('membros')).toBeInTheDocument()
-
-    expect(screen.getByText('#3')).toBeInTheDocument()
-    expect(screen.getByText('sua posição')).toBeInTheDocument()
-
-    expect(screen.getByText('120')).toBeInTheDocument()
-    expect(screen.getByText('pontos')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'My Group' })).toHaveAttribute('title', 'My Group')
+    expect(screen.getByText('Competition One · #3 · 120 pts')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Palpitaê: voltar aos grupos' })).toHaveAttribute(
+      'href',
+      '/',
+    )
   })
 
-  it('mostra travessão na posição quando a API não devolve posição', () => {
-    render(<GroupHeader {...defaultProps} group={{ ...defaultGroup, user_position: null }} />)
-    expect(screen.getByText('sua posição').previousElementSibling).toHaveTextContent(/^—$/)
-  })
-
-  it('falls back to competition_id when competition_name is null', () => {
-    render(<GroupHeader {...defaultProps} group={{ ...defaultGroup, competition_name: null }} />)
-    expect(screen.getByText('comp1')).toBeInTheDocument()
-  })
-
-  it('mostra aviso em teste quando a competição antecipada está sinalizada', () => {
+  it('mostra os pedidos no menu e aponta para Membros', async () => {
     render(
       <GroupHeader
         {...defaultProps}
-        group={{ ...defaultGroup, competition_testing_notice: true }}
+        isAdmin
+        pendingCount={2}
+        membersHref="?tab=members"
+        membersActive
       />,
     )
+    await userEvent.click(screen.getByRole('button', { name: /2 pedidos pendentes/ }))
     expect(
-      screen.getByText(/Esta competição está em teste\. O piloto e a pontuação ainda estão sendo conferidos\./),
+      await screen.findByRole('menuitem', { name: 'Membros · 2 pedidos pendentes' }),
+    ).toHaveAttribute('aria-current', 'page')
+    expect(screen.getAllByText('My Group')).toHaveLength(2)
+  })
+
+  it('trata posição e campeonato ausentes', () => {
+    render(
+      <GroupHeader
+        {...defaultProps}
+        group={{ ...defaultGroup, competition_name: null, user_position: null }}
+      />,
+    )
+    expect(screen.getByText('comp1 · — · 120 pts')).toBeInTheDocument()
+  })
+
+  it('mostra aviso em teste quando a competição antecipada está sinalizada', () => {
+    render(<GroupTestingNotice group={{ ...defaultGroup, competition_testing_notice: true }} />)
+    expect(
+      screen.getByText(
+        /Esta competição está em teste\. O piloto e a pontuação ainda estão sendo conferidos\./,
+      ),
     ).toBeInTheDocument()
   })
 
   it('omite o aviso em competição validada ou estreante sem marcador', () => {
     const { rerender } = render(
-      <GroupHeader
-        {...defaultProps}
-        group={{ ...defaultGroup, competition_testing_notice: false }}
-      />,
+      <GroupTestingNotice group={{ ...defaultGroup, competition_testing_notice: false }} />,
     )
     expect(screen.queryByText(/está em teste/)).not.toBeInTheDocument()
 
-    rerender(<GroupHeader {...defaultProps} group={{ ...defaultGroup }} />)
+    rerender(<GroupTestingNotice group={{ ...defaultGroup }} />)
     expect(screen.queryByText(/está em teste/)).not.toBeInTheDocument()
   })
 

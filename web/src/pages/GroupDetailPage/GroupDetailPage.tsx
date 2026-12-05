@@ -1,14 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams, Navigate } from 'react-router-dom'
 import Collapse from '../../components/Collapse'
 import CreateGroupModal from '../../components/CreateGroupModal'
 import Header from '../../components/Header'
 import JoinGroupModal from '../../components/JoinGroupModal'
 import GroupRulesModal from '../../components/GroupRulesModal'
-import GroupHeader from './GroupHeader'
-import GroupInviteSection from './GroupInviteSection'
-import GroupLinkSection from './GroupLinkSection'
+import GroupHeader, { GroupTestingNotice, type GroupAccount } from './GroupHeader'
+import { lazyWithReload } from '../../lib/chunkRecovery'
 import RenameGroupModal from './RenameGroupModal'
 import ErrorState from '../../components/ErrorState'
 import ErrorBoundary, { TabError } from '../../components/ErrorBoundary'
@@ -20,7 +19,7 @@ import styles from './GroupDetailPage.module.css'
 import { type User, TAB_LABELS, isGroupId, parseGroupDetail } from './types'
 import GroupTabs from './GroupTabs'
 import GroupTabContent from './GroupTabContent'
-import { useGroupDetail, useGroupTabs, useTabsOffset, useGroupActions } from './hooks'
+import { useGroupDetail, useGroupTabs, useGroupActions } from './hooks'
 import { trackEvent } from '../../analytics/ga'
 
 interface GroupDetailPageProps {
@@ -28,14 +27,17 @@ interface GroupDetailPageProps {
   onLogout: () => void
 }
 
+const GroupInviteDialog = lazyWithReload(() => import('./GroupInviteDialog'))
+
 const JOINED_NOTICE_MS = 6000
 
 interface GroupPageFrameProps extends GroupDetailPageProps {
+  renderHeader?: (account: GroupAccount) => ReactNode
   modals?: ReactNode
   children: ReactNode
 }
 
-function GroupPageFrame({ user, onLogout, modals, children }: GroupPageFrameProps) {
+function GroupPageFrame({ user, onLogout, renderHeader, modals, children }: GroupPageFrameProps) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [createOpen, setCreateOpen] = useState(false)
@@ -48,12 +50,21 @@ function GroupPageFrame({ user, onLogout, modals, children }: GroupPageFrameProp
 
   return (
     <>
-      <Header
-        user={user}
-        onCreateGroup={() => setCreateOpen(true)}
-        onJoinGroup={() => setJoinOpen(true)}
-        onLogout={onLogout}
-      />
+      {renderHeader ? (
+        renderHeader({
+          user,
+          onLogout,
+          onCreate: () => setCreateOpen(true),
+          onJoin: () => setJoinOpen(true),
+        })
+      ) : (
+        <Header
+          user={user}
+          onCreateGroup={() => setCreateOpen(true)}
+          onJoinGroup={() => setJoinOpen(true)}
+          onLogout={onLogout}
+        />
+      )}
       <main className={styles.root}>{children}</main>
       <CreateGroupModal
         isOpen={createOpen}
@@ -109,7 +120,6 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
   const { group, setGroup, loading, error } = useGroupDetail(groupId)
   const { activeTab, showStandings, tabHref, handleTabClick, requestedRound, clearRequestedRound } =
     useGroupTabs(group)
-  const tabsOffset = useTabsOffset()
   const {
     leaveGroup,
     leaving,
@@ -122,10 +132,21 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
 
   const [settingsVersion, setSettingsVersion] = useState(0)
   const [renameOpen, setRenameOpen] = useState(false)
+  const [inviteOpen, setInviteOpen] = useState(false)
+  const [inviteLoaded, setInviteLoaded] = useState(false)
   const [rulesOpen, setRulesOpen] = useState(false)
 
   const isAdmin = group?.is_admin ?? false
   const isFinished = group?.competition_status === 'finished'
+  const inviteCode = isAdmin && !isFinished ? group?.invite_code : null
+  const publicId =
+    !isFinished && (isAdmin || group?.join_requests_enabled !== false) ? group?.public_id : null
+
+  function openInvite() {
+    trackEvent('click_group_detail_abrir_convite', { open: true })
+    setInviteLoaded(true)
+    setInviteOpen(true)
+  }
 
   useDocumentTitle(group ? `${group.name} — ${TAB_LABELS[activeTab]}` : undefined)
 
@@ -170,9 +191,7 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
         ? {
             ...prev,
             pending_join_request_count: Math.max(0, (prev.pending_join_request_count ?? 1) - 1),
-            ...(action === 'approve'
-              ? { member_count: (prev.member_count ?? 0) + 1 }
-              : {}),
+            ...(action === 'approve' ? { member_count: (prev.member_count ?? 0) + 1 } : {}),
           }
         : prev,
     )
@@ -206,7 +225,22 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
       {group && (
         <GroupRulesModal isOpen={rulesOpen} onClose={() => setRulesOpen(false)} group={group} />
       )}
-      {confirmDialog}
+      {group && inviteLoaded && (
+        <Suspense fallback={null}>
+          <GroupInviteDialog
+            isOpen={inviteOpen}
+            onClose={() => setInviteOpen(false)}
+            groupName={group.name}
+            memberCount={group.member_count}
+            inviteCode={inviteCode}
+            publicId={publicId}
+            rotating={rotatingInvite}
+            onRotate={handleRotateInvite}
+            confirmation={inviteOpen ? confirmDialog : null}
+          />
+        </Suspense>
+      )}
+      {!inviteOpen && confirmDialog}
     </>
   )
 
@@ -233,40 +267,7 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
           )}
         </Collapse>
 
-        <GroupHeader
-          group={group}
-          isAdmin={isAdmin}
-          onOpenRename={openRename}
-          onOpenRules={() => setRulesOpen(true)}
-          onDeleteGroup={deleteGroup}
-          deleting={deleting}
-          onLeaveGroup={leaveGroup}
-          leaving={leaving}
-        />
-
-        {isAdmin && group.invite_code && !isFinished && (
-          <GroupInviteSection
-            inviteCode={group.invite_code}
-            groupName={group.name}
-            memberCount={group.member_count}
-            rotating={rotatingInvite}
-            onRotate={handleRotateInvite}
-          />
-        )}
-
-        {group.public_id && !isFinished && (isAdmin || group.join_requests_enabled !== false) && (
-          <GroupLinkSection publicId={group.public_id} groupName={group.name} />
-        )}
-
-        <GroupTabs
-          activeTab={activeTab}
-          showStandings={showStandings}
-          isAdmin={isAdmin}
-          pendingJoinRequestCount={group.pending_join_request_count ?? 0}
-          tabsOffset={tabsOffset}
-          tabHref={tabHref}
-          onTabClick={handleTabClick}
-        />
+        <GroupTestingNotice group={group} />
 
         <ErrorBoundary
           resetKey={`${groupId}:${activeTab}`}
@@ -292,7 +293,41 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
   }
 
   return (
-    <GroupPageFrame user={user} onLogout={onLogout} modals={modals}>
+    <GroupPageFrame
+      user={user}
+      onLogout={onLogout}
+      modals={modals}
+      renderHeader={
+        group && !loading && !error
+          ? (account) => (
+              <GroupHeader
+                group={group}
+                account={account}
+                isAdmin={isAdmin}
+                membersHref={isAdmin ? tabHref('members') : undefined}
+                membersActive={activeTab === 'members'}
+                onMembersClick={(event) => handleTabClick(event, 'members')}
+                pendingCount={isAdmin ? group.pending_join_request_count : undefined}
+                onOpenInvite={inviteCode || publicId ? openInvite : undefined}
+                onOpenRename={openRename}
+                onOpenRules={() => setRulesOpen(true)}
+                onDeleteGroup={deleteGroup}
+                deleting={deleting}
+                onLeaveGroup={leaveGroup}
+                leaving={leaving}
+                tabs={
+                  <GroupTabs
+                    activeTab={activeTab}
+                    showStandings={showStandings}
+                    tabHref={tabHref}
+                    onTabClick={handleTabClick}
+                  />
+                }
+              />
+            )
+          : undefined
+      }
+    >
       {content}
     </GroupPageFrame>
   )

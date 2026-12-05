@@ -4,7 +4,7 @@ import { DEMO, openSignedIn } from './support/mockApi.ts'
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
 test.describe('Avisos, seções recolhíveis e momentos únicos', () => {
-  test('saída de "Você entrou em X" move o cabeçalho em etapas e desmonta ao fim', async ({
+  test('saída de "Você entrou em X" move o seletor de rodada em etapas e desmonta ao fim', async ({
     page,
   }) => {
     await openSignedIn(page, { path: '/', latencyMs: 50 })
@@ -17,24 +17,24 @@ test.describe('Avisos, seções recolhíveis e momentos únicos', () => {
     await expect(notice).toBeVisible()
     await expect(page.getByRole('heading', { level: 1, name: 'Futebol de Domingo' })).toBeVisible()
 
-    await page.waitForTimeout(5300)
+    const round = page.locator('#predictions-round-select')
+    await expect(round).toBeVisible()
 
-    const result = await page.evaluate(
-      () =>
+    const result = await round.evaluate(
+      (roundControl) =>
         new Promise<{ startTop: number; endTop: number; intermediates: number[] }>((resolve) => {
-          const header = document.querySelector('h1')!
-          const startTop = header.getBoundingClientRect().top
+          const startTop = roundControl.getBoundingClientRect().top
           const samples: number[] = []
-          const deadline = performance.now() + 2500
+          const deadline = performance.now() + 8000
 
           function tick() {
-            const top = Math.round(header.getBoundingClientRect().top * 10) / 10
+            const top = Math.round(roundControl.getBoundingClientRect().top * 10) / 10
             samples.push(top)
             const stillPresent = Array.from(document.querySelectorAll('[role="status"]')).some(
               (el) => el.textContent?.includes('Você entrou em Futebol de Domingo'),
             )
             if (!stillPresent || performance.now() > deadline) {
-              const endTop = Math.round(header.getBoundingClientRect().top * 10) / 10
+              const endTop = Math.round(roundControl.getBoundingClientRect().top * 10) / 10
               const min = Math.min(startTop, endTop)
               const max = Math.max(startTop, endTop)
               const uniqueIntermediates = [
@@ -93,14 +93,8 @@ test.describe('Avisos, seções recolhíveis e momentos únicos', () => {
     expect(sectionCheck.animatedProps).not.toContain('height')
 
     await page.goto(`/grupos/${DEMO.ownerGroupId}`)
-    const inviteToggle = page.getByRole('button', { name: /Convidar membros/i })
-    await expect(inviteToggle).toBeVisible()
-    const inviteTransition = await inviteToggle.evaluate((button) => {
-      const id = button.getAttribute('aria-controls')!
-      const collapse = document.getElementById(id)!
-      return getComputedStyle(collapse).transitionProperty
-    })
-    expect(inviteTransition).toBe('opacity')
+    await page.getByRole('button', { name: 'Convidar' }).click()
+    await expect(page.getByRole('dialog', { name: 'Convidar membros' })).toBeVisible()
   })
 
   test('Grupo criado: CTA responde no primeiro quadro e sequência termina em até 300 ms', async ({
@@ -269,12 +263,17 @@ test.describe('Avisos, seções recolhíveis e momentos únicos', () => {
   test('linhas de replicação na barra Salvar todos atualizam o respiro inferior', async ({
     page,
   }) => {
-    await openSignedIn(page, { path: `/grupos/${DEMO.ownerGroupId}?tab=predictions`, latencyMs: 50 })
+    await openSignedIn(page, {
+      path: `/grupos/${DEMO.ownerGroupId}?tab=predictions`,
+      latencyMs: 50,
+    })
     const replicateToggle = page.getByLabel(/Aplicar também em/)
     await expect(replicateToggle).toBeVisible()
 
     const root = page.locator('[data-save-all-bar]').locator('..')
-    const beforePadding = await root.evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom))
+    const beforePadding = await root.evaluate((el) =>
+      parseFloat(getComputedStyle(el).paddingBottom),
+    )
 
     await replicateToggle.check()
     const first = page.getByRole('group', { name: /^Flamengo contra Palmeiras/ })

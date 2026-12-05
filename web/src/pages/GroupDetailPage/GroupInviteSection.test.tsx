@@ -41,7 +41,6 @@ describe('GroupInviteSection', () => {
   it('renders correctly with invite code and link', () => {
     render(<GroupInviteSection {...defaultProps} />)
 
-    expect(screen.getByRole('heading', { name: /convidar membros/i })).toBeInTheDocument()
     expect(screen.getByText('TEST1234')).toBeInTheDocument()
 
     const expectedLink = `${window.location.origin}/convite/TEST1234`
@@ -113,79 +112,11 @@ describe('GroupInviteSection', () => {
     })
   })
 
-  it('starts collapsed on mobile with a disclosure button wired to the content', () => {
-    const { container } = render(<GroupInviteSection {...defaultProps} onRotate={vi.fn()} />)
+  it('mostra a sugestão de convidar quando o dono é o único membro', () => {
+    const { rerender } = render(<GroupInviteSection {...defaultProps} memberCount={1} />)
+    expect(screen.getByText(/ainda só tem você/)).toBeInTheDocument()
 
-    const toggle = screen.getByRole('button', { name: /convidar membros/i })
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.getByRole('heading', { level: 2 })).toContainElement(toggle)
-
-    const bodyId = toggle.getAttribute('aria-controls')
-    expect(bodyId).toBeTruthy()
-    const body = container.querySelector(`[id="${bodyId}"]`)
-    expect(body).not.toBeNull()
-
-    const section = container.querySelector('section')!
-    expect(section).not.toHaveAttribute('data-expanded')
-
-    expect(body).toHaveTextContent('TEST1234')
-    expect(body).toHaveTextContent(`${window.location.origin}/convite/TEST1234`)
-    expect(body).toContainElement(screen.getByTestId('share-buttons'))
-    expect(body).toContainElement(screen.getByRole('button', { name: 'Trocar código' }))
-  })
-
-  it('expands and collapses when the disclosure button is pressed', () => {
-    const { container } = render(<GroupInviteSection {...defaultProps} />)
-    const toggle = screen.getByRole('button', { name: /convidar membros/i })
-    const section = container.querySelector('section')!
-
-    fireEvent.click(toggle)
-    expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    expect(section).toHaveAttribute('data-expanded')
-    expect(ga.trackEvent).toHaveBeenCalledWith('click_group_detail_abrir_convite', {
-      open: true,
-    })
-
-    fireEvent.click(toggle)
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    expect(section).not.toHaveAttribute('data-expanded')
-    expect(ga.trackEvent).toHaveBeenCalledWith('click_group_detail_abrir_convite', {
-      open: false,
-    })
-  })
-
-  it('starts open with a note when the owner is the only member', () => {
-    const { container } = render(<GroupInviteSection {...defaultProps} memberCount={1} />)
-
-    const toggle = screen.getByRole('button', { name: /convidar membros/i })
-    expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    expect(container.querySelector('section')).toHaveAttribute('data-expanded')
-
-    const bodyId = toggle.getAttribute('aria-controls')
-    expect(container.querySelector(`[id="${bodyId}"]`)).toHaveTextContent(
-      'Seu bolão ainda só tem você',
-    )
-  })
-
-  it('lets the only member collapse the invite and tracks it', () => {
-    const { container } = render(<GroupInviteSection {...defaultProps} memberCount={1} />)
-
-    fireEvent.click(screen.getByRole('button', { name: /convidar membros/i }))
-
-    expect(container.querySelector('section')).not.toHaveAttribute('data-expanded')
-    expect(ga.trackEvent).toHaveBeenCalledWith('click_group_detail_abrir_convite', {
-      open: false,
-    })
-  })
-
-  it.each([2, 5])('starts collapsed without the note with %i members', (memberCount) => {
-    const { container } = render(<GroupInviteSection {...defaultProps} memberCount={memberCount} />)
-
-    expect(screen.getByRole('button', { name: /convidar membros/i })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    )
-    expect(container.querySelector('section')).not.toHaveAttribute('data-expanded')
+    rerender(<GroupInviteSection {...defaultProps} memberCount={2} />)
     expect(screen.queryByText(/ainda só tem você/)).not.toBeInTheDocument()
   })
 

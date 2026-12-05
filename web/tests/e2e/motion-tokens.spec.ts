@@ -89,13 +89,6 @@ async function revealPenaltyPicker(page: Page) {
   return motionOf(page, 'Quem vence nos pênaltis?')
 }
 
-async function toggleInvite(page: Page) {
-  const toggle = page.getByRole('button', { name: /Convidar membros/ })
-  await toggle.tap()
-  await settle(page)
-  return toggle.locator('[aria-hidden="true"]')
-}
-
 async function openCreateGroup(page: Page) {
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Próximo prazo' })).toBeVisible()
@@ -119,12 +112,6 @@ test.describe('celular', () => {
     const penalty = await revealPenaltyPicker(page)
     expect(penalty).toMatchObject({ easing: EASE_OUT, opacity: '0' })
     expect(penalty.transform).toBe('matrix(1, 0, 0, 1, -4, 0)')
-
-    await toggleInvite(page)
-    expect(await motionOf(page, 'chevron Convidar')).toMatchObject({
-      property: 'transform',
-      easing: EASE_OUT,
-    })
 
     const dialog = await openCreateGroup(page)
     await expect(dialog.getByRole('heading', { name: 'Criar grupo' })).toBeVisible()
@@ -150,10 +137,6 @@ test.describe('celular', () => {
     const penalty = await revealPenaltyPicker(page)
     expect(penalty.opacity).toBe('0')
     expect(IDENTITY).toContain(penalty.transform)
-
-    const inviteChevron = await toggleInvite(page)
-    expect(await rotation(inviteChevron)).toBe(0)
-    expect((await motions(page)).filter((m) => m.target === 'chevron Convidar')).toEqual([])
 
     const dialog = await openCreateGroup(page)
     await expect(dialog.getByRole('heading', { name: 'Criar grupo' })).toBeVisible()
