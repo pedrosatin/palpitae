@@ -9,14 +9,13 @@
   cursor: pointer;
   transition:
     background-color var(--duration-color) var(--ease-color),
-    border-color var(--duration-color) var(--ease-color),
     color var(--duration-color) var(--ease-color),
     transform var(--duration-press) var(--ease-out);
   white-space: nowrap;
 }
 
 .button:disabled {
-  opacity: 0.5;
+  opacity: var(--opacity-disabled);
   cursor: not-allowed;
 }
 
@@ -57,49 +56,57 @@
 @media (hover: hover) and (pointer: fine) {
   .primary:hover:not(:disabled) {
     background-color: var(--color-action-hover);
-    border-color: transparent;
   }
 }
 
 .primary:active:not(:disabled) {
   background-color: var(--color-action-hover);
-  border-color: transparent;
+}
+
+.primary:disabled {
+  background-color: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  opacity: 1;
+}
+
+.secondary,
+.outline,
+.danger {
+  background-color: var(--color-surface-elevated);
 }
 
 .secondary {
-  background-color: transparent;
   color: var(--color-text-primary);
-  border-color: var(--color-border);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .secondary:hover:not(:disabled) {
-    border-color: var(--color-accent);
-    color: var(--color-accent);
-  }
-}
-
-.secondary:active:not(:disabled) {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
 }
 
 .outline {
-  background: none;
-  border: 1px solid var(--color-border);
   color: var(--color-text-secondary);
 }
 
+.danger {
+  color: var(--color-danger);
+}
+
 @media (hover: hover) and (pointer: fine) {
+  .secondary:hover:not(:disabled),
+  .danger:hover:not(:disabled) {
+    background-color: var(--color-border);
+  }
+
   .outline:hover:not(:disabled) {
-    border-color: var(--color-accent);
-    color: var(--color-accent);
+    background-color: var(--color-border);
+    color: var(--color-text-primary);
   }
 }
 
+.secondary:active:not(:disabled),
+.danger:active:not(:disabled) {
+  background-color: var(--color-border);
+}
+
 .outline:active:not(:disabled) {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
+  background-color: var(--color-border);
+  color: var(--color-text-primary);
 }
 
 .ghost {
@@ -118,24 +125,4 @@
 .ghost:active:not(:disabled) {
   background-color: var(--color-surface-elevated);
   color: var(--color-text-primary);
-}
-
-.danger {
-  background: none;
-  border: 1px solid var(--color-border);
-  color: var(--color-text-secondary);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .danger:hover:not(:disabled) {
-    border-color: var(--color-danger);
-    color: var(--color-danger);
-    background-color: var(--color-surface-elevated);
-  }
-}
-
-.danger:active:not(:disabled) {
-  border-color: var(--color-danger);
-  color: var(--color-danger);
-  background-color: var(--color-surface-elevated);
 }

@@ -101,7 +101,7 @@
 }
 
 .pointsInput:disabled {
-  opacity: 0.5;
+  opacity: var(--opacity-disabled);
   cursor: not-allowed;
 }
 
@@ -160,7 +160,6 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  background-color: var(--color-surface-elevated);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   padding: var(--space-3) var(--space-4);
@@ -182,7 +181,6 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  background-color: var(--color-surface-elevated);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   padding: var(--space-3) var(--space-4);

@@ -26,13 +26,6 @@
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border);
   background-color: var(--color-surface);
-  transition: background-color var(--duration-color) var(--ease-color);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .item:hover {
-    background-color: var(--color-surface-elevated);
-  }
 }
 
 .identity {
@@ -93,13 +86,6 @@
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border);
   background-color: var(--color-surface);
-  transition: background-color var(--duration-color) var(--ease-color);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .requestItem:hover {
-    background-color: var(--color-surface-elevated);
-  }
 }
 
 .requestsTitle {

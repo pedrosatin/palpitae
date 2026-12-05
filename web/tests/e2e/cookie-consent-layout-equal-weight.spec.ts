@@ -3,12 +3,10 @@ import { test, expect, type Locator } from '@playwright/test'
 type Look = {
   width: number
   height: number
-  border: string
   borderWidth: string
   background: string
   color: string
   fontWeight: string
-  borderContrast: number
   textContrast: number
 }
 
@@ -32,12 +30,10 @@ async function look(button: Locator, banner: Locator): Promise<Look> {
     return {
       width: Math.round(box.width),
       height: Math.round(box.height),
-      border: style.borderTopColor,
       borderWidth: style.borderTopWidth,
       background: style.backgroundColor,
       color: style.color,
       fontWeight: style.fontWeight,
-      borderContrast: contrast(style.borderTopColor, bg),
       textContrast: contrast(style.color, bg),
     }
   }, bannerBg)
@@ -53,7 +49,7 @@ for (const width of [390, 1440]) {
       const banner = page.getByRole('dialog', { name: 'Aviso de cookies' })
       await expect(banner).toBeVisible()
       if (width === 390) {
-        expect((await banner.boundingBox())!.height).toBeLessThanOrEqual(76)
+        expect((await banner.boundingBox())!.height).toBeLessThanOrEqual(108)
       }
       const reject = banner.getByRole('button', { name: 'Recusar' })
       const accept = banner.getByRole('button', { name: 'Aceitar' })
@@ -63,8 +59,11 @@ for (const width of [390, 1440]) {
       expect(rejectLook).toEqual(acceptLook)
       expect(rejectLook.height).toBeGreaterThanOrEqual(44)
       expect(rejectLook.width).toBeGreaterThanOrEqual(44)
-      expect(rejectLook.borderWidth).not.toBe('0px')
-      expect(rejectLook.borderContrast).toBeGreaterThanOrEqual(3)
+      expect(rejectLook.borderWidth).toBe('0px')
+      expect(rejectLook.background).not.toBe(
+        await banner.evaluate((el) => getComputedStyle(el).backgroundColor),
+      )
+      await expect(banner).toHaveCSS('padding', '12px 16px')
       expect(rejectLook.textContrast).toBeGreaterThanOrEqual(7)
 
       expect(

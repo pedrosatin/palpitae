@@ -30,6 +30,8 @@ const textPairs = [
   ...surfaces.flatMap((surface) =>
     ['text-primary', 'text-secondary', 'text-muted'].map((text) => [text, surface]),
   ),
+  ['text-primary', 'border'],
+  ['danger', 'border'],
   ['on-action', 'action'],
   ['on-action', 'action-hover'],
   ['accent', 'bg'],

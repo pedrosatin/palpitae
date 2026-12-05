@@ -154,7 +154,7 @@
 }
 
 .stepBtn:disabled {
-  opacity: 0.35;
+  opacity: var(--opacity-disabled);
   cursor: not-allowed;
 }
 
@@ -177,7 +177,7 @@
 }
 
 .scoreInput:read-only {
-  opacity: 0.35;
+  opacity: var(--opacity-disabled);
   cursor: not-allowed;
 }
 
@@ -344,7 +344,7 @@
 }
 
 .outcomeBtn:disabled {
-  opacity: 0.5;
+  opacity: var(--opacity-disabled);
   cursor: not-allowed;
 }
 
@@ -420,7 +420,7 @@
 }
 
 .penaltyBtn:disabled {
-  opacity: 0.5;
+  opacity: var(--opacity-disabled);
   cursor: not-allowed;
 }
 

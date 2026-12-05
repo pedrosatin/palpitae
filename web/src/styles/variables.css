@@ -130,6 +130,8 @@
   --delay-stagger-2: 90ms;
   --delay-stagger-3: 120ms;
 
+  --opacity-disabled: 0.5;
+
   --scale-press: 0.97;
   --scale-press-card: 0.98;
   --scale-menu-from: 0.95;
