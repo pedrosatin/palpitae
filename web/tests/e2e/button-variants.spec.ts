@@ -22,6 +22,7 @@ function look(button: Locator) {
     }
     const tokens = {
       elevated: token('--color-surface-elevated'),
+      fill: token('--color-button-fill'),
       danger: token('--color-danger'),
       onDanger: token('--color-on-danger'),
       secondary: token('--color-text-secondary'),
@@ -45,7 +46,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await openSignedIn(page, { path })
         const found = await look(page.getByRole('button', { name }).first())
         expect(found.border, name).toBe(transparent)
-        expect(found.background, name).toBe(found.tokens.elevated)
+        expect(found.background, name).toBe(found.tokens.fill)
         expect(found.color, name).toBe(found.tokens.danger)
       }
     })
@@ -60,7 +61,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       expect(confirm.color).toBe(confirm.tokens.onDanger)
       const cancel = await look(dialog.getByRole('button', { name: 'Cancelar' }))
       expect(cancel.border).toBe(transparent)
-      expect(cancel.background).toBe(cancel.tokens.elevated)
+      expect(cancel.background).toBe(cancel.tokens.fill)
     })
 
     test('primário desabilitado tem a aparência da barra de salvar', async ({ page }) => {

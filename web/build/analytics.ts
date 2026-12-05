@@ -44,7 +44,7 @@ body{padding-bottom:var(--consent-banner-height,0px)}
 .consent button:active:not(:disabled){transform:scale(var(--scale-press))}
 @media (hover:hover) and (pointer:fine){.consent button:hover{background:var(--color-border)}}
 .consent button:focus-visible,#cookie-preferences:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
-@media (max-width:560px){.consent{flex-direction:column;align-items:stretch;left:calc(8px + env(safe-area-inset-left, 0px));right:calc(8px + env(safe-area-inset-right, 0px))}.consent p{font-size:var(--font-size-xs);line-height:var(--line-height-tight)}}
+@media (max-width:560px){.consent{flex-direction:column;align-items:stretch;gap:4px;padding:8px 16px;left:calc(8px + env(safe-area-inset-left, 0px));right:calc(8px + env(safe-area-inset-right, 0px))}.consent p{font-size:var(--font-size-xs);line-height:var(--line-height-tight)}}
 `.trim()
 
 /**

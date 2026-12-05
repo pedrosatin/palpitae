@@ -72,7 +72,7 @@
 .secondary,
 .outline,
 .danger {
-  background-color: var(--color-surface-elevated);
+  background-color: var(--color-button-fill);
 }
 
 .secondary {
@@ -90,22 +90,22 @@
 @media (hover: hover) and (pointer: fine) {
   .secondary:hover:not(:disabled),
   .danger:hover:not(:disabled) {
-    background-color: var(--color-border);
+    background-color: var(--color-button-fill-pressed);
   }
 
   .outline:hover:not(:disabled) {
-    background-color: var(--color-border);
+    background-color: var(--color-button-fill-pressed);
     color: var(--color-text-primary);
   }
 }
 
 .secondary:active:not(:disabled),
 .danger:active:not(:disabled) {
-  background-color: var(--color-border);
+  background-color: var(--color-button-fill-pressed);
 }
 
 .outline:active:not(:disabled) {
-  background-color: var(--color-border);
+  background-color: var(--color-button-fill-pressed);
   color: var(--color-text-primary);
 }
 
