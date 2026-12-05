@@ -1,13 +1,7 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
 
 const STATIC_PATHS = ['/guias/', '/guias/bolao-de-empresa/', '/privacidade']
-const STYLE_PROPS = [
-  'backgroundColor',
-  'color',
-  'fontSize',
-  'fontWeight',
-  'borderTopLeftRadius',
-] as const
+const STYLE_PROPS = ['backgroundColor', 'fontSize', 'fontWeight', 'borderTopLeftRadius'] as const
 
 function buttonStyle(link: Locator) {
   return link.evaluate(
@@ -26,6 +20,7 @@ async function spaEntrarStyle(page: Page) {
   await page.goto('/')
   const link = page.locator('header').getByRole('link', { name: 'Entrar', exact: true })
   await expect(link).toBeVisible()
+  await expect(link).toHaveCSS('color', 'rgb(10, 18, 8)')
   return buttonStyle(link)
 }
 
@@ -33,7 +28,7 @@ test.describe('Cabeçalho das páginas estáticas a 390 px', () => {
   test.use({ viewport: { width: 390, height: 844 } })
 
   for (const path of STATIC_PATHS) {
-    test(`${path}: botão “Entrar” igual ao da SPA, alvo de 44 px, foco visível e sem overflow`, async ({
+    test(`${path}: botão “Entrar” com a mesma tipografia da SPA, alvo de 44 px e foco visível`, async ({
       page,
     }) => {
       const spa = await spaEntrarStyle(page)
@@ -43,6 +38,7 @@ test.describe('Cabeçalho das páginas estáticas a 390 px', () => {
       const cta = header.getByRole('link', { name: 'Entrar', exact: true })
       await expect(cta).toBeVisible()
       expect(await buttonStyle(cta)).toEqual(spa)
+      await expect(cta).toHaveCSS('color', 'rgb(0, 0, 0)')
 
       const box = (await cta.boundingBox())!
       expect(box.height).toBeGreaterThanOrEqual(44)

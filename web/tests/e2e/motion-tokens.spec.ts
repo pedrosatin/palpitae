@@ -79,23 +79,6 @@ function rotation(locator: Locator) {
   })
 }
 
-function greenTint(locator: Locator) {
-  return locator.evaluate((element) => {
-    for (const animation of element.getAnimations()) animation.finish()
-    const layers: string[] = []
-    for (let node: Element | null = element; node; node = node.parentElement) {
-      layers.unshift(getComputedStyle(node).backgroundColor)
-    }
-    const context = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D
-    for (const color of ['#000', ...layers]) {
-      context.fillStyle = color
-      context.fillRect(0, 0, 1, 1)
-    }
-    const [red, green, blue] = context.getImageData(0, 0, 1, 1).data
-    return green - Math.max(red, blue)
-  })
-}
-
 async function revealPenaltyPicker(page: Page) {
   await openSignedIn(page, { path: `/grupos/${DEMO.ownerGroupId}?tab=predictions` })
   const knockout = page.getByRole('group', { name: /^Mirassol contra Bragantino/ })
@@ -185,7 +168,7 @@ test.describe('celular', () => {
     expect(chevrons).toEqual([])
   })
 
-  test('a opção de visibilidade marcada ganha o tom do primário', async ({ page }) => {
+  test('a opção de visibilidade marcada ganha fundo e borda de destaque', async ({ page }) => {
     await openSignedIn(page)
     const dialog = await openCreateGroup(page)
     const hidden = dialog.getByRole('button', { name: /Oculto até o jogo começar/ })
@@ -193,8 +176,9 @@ test.describe('celular', () => {
     await visible.tap()
     await expect(visible).toHaveAttribute('aria-pressed', 'true')
     await expect(hidden).toHaveAttribute('aria-pressed', 'false')
-    expect(await greenTint(visible)).toBeGreaterThanOrEqual(15)
-    expect(await greenTint(hidden)).toBeLessThanOrEqual(2)
+    await expect(visible).toHaveCSS('background-color', 'rgb(22, 38, 23)')
+    await expect(visible).toHaveCSS('border-top-color', 'rgb(74, 222, 128)')
+    await expect(hidden).toHaveCSS('background-color', 'rgb(25, 30, 27)')
   })
 })
 
