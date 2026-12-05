@@ -1,0 +1,30 @@
+import { expect, test } from '@playwright/test'
+import { DEMO, openSignedIn } from './support/mockApi.ts'
+
+for (const width of [320, 390, 900, 1280]) {
+  test.describe(`carga do cabeçalho a ${width} px`, () => {
+    test.use({ viewport: { width, height: 844 }, isMobile: width < 900, hasTouch: width < 900 })
+
+    test('mantém a posição vertical do conteúdo enquanto o grupo carrega', async ({
+      page,
+      baseURL,
+    }) => {
+      await openSignedIn(page, { baseUrl: baseURL })
+      await page.route(`**/api/groups/${DEMO.ownerGroupId}`, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 1200))
+        await route.fallback()
+      })
+
+      const main = page.getByRole('main')
+      const loading = main.getByText('Carregando grupo...')
+      await page.goto(`/grupos/${DEMO.ownerGroupId}?tab=group-picks`)
+      await expect(loading).toBeVisible()
+      const loadingY = (await main.boundingBox())?.y
+
+      await expect(page.getByRole('navigation', { name: 'Abas do grupo' })).toBeVisible()
+      const loadedY = (await main.boundingBox())?.y
+      expect(loadingY).toBe(loadedY)
+      expect(loadedY).toBe(width < 900 ? 104 : 60)
+    })
+  })
+}

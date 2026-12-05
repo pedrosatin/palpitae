@@ -6,7 +6,11 @@ import CreateGroupModal from '../../components/CreateGroupModal'
 import Header from '../../components/Header'
 import JoinGroupModal from '../../components/JoinGroupModal'
 import GroupRulesModal from '../../components/GroupRulesModal'
-import GroupHeader, { GroupTestingNotice, type GroupAccount } from './GroupHeader'
+import GroupHeader, {
+  GroupHeaderPlaceholder,
+  GroupTestingNotice,
+  type GroupAccount,
+} from './GroupHeader'
 import { lazyWithReload } from '../../lib/chunkRecovery'
 import RenameGroupModal from './RenameGroupModal'
 import ErrorState from '../../components/ErrorState'
@@ -338,7 +342,9 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
                 }
               />
             )
-          : undefined
+          : loading
+            ? () => <GroupHeaderPlaceholder />
+            : undefined
       }
     >
       {content}

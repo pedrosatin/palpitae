@@ -240,8 +240,7 @@ function AccountMenu({ account }: { account: GroupAccount }) {
   )
 }
 
-export function GroupHeader({ group, tabs, onOpenInvite, ...menuProps }: GroupHeaderProps) {
-  const summary = `${group.competition_name ?? group.competition_id} · ${positionLabel(group.user_position ?? null)} · ${group.user_points ?? 0} pts`
+function GroupHeaderFrame({ children }: { children: ReactNode }) {
   return (
     <header className={styles.groupHeader}>
       <div className={styles.groupBar}>
@@ -253,31 +252,52 @@ export function GroupHeader({ group, tabs, onOpenInvite, ...menuProps }: GroupHe
         >
           <img src="/Icon.svg" alt="" width="32" height="32" />
         </a>
-        <div className={styles.groupMeta}>
-          <h1 className={styles.groupName} title={group.name}>
-            {group.name}
-          </h1>
-          <p className={styles.competition} title={summary}>
-            {summary}
-          </p>
-        </div>
-        {tabs}
-        {onOpenInvite && (
-          <Button
-            className={styles.inviteButton}
-            aria-haspopup="dialog"
-            onClick={(event) => {
-              event.currentTarget.focus()
-              onOpenInvite()
-            }}
-          >
-            Convidar
-          </Button>
-        )}
-        <GroupMenu {...menuProps} name={group.name} />
-        {menuProps.account && <AccountMenu account={menuProps.account} />}
+        {children}
       </div>
     </header>
+  )
+}
+
+export function GroupHeaderPlaceholder() {
+  return (
+    <GroupHeaderFrame>
+      <div className={styles.groupMeta} aria-hidden="true">
+        <div className={styles.groupName}>&nbsp;</div>
+        <div className={styles.competition}>&nbsp;</div>
+      </div>
+      <div className={styles.tabs} aria-hidden="true" />
+    </GroupHeaderFrame>
+  )
+}
+
+export function GroupHeader({ group, tabs, onOpenInvite, ...menuProps }: GroupHeaderProps) {
+  const summary = `${group.competition_name ?? group.competition_id} · ${positionLabel(group.user_position ?? null)} · ${group.user_points ?? 0} pts`
+  return (
+    <GroupHeaderFrame>
+      <div className={styles.groupMeta}>
+        <h1 className={styles.groupName} title={group.name}>
+          {group.name}
+        </h1>
+        <p className={styles.competition} title={summary}>
+          {summary}
+        </p>
+      </div>
+      {tabs}
+      {onOpenInvite && (
+        <Button
+          className={styles.inviteButton}
+          aria-haspopup="dialog"
+          onClick={(event) => {
+            event.currentTarget.focus()
+            onOpenInvite()
+          }}
+        >
+          Convidar
+        </Button>
+      )}
+      <GroupMenu {...menuProps} name={group.name} />
+      {menuProps.account && <AccountMenu account={menuProps.account} />}
+    </GroupHeaderFrame>
   )
 }
 
