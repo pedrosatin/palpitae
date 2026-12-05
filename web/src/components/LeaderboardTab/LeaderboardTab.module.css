@@ -233,6 +233,29 @@
   cursor: pointer;
 }
 
+.placeholderAvatar,
+.placeholderName {
+  background: var(--color-border);
+}
+
+.placeholderAvatar {
+  flex-shrink: 0;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+}
+
+.placeholderName {
+  width: 60%;
+  height: 0.875rem;
+  border-radius: var(--radius-sm);
+}
+
+.placeholderMore {
+  min-height: 44px;
+  margin-top: var(--space-1);
+}
+
 .moreButton:focus-visible,
 .rulesLink:focus-visible {
   outline: 2px solid var(--color-focus);

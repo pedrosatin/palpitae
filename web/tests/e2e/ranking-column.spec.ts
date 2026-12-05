@@ -74,3 +74,32 @@ for (const width of [320, 390]) {
     expect(overflow.team).toBeGreaterThanOrEqual(width === 320 ? 96 : 120)
   })
 }
+
+for (const { dataset, query, name } of [
+  { dataset: 'demo', query: '', name: 'demonstração' },
+  { dataset: 'worst-case', query: '', name: 'pior caso' },
+  { dataset: 'worst-case', query: '?tab=leaderboard', name: 'pior caso com o ranking inteiro' },
+  { dataset: 'one', query: '', name: 'um membro, sem setas' },
+] as const) {
+  test(`desktop, ${name}: Regras completas não se move quando o ranking chega`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openSignedIn(page, { dataset })
+    const ranking = Promise.withResolvers<void>()
+    await page.route(/\/api\/groups\/[^/]+\/(members|round-standings)/, async (route) => {
+      await ranking.promise
+      await route.fallback()
+    })
+    await page.goto(`${group}${query}`)
+
+    const column = page.getByRole('complementary', { name: 'Ranking' })
+    const rules = column.getByRole('button', { name: 'Regras completas' })
+    await expect(column.getByRole('status')).toHaveText('Carregando classificação...')
+    const loadingY = (await rules.boundingBox())?.y
+
+    ranking.resolve()
+    await expect(column.getByRole('button', { name: /^Ver palpites de/ }).first()).toBeVisible()
+    expect((await rules.boundingBox())?.y).toBe(loadingY)
+  })
+}

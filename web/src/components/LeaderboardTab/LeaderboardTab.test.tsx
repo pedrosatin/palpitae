@@ -623,4 +623,28 @@ describe('LeaderboardTab compacto', () => {
       'true',
     )
   })
+
+  it.each([
+    { expectedRows: 3, defaultExpanded: false, rows: 3 },
+    { expectedRows: 12, defaultExpanded: false, rows: 8 },
+    { expectedRows: 12, defaultExpanded: true, rows: 12 },
+  ])(
+    'carrega com $rows linhas para $expectedRows membros (inteiro: $defaultExpanded)',
+    ({ expectedRows, defaultExpanded, rows }) => {
+      vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise<Response>(() => {}))
+      const { container } = renderWithQuery(
+        <LeaderboardTab
+          groupId="g1"
+          currentUserId="u1"
+          compact
+          defaultExpanded={defaultExpanded}
+          expectedRows={expectedRows}
+        />,
+      )
+
+      expect(screen.getByRole('status')).toHaveTextContent('Carregando classificação...')
+      expect(container.querySelectorAll('tbody tr')).toHaveLength(rows)
+      expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    },
+  )
 })
