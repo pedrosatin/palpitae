@@ -20,5 +20,5 @@ test('segue escuro por padrão e aplica a paleta clara pelo atributo', async ({ 
   await expect(root).toHaveCSS('color-scheme', 'light')
   await expect(body).toHaveCSS('background-color', 'rgb(246, 247, 244)')
   await expect(tab).toHaveCSS('box-shadow', 'rgb(17, 22, 18) 0px -3px 0px 0px inset')
-  await expect(score).toHaveCSS('border-top-color', 'rgb(112, 123, 115)')
+  await expect(score).toHaveCSS('border-bottom-color', 'rgb(112, 123, 115)')
 })

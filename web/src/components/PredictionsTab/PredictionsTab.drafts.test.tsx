@@ -102,18 +102,18 @@ describe('PredictionsTab – rascunho guardado no navegador', () => {
   })
   afterEach(() => localStorage.clear())
 
-  it('restaura o placar alterado depois de remontar, com "Salvar todos (1)"', async () => {
+  it('restaura o placar alterado depois de remontar, com "Salvar 1 palpite"', async () => {
     mockApi([makeMatch({ id: 'm1' })], [saved()])
     const first = renderTab()
-    await screen.findByRole('button', { name: /^Salvar todos$/i })
+    await screen.findByRole('button', { name: 'Tudo salvo' })
 
     await userEvent.click(screen.getByRole('button', { name: /Aumentar placar Argentina/i }))
-    expect(screen.getByRole('button', { name: /Salvar todos \(1\)/i })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Salvar 1 palpite' })).toBeEnabled()
     await waitFor(() => expect(localStorage.getItem(KEY)).not.toBeNull())
     first.unmount()
 
     renderTab()
-    expect(await screen.findByRole('button', { name: /Salvar todos \(1\)/i })).toBeEnabled()
+    expect(await screen.findByRole('button', { name: 'Salvar 1 palpite' })).toBeEnabled()
     expect(screen.getByLabelText('Placar Brasil')).toHaveValue(1)
     expect(screen.getByLabelText('Placar Argentina')).toHaveValue(1)
   })
@@ -122,7 +122,7 @@ describe('PredictionsTab – rascunho guardado no navegador', () => {
     const api = mockApi([makeMatch({ id: 'm1' })], [saved()])
     const user = userEvent.setup()
     const first = renderTab()
-    await screen.findByRole('button', { name: /^Salvar todos$/i })
+    await screen.findByRole('button', { name: 'Tudo salvo' })
 
     await user.click(screen.getByRole('button', { name: /Aumentar placar Brasil/i }))
     await user.click(screen.getByRole('button', { name: /Aumentar placar Brasil/i }))
@@ -132,7 +132,7 @@ describe('PredictionsTab – rascunho guardado no navegador', () => {
 
     api.setPredictions([saved({ predicted_home_score: 2, predicted_away_score: 2 })])
     renderTab()
-    expect(await screen.findByRole('button', { name: /^Salvar todos$/i })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: 'Tudo salvo' })).toBeDisabled()
     expect(screen.getByLabelText('Placar Brasil')).toHaveValue(2)
     expect(screen.getByLabelText('Placar Argentina')).toHaveValue(2)
     await waitFor(() => expect(localStorage.getItem(KEY)).toBeNull())
@@ -144,34 +144,39 @@ describe('PredictionsTab – rascunho guardado no navegador', () => {
     storeDraft({ m1: { home: '1', away: '1' } }, { m1: 'away' })
 
     renderTab()
-    expect(await screen.findByRole('button', { name: /Salvar todos \(1\)/i })).toBeEnabled()
+    expect(await screen.findByRole('button', { name: 'Salvar 1 palpite' })).toBeEnabled()
     expect(screen.getByLabelText('Placar Brasil')).toHaveValue(1)
     expect(screen.queryByRole('radiogroup', { name: /pênaltis/i })).not.toBeInTheDocument()
     expect(screen.getByText('ARG')).toBeInTheDocument()
   })
 
-  it('salvar todos limpa o rascunho guardado e o aviso de saída', async () => {
+  it('salvar limpa o rascunho guardado e o aviso de saída', async () => {
     mockApi([makeMatch({ id: 'm1' })])
     storeDraft({ m1: { home: '2', away: '1' } })
 
     renderTab()
     await waitFor(() => expect(fireBeforeUnload()).toBe(true))
-    await userEvent.click(await screen.findByRole('button', { name: /Salvar todos \(1\)/i }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Salvar 1 palpite' }))
 
     await waitFor(() => expect(localStorage.getItem(KEY)).toBeNull())
     expect(fireBeforeUnload()).toBe(false)
   })
 
-  it('salvar um card tira do storage só o rascunho daquele jogo', async () => {
+  it('envio parcial tira do storage só o rascunho do jogo confirmado', async () => {
     mockApi([makeMatch({ id: 'm1' }), makeMatch({ id: 'm2' })])
+    const api = vi.mocked(globalThis.fetch).getMockImplementation()!
+    vi.mocked(globalThis.fetch).mockImplementation((url, init) =>
+      url.toString().includes('/predictions/bulk')
+        ? Promise.resolve(new Response(JSON.stringify({ saved: ['m1'] })))
+        : api(url, init),
+    )
     storeDraft({ m1: { home: '2', away: '1' }, m2: { home: '0', away: '3' } })
 
     renderTab()
-    expect(await screen.findByRole('button', { name: /Salvar todos \(2\)/i })).toBeEnabled()
-    await userEvent.click(screen.getAllByRole('button', { name: 'Salvar' })[0])
+    await userEvent.click(await screen.findByRole('button', { name: 'Salvar 2 palpites' }))
 
     await waitFor(() => expect(storedIds()).toEqual({ scores: ['m2'], penalties: [] }))
-    expect(screen.getByRole('button', { name: /Salvar todos \(1\)/i })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Salvar 1 palpite' })).toBeEnabled()
   })
 
   it('ignora rascunho igual ao palpite salvo', async () => {
@@ -180,7 +185,7 @@ describe('PredictionsTab – rascunho guardado no navegador', () => {
     storeDraft({ m1: { home: '2', away: '1' } }, {}, savedBase(current))
 
     renderTab()
-    expect(await screen.findByRole('button', { name: /^Salvar todos$/i })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: 'Tudo salvo' })).toBeDisabled()
     await waitFor(() => expect(localStorage.getItem(KEY)).toBeNull())
     expect(fireBeforeUnload()).toBe(false)
   })
@@ -191,7 +196,7 @@ describe('PredictionsTab – rascunho guardado no navegador', () => {
     storeDraft({ m1: { home: '3', away: '3' }, m2: { home: '1', away: '0' } })
 
     renderTab()
-    expect(await screen.findByRole('button', { name: /Salvar todos \(1\)/i })).toBeEnabled()
+    expect(await screen.findByRole('button', { name: 'Salvar 1 palpite' })).toBeEnabled()
     await waitFor(() => expect(storedIds()?.scores).toEqual(['m2']))
   })
 
@@ -221,7 +226,7 @@ describe('PredictionsTab – rascunho guardado no navegador', () => {
   it('sem rascunho pendente, não pede confirmação ao sair', async () => {
     mockApi([makeMatch({ id: 'm1' })], [saved()])
     renderTab()
-    await screen.findByRole('button', { name: /^Salvar todos$/i })
+    await screen.findByRole('button', { name: 'Tudo salvo' })
     expect(fireBeforeUnload()).toBe(false)
 
     await userEvent.click(screen.getByRole('button', { name: /Aumentar placar Argentina/i }))
@@ -241,10 +246,10 @@ describe('PredictionsTab – rascunho guardado no navegador', () => {
     mockApi([makeMatch({ id: 'm1' })])
 
     renderTab()
-    await screen.findByRole('button', { name: /^Salvar todos$/i })
+    await screen.findByRole('button', { name: 'Tudo salvo' })
     await userEvent.click(screen.getByRole('button', { name: /Aumentar placar Argentina/i }))
     await userEvent.click(screen.getByRole('button', { name: /Diminuir placar Brasil/i }))
-    expect(screen.getByRole('button', { name: /Salvar todos \(1\)/i })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Salvar 1 palpite' })).toBeEnabled()
     expect(fireBeforeUnload()).toBe(true)
   })
 })
@@ -284,19 +289,16 @@ describe('PredictionsTab – rascunho de pênalti na volta', () => {
     const user = userEvent.setup()
     renderTab()
     await user.click(await screen.findByRole('radio', { name: 'GRE' }))
-    expect(screen.getByRole('button', { name: /Salvar todos \(1\)/i })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Salvar 1 palpite' })).toBeEnabled()
     await waitFor(() => expect(storedIds()?.penalties).toEqual(['volta']))
 
     await user.click(screen.getAllByRole('button', { name: 'Aumentar placar Vasco' })[0])
     expect(screen.queryByRole('radiogroup', { name: /pênaltis/i })).not.toBeInTheDocument()
     await waitFor(() => expect(storedIds()).toEqual({ scores: ['ida'], penalties: [] }))
-    expect(screen.getByRole('button', { name: /Salvar todos \(1\)/i })).toBeEnabled()
-
-    expect(screen.getAllByRole('button', { name: 'Atualizar' })).toHaveLength(1)
-    await user.click(screen.getByRole('button', { name: 'Atualizar' }))
+    await user.click(screen.getByRole('button', { name: 'Salvar 1 palpite' }))
     await waitFor(() => expect(localStorage.getItem(KEY)).toBeNull())
-    expect(screen.getAllByRole('button', { name: 'Salvo' })).toHaveLength(2)
-    expect(screen.getByRole('button', { name: /^Salvar todos$/i })).toBeDisabled()
+    expect(screen.getAllByText('salvo')).toHaveLength(2)
+    expect(screen.getByRole('button', { name: 'Tudo salvo' })).toBeDisabled()
     expect(fireBeforeUnload()).toBe(false)
   })
 })
@@ -330,24 +332,24 @@ describe('PredictionsTab – rascunho e importação', () => {
     const first = renderTab()
     await user.click(await screen.findByRole('button', { name: /Aumentar placar Argentina/i }))
     await user.click(screen.getByRole('button', { name: /Diminuir placar Brasil/i }))
-    expect(screen.getByRole('button', { name: /Salvar todos \(1\)/i })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Salvar 1 palpite' })).toBeEnabled()
     await waitFor(() => expect(localStorage.getItem(KEY)).not.toBeNull())
 
     await user.click(screen.getByRole('button', { name: 'Importar' }))
-    expect(await screen.findByRole('button', { name: /^Salvar todos$/i })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: 'Tudo salvo' })).toBeDisabled()
     expect(screen.getByLabelText('Placar Brasil')).toHaveValue(3)
     await waitFor(() => expect(localStorage.getItem(KEY)).toBeNull())
     expect(fireBeforeUnload()).toBe(false)
     first.unmount()
 
     renderTab()
-    expect(await screen.findByRole('button', { name: /^Salvar todos$/i })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: 'Tudo salvo' })).toBeDisabled()
     expect(screen.getByLabelText('Placar Brasil')).toHaveValue(3)
     expect(screen.getByLabelText('Placar Argentina')).toHaveValue(2)
   })
 })
 
-describe('PredictionsTab – resposta de um card que saiu da tela', () => {
+describe('PredictionsTab – resposta de um jogo que saiu da tela', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
     localStorage.clear()
@@ -369,7 +371,7 @@ describe('PredictionsTab – resposta de um card que saiu da tela', () => {
 
     await user.type(await screen.findByLabelText('Placar Brasil'), '2')
     await user.type(screen.getByLabelText('Placar Argentina'), '1')
-    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    await user.click(screen.getByRole('button', { name: 'Salvar 1 palpite' }))
 
     await user.click(screen.getByRole('button', { name: 'Próxima rodada' }))
     await user.click(screen.getByRole('button', { name: 'Rodada anterior' }))
@@ -377,12 +379,12 @@ describe('PredictionsTab – resposta de um card que saiu da tela', () => {
     await user.click(screen.getByRole('button', { name: /Aumentar placar Brasil/i }))
 
     await act(async () => {
-      respond(new Response(JSON.stringify({ ok: true }), { status: 200 }))
+      respond(new Response(JSON.stringify({ saved: ['m1'] }), { status: 200 }))
     })
 
     expect(screen.getByLabelText('Placar Brasil')).toHaveValue(3)
     expect(screen.getByLabelText('Placar Argentina')).toHaveValue(1)
-    expect(screen.getByText('alterado, não salvo')).toBeInTheDocument()
+    expect(screen.getByText('não salvo')).toBeInTheDocument()
     await waitFor(() =>
       expect(JSON.parse(localStorage.getItem(KEY)!).scores.m1.value).toEqual({
         home: '3',
@@ -419,9 +421,9 @@ describe('PredictionsTab – jogo que começa com a aba aberta', () => {
     localStorage.clear()
   })
 
-  it('trava o card e tira o rascunho do "Salvar todos" no horário de início', async () => {
+  it('trava o jogo e tira o rascunho do botão de salvar no horário de início', async () => {
     renderTab()
-    expect(await screen.findByRole('button', { name: /Salvar todos \(1\)/i })).toBeEnabled()
+    expect(await screen.findByRole('button', { name: 'Salvar 1 palpite' })).toBeEnabled()
     expect(screen.getByLabelText('Placar Brasil')).toBeInTheDocument()
     await waitFor(() => expect(fireBeforeUnload()).toBe(true))
 
@@ -431,7 +433,7 @@ describe('PredictionsTab – jogo que começa com a aba aberta', () => {
       await screen.findByRole('group', { name: 'Brasil contra Argentina, bloqueado' }),
     ).toBeVisible()
     expect(screen.queryByLabelText('Placar Brasil')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Salvar todos$/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Tudo salvo' })).toBeDisabled()
   })
 
   it('depois do início, o rascunho sai do seletor, do aviso de saída e do storage', async () => {

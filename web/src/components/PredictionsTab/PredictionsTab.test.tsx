@@ -341,17 +341,17 @@ describe('PredictionsTab – Initialisation', () => {
     render(<PredictionsTab groupId="g1" competitionId="c1" />)
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /^Salvar todos$/i })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Tudo salvo' })).toBeDisabled()
     })
 
     await userEvent.click(screen.getByRole('button', { name: /Aumentar placar Argentina/i }))
-    expect(screen.getByRole('button', { name: /^Salvar todos$/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Salvar palpites' })).toBeDisabled()
 
     await userEvent.click(screen.getByRole('button', { name: /Diminuir placar Brasil/i }))
-    expect(screen.getByRole('button', { name: /Salvar todos \(1\)/i })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Salvar 1 palpite' })).toBeEnabled()
   })
 
-  it('inclui no "Salvar todos" o 0×0 de mata-mata escolhido pelo usuário com o vencedor nos pênaltis', async () => {
+  it('inclui no envio o 0×0 de mata-mata escolhido pelo usuário com o vencedor nos pênaltis', async () => {
     const matches = [
       makeMatch({
         id: 'm1',
@@ -389,7 +389,7 @@ describe('PredictionsTab – Initialisation', () => {
     })
 
     render(<PredictionsTab groupId="g1" competitionId="c1" />)
-    await waitFor(() => screen.getByRole('button', { name: /^Salvar todos$/i }))
+    await waitFor(() => screen.getByRole('button', { name: 'Tudo salvo' }))
 
     expect(screen.queryByRole('radio', { name: 'BRA' })).not.toBeInTheDocument()
 
@@ -398,7 +398,7 @@ describe('PredictionsTab – Initialisation', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'BRA' }))
 
     const saveAll = await screen.findByRole('button', {
-      name: /Salvar todos \(1\)/i,
+      name: 'Salvar 1 palpite',
     })
     await userEvent.click(saveAll)
 
@@ -483,7 +483,7 @@ describe('PredictionsTab – analytics', () => {
     })
   })
 
-  it('fires click_predictions_salvar_todos with count and round when Salvar todos is clicked', async () => {
+  it('fires click_predictions_salvar_todos with count and round when the save button is clicked', async () => {
     const matches = [makeMatch({ id: 'm1', round: '1', status: 'scheduled' })]
     vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
       const u = url.toString()
@@ -511,11 +511,11 @@ describe('PredictionsTab – analytics', () => {
     })
 
     render(<PredictionsTab groupId="g1" competitionId="c1" />)
-    await waitFor(() => screen.getByRole('button', { name: /^Salvar todos$/i }))
+    await waitFor(() => screen.getByRole('button', { name: 'Tudo salvo' }))
 
     await userEvent.click(screen.getByRole('button', { name: /Aumentar placar Argentina/i }))
     await userEvent.click(screen.getByRole('button', { name: /Diminuir placar Brasil/i }))
-    await userEvent.click(screen.getByRole('button', { name: /Salvar todos \(1\)/i }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar 1 palpite' }))
 
     expect(mockTrackEvent).toHaveBeenCalledWith('click_predictions_salvar_todos', {
       count: 1,

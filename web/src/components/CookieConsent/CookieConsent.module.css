@@ -83,6 +83,6 @@
   cursor: pointer;
 }
 
-:global(body:has([data-save-all-bar])) .preferences {
+:global(body:has([data-save-bar])) .preferences {
   padding-bottom: calc(8rem + var(--space-4));
 }

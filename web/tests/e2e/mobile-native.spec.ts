@@ -43,7 +43,7 @@ test.describe('com toque', () => {
     const card = page.getByRole('group', { name: /^Flamengo contra Palmeiras/ })
     await card.getByRole('button', { name: 'Aumentar placar Flamengo' }).tap()
     await card.getByRole('button', { name: 'Aumentar placar Palmeiras' }).tap()
-    await card.getByRole('button', { name: 'Salvar', exact: true }).tap()
+    await page.getByRole('button', { name: 'Salvar 1 palpite' }).tap()
     const feedback = page.getByRole('region', { name: 'Foi fácil salvar seus palpites?' })
     await feedback.getByRole('button', { name: 'Sim' }).tap()
     const comment = feedback.getByRole('textbox', { name: 'Comentário opcional' })
@@ -113,7 +113,7 @@ test.describe('com toque', () => {
     )
   })
 
-  test('cabeçalho e "Salvar todos" fora do entalhe e do indicador de início', async ({ page }) => {
+  test('cabeçalho e barra de salvar fora do entalhe e do indicador de início', async ({ page }) => {
     await emulateNotch(page, { top: 47, bottom: 34 })
     await openSignedIn(page, { path: predictions })
     const header = page.getByRole('banner')
@@ -126,10 +126,11 @@ test.describe('com toque', () => {
 
     const card = page.getByRole('group', { name: /^Flamengo contra Palmeiras/ })
     await card.getByRole('button', { name: 'Aumentar placar Flamengo' }).tap()
-    const saveAll = page.getByRole('button', { name: /Salvar todos/ })
-    await expect(saveAll).toBeVisible()
+    await card.getByRole('button', { name: 'Aumentar placar Palmeiras' }).tap()
+    const save = page.getByRole('button', { name: 'Salvar 1 palpite' })
+    await expect(save).toBeVisible()
     const viewport = page.viewportSize()?.height ?? 0
-    expect((await box(saveAll)).bottom).toBeLessThanOrEqual(viewport - 34)
+    expect((await box(save)).bottom).toBeLessThanOrEqual(viewport - 34)
 
     const tabs = page.getByRole('link', { name: 'Palpitar', exact: true })
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))

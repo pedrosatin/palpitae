@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-11-29T14:05:18.692Z",
-  "totalBanableLines": 3326,
+  "generatedAt": "2026-12-05T04:23:17.293Z",
+  "totalBanableLines": 3307,
   "files": {
     "api/migrations/0006_soft_delete_groups.sql": 2,
     "api/migrations/0007_add_email_unsubscribe.sql": 2,
@@ -241,8 +241,7 @@
     "web/src/lib/unlikelyExactShareCard.ts": 6,
     "web/src/pages/AdminMetricsPage/AdminMetricsPage.tsx": 8,
     "web/src/pages/AdminRadarPage/AdminRadarPage.tsx": 10,
-    "web/src/pages/LandingPage/LandingPage.tsx": 14,
-    "web/src/styles/variables.css": 18,
+    "web/src/styles/variables.css": 13,
     "web/tests/functions/convite.test.ts": 5
   }
 }

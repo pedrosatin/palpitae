@@ -1,36 +1,36 @@
 import type { usePredictionsTab } from './usePredictionsTab'
-import styles from './PredictionsTab.module.css'
+import styles from './SaveBar.module.css'
 
 type ReplicateProps = Pick<
   ReturnType<typeof usePredictionsTab>,
   'replicateTargets' | 'replicateOverflow' | 'replicateEnabled' | 'handleReplicateToggle'
-> & { showOption: boolean }
+>
 
 /**
- * Opção "Aplicar também em" com os nomes dos grupos onde o palpite será gravado,
- * visíveis antes de salvar. A confirmação fica na barra fixa de "Salvar todos".
+ * Opção "Aplicar também em" acima do botão de salvar, com os nomes dos grupos onde
+ * o palpite também será gravado.
  */
 export default function PredictionsReplicateBar({
   replicateTargets,
   replicateOverflow,
   replicateEnabled,
   handleReplicateToggle,
-  showOption,
 }: ReplicateProps) {
-  if (replicateTargets.length === 0 || !showOption) return null
+  if (replicateTargets.length === 0) return null
+  const label = `Aplicar também em: ${replicateTargets.map((g) => g.name).join(', ')}`
   return (
-    <div className={styles.replicateBar}>
-      <label className={styles.replicateOption}>
+    <div className={styles.replicate}>
+      <label className={styles.replicateOption} title={label}>
         <input
           type="checkbox"
           className={styles.replicateCheckbox}
           checked={replicateEnabled}
           onChange={(e) => handleReplicateToggle(e.target.checked)}
         />
-        <span>Aplicar também em: {replicateTargets.map((g) => g.name).join(', ')}</span>
+        <span className={styles.replicateNames}>{label}</span>
       </label>
       {replicateOverflow > 0 && (
-        <span className={styles.replicateInfo}>
+        <span className={styles.info}>
           O limite é de {replicateTargets.length} grupos por vez.{' '}
           {replicateOverflow === 1
             ? '1 grupo fica de fora.'

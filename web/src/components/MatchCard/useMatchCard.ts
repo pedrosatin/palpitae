@@ -1,53 +1,42 @@
-import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { needsPenaltyPick } from '../../lib/predictedTie'
-import { buildApiUrl } from '../../config'
 import { trackEvent } from '../../analytics/ga'
-import { apiFetch } from '../../lib/api'
-import { invalidateGroupPredictions } from '../../lib/groupPredictions'
-import { invalidateGroupsList } from '../../lib/groupsList'
-import { buildOptimisticPrediction } from '../../lib/predictionOptimistic'
 import { isMatchLocked } from '../../lib/predictionDrafts'
-import { type Match, type Prediction, OUTCOMES, type Outcome } from './types'
+import {
+  type Match,
+  type Prediction,
+  type SaveError,
+  OUTCOMES,
+  outcomeOf,
+  type Outcome,
+} from './types'
 import { predictionStatus } from './predictionStatus'
-
-const SAVE_TIMEOUT_MS = 10_000
 
 export interface UseMatchCardProps {
   match: Match
   prediction: Prediction | undefined
   leg1Prediction?: Prediction
   leg1Pending?: boolean
-  groupId: string
   outcomeOnly?: boolean
-  onSaved: (
-    matchId: string,
-    home: number,
-    away: number,
-    penaltyWinner: 'home' | 'away' | null,
-  ) => void
   onSave?: (
     matchId: string,
     home: number,
     away: number,
     penaltyWinner: 'home' | 'away' | null,
-  ) => Promise<boolean>
+  ) => void
   onDraftChange?: (matchId: string, home: string, away: string) => void
   onPenaltyDraftChange?: (matchId: string, winner: 'home' | 'away' | null) => void
   draft?: { home: string; away: string }
   penaltyDraft?: 'home' | 'away' | null
   hasDraft?: boolean
-  externalError?: string | null
-  externalRollbackSeq?: number
+  saveError?: SaveError | null
+  rollbackSeq?: number
+  confirmedSeq?: number
   savePending?: boolean
   now?: number
 }
 
-type SubmittedSnapshot = {
-  home: string
-  away: string
-  penaltyWinner: 'home' | 'away' | null
-}
+type Fields = { home: string; away: string; penaltyWinner: 'home' | 'away' | null }
 
 function useMatchStatus(match: Match, prediction: Prediction | undefined, now?: number) {
   const isPostponed = Boolean(match.postponed)
@@ -58,22 +47,8 @@ function useMatchStatus(match: Match, prediction: Prediction | undefined, now?: 
   return { isPostponed, locked, isFinished, hasPrediction }
 }
 
-function outcomeOf(home: number, away: number): Outcome {
-  return home > away ? 'home' : home < away ? 'away' : 'draw'
-}
-
-function keepsEditedDraft(
-  draft: SubmittedSnapshot,
-  submitted: SubmittedSnapshot | null | undefined,
-  previous: SubmittedSnapshot,
-  hasDraft?: boolean,
-) {
-  const same = (other: SubmittedSnapshot) =>
-    draft.home === other.home &&
-    draft.away === other.away &&
-    draft.penaltyWinner === other.penaltyWinner
-  if (submitted) return !same(submitted)
-  return hasDraft === undefined && !same(previous)
+function sameFields(a: Fields, b: Fields) {
+  return a.home === b.home && a.away === b.away && a.penaltyWinner === b.penaltyWinner
 }
 
 function useMatchDraft(
@@ -81,7 +56,6 @@ function useMatchDraft(
   draft?: { home: string; away: string },
   penaltyDraft?: 'home' | 'away' | null,
   hasDraft?: boolean,
-  submittedRef?: React.MutableRefObject<SubmittedSnapshot | null>,
   rollbackSeq = 0,
 ) {
   const [home, setHome] = useState<string>(
@@ -116,6 +90,10 @@ function useMatchDraft(
   const activeDraft = hasDraft ?? (draft !== undefined || penaltyDraft !== undefined)
   const current = { home, away, penaltyWinner }
 
+  function keepsEdits(previous: Fields) {
+    return activeDraft || (hasDraft === undefined && !sameFields(current, previous))
+  }
+
   function resetToPersisted() {
     setHome(persisted.home)
     setAway(persisted.away)
@@ -125,12 +103,7 @@ function useMatchDraft(
 
   if (renderedRollbackSeq !== rollbackSeq) {
     setRenderedRollbackSeq(rollbackSeq)
-    if (
-      !activeDraft &&
-      !keepsEditedDraft(current, submittedRef?.current, lastPersisted.current, hasDraft)
-    ) {
-      resetToPersisted()
-    }
+    if (!keepsEdits(lastPersisted.current)) resetToPersisted()
   }
 
   useEffect(() => {
@@ -139,9 +112,7 @@ function useMatchDraft(
     const prev = lastPersisted.current
     if (prev.key === persistedKey && !rolledBack) return
     lastPersisted.current = persisted
-    const submitted = submittedRef?.current
-    if (submittedRef) submittedRef.current = null
-    if (activeDraft || keepsEditedDraft(current, submitted, prev, hasDraft)) return
+    if (keepsEdits(prev)) return
     resetToPersisted()
   }, [
     persistedKey,
@@ -152,7 +123,6 @@ function useMatchDraft(
     home,
     away,
     penaltyWinner,
-    submittedRef,
     rollbackSeq,
   ])
 
@@ -170,185 +140,48 @@ function useMatchDraft(
   }
 }
 
-function useMatchPersistence({
-  groupId,
-  match,
-  prediction,
-  leg1Prediction,
-  onSaved,
-  onSave,
-  submittedRef,
-}: {
-  groupId: string
-  match: Match
-  prediction: Prediction | undefined
-  leg1Prediction: Prediction | undefined
-  onSaved: (
-    matchId: string,
-    home: number,
-    away: number,
-    penaltyWinner: 'home' | 'away' | null,
-  ) => void
-  onSave?: (
-    matchId: string,
-    home: number,
-    away: number,
-    penaltyWinner: 'home' | 'away' | null,
-  ) => Promise<boolean>
-  submittedRef: React.MutableRefObject<SubmittedSnapshot | null>
-}) {
-  const queryClient = useQueryClient()
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [saved, setSaved] = useState(false)
-  const [rollbackSeq, setRollbackSeq] = useState(0)
-  const [optimisticPrediction, setOptimisticPrediction] = useState<Prediction | undefined>(undefined)
-  const savedTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const request = useRef<AbortController | null>(null)
-  const saveSeq = useRef(0)
-  const mounted = useRef(true)
-  const lastPropPrediction = useRef(prediction)
-
-  useEffect(() => {
-    mounted.current = true
-    return () => {
-      mounted.current = false
-      clearTimeout(savedTimer.current)
-      request.current = null
-    }
-  }, [])
-
-  useEffect(() => {
-    if (lastPropPrediction.current === prediction) return
-    lastPropPrediction.current = prediction
-    if (!saving) setOptimisticPrediction(undefined)
-  }, [prediction, saving])
-
-  async function persist(homeScore: number, awayScore: number, penWinner: 'home' | 'away' | null) {
-    const seq = ++saveSeq.current
-    clearTimeout(savedTimer.current)
-    submittedRef.current = {
-      home: String(homeScore),
-      away: String(awayScore),
-      penaltyWinner: penWinner,
-    }
-    setError(null)
-    setSaved(false)
-
-    if (onSave) {
-      request.current?.abort()
-      request.current = null
-      setSaving(true)
-      const ok = await onSave(match.id, homeScore, awayScore, penWinner)
-      if (!mounted.current || saveSeq.current !== seq) return
-      setSaving(false)
-      if (!ok) {
-        setSaved(false)
-        setRollbackSeq((n) => n + 1)
-        return
-      }
-      setSaved(true)
-      savedTimer.current = setTimeout(() => setSaved(false), 2500)
-      return
-    }
-
-    request.current?.abort()
-    const controller = new AbortController()
-    request.current = controller
-    const timeout = setTimeout(() => controller.abort(), SAVE_TIMEOUT_MS)
-    setSaving(true)
-    setOptimisticPrediction(
-      buildOptimisticPrediction(
-        prediction,
-        match,
-        homeScore,
-        awayScore,
-        penWinner,
-        leg1Prediction,
-      ),
-    )
-
-    let res: Response | null = null
-    try {
-      res = await apiFetch(buildApiUrl('/predictions'), {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          group_id: groupId,
-          match_id: match.id,
-          predicted_home_score: homeScore,
-          predicted_away_score: awayScore,
-          predicted_penalty_winner: penWinner,
-        }),
-        signal: controller.signal,
-      })
-    } catch {
-    } finally {
-      clearTimeout(timeout)
-    }
-
-    if (request.current !== controller) return
-
-    if (!res) {
-      setSaving(false)
-      setOptimisticPrediction(undefined)
-      setSaved(false)
-      setRollbackSeq((n) => n + 1)
-      setError('Erro de conexão. Tente novamente.')
-      return
-    }
-
-    if (!res.ok) {
-      const data = (await res.json().catch(() => ({}))) as { error?: string }
-      if (request.current !== controller) return
-      setSaving(false)
-      setOptimisticPrediction(undefined)
-      setSaved(false)
-      setRollbackSeq((n) => n + 1)
-      setError(data.error ?? 'Erro ao salvar palpite')
-      return
-    }
-
-    setSaving(false)
-    void invalidateGroupsList(queryClient)
-    void invalidateGroupPredictions(queryClient)
-    setSaved(true)
-    onSaved(match.id, homeScore, awayScore, penWinner)
-    savedTimer.current = setTimeout(() => setSaved(false), 2500)
-  }
-
+function useConfirmedNow(confirmedSeq: number) {
+  const [seenSeq, setSeenSeq] = useState(confirmedSeq)
   return {
-    saving,
-    error,
-    saved,
-    clearSaved: () => setSaved(false),
-    rollbackSeq,
-    optimisticPrediction,
-    persist,
+    justSaved: confirmedSeq !== seenSeq,
+    forgetConfirmation: () => setSeenSeq(confirmedSeq),
   }
 }
 
-function matchControls({
+export function useMatchCard({
   match,
   prediction,
   leg1Prediction,
   leg1Pending = false,
-  home,
-  away,
-  penaltyWinner,
-  pendingOutcome,
-  locked,
-}: {
-  match: Match
-  prediction?: Prediction
-  leg1Prediction?: Prediction
-  leg1Pending?: boolean
-  home: string
-  away: string
-  penaltyWinner: 'home' | 'away' | null
-  pendingOutcome: Outcome | null
-  locked: boolean
-}) {
+  onSave,
+  onDraftChange,
+  onPenaltyDraftChange,
+  draft,
+  penaltyDraft,
+  hasDraft,
+  saveError,
+  rollbackSeq = 0,
+  confirmedSeq = 0,
+  savePending = false,
+  outcomeOnly = false,
+  now,
+}: UseMatchCardProps) {
+  const { isPostponed, locked, isFinished, hasPrediction } = useMatchStatus(match, prediction, now)
+
+  const {
+    home,
+    setHome,
+    away,
+    setAway,
+    penaltyWinner,
+    setPenaltyWinner,
+    pendingOutcome,
+    setPendingOutcome,
+    reopenPenalty,
+    setReopenPenalty,
+  } = useMatchDraft(prediction, draft, penaltyDraft, hasDraft, rollbackSeq)
+  const { justSaved, forgetConfirmation } = useConfirmedNow(confirmedSeq)
+
   const selectedOutcome: Outcome | null =
     pendingOutcome ??
     (prediction !== undefined
@@ -362,100 +195,12 @@ function matchControls({
     needsPenaltyPick(match, Number(home), Number(away), leg1Prediction)
 
   const status = predictionStatus({ prediction, home, away, penaltyWinner, showPenaltyPicker })
-  const penaltyReady = !showPenaltyPicker || penaltyWinner !== null
-  const canSave =
-    !leg1Pending &&
-    !locked &&
-    home !== '' &&
-    away !== '' &&
-    status !== 'saved' &&
-    penaltyReady
-  return { selectedOutcome, showPenaltyPicker, canSave, status }
-}
+  const displayStatus = savePending && status === 'saved' ? 'dirty' : status
 
-export function useMatchCard({
-  match,
-  prediction,
-  leg1Prediction,
-  leg1Pending = false,
-  groupId,
-  outcomeOnly = false,
-  onSaved,
-  onSave,
-  onDraftChange,
-  onPenaltyDraftChange,
-  draft,
-  penaltyDraft,
-  hasDraft,
-  externalError,
-  externalRollbackSeq = 0,
-  savePending = false,
-  now,
-}: UseMatchCardProps) {
-  const submittedRef = useRef<SubmittedSnapshot | null>(null)
-  const {
-    saving,
-    saved,
-    clearSaved,
-    rollbackSeq,
-    error: localError,
-    optimisticPrediction,
-    persist,
-  } = useMatchPersistence({
-    groupId,
-    match,
-    prediction,
-    leg1Prediction,
-    onSaved,
-    onSave,
-    submittedRef,
-  })
-
-  const effectivePrediction = onSave ? prediction : (optimisticPrediction ?? prediction)
-  const { isPostponed, locked, isFinished, hasPrediction } = useMatchStatus(
-    match,
-    effectivePrediction,
-    now,
-  )
-
-  const {
-    home,
-    setHome,
-    away,
-    setAway,
-    penaltyWinner,
-    setPenaltyWinner,
-    pendingOutcome,
-    setPendingOutcome,
-    reopenPenalty,
-    setReopenPenalty,
-  } = useMatchDraft(effectivePrediction, draft, penaltyDraft, hasDraft, submittedRef, rollbackSeq + externalRollbackSeq)
-
-  const { selectedOutcome, showPenaltyPicker, canSave, status } = matchControls({
-    match,
-    prediction: effectivePrediction,
-    leg1Prediction,
-    leg1Pending,
-    home,
-    away,
-    penaltyWinner,
-    pendingOutcome,
-    locked,
-  })
-
-  const pending = saving || savePending
-  const displayStatus = pending && status === 'saved' ? 'dirty' : status
-
-  async function handleSave() {
-    if (!canSave) return
-    trackEvent('click_matchcard_salvar', { match_id: match.id })
-    await persist(Number(home), Number(away), showPenaltyPicker ? penaltyWinner : null)
-  }
-
-  async function selectOutcome(outcome: Outcome) {
+  function selectOutcome(outcome: Outcome) {
     if (locked) return
-    if (outcome === selectedOutcome && status === 'saved') return
-    clearSaved()
+    if (outcome === selectedOutcome && (savePending || status === 'saved')) return
+    forgetConfirmation()
     trackEvent('click_matchcard_resultado', { match_id: match.id, outcome })
     const { home: h, away: a } = OUTCOMES[outcome]
     setHome(String(h))
@@ -463,19 +208,17 @@ export function useMatchCard({
     setPendingOutcome(outcome)
     onDraftChange?.(match.id, String(h), String(a))
 
-    if (needsPenaltyPick(match, h, a, leg1Prediction)) {
-      return
-    }
+    if (needsPenaltyPick(match, h, a, leg1Prediction)) return
     if (penaltyWinner !== null) {
       setPenaltyWinner(null)
       onPenaltyDraftChange?.(match.id, null)
     }
-    if (!leg1Pending) await persist(h, a, null)
+    if (!leg1Pending) onSave?.(match.id, h, a, null)
   }
 
-  async function selectPenaltyWinner(winner: 'home' | 'away') {
+  function selectPenaltyWinner(winner: 'home' | 'away') {
     if (locked) return
-    clearSaved()
+    forgetConfirmation()
     trackEvent('click_prediction_penalty_winner', {
       match_id: match.id,
       winner,
@@ -484,7 +227,7 @@ export function useMatchCard({
     setReopenPenalty(false)
     onPenaltyDraftChange?.(match.id, winner)
     if (outcomeOnly && !leg1Pending && home !== '' && away !== '') {
-      await persist(Number(home), Number(away), winner)
+      onSave?.(match.id, Number(home), Number(away), winner)
     }
   }
 
@@ -501,14 +244,14 @@ export function useMatchCard({
   }
 
   function updateHome(v: string) {
-    clearSaved()
+    forgetConfirmation()
     setHome(v)
     onDraftChange?.(match.id, v, away)
     clearPenaltyIfLeavingDraw(v, away)
   }
 
   function updateAway(v: string) {
-    clearSaved()
+    forgetConfirmation()
     setAway(v)
     onDraftChange?.(match.id, home, v)
     clearPenaltyIfLeavingDraw(home, v)
@@ -523,13 +266,10 @@ export function useMatchCard({
     isPostponed,
     isFinished,
     hasPrediction,
-    saving: pending,
-    saved,
-    error: onSave ? (externalError ?? null) : localError,
-    effectivePrediction,
-    canSave,
+    saving: savePending,
+    justSaved,
+    error: saveError ?? null,
     status: displayStatus,
-    saveDone: displayStatus === 'saved',
     home,
     away,
     penaltyWinner,
@@ -537,7 +277,6 @@ export function useMatchCard({
     selectedOutcome,
     showPenaltyPicker,
     setReopenPenalty,
-    handleSave,
     selectOutcome,
     selectPenaltyWinner,
     updateHome,

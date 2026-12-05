@@ -59,7 +59,9 @@ export function roundProgress(
   }
 }
 
-/** Contador do cabeçalho, como `7 de 10 palpitados`. */
+/** Contador abaixo do seletor de rodada, como `Faltam 3` ou `Rodada completa`. */
 export function progressLabel({ predicted, total }: RoundProgress): string {
-  return `${predicted} de ${total} ${total === 1 ? 'palpitado' : 'palpitados'}`
+  const missing = total - predicted
+  if (missing === 0) return 'Rodada completa'
+  return `${missing === 1 ? 'Falta' : 'Faltam'} ${missing}`
 }

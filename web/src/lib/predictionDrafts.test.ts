@@ -6,6 +6,7 @@ import {
   pruneUnsavedDrafts,
   roundsWithDrafts,
   savedBase,
+  settleDraftEntries,
   type DraftEntry,
 } from './predictionDrafts'
 import type { Prediction } from '../components/MatchCard/types'
@@ -396,5 +397,63 @@ describe('roundsWithDrafts', () => {
       },
     )
     expect([...rounds]).toEqual(['35', '36'])
+  })
+})
+
+describe('settleDraftEntries', () => {
+  const entry = <T,>(value: T, base = 'sem palpite') => ({ value, base, at: 1 })
+  const sent = {
+    matchId: 'm1',
+    home: 2,
+    away: 1,
+    penaltyWinner: null,
+    fromBase: 'sem palpite',
+    toBase: '2:1:null',
+  }
+
+  it('tira o rascunho quando os campos ainda são os enviados', () => {
+    const result = settleDraftEntries(
+      { drafts: new Map([['m1', entry({ home: '2', away: '1' })]]), penaltyDrafts: new Map() },
+      [sent],
+    )
+
+    expect(result.drafts.size).toBe(0)
+  })
+
+  it('guarda o que foi digitado durante o envio sobre o salvo novo', () => {
+    const result = settleDraftEntries(
+      {
+        drafts: new Map([['m1', entry({ home: '3', away: '1' })]]),
+        penaltyDrafts: new Map([['m1', entry(null)]]),
+      },
+      [sent],
+    )
+
+    expect(result.drafts.get('m1')).toMatchObject({ value: { home: '3' }, base: '2:1:null' })
+    expect(result.penaltyDrafts.get('m1')?.base).toBe('2:1:null')
+  })
+
+  it('guarda o placar junto quando só o pênalti mudou durante o envio', () => {
+    const result = settleDraftEntries(
+      {
+        drafts: new Map([['m1', entry({ home: '2', away: '1' })]]),
+        penaltyDrafts: new Map([['m1', entry('away' as const)]]),
+      },
+      [sent],
+    )
+
+    expect(result.drafts.size).toBe(1)
+    expect(result.penaltyDrafts.size).toBe(1)
+  })
+
+  it('não mexe em rascunho de outra base nem de outro jogo', () => {
+    const drafts = new Map([
+      ['m1', entry({ home: '2', away: '1' }, '0:0:null')],
+      ['m2', entry({ home: '2', away: '1' })],
+    ])
+
+    const result = settleDraftEntries({ drafts, penaltyDrafts: new Map() }, [sent])
+
+    expect(result.drafts).toEqual(drafts)
   })
 })

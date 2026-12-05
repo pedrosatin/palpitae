@@ -260,7 +260,7 @@ test.describe('Avisos, seções recolhíveis e momentos únicos', () => {
     expect(overflow).toBeLessThanOrEqual(0)
   })
 
-  test('linhas de replicação na barra Salvar todos atualizam o respiro inferior', async ({
+  test('linhas de replicação na barra de salvar atualizam o respiro inferior', async ({
     page,
   }) => {
     await openSignedIn(page, {
@@ -270,7 +270,7 @@ test.describe('Avisos, seções recolhíveis e momentos únicos', () => {
     const replicateToggle = page.getByLabel(/Aplicar também em/)
     await expect(replicateToggle).toBeVisible()
 
-    const root = page.locator('[data-save-all-bar]').locator('..')
+    const root = page.locator('[data-save-bar]').locator('..')
     const beforePadding = await root.evaluate((el) =>
       parseFloat(getComputedStyle(el).paddingBottom),
     )
@@ -279,20 +279,20 @@ test.describe('Avisos, seções recolhíveis e momentos únicos', () => {
     const first = page.getByRole('group', { name: /^Flamengo contra Palmeiras/ })
     await first.getByRole('button', { name: 'Aumentar placar Flamengo' }).click()
     await first.getByRole('button', { name: 'Aumentar placar Palmeiras' }).click()
-    await first.getByRole('button', { name: 'Salvar', exact: true }).click()
+    await page.getByRole('button', { name: 'Salvar 1 palpite' }).click()
 
     await expect(page.locator('[aria-live="polite"]').getByText(/Salvo em/)).toHaveCount(1)
 
     const second = page.getByRole('group', { name: /^Botafogo contra Fluminense/ })
     await second.getByRole('button', { name: 'Aumentar placar Botafogo' }).click()
-    await second.getByRole('button', { name: 'Atualizar', exact: true }).click()
+    await page.getByRole('button', { name: 'Salvar 1 palpite' }).click()
 
     await expect(page.locator('[aria-live="polite"]').getByText(/Salvo em/)).toHaveCount(2)
     await page.waitForTimeout(300)
 
     const afterPadding = await root.evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom))
     const barHeight = await page
-      .locator('[data-save-all-bar]')
+      .locator('[data-save-bar]')
       .evaluate((el) => el.getBoundingClientRect().height)
 
     expect(afterPadding).toBeGreaterThanOrEqual(barHeight)

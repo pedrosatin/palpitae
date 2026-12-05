@@ -98,7 +98,7 @@ for (const [width, height] of [
     await expect(submit).toBeEnabled()
     await expectUncovered(submit, banner)
     await page.goto(`/grupos/${GROUP_ID}`)
-    const save = page.getByRole('button', { name: /Salvar todos/ })
+    const save = page.getByRole('button', { name: /^(Salvar|Tudo salvo)/ })
     await expect(save).toBeVisible()
     await expectUncovered(save, banner)
     const bar = save.locator('..')
@@ -124,11 +124,11 @@ for (const [width, height] of [
   [390, 844],
   [1440, 900],
 ]) {
-  test(`preferências acessíveis com Salvar todos em ${width}x${height}`, async ({ page }) => {
+  test(`preferências acessíveis com a barra de salvar em ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await mock(page)
     await page.goto(`/grupos/${GROUP_ID}`)
-    await expect(page.getByRole('button', { name: /Salvar todos/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^(Salvar|Tudo salvo)/ })).toBeVisible()
     await page.getByRole('button', { name: 'Recusar', exact: true }).click()
     const preferences = page.getByRole('button', { name: 'Preferências de cookies' })
     await preferences.scrollIntoViewIfNeeded()

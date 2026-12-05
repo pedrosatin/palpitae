@@ -89,7 +89,7 @@ test.describe('com toque', () => {
 
     const scaled = [
       page.getByRole('button', { name: 'Convidar' }),
-      card.getByRole('button', { name: 'Salvar', exact: true }),
+      page.getByRole('button', { name: 'Salvar 1 palpite' }),
       page.getByRole('button', { name: 'Rodada anterior' }),
       page.getByRole('button', { name: 'Próxima rodada' }),
       page.getByRole('button', { name: /^Opções do grupo/ }),
@@ -135,7 +135,7 @@ test.describe('com toque', () => {
 
   test('botão desabilitado não pressiona', async ({ page }) => {
     await openSignedIn(page, { path: predictions })
-    const save = matchCard(page, 'Flamengo').getByRole('button', { name: 'Salvar', exact: true })
+    const save = page.getByRole('button', { name: 'Tudo salvo' })
     await expect(save).toBeDisabled()
     const rest = await look(save)
     await press(page, save, async () => {
@@ -150,7 +150,7 @@ test.describe('com toque', () => {
     const card = matchCard(page, 'Flamengo')
     await card.getByRole('button', { name: 'Aumentar placar Flamengo' }).tap()
     await card.getByRole('button', { name: 'Aumentar placar Palmeiras' }).tap()
-    await expectColorPress(page, card.getByRole('button', { name: 'Salvar', exact: true }))
+    await expectColorPress(page, page.getByRole('button', { name: 'Salvar 1 palpite' }))
     await expectColorPress(page, page.getByRole('button', { name: /^Opções do grupo/ }))
 
     await page.goto('/')

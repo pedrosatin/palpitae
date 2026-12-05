@@ -6,8 +6,8 @@ export type PredictionStatus = 'empty' | 'saved' | 'dirty' | 'penalty'
 /** Rótulo visível e anunciado de cada estado. */
 export const PREDICTION_STATUS_LABEL: Record<PredictionStatus, string> = {
   empty: 'sem palpite',
-  saved: 'palpite salvo',
-  dirty: 'alterado, não salvo',
+  saved: 'salvo',
+  dirty: 'não salvo',
   penalty: 'falta pênalti',
 }
 

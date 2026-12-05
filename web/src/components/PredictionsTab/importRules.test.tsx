@@ -25,8 +25,9 @@ function setup(
 ) {
   const pendingGets: Array<(response: Response) => void> = []
   let holdGets = false
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
     const path = String(url)
+    if (init?.method === 'PUT') return json({ ok: true })
     if (path.includes('/matches'))
       return json({
         matches: [makeMatch({ id: 'm', round: '1' }), makeMatch({ id: 'm2', round: '1' })],
@@ -60,7 +61,7 @@ describe('Leitura antiga depois de uma escrita', () => {
       importing = result.current.handleImport()
     })
     await waitFor(() => expect(state.pendingGets).toHaveLength(1))
-    act(() => result.current.handleSaved('m', 3, 1, null))
+    await act(() => result.current.handleCardSave('m', 3, 1, null))
     await act(async () => {
       state.pendingGets[0](
         json({
@@ -96,7 +97,7 @@ describe('Leitura antiga com palpites preexistentes', () => {
       importing = result.current.handleImport()
     })
     await waitFor(() => expect(state.pendingGets).toHaveLength(1))
-    act(() => result.current.handleSaved('m', 3, 1, null))
+    await act(() => result.current.handleCardSave('m', 3, 1, null))
     await act(async () => {
       state.pendingGets[0](
         json({

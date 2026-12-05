@@ -99,10 +99,10 @@ function renderTab(pointsExact?: number, groupId = 'g1') {
 
 const twoRounds = [makeMatch({ id: 'm1' }), makeMatch({ id: 'm2', round: '2' })]
 
-async function saveCardWithReplicate() {
+async function saveWithReplicate() {
   await userEvent.click(await screen.findByLabelText(/Aplicar também em/))
   await userEvent.click(screen.getByRole('button', { name: /Aumentar placar Argentina/i }))
-  await userEvent.click(screen.getByRole('button', { name: 'Atualizar' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Salvar 1 palpite' }))
 }
 
 async function leaveAndReturn() {
@@ -133,7 +133,7 @@ describe('Aplicar o palpite nos outros grupos', () => {
       ],
     })
     renderTab()
-    await screen.findByRole('button', { name: /^Salvar todos$/i })
+    await screen.findByRole('button', { name: 'Tudo salvo' })
     expect(screen.queryByText(/Aplicar também em/)).not.toBeInTheDocument()
   })
 
@@ -142,17 +142,17 @@ describe('Aplicar o palpite nos outros grupos', () => {
     renderTab()
     await screen.findByLabelText(/Aplicar também em/)
     await userEvent.click(screen.getByRole('button', { name: /Aumentar placar Argentina/i }))
-    await userEvent.click(await screen.findByRole('button', { name: /Salvar todos \(1\)/i }))
-    await screen.findByText('Tudo salvo!')
+    await userEvent.click(await screen.findByRole('button', { name: 'Salvar 1 palpite' }))
+    await screen.findByRole('button', { name: 'Tudo salvo' })
     expect(api.replicateCalls).toEqual([])
   })
 
-  it('marcada, aplica o jogo salvo no card e diz em quantos grupos salvou', async () => {
+  it('marcada, aplica o jogo salvo e diz em quantos grupos salvou', async () => {
     const api = mockApi()
     renderTab()
     await userEvent.click(await screen.findByLabelText(/Aplicar também em/))
     await userEvent.click(screen.getByRole('button', { name: /Aumentar placar Argentina/i }))
-    await userEvent.click(screen.getByRole('button', { name: 'Atualizar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar 1 palpite' }))
     expect(await screen.findByText(/Salvo em 3 grupos\./)).toBeInTheDocument()
     expect(
       screen.getByText(/Palpite diferente substituído em Bolão Alfa \(1 jogo\)\./),
@@ -162,12 +162,12 @@ describe('Aplicar o palpite nos outros grupos', () => {
     ])
   })
 
-  it('marcada, aplica os jogos do "Salvar todos" numa chamada só', async () => {
+  it('marcada, aplica os jogos do envio numa chamada só', async () => {
     const api = mockApi()
     renderTab()
     await userEvent.click(await screen.findByLabelText(/Aplicar também em/))
     await userEvent.click(screen.getByRole('button', { name: /Aumentar placar Argentina/i }))
-    await userEvent.click(await screen.findByRole('button', { name: /Salvar todos \(1\)/i }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Salvar 1 palpite' }))
     expect(await screen.findByText(/Salvo em 3 grupos\./)).toBeInTheDocument()
     expect(api.replicateCalls).toHaveLength(1)
     expect(api.replicateCalls[0].match_ids).toEqual(['m1'])
@@ -185,7 +185,7 @@ describe('Aplicar o palpite nos outros grupos', () => {
     renderTab()
     await userEvent.click(await screen.findByLabelText(/Aplicar também em/))
     await userEvent.click(screen.getByRole('button', { name: /Aumentar placar Argentina/i }))
-    await userEvent.click(screen.getByRole('button', { name: 'Atualizar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar 1 palpite' }))
     expect(
       await screen.findByText(
         'Salvo em 2 grupos. 2 jogos já bloqueados ficaram de fora. Não aplicado em Bolão Beta.',
@@ -198,7 +198,7 @@ describe('Aplicar o palpite nos outros grupos', () => {
     renderTab()
     await userEvent.click(await screen.findByLabelText(/Aplicar também em/))
     await userEvent.click(screen.getByRole('button', { name: /Aumentar placar Argentina/i }))
-    await userEvent.click(screen.getByRole('button', { name: 'Atualizar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar 1 palpite' }))
     expect(
       await screen.findByText(
         'Salvo só neste grupo. Não foi possível aplicar nos outros. Indisponível',
@@ -206,18 +206,20 @@ describe('Aplicar o palpite nos outros grupos', () => {
     ).toBeInTheDocument()
   })
 
-  it('mostra a confirmação na barra fixa de Salvar todos, com aria-live', async () => {
+  it('mostra a confirmação na barra fixa de salvar, com aria-live', async () => {
     mockApi()
     renderTab()
     await userEvent.click(await screen.findByLabelText(/Aplicar também em/))
     await userEvent.click(screen.getByRole('button', { name: /Aumentar placar Argentina/i }))
-    await userEvent.click(screen.getByRole('button', { name: 'Atualizar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar 1 palpite' }))
     const confirmation = await screen.findByText(/Salvo em 3 grupos\./)
-    const bar = screen.getByRole('button', { name: /salvar todos|tudo salvo/i }).parentElement
+    const button = screen.getByRole('button', { name: 'Tudo salvo' })
+    const bar = button.parentElement
     expect(bar).toContainElement(confirmation)
     expect(confirmation.closest('[aria-live="polite"]')).not.toBeNull()
     const option = screen.getByLabelText(/Aplicar também em/)
-    expect(bar).not.toContainElement(option)
+    expect(bar).toContainElement(option)
+    expect(option.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('oferece tentar de novo com os mesmos jogos depois de uma falha', async () => {
@@ -225,7 +227,7 @@ describe('Aplicar o palpite nos outros grupos', () => {
     renderTab()
     await userEvent.click(await screen.findByLabelText(/Aplicar também em/))
     await userEvent.click(screen.getByRole('button', { name: /Aumentar placar Argentina/i }))
-    await userEvent.click(screen.getByRole('button', { name: 'Atualizar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar 1 palpite' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Tentar de novo' }))
     expect(await screen.findByText(/Salvo em 3 grupos\./)).toBeInTheDocument()
     expect(screen.queryByText(/Não foi possível aplicar/)).not.toBeInTheDocument()
@@ -247,7 +249,7 @@ describe('Aplicar o palpite nos outros grupos', () => {
       screen.getByText(/O limite é de 10 grupos por vez\. 2 grupos ficam de fora\./),
     ).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Aumentar placar Argentina/i }))
-    await userEvent.click(screen.getByRole('button', { name: 'Atualizar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar 1 palpite' }))
     await waitFor(() => expect(api.replicateCalls).toHaveLength(1))
     expect(api.replicateCalls[0].target_group_ids).toHaveLength(10)
   })
@@ -268,10 +270,10 @@ describe('Aplicar o palpite nos outros grupos', () => {
     renderTab()
     await userEvent.click(await screen.findByLabelText(/Aplicar também em/))
     await userEvent.click(screen.getByRole('button', { name: /Aumentar placar Argentina/i }))
-    await userEvent.click(screen.getByRole('button', { name: 'Atualizar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar 1 palpite' }))
     await screen.findByText(/Salvo em 3 grupos\./)
     await userEvent.click(screen.getByRole('button', { name: /Aumentar placar Argentina/i }))
-    await userEvent.click(screen.getByRole('button', { name: 'Atualizar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar 1 palpite' }))
     await waitFor(() => expect(screen.getAllByText(/Salvo em 3 grupos\./)).toHaveLength(2))
   })
 
@@ -282,7 +284,7 @@ describe('Aplicar o palpite nos outros grupos', () => {
     renderTab()
     await userEvent.click(await screen.findByLabelText(/Aplicar também em/))
     await userEvent.click(screen.getByRole('button', { name: /Aumentar placar Argentina/i }))
-    await userEvent.click(screen.getByRole('button', { name: 'Atualizar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar 1 palpite' }))
     await screen.findByText(/Salvo em 3 grupos\./)
     await userEvent.click(screen.getByRole('button', { name: 'Próxima rodada' }))
     await waitFor(() => expect(screen.queryByText(/Salvo em 3 grupos\./)).not.toBeInTheDocument())
@@ -309,7 +311,7 @@ describe('Aplicar o palpite nos outros grupos', () => {
     renderTab()
     await userEvent.click(await screen.findByLabelText(/Aplicar também em/))
     await userEvent.click(screen.getByRole('button', { name: /Aumentar placar Argentina/i }))
-    await userEvent.click(screen.getByRole('button', { name: 'Atualizar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar 1 palpite' }))
     await screen.findByText('Aplicando nos outros grupos...')
 
     await userEvent.click(screen.getByRole('button', { name: 'Próxima rodada' }))
@@ -322,7 +324,7 @@ describe('Aplicar o palpite nos outros grupos', () => {
     expect(screen.queryByText('Aplicando nos outros grupos...')).not.toBeInTheDocument()
   })
 
-  it('"Salvar todos" que termina depois da troca de rodada confirma na rodada de origem', async () => {
+  it('envio que termina depois da troca de rodada confirma na rodada de origem', async () => {
     const api = mockApi({
       holdBulk: true,
       matches: [makeMatch({ id: 'm1' }), makeMatch({ id: 'm2', round: '2' })],
@@ -330,7 +332,7 @@ describe('Aplicar o palpite nos outros grupos', () => {
     renderTab()
     await userEvent.click(await screen.findByLabelText(/Aplicar também em/))
     await userEvent.click(screen.getByRole('button', { name: /Aumentar placar Argentina/i }))
-    await userEvent.click(await screen.findByRole('button', { name: /Salvar todos \(1\)/i }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Salvar 1 palpite' }))
     await userEvent.click(screen.getByRole('button', { name: 'Próxima rodada' }))
 
     await act(async () => api.release())
@@ -349,7 +351,7 @@ describe('Aplicar o palpite nos outros grupos', () => {
     const origin = renderTab()
     await userEvent.click(await screen.findByLabelText(/Aplicar também em/))
     await userEvent.click(screen.getByRole('button', { name: /Aumentar placar Argentina/i }))
-    await userEvent.click(screen.getByRole('button', { name: 'Atualizar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar 1 palpite' }))
     await screen.findByText('Aplicando nos outros grupos...')
     origin.unmount()
 
@@ -378,7 +380,7 @@ describe('Aplicar o palpite nos outros grupos', () => {
   it('confirmação de sucesso sai depois de vista; falha fica até nova tentativa', async () => {
     const api = mockApi({ replicateFails: 1, matches: twoRounds })
     renderTab()
-    await saveCardWithReplicate()
+    await saveWithReplicate()
     const failure = 'Salvo só neste grupo. Não foi possível aplicar nos outros. Indisponível'
     await screen.findByText(failure)
 
@@ -397,7 +399,7 @@ describe('Aplicar o palpite nos outros grupos', () => {
   it('desmarcar a opção em outra rodada apaga a falha da rodada de origem', async () => {
     const api = mockApi({ replicateFails: 1, matches: twoRounds })
     renderTab()
-    await saveCardWithReplicate()
+    await saveWithReplicate()
     await screen.findByText(/Não foi possível aplicar/)
 
     await userEvent.click(screen.getByRole('button', { name: 'Próxima rodada' }))
@@ -412,7 +414,7 @@ describe('Aplicar o palpite nos outros grupos', () => {
   it('desmarcar a opção apaga a confirmação que chegou enquanto a pessoa estava em outra rodada', async () => {
     const api = mockApi({ holdReplicate: true, matches: twoRounds })
     renderTab()
-    await saveCardWithReplicate()
+    await saveWithReplicate()
     await screen.findByText('Aplicando nos outros grupos...')
     await userEvent.click(screen.getByRole('button', { name: 'Próxima rodada' }))
     await act(async () => api.release())
@@ -426,7 +428,7 @@ describe('Aplicar o palpite nos outros grupos', () => {
   it('com a opção desmarcada, a falha que chega depois não oferece "Tentar de novo"', async () => {
     const api = mockApi({ holdReplicate: true, replicateFails: 1 })
     renderTab()
-    await saveCardWithReplicate()
+    await saveWithReplicate()
     await screen.findByText('Aplicando nos outros grupos...')
     await userEvent.click(screen.getByLabelText(/Aplicar também em/))
     await act(async () => api.release())

@@ -133,7 +133,7 @@ function Features() {
         reversed
         tag="Palpites"
         title="Dê seus palpites rodada a rodada"
-        description="Cravou o placar? Ajuste os números de cada jogo e salve um por um — ou de uma vez com 'Salvar todos'. Navegue entre as rodadas e palpite com antecedência. Não há importação de planilha: cada pessoa registra os próprios palpites. Se você já joga em outro grupo do Palpitae no mesmo campeonato, dá para importar esses palpites entre grupos."
+        description="Cravou o placar? Ajuste os números de cada jogo e salve a rodada num toque, com o botão no fim da tela. Navegue entre as rodadas e palpite com antecedência. Não há importação de planilha: cada pessoa registra os próprios palpites. Se você já joga em outro grupo do Palpitae no mesmo campeonato, dá para importar esses palpites entre grupos."
         shot="/screenshots/palpites.png"
         shotAlt="Tela de palpites de uma rodada, com um card por jogo, os escudos dos times e botões de mais e menos para ajustar o placar de cada um"
         shotWidth={1100}
