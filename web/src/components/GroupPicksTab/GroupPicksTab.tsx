@@ -29,7 +29,14 @@ interface GroupPicksTabProps {
 const POSTPONED_DAY = 'adiado'
 
 function matchesByDay(ms: Match[]): [string, Match[]][] {
-  return groupConsecutiveBy(ms, (m) => (m.postponed ? POSTPONED_DAY : matchDayKey(m.start_time)))
+  const byDate = [...ms].sort(
+    (a, b) =>
+      Number(Boolean(a.postponed)) - Number(Boolean(b.postponed)) ||
+      a.start_time.localeCompare(b.start_time),
+  )
+  return groupConsecutiveBy(byDate, (m) =>
+    m.postponed ? POSTPONED_DAY : matchDayKey(m.start_time),
+  )
 }
 
 interface PickRow {

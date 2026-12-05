@@ -133,8 +133,16 @@
 .nameLine {
   display: flex;
   min-width: 0;
+  max-width: 100%;
   align-items: baseline;
   gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .avatar {

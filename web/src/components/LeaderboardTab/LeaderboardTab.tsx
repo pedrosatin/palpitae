@@ -170,10 +170,18 @@ export default function LeaderboardTab({
                         className={styles.avatar}
                       />
                       <div className={styles.nameBody}>
-                        <span className={styles.nameLine}>
+                        <button
+                          type="button"
+                          className={styles.nameLine}
+                          aria-label={`Ver palpites de ${member.display_name}${isSelf ? ' (você)' : ''}`}
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            openMemberModal(member)
+                          }}
+                        >
                           <span className={styles.displayName}>{member.display_name}</span>
                           {isSelf && <span className={styles.youTag}>(você)</span>}
-                        </span>
+                        </button>
                         {top && (
                           <span className={styles.sub} title={top.title}>
                             <span aria-hidden="true">{top.label}</span>

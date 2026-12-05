@@ -598,6 +598,30 @@ describe('GroupPicksTab quem já palpitou', () => {
     expect(screen.queryByText(/Faltam palpitar|Todo mundo palpitou/)).not.toBeInTheDocument()
   })
 
+  it('junta num só bloco os jogos do mesmo dia que a API manda separados por grupo', async () => {
+    const at = (iso: string) => new Date(iso).toISOString()
+    const game = (id: string, group: string, iso: string) =>
+      makeMatch({ id, round: '1', status: 'scheduled', group_name: group, start_time: at(iso) })
+    mockFetch(
+      [
+        game('a10', 'A', '2099-01-10T20:00:00Z'),
+        game('a11', 'A', '2099-01-11T20:00:00Z'),
+        game('b10', 'B', '2099-01-10T22:00:00Z'),
+        game('b11', 'B', '2099-01-11T22:00:00Z'),
+      ],
+      {
+        self_user_id: 'user-1',
+        members: [{ user_id: 'user-1', display: 'Pedro' }],
+        predictions: [],
+      },
+    )
+
+    render(<GroupPicksTab groupId="g1" competitionId="c1" />)
+
+    const headings = await screen.findAllByRole('heading', { level: 3 })
+    expect(headings).toHaveLength(2)
+  })
+
   it('agrupa o jogo adiado sob "Data a definir" e o tira do resumo', async () => {
     renderHidden(
       { m1: ['user-1', 'user-2', 'user-3', 'user-4'], m2: ['user-1'] },

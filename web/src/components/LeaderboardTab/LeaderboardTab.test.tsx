@@ -346,6 +346,14 @@ describe('LeaderboardTab selos da rodada', () => {
     ).toBeInTheDocument()
   })
 
+  it('abre os palpites do membro pelo teclado', async () => {
+    await renderWith(standing('u1', 1, 8), standing('u2', 1, 5))
+    const name = await screen.findByRole('button', { name: 'Ver palpites de Ana' })
+    name.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(await screen.findByRole('heading', { name: 'Palpites de Ana' })).toBeInTheDocument()
+  })
+
   it('não mostra o selo de sequência com 2 rodadas', async () => {
     await renderWith(standing('u1', 1, 2), standing('u2', 1, 0))
 
