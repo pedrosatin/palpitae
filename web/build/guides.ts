@@ -852,7 +852,8 @@ function head(
     <meta name="twitter:title" content="${escapeHtml(title)}" />
     <meta name="twitter:description" content="${escapeHtml(description)}" />
     <meta name="twitter:image" content="${imageUrl}" />
-    <meta name="theme-color" content="${THEME_COLOR.dark}" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="${THEME_COLOR.light}" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="${THEME_COLOR.dark}" />
     <script>${THEME_BOOTSTRAP_SCRIPT}</script>
     <style>${PAGE_CSS}</style>
     ${analyticsHead(gaId)}
@@ -1149,7 +1150,8 @@ export function render404(): string {
     <meta name="robots" content="noindex, follow" />
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="${THEME_COLOR.dark}" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="${THEME_COLOR.light}" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="${THEME_COLOR.dark}" />
     <script>${THEME_BOOTSTRAP_SCRIPT}</script>
     <style>${PAGE_CSS}
 .not-found{padding:56px 0 0}</style>

@@ -326,6 +326,17 @@ describe('guide social meta', () => {
     expect(html).toContain('<meta property="og:type" content="article" />')
   })
 
+  it('declares theme-color per system theme so the bar matches without JavaScript', () => {
+    for (const html of [renderGuide(guides[0]), renderIndex(), renderPrivacy()]) {
+      expect(html).toContain(
+        '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#0d0d0d" />',
+      )
+      expect(html).toContain(
+        '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111412" />',
+      )
+    }
+  })
+
   it('uses website og:type on the /guias/ index', () => {
     const html = renderIndex()
     expect(html).toContain('<meta property="og:type" content="website" />')

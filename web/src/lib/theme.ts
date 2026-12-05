@@ -43,8 +43,8 @@ export function resolveTheme(preference: ThemePreference = readThemePreference()
   return preference === 'system' ? systemTheme() : preference
 }
 
-function themeColorMeta(): HTMLMetaElement | null {
-  return document.querySelector('meta[name="theme-color"]')
+function themeColorMetas(): NodeListOf<HTMLMetaElement> {
+  return document.querySelectorAll('meta[name="theme-color"]')
 }
 
 /** Aplica `data-theme` e a meta `theme-color` a partir da preferência. */
@@ -57,7 +57,7 @@ export function applyTheme(preference: ThemePreference = readThemePreference()):
   } else {
     root.setAttribute('data-theme', preference)
   }
-  themeColorMeta()?.setAttribute('content', THEME_COLOR[resolved])
+  for (const meta of themeColorMetas()) meta.setAttribute('content', THEME_COLOR[resolved])
   void getComputedStyle(root).color
   requestAnimationFrame(() => root.classList.remove('theme-switching'))
   return resolved
@@ -132,4 +132,4 @@ export function bindThemeListeners(): () => void {
  * Script inline do `<head>` (index.html e guias). Qualquer mudança aqui ou no
  * HTML precisa de `npm run build && npm run csp:verify` para atualizar o hash.
  */
-export const THEME_BOOTSTRAP_SCRIPT = `(function(){var K='${THEME_STORAGE_KEY}',L='${THEME_COLOR.light}',D='${THEME_COLOR.dark}';var p=null;try{p=localStorage.getItem(K)}catch(e){}var root=document.documentElement;if(p==='light'||p==='dark'){root.setAttribute('data-theme',p)}else{root.removeAttribute('data-theme');p='system'}var meta=document.querySelector('meta[name="theme-color"]');var media=window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)');function paint(){var light=p==='light'||(p==='system'&&media&&media.matches);if(meta)meta.setAttribute('content',light?L:D)}paint();if(p==='system'&&media&&media.addEventListener)media.addEventListener('change',paint)})();`
+export const THEME_BOOTSTRAP_SCRIPT = `(function(){var K='${THEME_STORAGE_KEY}',L='${THEME_COLOR.light}',D='${THEME_COLOR.dark}';var p=null;try{p=localStorage.getItem(K)}catch(e){}var root=document.documentElement;if(p==='light'||p==='dark'){root.setAttribute('data-theme',p)}else{root.removeAttribute('data-theme');p='system'}var metas=document.querySelectorAll('meta[name="theme-color"]');var media=window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)');function paint(){var light=p==='light'||(p==='system'&&media&&media.matches);for(var i=0;i<metas.length;i++)metas[i].setAttribute('content',light?L:D)}paint();if(p==='system'&&media&&media.addEventListener)media.addEventListener('change',paint)})();`

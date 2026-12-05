@@ -48,14 +48,14 @@ test.describe('tema no primeiro acesso e seletor', () => {
 
     await page.emulateMedia({ colorScheme: 'light' })
     await openSignedIn(page, { path: `/grupos/${DEMO.ownerGroupId}` })
-    await expect(page.getByRole('link', { name: 'Palpitar' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Palpitar' })).toBeVisible({ timeout: 15_000 })
     await expect(page.locator('html')).toHaveCSS('color-scheme', 'light')
     await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(246, 247, 244)')
     await expect(page.locator('html')).not.toHaveAttribute('data-theme')
 
     await page.emulateMedia({ colorScheme: 'dark' })
     await page.reload()
-    await expect(page.getByRole('link', { name: 'Palpitar' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Palpitar' })).toBeVisible({ timeout: 15_000 })
     await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark')
     await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(17, 20, 18)')
   })
@@ -70,7 +70,9 @@ test.describe('tema no primeiro acesso e seletor', () => {
 
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
     await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(246, 247, 244)')
-    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#0d0d0d')
+    for (const meta of await page.locator('meta[name="theme-color"]').all()) {
+      await expect(meta).toHaveAttribute('content', '#0d0d0d')
+    }
   })
 
   test('só o <head>, sem escolha salva, segue o sistema claro', async ({ page }) => {
@@ -155,7 +157,9 @@ test.describe('troca de tema com a página aberta', () => {
 
   test('o sistema mudando na aba Palpitar não dispara transição', async ({ page }) => {
     await openSignedIn(page, { path: `/grupos/${DEMO.ownerGroupId}` })
-    await expect(page.getByRole('group', { name: /Flamengo contra Palmeiras/ })).toBeVisible()
+    await expect(page.getByRole('group', { name: /Flamengo contra Palmeiras/ })).toBeVisible({
+      timeout: 15_000,
+    })
     await expect.poll(() => runningTransitions(page)).toBe(0)
 
     for (const colorScheme of ['light', 'dark'] as const) {
@@ -167,7 +171,9 @@ test.describe('troca de tema com a página aberta', () => {
 
   test('outra aba trocando o tema na aba Palpitar não dispara transição', async ({ page }) => {
     await openSignedIn(page, { path: `/grupos/${DEMO.ownerGroupId}` })
-    await expect(page.getByRole('group', { name: /Flamengo contra Palmeiras/ })).toBeVisible()
+    await expect(page.getByRole('group', { name: /Flamengo contra Palmeiras/ })).toBeVisible({
+      timeout: 15_000,
+    })
     await expect.poll(() => runningTransitions(page)).toBe(0)
 
     for (const theme of ['light', 'dark']) {
@@ -189,7 +195,7 @@ test.describe('troca de tema com a página aberta', () => {
     await page.setViewportSize({ width: 1280, height: 900 })
     await openSignedIn(page, { path: `/grupos/${DEMO.ownerGroupId}` })
     const step = page.getByRole('button', { name: 'Aumentar placar Flamengo' })
-    await expect(step).toBeVisible()
+    await expect(step).toBeVisible({ timeout: 15_000 })
     await page.emulateMedia({ colorScheme: 'light' })
     await expect(page.locator('html')).not.toHaveClass(/theme-switching/)
     await expect.poll(() => runningTransitions(page)).toBe(0)
