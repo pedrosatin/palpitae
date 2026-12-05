@@ -298,6 +298,7 @@ Para aceitar um parâmetro novo em produção, adicione a chave correspondente e
 | `click_leaderboard_rodada_anterior` | `round` |
 | `click_leaderboard_proxima_rodada` | `round` |
 | `change_leaderboard_rodada` | `round` |
+| `click_leaderboard_ver_completo` | `open` |
 | `click_matchcard_resultado` | `match_id`, `outcome` |
 | `click_prediction_penalty_winner` | `match_id`, `winner` |
 | `change_predictions_rodada` | `round` |

@@ -101,67 +101,77 @@ async function mockGroupRanking(page: Page) {
 
 test.use({ viewport: { width: 320, height: 720 } })
 
-test('ranking em 320 px: nome longo e vários selos sem overflow', async ({ page }) => {
+test('ranking em 320 px: nome longo, um selo em texto e o resto no modal', async ({ page }) => {
   await mockGroupRanking(page)
   await page.goto(`/grupos/${GROUP_ID}`)
   await page.getByRole('link', { name: 'Ranking', exact: true }).click()
 
-  const name = page.getByText(LONG_NAME)
+  const name = page.getByText(LONG_NAME, { exact: true })
   await expect(name).toBeVisible()
 
   const row = name.locator('xpath=ancestor::tr[1]')
-  await expect(row.getByText('admin')).toBeVisible()
-  await expect(row.getByText('você')).toBeVisible()
-  await expect(row.getByText('rei da rodada')).toBeVisible()
-  await expect(row.getByText('5 seguidas')).toBeVisible()
-  await expect(row.getByText('15 exatos')).toBeVisible()
-  await expect(row.getByText('improvável')).toBeVisible()
-
-  const layout = await row.evaluate((tr) => {
-    const root = tr.closest('[class*="root"]') ?? tr.closest('div')
-    const nameCell = tr.querySelector('td:nth-child(2)') as HTMLElement
-    const nameEl = [...nameCell.querySelectorAll('span')].find((el) =>
-      (el.textContent ?? '').includes('Maria Fernanda'),
-    ) as HTMLElement
-    const badgesWrap = nameEl?.parentElement?.querySelector(':scope > span:last-child') as HTMLElement
-    const style = nameEl ? getComputedStyle(nameEl) : null
-    const cellBox = nameCell.getBoundingClientRect()
-    const badgeEls = badgesWrap
-      ? ([...badgesWrap.querySelectorAll(':scope > *')] as HTMLElement[])
-      : []
-    return {
-      tableScroll: root
-        ? (root as HTMLElement).scrollWidth > (root as HTMLElement).clientWidth + 1
-        : false,
-      nameOverflows: nameEl ? nameEl.scrollWidth > nameEl.clientWidth + 0.5 : false,
-      nameEllipsis: style?.textOverflow === 'ellipsis',
-      nameOverflowHidden: style?.overflow === 'hidden' || style?.overflowX === 'hidden',
-      cellOverflows: nameCell.scrollWidth > nameCell.clientWidth + 1,
-      badgesOutside: badgeEls.some(
-        (badge) => badge.getBoundingClientRect().right > cellBox.right + 1,
-      ),
-      badgeBounds: badgeEls.map((badge) => {
-        const box = badge.getBoundingClientRect()
-        return {
-          text: (badge.textContent ?? '').replace(/\s+/g, ' ').trim(),
-          inside:
-            box.left >= cellBox.left - 1 &&
-            box.right <= cellBox.right + 1 &&
-            box.top >= cellBox.top - 1 &&
-            box.bottom <= cellBox.bottom + 1,
-        }
-      }),
-    }
-  })
-
-  expect(layout.tableScroll).toBe(false)
-  expect(layout.cellOverflows).toBe(false)
-  expect(layout.nameOverflows).toBe(true)
-  expect(layout.nameEllipsis).toBe(true)
-  expect(layout.nameOverflowHidden).toBe(true)
-  expect(layout.badgesOutside).toBe(false)
-  expect(layout.badgeBounds.length).toBeGreaterThanOrEqual(6)
-  for (const badge of layout.badgeBounds) {
-    expect(badge.inside, `selo fora da célula: ${badge.text}`).toBe(true)
+  await expect(row.getByText('(você)')).toBeVisible()
+  const highlight = row.getByText('rei da rodada', { exact: true })
+  await expect(highlight).toBeVisible()
+  for (const hidden of ['admin', '5 rodadas seguidas', '15 exatos', 'improvável']) {
+    await expect(row.getByText(hidden, { exact: true })).toHaveCount(0)
   }
+  await expect(highlight.locator('xpath=..')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(page.getByRole('columnheader', { name: 'Placares exatos' })).toHaveCount(0)
+  await expect(row.locator('td')).toHaveCount(5)
+  await expect(row.locator('td').nth(4)).toBeHidden()
+  await expect(row.getByText('MF', { exact: true })).toBeHidden()
+
+  const layout = await row.evaluate((tr, longName) => {
+    const nameCell = tr.querySelector('td:nth-child(2)') as HTMLElement
+    const nameEl = [...nameCell.querySelectorAll('span')].find(
+      (el) => el.textContent === longName,
+    ) as HTMLElement
+    const wrap = tr.closest('table')?.parentElement as HTMLElement
+    return {
+      pageScroll: document.documentElement.scrollWidth - innerWidth,
+      tableScroll: wrap.scrollWidth - wrap.clientWidth,
+      cellOverflow: nameCell.scrollWidth - nameCell.clientWidth,
+      nameTruncated: nameEl.scrollWidth > nameEl.clientWidth,
+      nameEllipsis: getComputedStyle(nameEl).textOverflow,
+      rowHeight: tr.getBoundingClientRect().height,
+    }
+  }, LONG_NAME)
+
+  expect(layout.pageScroll).toBe(0)
+  expect(layout.tableScroll).toBe(0)
+  expect(layout.cellOverflow).toBeLessThanOrEqual(0)
+  expect(layout.nameTruncated).toBe(true)
+  expect(layout.nameEllipsis).toBe('ellipsis')
+  expect(layout.rowHeight).toBeLessThanOrEqual(56)
+
+  await name.click()
+  await expect(page.getByRole('dialog')).toContainText(
+    'rei da rodada · improvável · 5 rodadas seguidas · 15 exatos · admin',
+  )
 })
+
+test('ranking no celular: primeira linha a no máximo 230 px', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await mockGroupRanking(page)
+  await page.goto(`/grupos/${GROUP_ID}?tab=leaderboard`)
+
+  const row = page.getByTitle(`Ver palpites de ${LONG_NAME}`)
+  await expect(row).toBeVisible()
+  await expect(page.getByRole('columnheader', { name: 'Placares exatos' })).toBeVisible()
+  expect((await row.boundingBox())?.y).toBeLessThanOrEqual(230)
+})
+
+test('ranking a 360 px: sem avatar, com exatos e o selo inteiro', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  await mockGroupRanking(page)
+  await page.goto(`/grupos/${GROUP_ID}?tab=leaderboard`)
+
+  const row = page.getByTitle(`Ver palpites de ${LONG_NAME}`)
+  await expect(row).toBeVisible()
+  await expect(page.getByRole('columnheader', { name: 'Placares exatos' })).toBeVisible()
+  await expect(row.getByText('MF', { exact: true })).toBeHidden()
+  const highlight = row.getByText('rei da rodada', { exact: true }).locator('xpath=..')
+  expect(await highlight.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0)
+})
+

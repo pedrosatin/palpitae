@@ -95,6 +95,45 @@ describe('GroupPicksTab', () => {
     expect(screen.getByText('Ana').closest('li')).toHaveTextContent('0 × 0')
   })
 
+  it('lista os jogos em um bloco por dia, com título do dia e sem caixa por jogo', async () => {
+    const day = (iso: string) => new Date(iso).toISOString()
+    const matches = [
+      makeMatch({
+        id: 'a1',
+        round: '1',
+        status: 'scheduled',
+        start_time: day('2099-01-10T20:00:00Z'),
+      }),
+      makeMatch({
+        id: 'a2',
+        round: '1',
+        status: 'scheduled',
+        start_time: day('2099-01-10T22:00:00Z'),
+      }),
+      makeMatch({
+        id: 'b1',
+        round: '1',
+        status: 'scheduled',
+        start_time: day('2099-01-11T20:00:00Z'),
+      }),
+    ]
+    mockFetch(matches, {
+      self_user_id: 'user-1',
+      members: [{ user_id: 'user-1', display: 'Pedro' }],
+      predictions: [],
+    })
+
+    render(<GroupPicksTab groupId="g1" competitionId="c1" />)
+
+    const headings = await screen.findAllByRole('heading', { level: 3 })
+    expect(headings).toHaveLength(2)
+    const firstDay = headings[0].closest('section') as HTMLElement
+    const secondDay = headings[1].closest('section') as HTMLElement
+    expect(firstDay.querySelectorAll('img[alt]').length).toBeGreaterThan(
+      secondDay.querySelectorAll('img[alt]').length,
+    )
+  })
+
   it('hides predictions for a match the user has not predicted yet', async () => {
     const matches = [makeMatch({ id: 'm2', round: '1', status: 'scheduled' })]
     mockFetch(matches, {
@@ -475,7 +514,8 @@ describe('GroupPicksTab quem já palpitou', () => {
   it('mostra data, horário e contagem no jogo aberto, sem placar de outro membro', async () => {
     renderHidden({ m1: ['user-1', 'user-2'] })
 
-    expect(await screen.findByText('sáb, 14/11 · 18:30')).toBeInTheDocument()
+    expect(await screen.findByText('18:30')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Sábado, 14/11' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /2 de 4 palpitaram/ })).toBeInTheDocument()
     expect(screen.getAllByRole('listitem')).toHaveLength(1)
     expect(screen.getByText('Pedro').closest('li')).toHaveTextContent('2 × 1')
@@ -552,12 +592,37 @@ describe('GroupPicksTab quem já palpitou', () => {
   it('não afirma quem palpitou quando a API não traz open_pickers', async () => {
     renderHidden(undefined)
 
-    expect(await screen.findByText('sáb, 14/11 · 18:30')).toBeInTheDocument()
+    expect(await screen.findByText('18:30')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Sábado, 14/11' })).toBeInTheDocument()
     expect(screen.queryByText(/palpitaram/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Faltam palpitar|Todo mundo palpitou/)).not.toBeInTheDocument()
   })
 
-  it('mostra "data a definir" no jogo adiado e o tira do resumo', async () => {
+  it('junta num só bloco os jogos do mesmo dia que a API manda separados por grupo', async () => {
+    const at = (iso: string) => new Date(iso).toISOString()
+    const game = (id: string, group: string, iso: string) =>
+      makeMatch({ id, round: '1', status: 'scheduled', group_name: group, start_time: at(iso) })
+    mockFetch(
+      [
+        game('a10', 'A', '2099-01-10T20:00:00Z'),
+        game('a11', 'A', '2099-01-11T20:00:00Z'),
+        game('b10', 'B', '2099-01-10T22:00:00Z'),
+        game('b11', 'B', '2099-01-11T22:00:00Z'),
+      ],
+      {
+        self_user_id: 'user-1',
+        members: [{ user_id: 'user-1', display: 'Pedro' }],
+        predictions: [],
+      },
+    )
+
+    render(<GroupPicksTab groupId="g1" competitionId="c1" />)
+
+    const headings = await screen.findAllByRole('heading', { level: 3 })
+    expect(headings).toHaveLength(2)
+  })
+
+  it('agrupa o jogo adiado sob "Data a definir" e o tira do resumo', async () => {
     renderHidden(
       { m1: ['user-1', 'user-2', 'user-3', 'user-4'], m2: ['user-1'] },
       [],
@@ -567,7 +632,7 @@ describe('GroupPicksTab quem já palpitou', () => {
       ],
     )
 
-    expect(await screen.findByText('data a definir')).toBeInTheDocument()
+    expect(await screen.findByText('Data a definir')).toBeInTheDocument()
     expect(screen.getByText('1 de 4 palpitou', { exact: false })).toBeInTheDocument()
     expect(screen.getByText(/Todo mundo palpitou/)).toBeInTheDocument()
   })

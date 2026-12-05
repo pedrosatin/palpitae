@@ -35,6 +35,8 @@ const textPairs = [
   ['accent', 'bg'],
   ['accent', 'surface'],
   ['accent', 'mine'],
+  ['accent', 'surface-elevated'],
+  ['danger', 'surface-elevated'],
   ['on-mine', 'mine'],
   ['warning', 'surface'],
   ['warning', 'bg'],

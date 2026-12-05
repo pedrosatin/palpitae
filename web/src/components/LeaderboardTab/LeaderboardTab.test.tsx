@@ -82,21 +82,24 @@ describe('LeaderboardTab header and badges', () => {
     await waitFor(() => screen.getByText('Ana'))
     const exact = screen.getByRole('columnheader', { name: 'Placares exatos' })
     expect(exact).not.toHaveAttribute('aria-label')
-    expect(within(exact).getByText('Ex.')).toHaveAttribute('aria-hidden', 'true')
+    expect(within(exact).getByText('Exat.')).toHaveAttribute('aria-hidden', 'true')
     expect(within(exact).getByText('Placares exatos')).not.toHaveAttribute('aria-hidden')
     const points = screen.getByRole('columnheader', { name: 'Pontos' })
     expect(points).not.toHaveAttribute('aria-label')
     expect(within(points).getByText('Pts')).toHaveAttribute('aria-hidden', 'true')
   })
 
-  it('groups the admin and você badges under the member name', async () => {
+  it('marca o usuário com (você) no nome e deixa o admin como texto sob o nome', async () => {
     mockFetch()
     renderWithQuery(<LeaderboardTab groupId="g1" currentUserId="u1" />)
 
     await waitFor(() => screen.getByText('Pedro'))
-    const badges = screen.getByText('admin').parentElement as HTMLElement
-    expect(badges).toContainElement(screen.getByText('você'))
-    expect(badges.parentElement).toContainElement(screen.getByText('Pedro'))
+    const pedro = screen.getByText('Pedro').closest('tr') as HTMLElement
+    expect(within(pedro).getByText('(você)')).toBeInTheDocument()
+    expect(within(pedro).getByText('admin')).toBeInTheDocument()
+    const ana = screen.getByText('Ana').closest('tr') as HTMLElement
+    expect(within(ana).queryByText('(você)')).not.toBeInTheDocument()
+    expect(within(ana).queryByText('admin')).not.toBeInTheDocument()
   })
 })
 
@@ -117,17 +120,16 @@ describe('LeaderboardTab rodada', () => {
     return screen.getByText(name).closest('tr') as HTMLElement
   }
 
-  it('mostra a coluna da rodada entre Jogador e Pontos, com nome completo para leitor de tela', async () => {
+  it('mostra a coluna da rodada entre Nome e Pontos, com nome completo para leitor de tela', async () => {
     mockFetch(round34)
     renderWithQuery(<LeaderboardTab groupId="g1" currentUserId="u1" />)
 
     await waitFor(() => screen.getByText('Ana'))
     const headers = screen.getAllByRole('columnheader').map((h) => h.textContent)
-    expect(headers[1]).toBe('Jogador')
+    expect(headers[1]).toBe('Nome')
     expect(headers[3]).toContain('Pontos')
 
     const column = screen.getByRole('columnheader', { name: 'Pontos na rodada 34' })
-    expect(within(column).getByText('Rodada 34')).toHaveAttribute('aria-hidden', 'true')
     expect(within(column).getByText('R34')).toHaveAttribute('aria-hidden', 'true')
     expect(within(column).getByText('Pontos na rodada 34')).not.toHaveAttribute('aria-hidden')
   })
@@ -318,18 +320,20 @@ describe('LeaderboardTab selos da rodada', () => {
     expect(screen.queryByText('rei da rodada')).not.toBeInTheDocument()
   })
 
-  it('mostra o selo do rei no mesmo grupo dos selos de admin e você', async () => {
-    await renderWith(standing('u1', 7), standing('u2', 3))
+  it('mostra só o selo mais relevante sob o nome, sem pílula', async () => {
+    await renderWith(standing('u1', 7, 5), standing('u2', 3))
 
-    const badges = rowOf('Pedro').getByText('admin').parentElement as HTMLElement
-    expect(badges).toContainElement(rowOf('Pedro').getByText('rei da rodada'))
+    const pedro = rowOf('Pedro')
+    expect(pedro.getByText('rei da rodada')).toBeInTheDocument()
+    expect(pedro.queryByText('admin')).not.toBeInTheDocument()
+    expect(pedro.queryByText('5 rodadas seguidas')).not.toBeInTheDocument()
   })
 
   it('mostra o selo de sequência a partir de 3 rodadas', async () => {
-    await renderWith(standing('u1', 1, 3), standing('u2', 1, 5))
+    await renderWith(standing('u1', 0, 3), standing('u2', 0, 5))
 
-    expect(rowOf('Pedro').getByText('3 seguidas')).toBeInTheDocument()
-    expect(rowOf('Ana').getByText('5 seguidas')).toBeInTheDocument()
+    expect(rowOf('Pedro').getByText('3 rodadas seguidas')).toBeInTheDocument()
+    expect(rowOf('Ana').getByText('5 rodadas seguidas')).toBeInTheDocument()
   })
 
   it('leva ao perfil a mesma sequência exibida no ranking', async () => {
@@ -340,6 +344,14 @@ describe('LeaderboardTab selos da rodada', () => {
         '5 rodadas seguidas com pelo menos 80% dos jogos exigidos palpitados (até a rodada 34).',
       ),
     ).toBeInTheDocument()
+  })
+
+  it('abre os palpites do membro pelo teclado', async () => {
+    await renderWith(standing('u1', 1, 8), standing('u2', 1, 5))
+    const name = await screen.findByRole('button', { name: 'Ver palpites de Ana' })
+    name.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(await screen.findByRole('heading', { name: 'Palpites de Ana' })).toBeInTheDocument()
   })
 
   it('não mostra o selo de sequência com 2 rodadas', async () => {
@@ -355,13 +367,13 @@ describe('LeaderboardTab selos da rodada', () => {
   })
 
   it('dá o texto completo da sequência ao leitor de tela e ao title', async () => {
-    await renderWith(standing('u1', 1), standing('u2', 1, 5))
+    await renderWith(standing('u1', 1), standing('u2', 0, 5))
 
     const label = '5 rodadas seguidas com pelo menos 80% dos jogos exigidos palpitados'
     const ana = rowOf('Ana')
-    expect(ana.getByText('5 seguidas')).toHaveAttribute('aria-hidden', 'true')
-    expect(ana.getByText(label)).toHaveClass('sr-only')
-    expect(ana.getByTitle(label)).toContainElement(ana.getByText('5 seguidas'))
+    const line = ana.getByTitle(label)
+    expect(line).toContainElement(ana.getByText('5 rodadas seguidas'))
+    expect(line.querySelector('.sr-only')).toHaveTextContent(label)
   })
 
   it('mostra os selos a quem não é admin nem o próprio usuário', async () => {
@@ -369,10 +381,9 @@ describe('LeaderboardTab selos da rodada', () => {
 
     const ana = rowOf('Ana')
     expect(ana.queryByText('admin')).not.toBeInTheDocument()
-    expect(ana.queryByText('você')).not.toBeInTheDocument()
-    expect(ana.getByText('rei da rodada').parentElement).toContainElement(
-      ana.getByText('4 seguidas'),
-    )
+    expect(ana.queryByText('(você)')).not.toBeInTheDocument()
+    expect(ana.getByText('rei da rodada')).toBeInTheDocument()
+    expect(ana.queryByText('4 rodadas seguidas')).not.toBeInTheDocument()
   })
 
   it('mostra o maior marco a partir dos exatos do membro, mesmo sem rodada', async () => {
@@ -401,9 +412,10 @@ describe('LeaderboardTab selos da rodada', () => {
 
     const pedro = rowOf('Pedro')
     const label = 'Marcos de 5 e 15 placares exatos neste grupo'
-    expect(pedro.getByText('15 exatos')).toHaveAttribute('aria-hidden', 'true')
-    expect(pedro.getByText(label)).toHaveClass('sr-only')
-    expect(pedro.getByTitle(label)).toContainElement(pedro.getByText('15 exatos'))
+    const line = pedro.getByTitle(label)
+    expect(line).toContainElement(pedro.getByText('15 exatos'))
+    expect(line.querySelector('.sr-only')).toHaveTextContent(label)
+    expect(pedro.queryByText('admin')).not.toBeInTheDocument()
     expect(rowOf('Ana').queryByText(/exatos/)).not.toBeInTheDocument()
   })
 
@@ -417,7 +429,7 @@ describe('LeaderboardTab selos da rodada', () => {
     expect(screen.queryByText('30 exatos')).not.toBeInTheDocument()
   })
 
-  it('mostra nome longo com admin, você, rei, sequência, marco e improvável no mesmo grupo de selos', async () => {
+  it('mostra só um selo sob o nome longo e deixa os outros no modal de palpites', async () => {
     const longName = 'Maria Fernanda Albuquerque dos Santos Extra'
     const richMembers = [
       { ...members[0], display_name: longName, exact_hits: 15 },
@@ -465,14 +477,17 @@ describe('LeaderboardTab selos da rodada', () => {
     await waitFor(() => screen.getByText(longName))
 
     const pedro = rowOf(longName)
-    const badges = pedro.getByText('admin').parentElement as HTMLElement
-    expect(badges).toContainElement(pedro.getByText('você'))
-    expect(badges).toContainElement(pedro.getByText('rei da rodada'))
-    expect(badges).toContainElement(pedro.getByText('5 seguidas'))
-    expect(badges).toContainElement(pedro.getByText('15 exatos'))
-    expect(badges).toContainElement(pedro.getByText('improvável'))
-    expect(badges.parentElement).toContainElement(screen.getByText(longName))
+    expect(pedro.getByText('(você)')).toBeInTheDocument()
+    expect(pedro.getByText('rei da rodada')).toBeInTheDocument()
+    for (const hidden of ['admin', '5 rodadas seguidas', '15 exatos', 'improvável']) {
+      expect(pedro.queryByText(hidden)).not.toBeInTheDocument()
+    }
     expect(rowOf('Ana').queryByText('improvável')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByText(longName))
+    expect(
+      await screen.findByText('rei da rodada · improvável · 5 rodadas seguidas · 15 exatos · admin'),
+    ).toBeInTheDocument()
   })
 })
 
@@ -575,5 +590,37 @@ describe('LeaderboardTab modal de palpites', () => {
     await new Promise((resolve) => setTimeout(resolve, 20))
 
     expect(predictionsFetches()).toBe(1)
+  })
+})
+
+describe('LeaderboardTab compacto', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('mostra 8 linhas e abre o ranking completo por Ver ranking completo', async () => {
+    const many = Array.from({ length: 12 }, (_, i) => ({
+      ...members[1],
+      user_id: `m${i}`,
+      display_name: `Pessoa ${i + 1}`,
+      total_points: 50 - i,
+    }))
+    vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+      const u = url.toString()
+      const body = u.includes('/round-standings') ? noRound : { members: many }
+      return Promise.resolve({ ok: true, json: async () => body } as Response)
+    })
+    renderWithQuery(<LeaderboardTab groupId="g1" currentUserId="m0" compact />)
+    await waitFor(() => screen.getByText('Pessoa 1'))
+
+    expect(screen.getAllByRole('row')).toHaveLength(9)
+    expect(screen.queryByText('Pessoa 9')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ver ranking completo' }))
+    expect(screen.getAllByRole('row')).toHaveLength(13)
+    expect(screen.getByRole('button', { name: 'Ver só os primeiros' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
   })
 })

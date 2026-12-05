@@ -15,6 +15,7 @@ interface PredictionsModalProps {
   groupId: string
   streak?: number
   referenceRound?: string | null
+  highlights?: string[]
   onClose: () => void
   onOpenChangeComplete?: (open: boolean) => void
 }
@@ -31,6 +32,7 @@ export default function PredictionsModal({
   onOpenChangeComplete,
   streak,
   referenceRound,
+  highlights = [],
 }: PredictionsModalProps) {
   const { modalPredictions, modalLoading, modalError, modalRoundIndex, setModalRoundIndex } =
     useMemberPredictions(groupId, member.user_id)
@@ -59,6 +61,7 @@ export default function PredictionsModal({
       title={`Palpites de ${member.display_name}`}
       analyticsId="palpites_membro"
     >
+      {highlights.length > 0 && <p className={styles.modalHighlights}>{highlights.join(' · ')}</p>}
       {referenceRound && streak !== undefined && streak >= STREAK_BADGE_MIN && (
         <p className={styles.modalStreak} title={STREAK_HELP}>
           {streakLabel(streak)} (até a rodada {referenceRound}).

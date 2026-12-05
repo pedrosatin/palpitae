@@ -66,7 +66,7 @@ test('pior caso a 320 px: nenhuma tela rola para o lado', async ({ page }) => {
 
   await page.goto(`${group}?tab=leaderboard`)
   const row = page.getByTitle(`Ver palpites de ${self}`)
-  await expect(row.getByText('improvável')).toBeVisible()
+  await expect(row.getByText('rei da rodada', { exact: true })).toBeVisible()
   await expect(row.getByRole('cell', { name: '3800' })).toBeInViewport()
   await expectInside(page.getByRole('table').locator('xpath=..'))
   await expectNoSideScroll(page)

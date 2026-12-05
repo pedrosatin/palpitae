@@ -133,6 +133,7 @@ test('Libertadores: ordem em Palpitar, Grupo e modal', async ({ page }) => {
       .locator('option')
       .evaluateAll((els) => els.map((el) => (el as HTMLOptionElement).value)),
   ).toEqual(rounds)
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('link', { name: 'Ranking', exact: true }).click()
   await page.getByTitle('Ver palpites de Ana').click()
   const modalSelect = page.locator('#leaderboard-round-select')

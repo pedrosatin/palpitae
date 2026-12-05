@@ -1,6 +1,7 @@
 import { trackEvent } from '../../analytics/ga'
 import { roundReminder, type GroupMember } from '../../lib/groupReminder'
-import { formatMatchDate } from '../../lib/matchTime'
+import { groupConsecutiveBy } from '../../lib/groupConsecutiveBy'
+import { formatDayHeading, formatMatchTime, matchDayKey } from '../../lib/matchTime'
 import { pickPoints } from '../../lib/roundSummary'
 import ErrorState from '../ErrorState'
 import { isResultOverdue } from '../../lib/resultOverdue'
@@ -23,6 +24,19 @@ interface GroupPicksTabProps {
   competitionId: string
   groupName?: string
   predictionsVisibility?: string
+}
+
+const POSTPONED_DAY = 'adiado'
+
+function matchesByDay(ms: Match[]): [string, Match[]][] {
+  const byDate = [...ms].sort(
+    (a, b) =>
+      Number(Boolean(a.postponed)) - Number(Boolean(b.postponed)) ||
+      a.start_time.localeCompare(b.start_time),
+  )
+  return groupConsecutiveBy(byDate, (m) =>
+    m.postponed ? POSTPONED_DAY : matchDayKey(m.start_time),
+  )
 }
 
 interface PickRow {
@@ -107,10 +121,8 @@ function MatchPicksCard({
         </span>
       </div>
 
-      {open && (
-        <p className={styles.matchTime}>
-          {match.postponed ? 'data a definir' : formatMatchDate(match.start_time)}
-        </p>
+      {open && !match.postponed && (
+        <p className={styles.matchTime}>{formatMatchTime(match.start_time)}</p>
       )}
       {resultPending && (
         <p className={styles.resultPending} title="Placar ainda não confirmado pelo provedor">
@@ -158,7 +170,7 @@ function MatchPicksCard({
       ) : (
         !open && (
           <p className={styles.hidden}>
-            🔒 Os palpites dos outros membros aparecem quando o jogo começar.
+            Os palpites dos outros membros aparecem quando o jogo começar.
           </p>
         )
       )}
@@ -264,23 +276,34 @@ export default function GroupPicksTab({
       )}
 
       <div className={styles.matchList}>
-        {roundMatches.map((match) => {
-          const memberPicks = picksByMatch.get(match.id) ?? []
-          const open = isMatchOpenForPicks(match, memberPicks, now)
-          return (
-            <MatchPicksCard
-              key={match.id}
-              match={match}
-              memberPicks={memberPicks}
-              members={members}
-              selfUserId={picks.self_user_id}
-              hidden={hidden}
-              open={open}
-              pickers={pickersOfMatch(match, openPickers, members, open)}
-              now={now}
-            />
-          )
-        })}
+        {matchesByDay(roundMatches).map(([day, dayMatches]) => (
+          <section key={dayMatches[0].id} className={styles.day}>
+            <h3 className={styles.dayHeader}>
+              {day === POSTPONED_DAY
+                ? 'Data a definir'
+                : formatDayHeading(dayMatches[0].start_time, now)}
+            </h3>
+            <div className={styles.dayBlock}>
+              {dayMatches.map((match) => {
+                const memberPicks = picksByMatch.get(match.id) ?? []
+                const open = isMatchOpenForPicks(match, memberPicks, now)
+                return (
+                  <MatchPicksCard
+                    key={match.id}
+                    match={match}
+                    memberPicks={memberPicks}
+                    members={members}
+                    selfUserId={picks.self_user_id}
+                    hidden={hidden}
+                    open={open}
+                    pickers={pickersOfMatch(match, openPickers, members, open)}
+                    now={now}
+                  />
+                )
+              })}
+            </div>
+          </section>
+        ))}
       </div>
     </div>
   )

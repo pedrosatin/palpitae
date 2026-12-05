@@ -447,6 +447,73 @@
   min-height: 200px;
 }
 
+.withRanking {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: var(--space-8);
+  align-items: start;
+  max-width: 1120px;
+  margin-inline: auto;
+}
+
+.mainColumn {
+  min-width: 0;
+}
+
+.rankingColumn {
+  position: sticky;
+  top: calc(60px + var(--space-4));
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-height: calc(100dvh - 60px - var(--space-8) - var(--consent-banner-height, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.rankingColumn > * {
+  flex-shrink: 0;
+}
+
+.rankingTitle {
+  margin: 0 0 var(--space-2);
+  padding-inline: var(--space-1);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+}
+
+.rulesHeading {
+  margin-top: var(--space-4);
+}
+
+.rulesSummary {
+  margin: 0;
+  padding-inline: var(--space-1);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+}
+
+.rulesAll {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 var(--space-1);
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.rulesAll:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
 @media (max-width: 600px) {
   .root {
     padding-top: var(--space-2);

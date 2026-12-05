@@ -46,6 +46,16 @@ describe('useRoundStandings', () => {
     expect(result.current.standings).toEqual([])
   })
 
+  it('trata resposta 200 fora do formato como grupo sem rodada', async () => {
+    mockApiFetch.mockResolvedValueOnce(mockResponse({ error: 'sem rodada' }))
+
+    const { result } = renderHookWithQuery(() => useRoundStandings('g1'))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+
+    expect(result.current.round).toBeNull()
+    expect(result.current.standings).toEqual([])
+  })
+
   it('trata falha de rede como grupo sem rodada', async () => {
     mockApiFetch.mockRejectedValueOnce(new Error('offline'))
 

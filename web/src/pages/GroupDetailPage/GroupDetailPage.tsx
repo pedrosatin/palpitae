@@ -15,6 +15,7 @@ import { apiFetch } from '../../lib/api'
 import { buildApiUrl } from '../../config'
 import { groupsQueryKey } from '../../lib/groupsList'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
+import { useMediaQuery } from '../../hooks/useMediaQuery'
 import styles from './GroupDetailPage.module.css'
 import { type User, TAB_LABELS, isGroupId, parseGroupDetail } from './types'
 import GroupTabs from './GroupTabs'
@@ -30,6 +31,7 @@ interface GroupDetailPageProps {
 const GroupInviteDialog = lazyWithReload(() => import('./GroupInviteDialog'))
 
 const JOINED_NOTICE_MS = 6000
+const RANKING_COLUMN_QUERY = '(min-width: 1120px)'
 
 interface GroupPageFrameProps extends GroupDetailPageProps {
   renderHeader?: (account: GroupAccount) => ReactNode
@@ -118,8 +120,16 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
   const location = useLocation()
 
   const { group, setGroup, loading, error } = useGroupDetail(groupId)
-  const { activeTab, showStandings, tabHref, handleTabClick, requestedRound, clearRequestedRound } =
-    useGroupTabs(group)
+  const {
+    activeTab: requestedTab,
+    showStandings,
+    tabHref,
+    handleTabClick,
+    requestedRound,
+    clearRequestedRound,
+  } = useGroupTabs(group)
+  const rankingColumn = useMediaQuery(RANKING_COLUMN_QUERY)
+  const activeTab = rankingColumn && requestedTab === 'leaderboard' ? 'predictions' : requestedTab
   const {
     leaveGroup,
     leaving,
@@ -281,6 +291,8 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
             showStandings={showStandings}
             isAdmin={isAdmin}
             userId={user.id}
+            showRankingColumn={rankingColumn}
+            expandRanking={requestedTab === 'leaderboard'}
             onOpenRules={() => setRulesOpen(true)}
             requestedRound={requestedRound}
             onRequestedRoundApplied={clearRequestedRound}
@@ -319,6 +331,7 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
                   <GroupTabs
                     activeTab={activeTab}
                     showStandings={showStandings}
+                    showLeaderboard={!rankingColumn}
                     tabHref={tabHref}
                     onTabClick={handleTabClick}
                   />

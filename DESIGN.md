@@ -100,6 +100,15 @@ Regras de motion, toque, cor e dados extremos do app web (`web/`). Cada regra tr
   <!-- 2026-12-01: PR #837, "O que muda": "As duas funções de iniciais [...] contam por grafema com `Intl.Segmenter`" e "O avatar ignora espaços antes do nome" -->
 - **Toda imagem remota que falha ao carregar cai num fallback neutro; hoje é o escudo com a sigla, como o Avatar.**
   <!-- 2026-12-02: resposta do operador por Q&A ao item 8 da #843: regra de classe, sem porquê; ticket 05, decisão 2: "como o Avatar" -->
+- **No ranking, selo de membro é texto: no máximo uma linha sob o nome, na ordem rei da rodada, improvável, rodadas seguidas, exatos e admin. Os demais aparecem no modal de palpites do membro. Abaixo de 375 px sai o avatar, e abaixo de 360 px a coluna de exatos.** Check: e2e `leaderboard-badges-layout.spec.ts`.
+  Why: até cinco pílulas por pessoa engrossavam a linha e competiam com posição e pontos.
+  <!-- 2026-12-05: redesign Caderneta, ticket 04 -->
+- **A partir de 1120 px o ranking fica numa coluna de 360 px ao lado dos jogos e a aba Ranking sai; `?tab=leaderboard` abre os jogos com o ranking inteiro na coluna.** Check: e2e `ranking-column.spec.ts`.
+  Why: no computador a classificação só aparecia trocando de aba.
+  <!-- 2026-12-05: redesign Caderneta, ticket 04 -->
+- **A tabela do campeonato não rola de lado no celular: abaixo de 680 px ficam posição, time, P, J, V, E e D.** Check: e2e `ranking-column.spec.ts`.
+  Why: a 320 px a tabela cortava colunas.
+  <!-- 2026-12-05: redesign Caderneta, ticket 04 -->
 
 ## Color
 

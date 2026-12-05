@@ -2,16 +2,12 @@
 .self {
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-medium);
-  border-radius: var(--radius-sm);
-  padding: 1px var(--space-2);
 }
 
 .owner {
-  background-color: var(--color-mine);
   color: var(--color-accent);
 }
 
 .self {
-  background-color: var(--color-surface-elevated);
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
 }

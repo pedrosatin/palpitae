@@ -100,6 +100,13 @@ test.describe('Happy Path - Palpitae', () => {
       }
     })
 
+    await page.route('**/api/groups/*/members', (route) =>
+      route.fulfill({ headers: corsHeaders, json: { members: [] } }),
+    )
+    await page.route('**/api/groups/*/round-standings', (route) =>
+      route.fulfill({ headers: corsHeaders, json: { round: null, standings: [] } }),
+    )
+
     await page.route('**/api/competitions**', async (route) => {
       await route.fulfill({
         headers: corsHeaders,
