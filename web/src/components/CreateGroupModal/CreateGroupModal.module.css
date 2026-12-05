@@ -18,7 +18,7 @@
 }
 
 .presetBtn {
-  background-color: var(--color-surface);
+  background-color: var(--color-surface-elevated);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   color: var(--color-text-secondary);
@@ -75,8 +75,8 @@
 }
 
 .pointsInput {
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
+  background-color: var(--color-surface-elevated);
+  border: 1px solid var(--color-edge);
   border-radius: var(--radius-md);
   color: var(--color-text-primary);
   font-size: var(--font-size-md);
@@ -84,10 +84,6 @@
   padding: var(--space-2) var(--space-3);
   width: 100%;
   box-sizing: border-box;
-}
-
-.pointsInput:focus {
-  border-color: var(--color-focus);
 }
 
 .pointsInput:disabled {
@@ -106,7 +102,7 @@
   flex-direction: column;
   gap: var(--space-1);
   text-align: left;
-  background-color: var(--color-surface);
+  background-color: var(--color-surface-elevated);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   cursor: pointer;
@@ -149,7 +145,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  background-color: var(--color-surface);
+  background-color: var(--color-surface-elevated);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   padding: var(--space-3) var(--space-4);
@@ -171,7 +167,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  background-color: var(--color-surface);
+  background-color: var(--color-surface-elevated);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   padding: var(--space-3) var(--space-4);
