@@ -114,11 +114,15 @@ describe('roundProgress', () => {
 })
 
 describe('progressLabel', () => {
-  it('usa o plural', () => {
-    expect(progressLabel({ predicted: 7, total: 10, nextClosing: null })).toBe('7 de 10 palpitados')
+  it('conta quantos jogos faltam', () => {
+    expect(progressLabel({ predicted: 7, total: 10, nextClosing: null })).toBe('Faltam 3')
   })
 
-  it('usa o singular com um jogo só', () => {
-    expect(progressLabel({ predicted: 0, total: 1, nextClosing: null })).toBe('0 de 1 palpitado')
+  it('usa o singular com um jogo faltando', () => {
+    expect(progressLabel({ predicted: 0, total: 1, nextClosing: null })).toBe('Falta 1')
+  })
+
+  it('sem jogo faltando diz que a rodada está completa', () => {
+    expect(progressLabel({ predicted: 10, total: 10, nextClosing: null })).toBe('Rodada completa')
   })
 })

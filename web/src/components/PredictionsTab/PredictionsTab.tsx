@@ -4,16 +4,18 @@ import { groupConsecutiveBy } from '../../lib/groupConsecutiveBy'
 import { leftoverMatchesText, previousLeftoverRound } from '../../lib/rounds'
 import ErrorState from '../ErrorState'
 import MatchCard from '../MatchCard'
-import type { Match, Prediction } from '../MatchCard/types'
+import type { Match } from '../MatchCard/types'
 import RoundHeader from '../RoundHeader/RoundHeader'
+import { leg1Context } from './matchDraft'
 import PredictionsImportBar from './PredictionsImportBar'
-import PredictionsReplicateBar from './PredictionsReplicateBar'
 import RoundProgress from './RoundProgress'
 import RoundSummary from './RoundSummary'
-import SaveAllBar from './SaveAllBar'
+import SaveBar from './SaveBar'
 import PredictionsFeedback from '../PredictionsFeedback/PredictionsFeedback'
 import { usePredictionsTab } from './usePredictionsTab'
+import { formatDayHeading, matchDayKey } from '../../lib/matchTime'
 import { findLeg2 } from '../../lib/tieSummary'
+import shared from '../tab-shared.module.css'
 import styles from './PredictionsTab.module.css'
 
 interface PredictionsTabProps {
@@ -29,43 +31,14 @@ interface PredictionsTabProps {
   isOwner?: boolean
 }
 
-function leg1Context(
-  match: Match,
-  predictions: Map<string, Prediction>,
-  roundMatches: Match[],
-  drafts: Map<string, { home: string; away: string }>,
-) {
-  const saved = match.leg1_match_id ? predictions.get(match.leg1_match_id) : undefined
-  const draft =
-    match.leg1_match_id && roundMatches.some((m) => m.id === match.leg1_match_id)
-      ? drafts.get(match.leg1_match_id)
-      : undefined
-  const pending =
-    draft &&
-    draft.home !== '' &&
-    draft.away !== '' &&
-    (!saved ||
-      Number(draft.home) !== saved.predicted_home_score ||
-      Number(draft.away) !== saved.predicted_away_score)
-  return {
-    pending: Boolean(pending),
-    prediction: pending
-      ? {
-          ...saved,
-          id: '',
-          match_id: match.leg1_match_id!,
-          predicted_home_score: Number(draft.home),
-          predicted_away_score: Number(draft.away),
-          points_awarded: 0,
-          locked: 0 as const,
-          updated_at: '',
-        }
-      : saved,
-  }
-}
-
 function groupedRoundMatches(ms: Match[]): [string | null, Match[]][] {
   return groupConsecutiveBy(ms, (m) => m.group_name ?? null)
+}
+
+const POSTPONED_DAY = 'adiado'
+
+function matchesByDay(ms: Match[]): [string, Match[]][] {
+  return groupConsecutiveBy(ms, (m) => (m.postponed ? POSTPONED_DAY : matchDayKey(m.start_time)))
 }
 
 export default function PredictionsTab({
@@ -99,11 +72,10 @@ export default function PredictionsTab({
     prev,
     next,
     setRoundIndex,
-    savingAll,
     savedAll,
     hasSavedPredictions,
     bulkError,
-    pendingCount,
+    saveState,
     handleSaveAll,
     showSaveBar,
     hasOpenMatch,
@@ -119,12 +91,12 @@ export default function PredictionsTab({
     importFeedback,
     importedFromName,
     handleImport,
-    handleSaved,
     handleCardSave,
     pendingSaves,
-    hasRawDraft,
+    typedDraft,
     cardErrors,
     rollbackSeqs,
+    confirmedSeqs,
     replicateTargets,
     replicateOverflow,
     replicateEnabled,
@@ -163,7 +135,8 @@ export default function PredictionsTab({
   const handleSaveBarHeight = useCallback((height: number) => {
     const root = rootRef.current
     if (!root) return
-    root.style.paddingBottom = height > 0 ? `calc(${Math.ceil(height)}px + var(--space-3))` : ''
+    if (height > 0) root.style.setProperty('--save-bar-height', `${Math.ceil(height)}px`)
+    else root.style.removeProperty('--save-bar-height')
   }, [])
 
   if (loading) {
@@ -178,13 +151,38 @@ export default function PredictionsTab({
     return <p className={styles.empty}>Nenhum jogo encontrado para esta competição.</p>
   }
 
-  const hasTallSaveBar = replicating || replicateFeedback.length > 0 || bulkError !== null
+  const renderMatch = (match: Match) => {
+    const leg1 = leg1Context(match, predictions, roundMatches, unsavedDrafts.drafts)
+    const typed = typedDraft(match.id)
+    return (
+      <MatchCard
+        key={match.id}
+        match={match}
+        prediction={predictions.get(match.id)}
+        draft={typed.score}
+        penaltyDraft={typed.penalty}
+        hasDraft={typed.score !== undefined || typed.penalty !== undefined}
+        leg1Prediction={leg1.prediction}
+        leg1Pending={leg1.pending}
+        leg1Match={
+          match.leg1_match_id ? matches.find((m) => m.id === match.leg1_match_id) : undefined
+        }
+        leg2Match={findLeg2(match, matches)}
+        outcomeOnly={pointsExact === 0}
+        onSave={handleCardSave}
+        savePending={pendingSaves.has(match.id)}
+        saveError={cardErrors.get(match.id)}
+        rollbackSeq={rollbackSeqs.get(match.id)}
+        confirmedSeq={confirmedSeqs.get(match.id)}
+        onDraftChange={handleDraftChange}
+        onPenaltyDraftChange={handlePenaltyDraftChange}
+        now={now}
+      />
+    )
+  }
 
   return (
-    <div
-      ref={rootRef}
-      className={`${styles.root} ${showSaveBar ? styles.rootWithSaveBar : ''} ${hasTallSaveBar ? styles.rootWithSaveBarTall : ''}`}
-    >
+    <div ref={rootRef} className={`${styles.root} ${showSaveBar ? styles.rootWithSaveBar : ''}`}>
       <PredictionsImportBar
         {...{
           otherGroups,
@@ -204,6 +202,7 @@ export default function PredictionsTab({
       <div className={styles.roundHeading}>
         <RoundHeader
           id="predictions-round-select"
+          className={`${styles.roundBar} ${shared.compactNav}`}
           roundKeys={roundKeys}
           safeIndex={safeIndex}
           selectedRound={selectedRound}
@@ -254,71 +253,50 @@ export default function PredictionsTab({
         </p>
       )}
 
-      <PredictionsReplicateBar
-        {...{
-          replicateTargets,
-          replicateOverflow,
-          replicateEnabled,
-          handleReplicateToggle,
-        }}
-        showOption={hasOpenMatch}
-      />
-
-      <SaveAllBar
-        showSaveBar={showSaveBar}
-        replicating={replicating}
-        replicateFeedback={replicateFeedback}
-        canRetryReplicate={canRetryReplicate}
-        retryReplicate={retryReplicate}
-        bulkError={bulkError}
-        savedAll={savedAll}
-        handleSaveAll={handleSaveAll}
-        pendingCount={pendingCount}
-        savingAll={savingAll}
-        roundKey={selectedRound}
-        onHeightChange={handleSaveBarHeight}
-      />
+      <div className={styles.rounds}>
+        {groupedRoundMatches(roundMatches).map(([groupName, groupMatches]) => {
+          const DayHeading = groupName ? 'h4' : 'h3'
+          return (
+            <div key={groupMatches[0].id} className={styles.matchGroup}>
+              {groupName && <h3 className={styles.groupHeader}>Grupo {groupName}</h3>}
+              {matchesByDay(groupMatches).map(([day, dayMatches]) => (
+                <section key={dayMatches[0].id} className={styles.day}>
+                  <DayHeading className={styles.dayHeader}>
+                    {day === POSTPONED_DAY
+                      ? 'Data a definir'
+                      : formatDayHeading(dayMatches[0].start_time, now)}
+                  </DayHeading>
+                  <div className={styles.dayBlock}>{dayMatches.map(renderMatch)}</div>
+                </section>
+              ))}
+            </div>
+          )
+        })}
+      </div>
 
       {hasSavedPredictions && <PredictionsFeedback />}
 
-      {groupedRoundMatches(roundMatches).map(([groupName, groupMatches]) => (
-        <div key={groupName ?? '__no_group'} className={styles.matchGroup}>
-          {groupName && <h3 className={styles.groupHeader}>Grupo {groupName}</h3>}
-          <div className={styles.matchList}>
-            {groupMatches.map((match) => {
-              const leg1 = leg1Context(match, predictions, roundMatches, unsavedDrafts.drafts)
-              return (
-                <MatchCard
-                  key={match.id}
-                  match={match}
-                  prediction={predictions.get(match.id)}
-                  draft={unsavedDrafts.drafts.get(match.id)}
-                  penaltyDraft={unsavedDrafts.penaltyDrafts.get(match.id)}
-                  leg1Prediction={leg1.prediction}
-                  leg1Pending={leg1.pending}
-                  leg1Match={
-                    match.leg1_match_id
-                      ? matches.find((m) => m.id === match.leg1_match_id)
-                      : undefined
-                  }
-                  leg2Match={findLeg2(match, matches)}
-                  groupId={groupId}
-                  outcomeOnly={pointsExact === 0}
-                  onSaved={handleSaved}
-                  onSave={handleCardSave}
-                  savePending={pendingSaves.has(match.id)}
-                  hasDraft={hasRawDraft(match.id)}
-                  externalError={cardErrors.get(match.id) ?? null}
-                  externalRollbackSeq={rollbackSeqs.get(match.id) ?? 0}
-                  onDraftChange={handleDraftChange}
-                  onPenaltyDraftChange={handlePenaltyDraftChange}
-                  now={now}
-                />
-              )
-            })}
-          </div>
-        </div>
-      ))}
+      {showSaveBar && (
+        <SaveBar
+          {...{
+            replicating,
+            replicateFeedback,
+            canRetryReplicate,
+            retryReplicate,
+            replicateTargets,
+            replicateOverflow,
+            replicateEnabled,
+            handleReplicateToggle,
+            hasOpenMatch,
+            bulkError,
+            savedAll,
+            saveState,
+            handleSaveAll,
+          }}
+          roundKey={selectedRound}
+          onHeightChange={handleSaveBarHeight}
+        />
+      )}
     </div>
   )
 }

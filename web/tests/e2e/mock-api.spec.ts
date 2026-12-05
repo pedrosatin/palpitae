@@ -47,10 +47,10 @@ test('abre as telas logadas e salva um palpite com a API simulada', async ({ pag
 
   await button.tap()
   await card.getByRole('button', { name: 'Aumentar placar Palmeiras' }).tap()
-  await card.getByRole('button', { name: 'Salvar', exact: true }).tap()
-  await expect(card).toHaveAccessibleName(/palpite salvo/)
+  await page.getByRole('button', { name: 'Salvar 1 palpite' }).tap()
+  await expect(card).toHaveAccessibleName(/, salvo$/)
   await page.reload()
-  await expect(card).toHaveAccessibleName(/palpite salvo/)
+  await expect(card).toHaveAccessibleName(/, salvo$/)
   const knockout = page.getByRole('group', { name: /^Mirassol contra Bragantino/ })
   await knockout.getByRole('button', { name: 'Aumentar placar Mirassol' }).tap()
   await knockout.getByRole('button', { name: 'Aumentar placar Bragantino' }).tap()

@@ -84,3 +84,13 @@
     font-size: var(--font-size-md);
   }
 }
+
+@media (max-width: 600px) {
+  .compactNav .navBtnLabel {
+    display: none;
+  }
+
+  .compactNav .navBtn {
+    font-size: var(--font-size-2xl);
+  }
+}

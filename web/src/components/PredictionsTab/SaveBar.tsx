@@ -1,48 +1,47 @@
 import { useEffect, useRef } from 'react'
 import Button from '../Button'
 import Collapse from '../Collapse'
+import PredictionsReplicateBar from './PredictionsReplicateBar'
 import type { usePredictionsTab } from './usePredictionsTab'
-import styles from './PredictionsTab.module.css'
-import StableLabel from '../StableLabel'
+import styles from './SaveBar.module.css'
 
-type SaveAllProps = Pick<
+type SaveBarProps = Pick<
   ReturnType<typeof usePredictionsTab>,
-  | 'showSaveBar'
   | 'replicating'
   | 'replicateFeedback'
   | 'canRetryReplicate'
   | 'retryReplicate'
+  | 'replicateTargets'
+  | 'replicateOverflow'
+  | 'replicateEnabled'
+  | 'handleReplicateToggle'
+  | 'hasOpenMatch'
   | 'bulkError'
   | 'savedAll'
+  | 'saveState'
   | 'handleSaveAll'
-  | 'pendingCount'
-  | 'savingAll'
 > & {
   roundKey?: string
   onHeightChange?: (height: number) => void
 }
 
-function saveAllLabel(savingAll: boolean, savedAll: boolean, pendingCount: number) {
-  if (savingAll) return 'Salvando...'
-  if (savedAll) return 'Tudo salvo!'
-  if (pendingCount > 0) return `Salvar todos (${pendingCount})`
-  return 'Salvar todos'
-}
-
-export default function SaveAllBar({
-  showSaveBar,
+export default function SaveBar({
   replicating,
   replicateFeedback,
   canRetryReplicate,
   retryReplicate,
+  replicateTargets,
+  replicateOverflow,
+  replicateEnabled,
+  handleReplicateToggle,
+  hasOpenMatch,
   bulkError,
   savedAll,
+  saveState,
   handleSaveAll,
-  pendingCount,
-  savingAll,
   roundKey = '',
   onHeightChange,
-}: SaveAllProps) {
+}: SaveBarProps) {
   const barRef = useRef<HTMLDivElement>(null)
   const onHeightChangeRef = useRef(onHeightChange)
   onHeightChangeRef.current = onHeightChange
@@ -70,10 +69,6 @@ export default function SaveAllBar({
   }
 
   useEffect(() => {
-    if (!showSaveBar) {
-      onHeightChangeRef.current?.(0)
-      return
-    }
     const bar = barRef.current
     if (!bar) return
     const report = () => {
@@ -88,9 +83,7 @@ export default function SaveAllBar({
       observer.disconnect()
       onHeightChangeRef.current?.(0)
     }
-  }, [showSaveBar])
-
-  if (!showSaveBar) return null
+  }, [])
 
   const statusSnapshot = hasStatus
     ? { replicating, replicateFeedback, canRetryReplicate }
@@ -99,20 +92,20 @@ export default function SaveAllBar({
   const displayedBulkError = bulkError ?? lastBulkErrorRef.current
 
   return (
-    <div ref={barRef} className={styles.saveAllBar} data-save-all-bar>
-      <div className={styles.saveAllStatus} aria-live="polite">
+    <div ref={barRef} className={styles.bar} data-save-bar>
+      <div className={styles.status} aria-live="polite">
         <Collapse
           key={`status-${roundKey}`}
           open={hasStatus}
           resizeKey={statusResizeKey}
-          className={styles.saveAllStatusCollapse}
+          className={styles.collapse}
         >
-          <div className={styles.saveAllStatusInner}>
+          <div className={styles.statusInner}>
             {statusSnapshot.replicating && (
-              <span className={styles.replicateInfo}>Aplicando nos outros grupos...</span>
+              <span className={styles.info}>Aplicando nos outros grupos...</span>
             )}
             {statusSnapshot.replicateFeedback.map((f) => (
-              <span key={f.id} className={f.ok ? styles.importSuccess : styles.importError}>
+              <span key={f.id} className={f.ok ? styles.success : styles.error}>
                 {f.message}
               </span>
             ))}
@@ -124,23 +117,28 @@ export default function SaveAllBar({
           </div>
         </Collapse>
       </div>
-      <Collapse
-        key={`error-${roundKey}`}
-        open={Boolean(bulkError)}
-        className={styles.saveAllErrorCollapse}
-      >
-        {displayedBulkError && <span className={styles.error}>{displayedBulkError}</span>}
+      <Collapse key={`error-${roundKey}`} open={Boolean(bulkError)} className={styles.collapse}>
+        {displayedBulkError && (
+          <p role="alert" className={styles.error}>
+            {displayedBulkError}
+          </p>
+        )}
       </Collapse>
+      {hasOpenMatch && (
+        <PredictionsReplicateBar
+          {...{ replicateTargets, replicateOverflow, replicateEnabled, handleReplicateToggle }}
+        />
+      )}
       <Button
-        size="sm"
-        className={`${styles.saveAllBtn} ${savedAll ? styles.saveAllBtnSaved : ''}`}
+        className={`${styles.button} ${savedAll && saveState.done ? styles.buttonSaved : ''}`}
         onClick={handleSaveAll}
-        disabled={pendingCount === 0 || savingAll}
+        disabled={!saveState.canSave}
       >
-        <StableLabel reserve={['Salvar todos (00)', 'Tudo salvo!']}>
-          {saveAllLabel(savingAll, savedAll, pendingCount)}
-        </StableLabel>
+        {saveState.label}
       </Button>
+      <span className="sr-only" aria-live="polite">
+        {saveState.saving ? 'Salvando palpites...' : ''}
+      </span>
     </div>
   )
 }

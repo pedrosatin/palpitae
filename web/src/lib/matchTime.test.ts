@@ -3,7 +3,10 @@ import {
   RELATIVE_CLOSING_MS,
   closingText,
   formatClosingDate,
+  formatDayHeading,
   formatMatchDate,
+  formatMatchTime,
+  matchDayKey,
   formatTimeLeft,
 } from './matchTime'
 
@@ -57,5 +60,24 @@ describe('closingText', () => {
 
   it('logo abaixo de 24 h já vira contagem', () => {
     expect(closingText(start, startMs - RELATIVE_CLOSING_MS + 1)).toBe('em 23 h 59 min')
+  })
+})
+
+describe('formatDayHeading', () => {
+  const now = Date.parse('2026-12-04T15:00:00Z')
+
+  it('marca o dia de hoje em Brasília', () => {
+    expect(formatDayHeading('2026-12-04T23:00:00Z', now)).toBe('Hoje, sexta 4/12')
+  })
+
+  it('escreve os outros dias com maiúscula e sem "-feira"', () => {
+    expect(formatDayHeading('2026-12-05T19:00:00Z', now)).toBe('Sábado, 5/12')
+    expect(formatDayHeading('2026-12-07T19:00:00Z', now)).toBe('Segunda, 7/12')
+  })
+
+  it('usa o dia de Brasília quando o UTC já virou o dia', () => {
+    expect(formatDayHeading('2026-12-05T01:00:00Z', now)).toBe('Hoje, sexta 4/12')
+    expect(matchDayKey('2026-12-05T01:00:00Z')).toBe('2026-12-04')
+    expect(formatMatchTime('2026-12-05T01:00:00Z')).toBe('22:00')
   })
 })

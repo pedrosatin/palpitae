@@ -15,6 +15,7 @@ const runtimeProperties = [
   '--transform-origin',
   '--available-width',
   '--available-height',
+  '--save-bar-height',
 ]
 
 const motionTokens = {
@@ -198,9 +199,9 @@ it('deixa todo :hover dentro do media query de mouse, para o toque não prender 
   expect(ungated).toEqual([])
 })
 
-it('usa tokens de cor na barra Salvar todos', () => {
-  const css = stylesheets['../components/PredictionsTab/PredictionsTab.module.css']
-  const rules = [...css.matchAll(/[^{}]*\.saveAll(?:Bar|Btn|Status)[^{}]*\{([^}]+)\}/g)]
+it('usa tokens de cor na barra de salvar', () => {
+  const css = stylesheets['../components/PredictionsTab/SaveBar.module.css']
+  const rules = [...css.matchAll(/[^{}]*\.(?:bar|button|status)[^{}]*\{([^}]+)\}/g)]
   expect(rules.length).toBeGreaterThan(0)
   expect(rules.map(([, declarations]) => declarations).join(' ')).not.toMatch(/#[0-9a-f]{3,8}\b/i)
 })

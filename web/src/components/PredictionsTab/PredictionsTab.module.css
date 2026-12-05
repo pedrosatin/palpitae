@@ -1,27 +1,27 @@
 .root {
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
+  gap: var(--space-2);
 }
 
 .rootWithSaveBar {
-  padding-bottom: calc(
-    3.5rem + var(--space-3) +
-      max(0px, env(safe-area-inset-bottom, 0px) - var(--consent-banner-height, 0px))
-  );
-}
-
-.rootWithSaveBarTall {
-  padding-bottom: calc(
-    8rem + var(--space-3) +
-      max(0px, env(safe-area-inset-bottom, 0px) - var(--consent-banner-height, 0px))
-  );
+  padding-bottom: calc(var(--save-bar-height, 7rem) + var(--space-3));
 }
 
 .roundHeading {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 2px;
+}
+
+.roundHeading .roundBar button,
+.roundHeading .roundBar select {
+  border-color: transparent;
+  background-color: transparent;
+}
+
+.roundHeading .roundBar select {
+  font-weight: var(--font-weight-bold);
 }
 
 .roundProgress {
@@ -29,8 +29,11 @@
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: var(--space-1) var(--space-3);
+  gap: 0 var(--space-1);
+  margin: 0;
+  color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
+  line-height: var(--line-height-tight);
   text-align: center;
 }
 
@@ -51,114 +54,50 @@
 }
 
 .progressClosing {
-  color: var(--color-text-secondary);
+  color: var(--color-warning);
+  font-weight: var(--font-weight-semibold);
 }
 
-.saveAllBar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  position: fixed;
-  bottom: var(--consent-banner-height, 0px);
-  left: 0;
-  right: 0;
-  background: var(--color-surface);
-  padding: var(--space-3);
-  padding-right: calc(var(--space-3) + env(safe-area-inset-right, 0px));
-  padding-bottom: calc(
-    var(--space-3) + max(0px, env(safe-area-inset-bottom, 0px) - var(--consent-banner-height, 0px))
-  );
-  padding-left: calc(var(--space-3) + env(safe-area-inset-left, 0px));
-  border-top: 1px solid var(--color-border);
-  z-index: 100;
-}
-
-.saveAllStatus {
+.rounds,
+.matchGroup {
   display: flex;
   flex-direction: column;
-  flex: 1 1 12rem;
-  min-width: 0;
+  gap: var(--space-2);
 }
 
-.saveAllStatus:empty {
-  display: none;
+.groupHeader {
+  margin: var(--space-2) 0 0;
+  padding-inline: var(--space-1);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
 }
 
-.saveAllStatusCollapse {
-  min-width: 0;
-}
-
-.saveAllStatusInner {
+.day {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
 }
 
-.saveAllErrorCollapse {
-  min-width: 0;
-}
-
-.retryLink {
-  align-self: flex-start;
-  min-height: 44px;
-  padding: 0;
-  background: none;
-  border: 0;
-  color: var(--color-accent);
-  font-size: var(--font-size-sm);
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.saveAllBar .saveAllBtn {
-  margin-left: auto;
-  padding: var(--space-2) var(--space-4);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-  transition: transform var(--duration-press) var(--ease-out);
-}
-
-.saveAllBar .saveAllBtn.saveAllBtnSaved {
-  background-color: var(--color-mine);
-  border-color: var(--color-mine);
-  color: var(--color-on-mine);
-  opacity: 1;
-  transition:
-    background-color var(--duration-color) var(--ease-color),
-    border-color var(--duration-color) var(--ease-color),
-    color var(--duration-color) var(--ease-color),
-    transform var(--duration-press) var(--ease-out);
-}
-
-.matchGroup {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.groupHeader {
+.dayHeader {
   margin: 0;
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
+  padding: 2px var(--space-1) 0;
   color: var(--color-text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding-bottom: var(--space-1);
-  border-bottom: 1px solid var(--color-border);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
 }
 
-.matchList {
+.dayBlock {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
 }
 
-@media (min-width: 1080px) {
-  .matchList {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-  }
+.dayBlock > * + * {
+  box-shadow: inset 0 1px var(--color-border);
 }
 
 .importBar {
@@ -166,10 +105,9 @@
   align-items: center;
   gap: var(--space-2);
   flex-wrap: wrap;
-  padding: var(--space-3);
+  padding: var(--space-2) var(--space-3);
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
 }
 
 .importLabel {
@@ -204,7 +142,6 @@
 .importBarInfo {
   padding: 0;
   background: none;
-  border: 0;
 }
 
 .importInfo {
@@ -240,44 +177,12 @@
   color: var(--color-danger);
 }
 
-.replicateBar {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: 0 var(--space-3);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-}
-
-.replicateOption {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 44px;
-  font-size: var(--font-size-sm);
-  color: var(--color-text-primary);
-  cursor: pointer;
-}
-
-.replicateCheckbox {
-  flex: none;
-  width: 1.25rem;
-  height: 1.25rem;
-  accent-color: var(--color-progress);
-}
-
-.replicateInfo {
-  font-size: var(--font-size-sm);
-  color: var(--color-text-secondary);
-}
-
 .postponedHint {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-1);
-  margin: var(--space-3) 0 0;
+  margin: 0;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-warning-border);
   border-radius: var(--radius-md);
@@ -306,8 +211,26 @@
   text-align: center;
 }
 
-.error {
-  color: var(--color-danger);
-  font-size: var(--font-size-sm);
-  margin: 0;
+@media (max-width: 600px) {
+  .rounds {
+    margin-inline: calc(-1 * var(--space-1));
+  }
+}
+
+@media (max-width: 359px) {
+  .rounds {
+    margin-inline: calc(-1 * var(--space-2));
+  }
+}
+
+@media (min-width: 1120px) {
+  .root {
+    width: 100%;
+    max-width: 45.5rem;
+    margin-inline: auto;
+  }
+
+  .rootWithSaveBar {
+    padding-bottom: 0;
+  }
 }

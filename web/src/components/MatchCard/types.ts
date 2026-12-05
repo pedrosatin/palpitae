@@ -41,12 +41,23 @@ export interface Prediction {
   updated_at: string
 }
 
+/**
+ * Falha do último envio de um jogo. `announce` liga o `role="alert"` no jogo; no
+ * salvamento em lote quem anuncia é a barra de salvar, uma vez só.
+ */
+export type SaveError = { message: string; announce: boolean }
+
 export const OUTCOMES = {
   home: { home: 1, away: 0, label: 'Casa' },
   draw: { home: 0, away: 0, label: 'Empate' },
   away: { home: 0, away: 1, label: 'Fora' },
 } as const
 export type Outcome = keyof typeof OUTCOMES
+
+/** Resultado que um placar representa. */
+export function outcomeOf(home: number, away: number): Outcome {
+  return home > away ? 'home' : home < away ? 'away' : 'draw'
+}
 
 /** Sigla do time de um dos lados do jogo, ou `null` sem lado escolhido. */
 export function teamShortName(

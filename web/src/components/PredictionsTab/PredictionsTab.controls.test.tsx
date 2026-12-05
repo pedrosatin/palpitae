@@ -51,11 +51,11 @@ async function waitForCards() {
   await screen.findAllByText('Brasil')
 }
 
-describe('PredictionsTab – barra Salvar todos', () => {
+describe('PredictionsTab – barra de salvar', () => {
   it('aparece, com espaço reservado no fim da página, quando há jogo editável', async () => {
     mockApi([makeMatch({ id: 'm1' }), makeMatch({ id: 'm2', status: 'finished' })])
     const { container } = renderTab()
-    expect(await screen.findByRole('button', { name: /^Salvar todos$/i })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Tudo salvo' })).toBeInTheDocument()
     expect(container.firstElementChild).toHaveClass('rootWithSaveBar')
   })
 
@@ -82,7 +82,7 @@ describe('PredictionsTab – barra Salvar todos', () => {
     mockApi(matches, predictions)
     const { container } = renderTab()
     await waitForCards()
-    expect(screen.queryByRole('button', { name: /Salvar todos/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^(Salvar|Tudo salvo)/ })).not.toBeInTheDocument()
     expect(container.firstElementChild).not.toHaveClass('rootWithSaveBar')
   })
 
@@ -93,9 +93,9 @@ describe('PredictionsTab – barra Salvar todos', () => {
     ])
     renderTab()
     await waitForCards()
-    expect(screen.queryByRole('button', { name: /Salvar todos/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^(Salvar|Tudo salvo)/ })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /próxima rodada/i }))
-    expect(await screen.findByRole('button', { name: /^Salvar todos$/i })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Tudo salvo' })).toBeInTheDocument()
   })
 
   it('mantém o rascunho e o contador ao passar por uma rodada encerrada e voltar', async () => {
@@ -110,13 +110,13 @@ describe('PredictionsTab – barra Salvar todos', () => {
     renderTab()
     await waitForCards()
     await userEvent.click(screen.getByRole('button', { name: /Aumentar placar Argentina/i }))
-    expect(screen.getByRole('button', { name: /Salvar todos \(1\)/i })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Salvar 1 palpite' })).toBeEnabled()
 
     await userEvent.click(screen.getByRole('button', { name: /rodada anterior/i }))
-    expect(screen.queryByRole('button', { name: /Salvar todos/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^(Salvar|Tudo salvo)/ })).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: /próxima rodada/i }))
-    expect(await screen.findByRole('button', { name: /Salvar todos \(1\)/i })).toBeEnabled()
+    expect(await screen.findByRole('button', { name: 'Salvar 1 palpite' })).toBeEnabled()
     expect(screen.getByLabelText('Placar Argentina')).toHaveValue(1)
   })
 
@@ -134,7 +134,7 @@ describe('PredictionsTab – barra Salvar todos', () => {
     await waitForCards()
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: /Aumentar placar Argentina/i }))
-    await user.click(screen.getByRole('button', { name: /Salvar todos \(1\)/i }))
+    await user.click(screen.getByRole('button', { name: 'Salvar 1 palpite' }))
 
     vi.setSystemTime(new Date('2026-06-01T16:00:05Z'))
     view.rerender(<PredictionsTab groupId="g1" competitionId="c1" />)
@@ -143,12 +143,12 @@ describe('PredictionsTab – barra Salvar todos', () => {
     await act(async () => {
       finish(new Response(JSON.stringify({ error: 'Jogo já começou' }), { status: 409 }))
     })
-    expect(await screen.findByText('Jogo já começou')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Salvar todos$/i })).toBeDisabled()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Jogo já começou')
+    expect(screen.getByRole('button', { name: 'Nada a salvar' })).toBeDisabled()
   })
 })
 
-describe('PredictionsTab – resultado do "Salvar todos"', () => {
+describe('PredictionsTab – resultado do envio em lote', () => {
   const json = (body: unknown, status = 200) =>
     Promise.resolve(new Response(JSON.stringify(body), { status }))
   const round1 = [
@@ -165,44 +165,46 @@ describe('PredictionsTab – resultado do "Salvar todos"', () => {
     }
   }
 
-  it('com jogo aceito, travado e não encontrado, explica a recusa e não diz "Tudo salvo!"', async () => {
+  it('com jogo aceito, travado e não encontrado, explica a recusa e não diz "Tudo salvo"', async () => {
     mockApi([...round1, round2], [savedPick('m1'), savedPick('m2'), savedPick('m3')], '1', () =>
       json({ ok: true, saved: ['m1'], locked: ['m2'], not_found: ['m3'] }),
     )
-    const { container } = renderTab()
+    renderTab()
     await editRound1()
-    await userEvent.click(screen.getByRole('button', { name: 'Salvar todos (3)' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar 3 palpites' }))
 
-    expect(
-      await screen.findByText(
-        '1 palpite salvo. 1 jogo já bloqueado ficou de fora. 1 jogo não foi encontrado neste ' +
-          'campeonato. Recarregue a página para atualizar os jogos.',
-      ),
-    ).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Tudo salvo!' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Salvar todos$/i })).toBeDisabled()
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '1 palpite salvo. 1 jogo já bloqueado ficou de fora. 1 jogo não foi encontrado neste ' +
+        'campeonato. Recarregue a página para atualizar os jogos.',
+    )
+    expect(screen.queryByRole('button', { name: /Tudo salvo/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Nada a salvar' })).toBeDisabled()
     expect(screen.getByLabelText('Placar Palmeiras')).toHaveValue(1)
     expect(screen.getByLabelText('Placar Bahia')).toHaveValue(0)
     expect(screen.getByLabelText('Placar Cruzeiro')).toHaveValue(0)
-    expect(screen.getAllByText('palpite salvo')).toHaveLength(3)
-    expect(container.firstElementChild).toHaveClass('rootWithSaveBarTall')
+    expect(screen.getAllByText('salvo')).toHaveLength(3)
+    expect(screen.getByText('Jogo já bloqueado. Palpite não salvo.')).toBeInTheDocument()
+    expect(
+      screen.getByText('Jogo não encontrado neste campeonato. Palpite não salvo.'),
+    ).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: /próxima rodada/i }))
-    expect(screen.queryByText(/ficou de fora/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('sem motivo na resposta, pede para tentar de novo', async () => {
+  it('sem motivo na resposta, mantém o placar digitado e deixa tentar de novo', async () => {
     mockApi([...round1], [savedPick('m1'), savedPick('m2')], '1', () => json({ saved: ['m1'] }))
     renderTab()
     await editRound1(['Palmeiras', 'Bahia'])
-    await userEvent.click(screen.getByRole('button', { name: 'Salvar todos (2)' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar 2 palpites' }))
 
     expect(
       await screen.findByText('1 palpite salvo. 1 palpite não foi salvo. Tente novamente.'),
     ).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Salvar todos$/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Salvar 1 palpite' })).toBeEnabled()
+    expect(screen.getByText('Palpite não salvo. Tente novamente.')).toBeInTheDocument()
     expect(screen.getByLabelText('Placar Palmeiras')).toHaveValue(1)
-    expect(screen.getByLabelText('Placar Bahia')).toHaveValue(0)
+    expect(screen.getByLabelText('Placar Bahia')).toHaveValue(1)
   })
 
   it('o erro do envio não aparece na rodada seguinte', async () => {
@@ -211,8 +213,8 @@ describe('PredictionsTab – resultado do "Salvar todos"', () => {
     )
     renderTab()
     await editRound1(['Palmeiras'])
-    await userEvent.click(screen.getByRole('button', { name: 'Salvar todos (1)' }))
-    expect(await screen.findByText('Erro ao salvar palpites')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar 1 palpite' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Erro ao salvar palpites')
 
     await userEvent.click(screen.getByRole('button', { name: /próxima rodada/i }))
     expect(screen.queryByText('Erro ao salvar palpites')).not.toBeInTheDocument()
@@ -235,7 +237,7 @@ describe('PredictionsTab – resultado do "Salvar todos"', () => {
   async function saveAndLeaveRound1() {
     renderTab()
     await editRound1(['Palmeiras'])
-    await userEvent.click(screen.getByRole('button', { name: 'Salvar todos (1)' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar 1 palpite' }))
     await userEvent.click(screen.getByRole('button', { name: /próxima rodada/i }))
     expect(screen.getByRole('combobox')).toHaveValue('2')
   }
@@ -245,21 +247,27 @@ describe('PredictionsTab – resultado do "Salvar todos"', () => {
     await saveAndLeaveRound1()
 
     await act(async () => bulk.finish())
-    expect(await screen.findByRole('button', { name: 'Salvar todos' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Tudo salvo!' })).not.toBeInTheDocument()
+    const next = await screen.findByRole('button', { name: 'Tudo salvo' })
+    expect(next).not.toHaveClass('buttonSaved')
 
     await userEvent.click(screen.getByRole('button', { name: /rodada anterior/i }))
-    expect(screen.getByRole('button', { name: 'Salvar todos' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Tudo salvo' })).toBeDisabled()
     expect(screen.getByLabelText('Placar Palmeiras')).toHaveValue(1)
   })
 
-  it('o erro de um envio que volta depois da troca de rodada não aparece na rodada nova', async () => {
+  it('o erro de um envio que volta depois da troca de rodada espera na rodada de origem', async () => {
     const bulk = deferredBulk(() => json({ error: 'Erro ao salvar palpites' }, 500))
     await saveAndLeaveRound1()
 
     await act(async () => bulk.finish())
-    expect(await screen.findByRole('button', { name: 'Salvar todos' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Tudo salvo nesta rodada' })).toBeDisabled()
     expect(screen.queryByText('Erro ao salvar palpites')).not.toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Rodada 1 · não salvo' })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /rodada anterior/i }))
+    expect(screen.getByText('Erro ao salvar palpites')).toBeInTheDocument()
+    expect(screen.getByLabelText('Placar Palmeiras')).toHaveValue(1)
+    expect(screen.getByRole('button', { name: 'Salvar 1 palpite' })).toBeEnabled()
   })
 })
 

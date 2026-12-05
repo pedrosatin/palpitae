@@ -272,6 +272,7 @@ describe('Barra de importação', () => {
       vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
         const path = String(url)
         const json = (data: unknown) => new Response(JSON.stringify(data))
+        if (init?.method === 'PUT') return json({ ok: true })
         if (path.includes('/predictions/import')) {
           posts.push(JSON.parse(String(init?.body)))
           return json({ imported: 1 })
@@ -371,7 +372,7 @@ describe('Barra de importação', () => {
       const { result } = renderHook(() => usePredictionsTab('target', 'c'))
       await waitFor(() => expect(result.current.importOptions).toHaveLength(1))
       expect(result.current.importOptions[0]).toMatchObject({ id: 'source', missing: 1 })
-      act(() => result.current.handleSaved('m2', 1, 0, null))
+      await act(() => result.current.handleCardSave('m2', 1, 0, null))
       expect(result.current.importPending).toBe(false)
       expect(result.current.importOptions).toEqual([])
     })

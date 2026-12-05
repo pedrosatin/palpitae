@@ -11,9 +11,9 @@ interface RoundProgressProps {
 }
 
 /**
- * Linha abaixo do seletor de rodada com quantos jogos já têm palpite e quando fecha
- * o próximo. O contador é região `status`: salvar um palpite muda o texto, e o
- * leitor de tela anuncia o novo total. A linha some quando a rodada não tem jogo
+ * Linha abaixo do seletor de rodada com quantos jogos abertos faltam e quando fecha
+ * o próximo. O contador é região `status`: a confirmação de um palpite muda o texto,
+ * e o leitor de tela anuncia o novo total. A linha some quando a rodada não tem jogo
  * aberto.
  */
 export default function RoundProgress({ roundMatches, predictions, now }: RoundProgressProps) {
@@ -22,16 +22,22 @@ export default function RoundProgress({ roundMatches, predictions, now }: RoundP
   const complete = progress.predicted === progress.total
 
   return (
-    <div className={styles.roundProgress}>
+    <p className={styles.roundProgress}>
       <span role="status" className={complete ? styles.progressDone : styles.progressPending}>
         {complete && <CheckIcon />}
         {progressLabel(progress)}
       </span>
       {progress.nextClosing && (
-        <span className={styles.progressClosing}>
-          próximo jogo fecha {closingText(progress.nextClosing, now)}
-        </span>
+        <>
+          <span aria-hidden="true">·</span>
+          <span>
+            o próximo fecha{' '}
+            <strong className={styles.progressClosing}>
+              {closingText(progress.nextClosing, now)}
+            </strong>
+          </span>
+        </>
       )}
-    </div>
+    </p>
   )
 }

@@ -148,13 +148,13 @@ describe('usePredictionsTab', () => {
 
     await waitFor(() => expect(result.current.loading).toBe(false))
 
-    expect(result.current.pendingCount).toBe(0)
+    expect(result.current.saveState).toMatchObject({ label: 'Tudo salvo', canSave: false })
 
     act(() => {
       result.current.handleDraftChange('m1', '2', '1')
     })
 
-    expect(result.current.pendingCount).toBe(1)
+    expect(result.current.saveState).toMatchObject({ label: 'Salvar 1 palpite', canSave: true })
 
     const saveSpy = vi.spyOn(globalThis, 'fetch')
 
@@ -262,7 +262,7 @@ describe('usePredictionsTab', () => {
     expect(queryClient.getQueryState(groupsListQueryKey('u1'))?.isInvalidated).toBe(true)
   })
 
-  it('Salvar todos inclui adiado com horário passado como último pendente e invalida groups', async () => {
+  it('o envio inclui adiado com horário passado como último pendente e invalida groups', async () => {
     const past = new Date(Date.now() - 3_600_000).toISOString()
     const matches = [
       makeMatch({
@@ -283,7 +283,7 @@ describe('usePredictionsTab', () => {
     act(() => {
       result.current.handleDraftChange('m-postponed', '0', '0')
     })
-    expect(result.current.pendingCount).toBe(1)
+    expect(result.current.saveState.label).toBe('Salvar 1 palpite')
 
     const saveSpy = vi.spyOn(globalThis, 'fetch')
     await act(async () => {
@@ -310,7 +310,7 @@ describe('usePredictionsTab', () => {
     expect(queryClient.getQueryState(groupsListQueryKey('u1'))?.isInvalidated).toBe(true)
   })
 
-  it('Salvar todos ignora adiado com locked_at', async () => {
+  it('o envio ignora adiado com locked_at', async () => {
     const past = new Date(Date.now() - 3_600_000).toISOString()
     const matches = [
       makeMatch({
@@ -332,7 +332,7 @@ describe('usePredictionsTab', () => {
     act(() => {
       result.current.handleDraftChange('m-locked-postponed', '1', '0')
     })
-    expect(result.current.pendingCount).toBe(0)
+    expect(result.current.saveState.canSave).toBe(false)
 
     const saveSpy = vi.spyOn(globalThis, 'fetch')
     await act(async () => {

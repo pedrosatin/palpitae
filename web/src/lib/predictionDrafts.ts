@@ -25,7 +25,7 @@ export type CollectRoundDraftsInput = {
 }
 
 /**
- * Travamento do front, o mesmo no card, nos rascunhos e no "Salvar todos". Fecha com
+ * Travamento do front, o mesmo no card, nos rascunhos e no botão de salvar. Fecha com
  * `locked_at`, status `live` ou `finished`, ou horário vencido sem adiado, como
  * `api/src/matches/locking.ts` (ADR-004).
  *
@@ -171,7 +171,7 @@ export type DraftEntries = {
   penaltyDrafts: Map<string, DraftEntry<PenaltyWinner>>
 }
 
-/** Só os valores dos rascunhos, como os cards e o "Salvar todos" leem. */
+/** Só os valores dos rascunhos, como os jogos e o botão de salvar leem. */
 export type UnsavedDrafts = {
   drafts: Map<string, ScoreDraft>
   penaltyDrafts: Map<string, PenaltyWinner>
@@ -188,6 +188,44 @@ export function savedBase(prediction: Prediction | undefined): string {
   if (!prediction) return 'sem palpite'
   const penalty = prediction.predicted_penalty_winner ?? 'null'
   return `${prediction.predicted_home_score}:${prediction.predicted_away_score}:${penalty}`
+}
+
+/** Placar enviado à API, com o salvo de antes e o de depois da resposta. */
+export type SettledDraft = {
+  matchId: string
+  home: number
+  away: number
+  penaltyWinner: PenaltyWinner
+  fromBase: string
+  toBase: string
+}
+
+/**
+ * Encerra o rascunho de um envio respondido. Se os campos ainda são os enviados,
+ * o rascunho sai. Se a pessoa digitou outra coisa durante o envio, ele fica e
+ * passa a valer sobre o salvo de depois da resposta.
+ */
+export function settleDraftEntries(entries: DraftEntries, settled: SettledDraft[]): DraftEntries {
+  const drafts = new Map(entries.drafts)
+  const penaltyDrafts = new Map(entries.penaltyDrafts)
+  for (const { matchId, home, away, penaltyWinner, fromBase, toBase } of settled) {
+    const stored = drafts.get(matchId)
+    const score = stored?.base === fromBase ? stored : undefined
+    const storedPenalty = penaltyDrafts.get(matchId)
+    const penalty = storedPenalty?.base === fromBase ? storedPenalty : undefined
+    const sent =
+      (!score || (score.value.home === String(home) && score.value.away === String(away))) &&
+      (!penalty || penalty.value === penaltyWinner)
+    if (score) {
+      if (sent) drafts.delete(matchId)
+      else drafts.set(matchId, { ...score, base: toBase })
+    }
+    if (penalty) {
+      if (sent) penaltyDrafts.delete(matchId)
+      else penaltyDrafts.set(matchId, { ...penalty, base: toBase })
+    }
+  }
+  return { drafts, penaltyDrafts }
 }
 
 /**

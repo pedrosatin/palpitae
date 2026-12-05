@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { formatMatchDate } from '../../lib/matchTime'
+import { formatMatchTime } from '../../lib/matchTime'
 import { isResultOverdue } from '../../lib/resultOverdue'
 import { pickPoints, pointsLabel } from '../../lib/roundSummary'
 import TieInfo from './TieInfo'
@@ -9,9 +9,14 @@ import PenaltyBadge, { BallIcon } from '../PenaltyBadge'
 import styles from './MatchCard.module.css'
 import { PREDICTION_STATUS_LABEL, type PredictionStatus } from './predictionStatus'
 import { useMatchCard, type UseMatchCardProps } from './useMatchCard'
-import { teamShortName, type Match, type Prediction, OUTCOMES, type Outcome } from './types'
-import StableLabel from '../StableLabel'
-
+import {
+  outcomeOf,
+  teamShortName,
+  type Match,
+  type Prediction,
+  OUTCOMES,
+  type Outcome,
+} from './types'
 
 interface MatchCardProps extends UseMatchCardProps {
   leg1Match?: Match
@@ -21,8 +26,8 @@ interface MatchCardProps extends UseMatchCardProps {
 const STATUS_CLASS: Record<PredictionStatus, string> = {
   empty: styles.statusEmpty,
   saved: styles.statusSaved,
-  dirty: styles.statusDirty,
-  penalty: styles.statusEmpty,
+  dirty: styles.statusPending,
+  penalty: styles.statusPending,
 }
 
 function stateLabel(
@@ -37,25 +42,6 @@ function stateLabel(
   return 'bloqueado'
 }
 
-function saveButtonLabel(
-  saveDone: boolean,
-  justSaved: boolean,
-  saving: boolean,
-  hasPrediction: boolean,
-) {
-  if (saveDone) {
-    return (
-      <>
-        <CheckIcon className={styles.saveCheck} justSaved={justSaved} />
-        Salvo
-      </>
-    )
-  }
-  if (saving) return 'Salvando palpite'
-  if (hasPrediction) return 'Atualizar'
-  return 'Salvar'
-}
-
 export default function MatchCard(props: MatchCardProps) {
   const { match, outcomeOnly = false } = props
 
@@ -65,12 +51,9 @@ export default function MatchCard(props: MatchCardProps) {
     isFinished,
     hasPrediction,
     saving,
-    saved,
+    justSaved,
     error,
-    effectivePrediction,
-    canSave,
     status,
-    saveDone,
     home,
     away,
     penaltyWinner,
@@ -78,7 +61,6 @@ export default function MatchCard(props: MatchCardProps) {
     selectedOutcome,
     showPenaltyPicker,
     setReopenPenalty,
-    handleSave,
     selectOutcome,
     selectPenaltyWinner,
     updateHome,
@@ -99,111 +81,125 @@ export default function MatchCard(props: MatchCardProps) {
     />
   )
 
+  const statusText = <StatusText status={status} justSaved={justSaved} />
   const groupLabel = `${match.home_team_name} contra ${match.away_team_name}, ${stateLabel(locked, isFinished, status, resultPending)}`
 
   return (
-    <div
-      role="group"
-      aria-label={groupLabel}
-      aria-busy={saving}
-      className={`${styles.card} ${locked && !isFinished ? styles.lockedCard : ''}`}
-    >
-      <span className="sr-only" aria-live="polite">
-        {saving ? 'Salvando palpite...' : ''}
-      </span>
-      <div className={styles.meta}>
-        <span className={styles.date}>
-          {isPostponed ? 'data a definir' : formatMatchDate(match.start_time)}
-        </span>
-        {isFinished && <span className={styles.badgeFinished}>encerrado</span>}
-        {isPostponed && <span className={styles.badgePostponed}>adiado</span>}
-        {resultPending && (
-          <span className={styles.badgePending} title="Placar ainda não confirmado pelo provedor">
-            resultado pendente
-          </span>
-        )}
-        {locked && !isFinished && !isPostponed && !resultPending && (
-          <span className={styles.badgeLocked}>bloqueado</span>
-        )}
-        {!locked && (
-          <span className={`${styles.status} ${STATUS_CLASS[status]}`}>
-            {status === 'saved' && <CheckIcon />}
-            {PREDICTION_STATUS_LABEL[status]}
-          </span>
-        )}
-      </div>
-
-      <MatchScoreRow match={match} isFinished={isFinished} />
-
-      <div className={styles.predictionArea}>
-        {match.decides_on_penalties && (
+    <div role="group" aria-label={groupLabel} aria-busy={saving} className={styles.card}>
+      <MatchTeams
+        match={match}
+        when={
+          <MatchWhen
+            match={match}
+            locked={locked}
+            isFinished={isFinished}
+            isPostponed={isPostponed}
+            resultPending={resultPending}
+          />
+        }
+      />
+      {match.decides_on_penalties && (
+        <div className={styles.knockoutHint}>
           <InfoHint
             label="fase eliminatória"
             text="O placar considera tempo regulamentar + prorrogação. Na volta, os pênaltis dependem do agregado dos seus dois palpites."
           />
-        )}
-        <TieInfo
-          match={match}
-          leg1Match={props.leg1Match}
-          leg2Match={props.leg2Match}
-          home={home}
-          away={away}
-          leg1Prediction={props.leg1Prediction}
-          locked={locked}
-        />
-        {locked ? (
+        </div>
+      )}
+      <TieInfo
+        match={match}
+        leg1Match={props.leg1Match}
+        leg2Match={props.leg2Match}
+        home={home}
+        away={away}
+        leg1Prediction={props.leg1Prediction}
+        locked={locked}
+      />
+      {locked ? (
+        <LockedRow match={match}>
           <LockedPredictionView
             hasPrediction={hasPrediction}
-            prediction={effectivePrediction}
+            prediction={props.prediction}
             match={match}
             outcomeOnly={outcomeOnly}
-            selectedOutcome={selectedOutcome}
             isFinished={isFinished}
           />
-        ) : outcomeOnly ? (
-          <OutcomePickerView
-            selectedOutcome={selectedOutcome}
-            saved={saved && saveDone}
-            penaltyInline={penaltyInline}
-            selectOutcome={selectOutcome}
-          />
-        ) : (
-          <ScoreInputView
-            home={home}
-            away={away}
-            match={match}
-            canSave={canSave}
-            saveDone={saveDone}
-            justSaved={saved}
-            saving={saving}
-            hasPrediction={hasPrediction}
-            penaltyInline={penaltyInline}
-            updateHome={updateHome}
-            updateAway={updateAway}
-            handleScoreInput={handleScoreInput}
-            handleSave={handleSave}
-          />
-        )}
-        {!locked && (
-          <PickedTeamLine
-            label="classificado"
-            match={match}
-            side={effectivePrediction?.predicted_classified}
-          />
-        )}
-        {props.leg1Pending && (
-          <p className={styles.lockedPenalty}>
-            Salve o palpite da ida antes da volta ou use Salvar todos.
-          </p>
-        )}
-        {error && (
-          <p role="alert" className={styles.errorMsg}>
-            {error}
-          </p>
-        )}
-      </div>
+        </LockedRow>
+      ) : outcomeOnly ? (
+        <OutcomePickerView
+          selectedOutcome={selectedOutcome}
+          statusText={statusText}
+          penaltyInline={penaltyInline}
+          selectOutcome={selectOutcome}
+        />
+      ) : (
+        <ScoreInputView
+          home={home}
+          away={away}
+          match={match}
+          statusText={statusText}
+          penaltyInline={penaltyInline}
+          updateHome={updateHome}
+          updateAway={updateAway}
+          handleScoreInput={handleScoreInput}
+        />
+      )}
+      {!locked && (
+        <PickedTeamLine
+          label="classificado"
+          match={match}
+          side={props.prediction?.predicted_classified}
+        />
+      )}
+      {outcomeOnly && !locked && props.leg1Pending && (
+        <p className={styles.note}>A ida e a volta são salvas juntas, pelo botão no fim da tela.</p>
+      )}
+      {error && (
+        <p role={error.announce ? 'alert' : undefined} className={styles.errorMsg}>
+          {error.message}
+        </p>
+      )}
     </div>
   )
+}
+
+function StatusText({ status, justSaved }: { status: PredictionStatus; justSaved: boolean }) {
+  return (
+    <span className={`${styles.status} ${STATUS_CLASS[status]}`}>
+      {status === 'saved' && <CheckIcon className={styles.saveCheck} justSaved={justSaved} />}
+      {PREDICTION_STATUS_LABEL[status]}
+    </span>
+  )
+}
+
+function MatchWhen({
+  match,
+  locked,
+  isFinished,
+  isPostponed,
+  resultPending,
+}: {
+  match: Match
+  locked: boolean
+  isFinished: boolean
+  isPostponed: boolean
+  resultPending: boolean
+}) {
+  if (isFinished) return <span className={styles.when}>encerrado</span>
+  if (isPostponed) return <span className={`${styles.when} ${styles.whenWarning}`}>adiado</span>
+  if (resultPending) {
+    return (
+      <span
+        className={`${styles.when} ${styles.whenWarning}`}
+        title="Placar ainda não confirmado pelo provedor"
+      >
+        resultado pendente
+      </span>
+    )
+  }
+  if (match.status === 'live') return <span className={styles.when}>ao vivo</span>
+  if (locked) return <span className={styles.when}>bloqueado</span>
+  return <span className={styles.when}>{formatMatchTime(match.start_time)}</span>
 }
 
 function PickedTeamLine({
@@ -295,7 +291,7 @@ function TeamCrest({ src, shortName }: { src?: string | null; shortName: string 
   )
 }
 
-function MatchScoreRow({ match, isFinished }: { match: Match; isFinished: boolean }) {
+function MatchTeams({ match, when }: { match: Match; when: React.ReactNode }) {
   return (
     <div className={styles.matchRow}>
       <div className={styles.team}>
@@ -304,26 +300,7 @@ function MatchScoreRow({ match, isFinished }: { match: Match; isFinished: boolea
           {match.home_team_name}
         </span>
       </div>
-
-      <div className={styles.scoreArea}>
-        {isFinished ? (
-          <>
-            <div className={styles.finalScore}>
-              <span>{match.home_score ?? '–'}</span>
-              <span className={styles.scoreSep}>×</span>
-              <span>{match.away_score ?? '–'}</span>
-            </div>
-            {match.penalty_winner && (
-              <span className={styles.penaltyResult}>
-                ({match.home_penalty_goals}-{match.away_penalty_goals} pênaltis)
-              </span>
-            )}
-          </>
-        ) : (
-          <span className={styles.vs}>vs</span>
-        )}
-      </div>
-
+      {when}
       <div className={`${styles.team} ${styles.teamAway}`}>
         <span className={styles.teamName} title={match.away_team_name}>
           {match.away_team_name}
@@ -334,23 +311,47 @@ function MatchScoreRow({ match, isFinished }: { match: Match; isFinished: boolea
   )
 }
 
+function LockedRow({ match, children }: { match: Match; children: React.ReactNode }) {
+  return (
+    <div className={styles.lockedRow}>
+      <FinalScore team={match.home_team_name} goals={match.home_score} />
+      <div className={styles.lockedCenter}>
+        {children}
+        {match.penalty_winner && (
+          <span className={styles.note}>
+            ({match.home_penalty_goals}-{match.away_penalty_goals} pênaltis)
+          </span>
+        )}
+      </div>
+      <FinalScore team={match.away_team_name} goals={match.away_score} />
+    </div>
+  )
+}
+
+function FinalScore({ team, goals }: { team: string; goals: number | null }) {
+  return (
+    <span className={styles.finalScore}>
+      <span className="sr-only">Gols do {team}: </span>
+      {goals ?? '–'}
+    </span>
+  )
+}
+
 function LockedPredictionView({
   hasPrediction,
   prediction,
   match,
   outcomeOnly,
-  selectedOutcome,
   isFinished,
 }: {
   hasPrediction: boolean
   prediction: Prediction | undefined
   match: Match
   outcomeOnly: boolean
-  selectedOutcome: Outcome | null
   isFinished: boolean
 }) {
   if (!hasPrediction || !prediction) {
-    return <p className={styles.noPrediction}>sem palpite registrado</p>
+    return <p className={styles.noPrediction}>fechado, sem palpite</p>
   }
 
   const total = pickPoints(prediction)
@@ -358,16 +359,21 @@ function LockedPredictionView({
   return (
     <div className={styles.lockedPrediction}>
       <span className={styles.lockedLabel}>seu palpite</span>
-      {outcomeOnly && selectedOutcome ? (
-        <div className={styles.lockedScores}>
-          <span className={styles.lockedScore}>{OUTCOMES[selectedOutcome].label}</span>
-        </div>
+      {outcomeOnly ? (
+        <span className={styles.lockedScores}>
+          <span className={styles.lockedScore}>
+            {
+              OUTCOMES[outcomeOf(prediction.predicted_home_score, prediction.predicted_away_score)]
+                .label
+            }
+          </span>
+        </span>
       ) : (
-        <div className={styles.lockedScores}>
+        <span className={styles.lockedScores}>
           <span className={styles.lockedScore}>{prediction.predicted_home_score}</span>
           <span className={styles.lockedSep}>×</span>
           <span className={styles.lockedScore}>{prediction.predicted_away_score}</span>
-        </div>
+        </span>
       )}
       <PickedTeamLine label="classificado" match={match} side={prediction.predicted_classified} />
       <PickedTeamLine label="pênalti" match={match} side={prediction.predicted_penalty_winner} />
@@ -391,12 +397,12 @@ function LockedPredictionView({
 
 function OutcomePickerView({
   selectedOutcome,
-  saved,
+  statusText,
   penaltyInline,
   selectOutcome,
 }: {
   selectedOutcome: Outcome | null
-  saved: boolean
+  statusText: React.ReactNode
   penaltyInline: React.ReactNode
   selectOutcome: (outcome: Outcome) => void
 }) {
@@ -417,12 +423,7 @@ function OutcomePickerView({
         ))}
       </div>
       {penaltyInline}
-      {saved && (
-        <span className={styles.outcomeSaved}>
-          <CheckIcon className={styles.saveCheck} justSaved />
-          Salvo!
-        </span>
-      )}
+      {statusText}
     </div>
   )
 }
@@ -451,7 +452,7 @@ function ScoreStepper({
   return (
     <div className={styles.stepper}>
       <button
-        className={`${styles.stepBtn} ${styles.stepBtnDec}`}
+        className={styles.stepBtn}
         onClick={() => step(-1)}
         type="button"
         tabIndex={-1}
@@ -474,7 +475,7 @@ function ScoreStepper({
         aria-label={`Placar ${teamName}`}
       />
       <button
-        className={`${styles.stepBtn} ${styles.stepBtnInc}`}
+        className={styles.stepBtn}
         onClick={() => step(1)}
         type="button"
         tabIndex={-1}
@@ -490,62 +491,43 @@ function ScoreInputView({
   home,
   away,
   match,
-  canSave,
-  saveDone,
-  justSaved,
-  saving,
-  hasPrediction,
+  statusText,
   penaltyInline,
   updateHome,
   updateAway,
   handleScoreInput,
-  handleSave,
 }: {
   home: string
   away: string
   match: Match
-  canSave: boolean
-  saveDone: boolean
-  justSaved: boolean
-  saving: boolean
-  hasPrediction: boolean
+  statusText: React.ReactNode
   penaltyInline: React.ReactNode
   updateHome: (v: string) => void
   updateAway: (v: string) => void
   handleScoreInput: (value: string, update: (v: string) => void) => void
-  handleSave: () => void
 }) {
   return (
-    <div className={styles.inputRow}>
-      <ScoreStepper
-        side="home"
-        matchId={match.id}
-        teamName={match.home_team_name}
-        value={home}
-        onUpdate={updateHome}
-        onScoreInput={handleScoreInput}
-      />
-      <span className={styles.inputSep}>×</span>
-      <ScoreStepper
-        side="away"
-        matchId={match.id}
-        teamName={match.away_team_name}
-        value={away}
-        onUpdate={updateAway}
-        onScoreInput={handleScoreInput}
-      />
+    <>
+      <div className={styles.inputRow}>
+        <ScoreStepper
+          side="home"
+          matchId={match.id}
+          teamName={match.home_team_name}
+          value={home}
+          onUpdate={updateHome}
+          onScoreInput={handleScoreInput}
+        />
+        {statusText}
+        <ScoreStepper
+          side="away"
+          matchId={match.id}
+          teamName={match.away_team_name}
+          value={away}
+          onUpdate={updateAway}
+          onScoreInput={handleScoreInput}
+        />
+      </div>
       {penaltyInline}
-      <button
-        type="button"
-        className={`${styles.saveBtn} ${saveDone ? styles.saveBtnDone : ''}`}
-        onClick={handleSave}
-        disabled={!canSave && !saveDone && !saving}
-        aria-disabled={saveDone || (saving && !canSave) || undefined}
-      >
-        <StableLabel reserve={['Salvando palpite', 'Atualizar']}>
-          {saveButtonLabel(saveDone, justSaved, saving && !canSave, hasPrediction)}
-        </StableLabel>
-      </button>
-    </div>
+    </>
   )
 }

@@ -172,17 +172,22 @@ banco em `scoreMatch`.
 - A aba Palpitar mostra o seletor quando o placar previsto de um jogo único elegível
   empata, ou quando o agregado previsto da volta empata. É preciso escolher o vencedor
   antes de salvar pela interface. A API aceita uma volta sem escolha, com zero de bônus.
-- "Salvar todos" inclui rascunhos de placar e de pênaltis. Quando a ida e a volta estão
-  em edição na mesma rodada, usa os rascunhos dos dois jogos. O salvamento individual
-  da volta aguarda a ida ser salva, para a API usar o mesmo agregado mostrado na tela.
+- O botão "Salvar N palpites" envia num lote os rascunhos de placar e de pênaltis da
+  rodada. Quando a ida e a volta estão em edição na mesma rodada, vão os rascunhos dos
+  dois jogos. No grupo só vencedor, que salva no toque, a volta espera o botão enquanto a
+  ida não estiver salva, para a API usar o mesmo agregado mostrado na tela.
+- Falha de rede, tempo esgotado (10 s), 5xx, 401, 408 e 429 mantêm o valor digitado e o
+  rascunho, com o erro junto ao jogo. Os demais 4xx e o jogo devolvido como travado ou
+  inexistente voltam ao palpite salvo.
 - As abas Palpitar e Grupo mostram o classificado previsto e somam os três tipos de
   ponto. O detalhe de palpites aberto pelo ranking também inclui os bônus no total.
 
 Os rascunhos de placar e de pênalti ainda não salvos ficam no `localStorage`, na chave
 `palpitae:rascunho-palpite:<userId>:<groupId>`, e voltam ao reabrir a aba Palpitar. Cada
 entrada guarda o palpite salvo no momento da digitação e a hora da edição. A entrada some
-depois de 7 dias, quando o jogo trava ou quando o palpite salvo muda, seja pelo card, pelo
-"Salvar todos", por importação ou em outro aparelho. O logout explícito e o "Sair de todos
+depois de 7 dias, quando o jogo trava ou quando o palpite salvo muda, seja pelo botão de
+salvar, por importação ou em outro aparelho. O rascunho enviado só sai depois da resposta
+do servidor. O logout explícito e o "Sair de todos
 os dispositivos" apagam todas as chaves desse prefixo, e a sessão expirada as mantém. Com
 rascunho pendente, o seletor marca a rodada com "· não salvo", e fechar ou recarregar a
 página pede confirmação do navegador.

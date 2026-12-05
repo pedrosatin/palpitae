@@ -54,6 +54,9 @@ const teams = (home: string, away: string) => ({
   away_team_short_name: away.slice(0, 3).toUpperCase(),
 })
 
+const closing = (text: string) => (_: string, element: Element | null) =>
+  element?.tagName === 'SPAN' && element.textContent === `o próximo fecha ${text}`
+
 function renderTab() {
   return render(<PredictionsTab groupId="g1" competitionId="c1" />)
 }
@@ -70,8 +73,8 @@ describe('PredictionsTab – progresso da rodada', () => {
     )
     renderTab()
 
-    expect(await screen.findByRole('status')).toHaveTextContent('1 de 3 palpitados')
-    expect(screen.getByText('próximo jogo fecha em 2 h 15 min')).toBeInTheDocument()
+    expect(await screen.findByRole('status')).toHaveTextContent('Faltam 2')
+    expect(screen.getByText(closing('em 2 h 15 min'))).toBeInTheDocument()
   })
 
   it('quando o jogo começa com a aba aberta, o cabeçalho e o card mudam no mesmo tique', async () => {
@@ -82,8 +85,8 @@ describe('PredictionsTab – progresso da rodada', () => {
     ])
     renderTab()
 
-    expect(await screen.findByText('próximo jogo fecha em 1 min')).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('0 de 2 palpitados')
+    expect(await screen.findByText(closing('em 1 min'))).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Faltam 2')
     expect(
       screen.getByRole('group', { name: 'Brasil contra Argentina, sem palpite' }),
     ).toBeInTheDocument()
@@ -93,8 +96,8 @@ describe('PredictionsTab – progresso da rodada', () => {
       vi.advanceTimersByTime(2 * MIN)
     })
 
-    expect(screen.getByText('próximo jogo fecha em 4 h 58 min')).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('0 de 1 palpitado')
+    expect(screen.getByText(closing('em 4 h 58 min'))).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Falta 1')
     expect(
       screen.getByRole('group', { name: 'Brasil contra Argentina, bloqueado' }),
     ).toBeInTheDocument()
@@ -106,11 +109,11 @@ describe('PredictionsTab – progresso da rodada', () => {
     renderTab()
 
     expect(
-      await screen.findByText(`próximo jogo fecha ${formatClosingDate(start)}`),
+      await screen.findByText(closing(formatClosingDate(start))),
     ).toBeInTheDocument()
   })
 
-  it('atualiza o contador na hora depois de salvar um palpite, sem recarregar', async () => {
+  it('atualiza o contador depois de salvar um palpite, sem recarregar', async () => {
     mockApi([
       makeMatch({ id: 'm1', start_time: inMs(5 * HOUR) }),
       makeMatch({ id: 'm2', start_time: inMs(6 * HOUR), ...teams('Chile', 'Peru') }),
@@ -118,15 +121,15 @@ describe('PredictionsTab – progresso da rodada', () => {
     const user = userEvent.setup()
     renderTab()
 
-    expect(await screen.findByRole('status')).toHaveTextContent('0 de 2 palpitados')
+    expect(await screen.findByRole('status')).toHaveTextContent('Faltam 2')
     const card = screen.getByRole('group', { name: 'Brasil contra Argentina, sem palpite' })
     await user.click(within(card).getByRole('button', { name: 'Aumentar placar Brasil' }))
     await user.click(within(card).getByRole('button', { name: 'Diminuir placar Argentina' }))
-    await user.click(within(card).getByRole('button', { name: 'Salvar' }))
+    await user.click(screen.getByRole('button', { name: 'Salvar 1 palpite' }))
 
-    expect(await screen.findByText('1 de 2 palpitados')).toBeInTheDocument()
+    expect(await screen.findByText('Falta 1')).toBeInTheDocument()
     expect(
-      screen.getByRole('group', { name: 'Brasil contra Argentina, palpite salvo' }),
+      screen.getByRole('group', { name: 'Brasil contra Argentina, salvo' }),
     ).toBeInTheDocument()
     const predictionReads = vi
       .mocked(fetch)
@@ -134,7 +137,7 @@ describe('PredictionsTab – progresso da rodada', () => {
     expect(predictionReads).toHaveLength(1)
   })
 
-  it('atualiza o contador depois do "Salvar todos"', async () => {
+  it('atualiza o contador depois de salvar dois palpites', async () => {
     mockApi([
       makeMatch({ id: 'm1', start_time: inMs(5 * HOUR) }),
       makeMatch({ id: 'm2', start_time: inMs(6 * HOUR), ...teams('Chile', 'Peru') }),
@@ -142,14 +145,14 @@ describe('PredictionsTab – progresso da rodada', () => {
     const user = userEvent.setup()
     renderTab()
 
-    await screen.findByText('0 de 2 palpitados')
+    await screen.findByText('Faltam 2')
     await user.click(screen.getByRole('button', { name: 'Aumentar placar Brasil' }))
     await user.click(screen.getByRole('button', { name: 'Diminuir placar Argentina' }))
     await user.click(screen.getByRole('button', { name: 'Aumentar placar Chile' }))
     await user.click(screen.getByRole('button', { name: 'Aumentar placar Peru' }))
-    await user.click(screen.getByRole('button', { name: /Salvar todos \(2\)/ }))
+    await user.click(screen.getByRole('button', { name: 'Salvar 2 palpites' }))
 
-    expect(await screen.findByText('2 de 2 palpitados')).toBeInTheDocument()
+    expect(await screen.findByText('Rodada completa')).toBeInTheDocument()
   })
 
   it('sem jogo aberto na rodada, a linha some', async () => {
@@ -163,8 +166,8 @@ describe('PredictionsTab – progresso da rodada', () => {
     renderTab()
 
     await screen.findAllByText('encerrado')
-    expect(screen.queryByText(/palpitado/)).not.toBeInTheDocument()
-    expect(screen.queryByText(/próximo jogo fecha/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Falta|Rodada completa/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/o próximo fecha/)).not.toBeInTheDocument()
   })
 
   it('só com jogo adiado aberto, mostra o contador sem o fechamento', async () => {
@@ -178,7 +181,7 @@ describe('PredictionsTab – progresso da rodada', () => {
     ])
     renderTab()
 
-    expect(await screen.findByText('0 de 1 palpitado')).toBeInTheDocument()
-    expect(screen.queryByText(/próximo jogo fecha/)).not.toBeInTheDocument()
+    expect(await screen.findByText('Falta 1')).toBeInTheDocument()
+    expect(screen.queryByText(/o próximo fecha/)).not.toBeInTheDocument()
   })
 })

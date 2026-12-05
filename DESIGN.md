@@ -28,9 +28,19 @@ Regras de motion, toque, cor e dados extremos do app web (`web/`). Cada regra tr
 - **Aviso temporário fica inline, com `role="status"`, e entra e sai pelo `Collapse` (altura medida e opacidade em `--duration-collapse` com `--ease-out`). Nunca some de uma vez empurrando a página, e toast flutuante nunca.**
   Why: "Você entrou em X" e "Configuração salva com sucesso." "somem de uma vez e puxam a página uns 55 px para cima, às vezes no momento em que a pessoa toca num stepper."
   <!-- 2026-12-01: DECISOES.md, palpitae 2: "continuam inline, mas recolhem com transição de altura e opacidade em vez de sumir e empurrar a página"; palpitae 1: "Sonner não entra"; spec, Problem Statement -->
-- **A confirmação de "salvo" anima só na transição para salvo, depois do `ok` do servidor. Montagem da rodada e modo otimista nunca animam.**
+- **A confirmação de "salvo" anima só na transição para salvo, depois do `ok` do servidor: o check do jogo e a troca de cor do botão único para "Tudo salvo". Montagem da rodada e modo otimista nunca animam.** Check: e2e `save-confirmation.spec.ts`.
   Why: o palpiteiro precisa "saber o que mudou agora" e não "ver o check acender e apagar num erro".
   <!-- 2026-12-01: spec, histórias 8 e 9 e Confirmação, avisos e momentos únicos: "nunca na montagem nem no modo otimista" -->
+  <!-- 2026-12-05: redesign Caderneta, ticket 03: confirmação no botão único e erro por jogo -->
+- **A aba Palpitar tem um só botão de salvar. Ele diz "Tudo salvo" só quando a rodada exibida não tem envio em curso, palpite a enviar, jogo pela metade nem erro na tela.** Check: `PredictionsTab.save.test.tsx`.
+  Why: um "Salvar" por jogo mais um "Salvar todos" davam onze botões para uma ação, e "Tudo salvo" ao lado de um jogo recusado afirmaria o que o servidor não confirmou.
+  <!-- 2026-12-05: redesign Caderneta, decisão 3 do operador: "um botão "Salvar N palpites" que vira "Tudo salvo"" -->
+- **Falha que aceita nova tentativa (rede, tempo esgotado, 5xx, 401, 408, 429) mantém o valor digitado e o rascunho, com o erro junto ao jogo. Recusa (demais 4xx, jogo travado ou inexistente) devolve o palpite salvo sem nenhum quadro com o valor recusado. O rascunho enviado só sai depois da resposta.** Check: `PredictionsTab.save.test.tsx` e e2e `save-confirmation.spec.ts`.
+  Why: o palpite digitado não pode se perder numa falha passageira, e o valor recusado não pode parecer valer.
+  <!-- 2026-12-05: redesign Caderneta, ticket 03: "O rascunho local continua intacto em erro"; #841 e #842: devolução do placar no 4xx -->
+- **Jogo sem palpite mostra o campo vazio com "–" e o texto "sem palpite", nunca "0 × 0" preenchido.** Check: `MatchCard.test.tsx` › "jogo sem palpite começa com os campos vazios".
+  Why: o 0 × 0 de enfeite parece palpite feito.
+  <!-- 2026-12-05: redesign Caderneta, ticket 03 -->
 - **Entrada em sequência termina em até 300 ms no total, e o botão principal fica clicável desde o primeiro quadro.**
   Why: a confirmação não pode "atrasar o botão de compartilhar no WhatsApp ou de ir para o grupo".
   <!-- 2026-12-01: spec, história 13 e Confirmação, avisos e momentos únicos: "até 300 ms no total, com o CTA clicável desde o primeiro quadro" -->
@@ -64,7 +74,7 @@ Regras de motion, toque, cor e dados extremos do app web (`web/`). Cada regra tr
 - **`100dvh` nas raízes do app, `100svh` em Login, Convite e Landing, `100vh` nunca.** Check: `style-rules.test.ts` › "não usa 100vh, que no celular passa da área visível" e "usa 100svh nas primeiras telas e 100dvh nas raízes do app".
   Why: "Com a barra de endereço visível, o `100vh` antigo passava da área visível e deslocava o cartão de Login e de Convite para baixo do centro."
   <!-- 2026-12-01: DECISOES.md, regras comuns: "`100dvh` no lugar de `100vh`"; PR #833, "O que muda" -->
-- **O app instalado na tela inicial é alvo: o viewport declara `viewport-fit=cover`, e todo elemento fixo ou colado a uma borda soma `env(safe-area-inset-*)` do lado em que encosta (cabeçalhos, barra "Salvar todos", banner de cookies, modal).** Check: e2e `mobile-native.spec.ts` › "cabeçalho e "Salvar todos" fora do entalhe e do indicador de início" e `indexHtml.test.ts`.
+- **O app instalado na tela inicial é alvo: o viewport declara `viewport-fit=cover`, e todo elemento fixo ou colado a uma borda soma `env(safe-area-inset-*)` do lado em que encosta (cabeçalhos, barra de salvar, banner de cookies, modal).** Check: e2e `mobile-native.spec.ts` › "cabeçalho e barra de salvar fora do entalhe e do indicador de início" e `indexHtml.test.ts`.
   Why: "a barra 'Salvar todos' fica sob o indicador de início, porque o viewport não declara `viewport-fit=cover`."
   <!-- 2026-12-01: DECISOES.md, palpitae 5: "App instalado: é alvo. Entram `viewport-fit=cover` e áreas seguras no cabeçalho e na barra 'Salvar todos'"; ticket 03, comentário do review: "fixed sem área segura lateral no banner de cookies e no modal"; spec, Problem Statement -->
 - **Modal e menu usam `@base-ui/react`, só Dialog e Menu, estilizados à mão com os tokens. Outro componente do pacote pede ADR nova, e Sonner nunca entra.** Check: `design-rules.test.ts` › "traz do Base UI só Dialog e Menu, e nunca o Sonner".

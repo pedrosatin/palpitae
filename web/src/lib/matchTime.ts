@@ -23,10 +23,50 @@ function dateParts(iso: string) {
   }
 }
 
-/** Data do card, como `sáb, 14/11 · 18:30`. */
+/** Data com hora, como `sáb, 14/11 · 18:30`. */
 export function formatMatchDate(iso: string): string {
   const { weekday, date, time } = dateParts(iso)
   return `${weekday}, ${date} · ${time}`
+}
+
+/** Só a hora de Brasília, como `18:30`. */
+export function formatMatchTime(iso: string): string {
+  return dateParts(iso).time
+}
+
+const headingFormat = new Intl.DateTimeFormat('pt-BR', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'numeric',
+  timeZone: 'America/Sao_Paulo',
+})
+
+function headingParts(ms: number) {
+  const parts = new Map(headingFormat.formatToParts(ms).map((p) => [p.type, p.value]))
+  return {
+    weekday: (parts.get('weekday') ?? '').replace('-feira', ''),
+    date: `${Number(parts.get('day'))}/${Number(parts.get('month'))}`,
+  }
+}
+
+const dayKeyFormat = new Intl.DateTimeFormat('en-CA', {
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  timeZone: 'America/Sao_Paulo',
+})
+
+/** Dia de Brasília do jogo, como `2026-11-14`, para agrupar a lista. */
+export function matchDayKey(iso: string): string {
+  return dayKeyFormat.format(new Date(iso))
+}
+
+/** Título do bloco de um dia na aba Palpitar, como `Hoje, sexta 4/12` ou `Sábado, 5/12`. */
+export function formatDayHeading(iso: string, nowMs: number): string {
+  const { weekday, date } = headingParts(Date.parse(iso))
+  const today = headingParts(nowMs)
+  if (date === today.date && weekday === today.weekday) return `Hoje, ${weekday} ${date}`
+  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)}, ${date}`
 }
 
 /** Só o dia, como `sáb, 14/11`. */

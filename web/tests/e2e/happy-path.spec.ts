@@ -186,10 +186,16 @@ test.describe('Happy Path - Palpitae', () => {
       })
     })
 
+    let bulkCalls = 0
     await page.route('**/api/predictions/bulk', async (route) => {
       if (route.request().method() === 'OPTIONS') {
         await route.fulfill({ status: 200, headers: corsHeaders })
       } else {
+        bulkCalls += 1
+        if (bulkCalls === 1) {
+          await route.abort('connectionfailed')
+          return
+        }
         await route.fulfill({
           headers: corsHeaders,
           json: {
@@ -232,9 +238,16 @@ test.describe('Happy Path - Palpitae', () => {
     await inputs.nth(0).fill('2')
     await inputs.nth(1).fill('1')
 
-    await page.click('button:has-text("Salvar todos")')
+    await page.getByRole('button', { name: 'Salvar 1 palpite' }).click()
 
-    await expect(page.locator('button:has-text("Tudo salvo!")')).toBeVisible()
+    await expect(page.getByRole('alert')).toHaveText('Erro de conexão. Tente novamente.')
+    await expect(page.getByRole('button', { name: /Tudo salvo/ })).toHaveCount(0)
+    await expect(inputs.nth(0)).toHaveValue('2')
+    await expect(inputs.nth(1)).toHaveValue('1')
+
+    await page.getByRole('button', { name: 'Salvar 1 palpite' }).click()
+
+    await expect(page.getByRole('button', { name: 'Tudo salvo' })).toBeDisabled()
 
     await expect(inputs.nth(0)).toHaveValue('2')
     await expect(inputs.nth(1)).toHaveValue('1')

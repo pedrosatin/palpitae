@@ -42,24 +42,22 @@ describe('feedback after confirmed prediction persistence', () => {
     vi.restoreAllMocks()
   })
 
-  it('offers feedback after saving an individual prediction, without contacting TBBC yet', async () => {
+  it('offers feedback after saving a winner-only pick, without contacting TBBC yet', async () => {
     const fetch = serveSave()
-    render(<PredictionsTab groupId="private-group" competitionId="c1" />)
-    await pickScore()
-    const save = screen.getByRole('button', { name: /^Salvar$/i })
+    render(<PredictionsTab groupId="private-group" competitionId="c1" pointsExact={0} />)
+    const pick = await screen.findByRole('radio', { name: 'Casa' })
     expect(screen.queryByText('Foi fácil salvar seus palpites?')).not.toBeInTheDocument()
-    await userEvent.click(save)
+    await userEvent.click(pick)
     expect(await screen.findByText('Foi fácil salvar seus palpites?')).toBeVisible()
     expect(fetch.mock.calls.some(([url]) => String(url).includes('tbbc.app'))).toBe(false)
     await userEvent.click(screen.getByRole('button', { name: 'Agora não' }))
     expect(screen.queryByText('Foi fácil salvar seus palpites?')).not.toBeInTheDocument()
   })
 
-  it('does not offer feedback when saving an individual prediction fails', async () => {
+  it('does not offer feedback when saving a winner-only pick fails', async () => {
     serveSave({ failed: true })
-    render(<PredictionsTab groupId="g1" competitionId="c1" />)
-    await pickScore()
-    await userEvent.click(screen.getByRole('button', { name: /^Salvar$/i }))
+    render(<PredictionsTab groupId="g1" competitionId="c1" pointsExact={0} />)
+    await userEvent.click(await screen.findByRole('radio', { name: 'Casa' }))
     await screen.findByText('Save failed')
     expect(screen.queryByText('Foi fácil salvar seus palpites?')).not.toBeInTheDocument()
   })
@@ -72,14 +70,14 @@ describe('feedback after confirmed prediction persistence', () => {
     serveSave({ saved })
     render(<PredictionsTab groupId="g1" competitionId="c1" />)
     await pickScore()
-    const saveAll = await screen.findByRole('button', { name: /Salvar todos \(1\)/i })
+    const saveAll = await screen.findByRole('button', { name: 'Salvar 1 palpite' })
     await userEvent.click(saveAll)
     if (show) {
-      await screen.findByRole('button', { name: 'Tudo salvo!' })
+      await screen.findByRole('button', { name: 'Tudo salvo' })
       expect(await screen.findByText('Foi fácil salvar seus palpites?')).toBeVisible()
     } else {
       await screen.findByText('1 palpite não foi salvo. Tente novamente.')
-      expect(screen.queryByRole('button', { name: 'Tudo salvo!' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Tudo salvo' })).not.toBeInTheDocument()
       expect(screen.queryByText('Foi fácil salvar seus palpites?')).not.toBeInTheDocument()
     }
   })
@@ -103,11 +101,11 @@ describe('feedback after confirmed prediction persistence', () => {
     })
     render(<PredictionsTab groupId="g1" competitionId="c1" />)
     await pickScore()
-    await userEvent.click(screen.getByRole('button', { name: /Salvar todos \(1\)/i }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar 1 palpite' }))
     await userEvent.click(screen.getByRole('button', { name: /próxima rodada/i }))
 
     await act(async () => finish())
-    expect(await screen.findByRole('button', { name: 'Salvar todos' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Tudo salvo' })).toBeInTheDocument()
     expect(screen.queryByText('Foi fácil salvar seus palpites?')).not.toBeInTheDocument()
   })
 
@@ -115,8 +113,8 @@ describe('feedback after confirmed prediction persistence', () => {
     serveSave({ failed: true })
     render(<PredictionsTab groupId="g1" competitionId="c1" />)
     await pickScore()
-    await userEvent.click(await screen.findByRole('button', { name: /Salvar todos \(1\)/i }))
-    await screen.findByText('Save failed')
+    await userEvent.click(await screen.findByRole('button', { name: 'Salvar 1 palpite' }))
+    await screen.findByRole('alert')
     expect(screen.queryByText('Foi fácil salvar seus palpites?')).not.toBeInTheDocument()
   })
 
@@ -125,8 +123,8 @@ describe('feedback after confirmed prediction persistence', () => {
     serveSave()
     render(<PredictionsTab groupId="g1" competitionId="c1" />)
     await pickScore()
-    await userEvent.click(screen.getByRole('button', { name: /^Salvar$/i }))
-    await waitFor(() => expect(screen.getByRole('button', { name: /Salvo/i })).toBeVisible())
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar 1 palpite' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Tudo salvo' })).toBeVisible())
     expect(screen.queryByText('Foi fácil salvar seus palpites?')).not.toBeInTheDocument()
   })
 })

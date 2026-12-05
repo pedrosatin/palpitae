@@ -21,22 +21,17 @@ import {
 } from '../../lib/competitionMatches'
 import { invalidateGroupPredictions } from '../../lib/groupPredictions'
 import { groupsListQueryOptions, invalidateGroupsList } from '../../lib/groupsList'
-import { isMatchLocked, savedBase } from '../../lib/predictionDrafts'
-import {
-  applyPredictionUpdates,
-  predictionBase,
-  rollbackPredictions,
-  type PredictionMap,
-} from '../../lib/predictionOptimistic'
+import { isMatchLocked } from '../../lib/predictionDrafts'
+import type { PredictionMap } from '../../lib/predictionOptimistic'
 import { draftStorageKey } from '../../lib/predictionDraftStorage'
 import { acceptsFrom } from '../../lib/predictionCopy'
 import type { Match, Prediction } from '../MatchCard/types'
 import { usePredictionDrafts } from './usePredictionDrafts'
-import { usePredictionsBulkSave } from './usePredictionsBulkSave'
+import { saveBarState } from './saveBarState'
+import { usePredictionsSave } from './usePredictionsSave'
 import { usePredictionsReplicate } from './usePredictionsReplicate'
 
 const TICK_MS = 30_000
-const SAVE_TIMEOUT_MS = 10_000
 
 type ImportSources = Record<string, string[]> | null
 type PredictionsResponse = {
@@ -341,7 +336,7 @@ function usePredictionsImport({
             confirmedRef.current,
             savedSince,
           )
-          setPredictions((prev) => mergeFetchedPredictions(refreshed.predictions, prev, savedSince))
+          setPredictions(confirmedRef.current)
           if (refreshed.importSources) setImportSources(refreshed.importSources)
         }
       } catch {
@@ -392,45 +387,10 @@ export function usePredictionsTab(
   onRequestedRoundApplied?: () => void,
   pointsExact = 3,
 ) {
-  const queryClient = useQueryClient()
   const confirmedRef = useRef<PredictionMap>(new Map())
-  const saveSeqRef = useRef<Map<string, number>>(new Map())
-  const cardControllersRef = useRef<Map<string, AbortController>>(new Map())
-  const scopeSeqRef = useRef(0)
-  const [pendingSaves, setPendingSaves] = useState(() => new Map<string, number>())
-  const [cardErrors, setCardErrors] = useState<Map<string, string>>(new Map())
-  const [rollbackSeqs, setRollbackSeqs] = useState<Map<string, number>>(new Map())
-
-  function bumpRollbackSeqs(matchIds: string[]) {
-    setRollbackSeqs((prev) => {
-      const next = new Map(prev)
-      for (const id of matchIds) next.set(id, (prev.get(id) ?? 0) + 1)
-      return next
-    })
-  }
-
-  function startPendingSaves(tokens: Map<string, number>) {
-    setPendingSaves((prev) => new Map([...prev, ...tokens]))
-  }
-
-  function finishPendingSaves(tokens: Map<string, number>) {
-    setPendingSaves((prev) => new Map([...prev].filter(([id, seq]) => tokens.get(id) !== seq)))
-  }
 
   useEffect(() => {
-    scopeSeqRef.current += 1
     confirmedRef.current = new Map()
-    setPendingSaves(new Map())
-    saveSeqRef.current.clear()
-    for (const controller of cardControllersRef.current.values()) controller.abort()
-    cardControllersRef.current.clear()
-    setCardErrors(new Map())
-    setRollbackSeqs(new Map())
-    return () => {
-      scopeSeqRef.current += 1
-      for (const controller of cardControllersRef.current.values()) controller.abort()
-      cardControllersRef.current.clear()
-    }
   }, [groupId])
 
   const {
@@ -468,9 +428,8 @@ export function usePredictionsTab(
     unsavedRounds,
     handleDraftChange,
     handlePenaltyDraftChange,
-    clearSubmittedDrafts,
-    rebaseDrafts,
-    hasRawDraft,
+    settleDrafts,
+    typedDraft,
   } = usePredictionDrafts(userId ? draftStorageKey(userId, groupId) : null, matches, predictions, now)
 
   const {
@@ -542,154 +501,52 @@ export function usePredictionsTab(
     void replicate(matchIds, matches.find((m) => m.id === matchIds[0])?.round ?? selectedRound)
   }
 
-  function clearCardErrors(matchIds: string[]) {
-    if (matchIds.length === 0) return
-    setCardErrors((prev) => {
-      let nextMap: Map<string, string> | null = null
-      for (const id of matchIds) {
-        if (!prev.has(id)) continue
-        nextMap ??= new Map(prev)
-        nextMap.delete(id)
-      }
-      return nextMap ?? prev
-    })
-  }
-
-  const {
-    savingAll,
-    savedAll,
-    hasSavedPredictions,
-    bulkError,
-    pendingCount,
-    handleSaveAll,
-    handleSaved,
-    markHasSaved,
-  } = usePredictionsBulkSave({
+  const save = usePredictionsSave({
     groupId,
+    selectedRound,
     roundMatches,
+    allMatchesRef,
     predictions,
     setPredictions,
     confirmedRef,
-    saveSeqRef,
-    scopeSeqRef,
-    selectedRound,
-    allMatches: matches,
     unsavedDrafts,
-    clearSubmittedDrafts,
-    rebaseDrafts,
-    onClearCardErrors: clearCardErrors,
-    onRolledBack: bumpRollbackSeqs,
-    startPendingSaves,
-    finishPendingSaves,
-    onBulkSaved: (matchIds) => {
+    settleDrafts,
+    onSaved: (matchIds) => {
       noteSaved(matchIds)
       replicateSaved(matchIds)
     },
   })
 
-  async function handleCardSave(
-    matchId: string,
-    homeScore: number,
-    awayScore: number,
-    penWinner: 'home' | 'away' | null,
-  ): Promise<boolean> {
-    const scopeSeq = scopeSeqRef.current
-    const seq = (saveSeqRef.current.get(matchId) ?? 0) + 1
-    saveSeqRef.current.set(matchId, seq)
-    const tokens = new Map([[matchId, seq]])
-    startPendingSaves(tokens)
-    const nextBase = predictionBase(homeScore, awayScore, penWinner)
-    clearCardErrors([matchId])
-    clearSubmittedDrafts([{ matchId, nextBase }])
-    const update = [{ matchId, home: homeScore, away: awayScore, penaltyWinner: penWinner }]
-    setPredictions((prev) => applyPredictionUpdates(prev, update, allMatchesRef.current))
-
-    cardControllersRef.current.get(matchId)?.abort()
-    const controller = new AbortController()
-    cardControllersRef.current.set(matchId, controller)
-    const timeout = setTimeout(() => controller.abort(), SAVE_TIMEOUT_MS)
-    let res: Response | null = null
-    try {
-      res = await apiFetch(buildApiUrl('/predictions'), {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          group_id: groupId,
-          match_id: matchId,
-          predicted_home_score: homeScore,
-          predicted_away_score: awayScore,
-          predicted_penalty_winner: penWinner,
-        }),
-        signal: controller.signal,
-      })
-    } catch {
-    } finally {
-      clearTimeout(timeout)
-      if (cardControllersRef.current.get(matchId) === controller) {
-        cardControllersRef.current.delete(matchId)
-      }
-    }
-
-    if (scopeSeqRef.current !== scopeSeq) return false
-
-    if (!res || !res.ok) {
-      const message = !res
-        ? CONNECTION_ERROR
-        : (((await res.json().catch(() => ({}))) as { error?: string }).error ??
-          'Erro ao salvar palpite')
-      if (scopeSeqRef.current !== scopeSeq) return false
-      finishPendingSaves(tokens)
-      if (saveSeqRef.current.get(matchId) === seq) {
-        rebaseDrafts([
-          {
-            matchId,
-            fromBase: nextBase,
-            toBase: savedBase(confirmedRef.current.get(matchId)),
-          },
-        ])
-        setPredictions((prev) =>
-          rollbackPredictions(prev, [matchId], confirmedRef.current, allMatchesRef.current),
-        )
-        setCardErrors((prev) => new Map(prev).set(matchId, message))
-      }
-      return false
-    }
-
-    finishPendingSaves(tokens)
-    if (saveSeqRef.current.get(matchId) !== seq) return false
-
-    confirmedRef.current = applyPredictionUpdates(
-      confirmedRef.current,
-      update,
-      allMatchesRef.current,
-    )
-    void invalidateGroupsList(queryClient)
-    void invalidateGroupPredictions(queryClient)
-    noteSaved([matchId])
-    markHasSaved()
-    replicateSaved([matchId])
-    return true
+  function editDraft(matchId: string, home: string, away: string) {
+    save.clearCardErrors([matchId])
+    handleDraftChange(matchId, home, away)
   }
 
-  function handleSavedAndReplicate(
-    matchId: string,
-    home: number,
-    away: number,
-    penaltyWinner: 'home' | 'away' | null,
-  ) {
-    confirmedRef.current = applyPredictionUpdates(
-      confirmedRef.current,
-      [{ matchId, home, away, penaltyWinner }],
-      allMatchesRef.current,
-    )
-    noteSaved([matchId])
-    handleSaved(matchId, home, away, penaltyWinner)
-    replicateSaved([matchId])
+  function editPenaltyDraft(matchId: string, winner: 'home' | 'away' | null) {
+    save.clearCardErrors([matchId])
+    handlePenaltyDraftChange(matchId, winner)
   }
+
+  const saveState = saveBarState({
+    roundMatches,
+    predictions,
+    typedDraft,
+    drafts: unsavedDrafts.drafts,
+    savingAll: save.savingAll,
+    sendable: save.sendable,
+    pending: save.pending,
+    cardErrors: save.cardErrors,
+    otherRoundsUnsaved: [...unsavedRounds].some((round) => round !== selectedRound),
+    now,
+  })
 
   const hasOpenMatch = roundMatches.some((m) => !isMatchLocked(m, predictions.get(m.id), now))
   const showSaveBar =
-    hasOpenMatch || savingAll || bulkError !== null || replicating || replicateFeedback.length > 0
+    hasOpenMatch ||
+    save.savingAll ||
+    save.bulkError !== null ||
+    replicating ||
+    replicateFeedback.length > 0
 
   return {
     now,
@@ -713,12 +570,12 @@ export function usePredictionsTab(
     prev,
     next,
     setRoundIndex,
-    savingAll,
-    savedAll,
-    hasSavedPredictions,
-    bulkError,
-    pendingCount,
-    handleSaveAll,
+    savingAll: save.savingAll,
+    savedAll: save.savedAll,
+    hasSavedPredictions: save.hasSavedPredictions,
+    bulkError: save.bulkError,
+    saveState,
+    handleSaveAll: save.saveAll,
     importExpanded,
     setImportExpanded,
     otherGroups,
@@ -730,12 +587,12 @@ export function usePredictionsTab(
     importFeedback,
     importedFromName,
     handleImport,
-    handleSaved: handleSavedAndReplicate,
-    handleCardSave,
-    pendingSaves,
-    hasRawDraft,
-    cardErrors,
-    rollbackSeqs,
+    handleCardSave: save.saveOne,
+    pendingSaves: save.pending,
+    typedDraft,
+    cardErrors: save.cardErrors,
+    rollbackSeqs: save.rollbackSeqs,
+    confirmedSeqs: save.confirmedSeqs,
     replicateTargets,
     replicateOverflow,
     replicateEnabled,
@@ -744,7 +601,7 @@ export function usePredictionsTab(
     handleReplicateToggle,
     canRetryReplicate,
     retryReplicate,
-    handleDraftChange,
-    handlePenaltyDraftChange,
+    handleDraftChange: editDraft,
+    handlePenaltyDraftChange: editPenaltyDraft,
   }
 }

@@ -119,9 +119,9 @@ describe('queries de grupos no TanStack Query', () => {
       if (path.includes('/predictions?') && (!init?.method || init.method === 'GET')) {
         return json({ predictions: [] })
       }
-      if (path.endsWith('/predictions') && init?.method === 'PUT') {
+      if (path.endsWith('/predictions/bulk') && init?.method === 'PUT') {
         pendingPredictions = 1
-        return json({ ok: true })
+        return json({ ok: true, saved: ['m1'], locked: [], not_found: [] })
       }
       return Promise.reject(new Error(`Unexpected fetch: ${path}`))
     })
@@ -138,7 +138,7 @@ describe('queries de grupos no TanStack Query', () => {
     const awayScore = screen.getByLabelText('Placar Argentina')
     await runner.type(homeScore, '2')
     await runner.type(awayScore, '1')
-    await runner.click(screen.getByRole('button', { name: 'Salvar' }))
+    await runner.click(screen.getByRole('button', { name: 'Salvar 1 palpite' }))
 
     await waitFor(() => {
       expect(pendingPredictions).toBe(1)

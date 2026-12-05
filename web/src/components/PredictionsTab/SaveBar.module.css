@@ -1,0 +1,136 @@
+.bar {
+  position: fixed;
+  right: 0;
+  bottom: var(--consent-banner-height, 0px);
+  left: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) calc(var(--space-4) + env(safe-area-inset-right, 0px))
+    calc(
+      var(--space-3) + max(0px, env(safe-area-inset-bottom, 0px) - var(--consent-banner-height, 0px))
+    )
+    calc(var(--space-4) + env(safe-area-inset-left, 0px));
+  background: var(--color-surface);
+  box-shadow: 0 -1px var(--color-border);
+}
+
+.status {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.status:empty {
+  display: none;
+}
+
+.collapse {
+  min-width: 0;
+}
+
+.statusInner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.info,
+.success,
+.error {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.info {
+  color: var(--color-text-secondary);
+}
+
+.success {
+  color: var(--color-accent);
+}
+
+.error {
+  color: var(--color-danger);
+}
+
+.retryLink {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--color-accent);
+  font-size: var(--font-size-sm);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.replicate {
+  display: flex;
+  flex-direction: column;
+}
+
+.replicateOption {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.replicateCheckbox {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: var(--color-progress);
+}
+
+.replicateNames {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.bar .button {
+  width: 100%;
+  min-height: 48px;
+  border-radius: var(--radius-lg);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  transition: transform var(--duration-press) var(--ease-out);
+}
+
+.bar .button:disabled {
+  background-color: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  opacity: 1;
+}
+
+.bar .button.buttonSaved {
+  background-color: var(--color-mine);
+  color: var(--color-on-mine);
+  transition:
+    background-color var(--duration-color) var(--ease-color),
+    color var(--duration-color) var(--ease-color),
+    transform var(--duration-press) var(--ease-out);
+}
+
+@media (min-width: 1120px) {
+  .bar {
+    position: sticky;
+    right: auto;
+    left: auto;
+    padding-inline: 0;
+    background: var(--color-bg);
+  }
+}

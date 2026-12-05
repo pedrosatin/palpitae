@@ -54,7 +54,7 @@ describe('CookieConsent com o GA real', () => {
     expect(localStorage.getItem(KEY)).toMatch(/^denied:\d+$/)
     expect(window['ga-disable-G-TEST123']).toBe(true)
     expect(hits()).toEqual([['consent', 'update', { analytics_storage: 'denied' }]])
-    first.ga.trackEvent('click_matchcard_salvar', { match_id: 'm1' })
+    first.ga.trackEvent('click_predictions_salvar_todos', { count: 1, round: '1' })
     first.ga.trackPageView({ page_location: 'https://app.palpitae.test/', page_title: 'Início' }, '')
     expect(hits().filter(([kind]) => kind === 'event')).toEqual([])
     view.unmount()
@@ -64,7 +64,7 @@ describe('CookieConsent com o GA real', () => {
     render(<next.CookieConsent />)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(window['ga-disable-G-TEST123']).toBe(true)
-    next.ga.trackEvent('click_matchcard_salvar', { match_id: 'm1' })
+    next.ga.trackEvent('click_predictions_salvar_todos', { count: 1, round: '1' })
     expect(hits().filter(([kind]) => kind === 'event')).toEqual([])
   })
 
@@ -74,8 +74,8 @@ describe('CookieConsent com o GA real', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Aceitar' }))
     expect(localStorage.getItem(KEY)).toBe('granted')
     expect(window['ga-disable-G-TEST123']).toBe(false)
-    ga.trackEvent('click_matchcard_salvar', { match_id: 'm1' })
-    expect(hits().at(-1)).toEqual(['event', 'click_matchcard_salvar', { match_id: 'm1' }])
+    ga.trackEvent('click_predictions_salvar_todos', { count: 1, round: '1' })
+    expect(hits().at(-1)).toEqual(['event', 'click_predictions_salvar_todos', { count: 1, round: '1' }])
 
     const preferences = screen.getByRole('button', { name: 'Preferências de cookies' })
     await userEvent.click(preferences)
@@ -86,7 +86,7 @@ describe('CookieConsent com o GA real', () => {
     expect(localStorage.getItem(KEY)).toMatch(/^denied:\d+$/)
     expect(hits().at(-1)).toEqual(['consent', 'update', { analytics_storage: 'denied' }])
     const before = hits().length
-    ga.trackEvent('click_matchcard_salvar', { match_id: 'm2' })
+    ga.trackEvent('click_predictions_salvar_todos', { count: 2, round: '2' })
     expect(hits()).toHaveLength(before)
   })
 })
