@@ -13,6 +13,8 @@ const runtimeProperties = [
   '--fade-end',
   '--tabs-offset',
   '--transform-origin',
+  '--available-width',
+  '--available-height',
 ]
 
 const motionTokens = {
