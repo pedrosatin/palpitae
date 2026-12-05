@@ -7,8 +7,8 @@
 }
 
 .owner {
-  background-color: color-mix(in srgb, var(--color-primary) 15%, transparent);
-  color: var(--color-primary);
+  background-color: var(--color-mine);
+  color: var(--color-accent);
 }
 
 .self {

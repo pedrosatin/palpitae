@@ -11,19 +11,19 @@
 }
 
 .actions .danger {
-  background-color: #ff4d4f;
-  border-color: #ff4d4f;
-  color: #ffffff;
+  background-color: var(--color-danger);
+  border-color: var(--color-danger);
+  color: var(--color-on-danger);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .actions .danger:hover:not(:disabled) {
-    background-color: #e0393b;
-    border-color: #e0393b;
+    background-color: color-mix(in srgb, var(--color-danger) 90%, var(--color-on-danger));
+    border-color: color-mix(in srgb, var(--color-danger) 90%, var(--color-on-danger));
   }
 }
 
 .actions .danger:active:not(:disabled) {
-  background-color: #e0393b;
-  border-color: #e0393b;
+  background-color: color-mix(in srgb, var(--color-danger) 90%, var(--color-on-danger));
+  border-color: color-mix(in srgb, var(--color-danger) 90%, var(--color-on-danger));
 }

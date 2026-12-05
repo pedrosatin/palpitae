@@ -36,26 +36,26 @@
 }
 
 .badgeFinished {
-  background-color: #ffffff11;
+  background-color: var(--color-surface-elevated);
   color: var(--color-text-secondary);
   border: 1px solid var(--color-border);
 }
 
 .badgeLocked {
-  background-color: #ffffff08;
+  background-color: var(--color-surface-elevated);
   color: var(--color-text-muted);
   border: 1px solid var(--color-border);
 }
 
 .badgePostponed {
   background-color: var(--color-warning-bg);
-  color: var(--color-warning, #f59e0b);
+  color: var(--color-warning);
   border: 1px solid var(--color-warning-border);
 }
 
 .badgePending {
   background-color: var(--color-warning-bg);
-  color: var(--color-warning, #f59e0b);
+  color: var(--color-warning);
   border: 1px solid var(--color-warning-border);
 }
 
@@ -78,19 +78,19 @@
 
 .statusEmpty {
   color: var(--color-warning);
-  border-color: rgb(255 212 59 / 0.45);
+  border-color: var(--color-warning-border);
 }
 
 .statusDirty {
-  background-color: color-mix(in srgb, var(--color-warning) 20%, var(--color-surface));
+  background-color: var(--color-warning-bg);
   border-color: var(--color-warning-border);
   color: var(--color-warning);
 }
 
 .statusSaved {
-  color: var(--color-primary);
-  border-color: rgb(73 242 27 / 0.3);
-  background-color: rgb(73 242 27 / 0.08);
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+  background-color: var(--color-mine);
 }
 
 .matchRow {
@@ -247,13 +247,13 @@
 }
 
 .pointsGreen {
-  background-color: rgb(73 242 27 / 0.12);
-  color: var(--color-primary);
-  border: 1px solid rgb(73 242 27 / 0.25);
+  background-color: var(--color-mine);
+  color: var(--color-accent);
+  border: 1px solid var(--color-accent);
 }
 
 .pointsZero {
-  background-color: #ffffff08;
+  background-color: var(--color-surface-elevated);
   color: var(--color-text-muted);
   border: 1px solid var(--color-border);
 }
@@ -280,7 +280,7 @@
 .stepBtn {
   width: 28px;
   background-color: var(--color-surface-elevated);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-edge);
   color: var(--color-text-secondary);
   font-size: var(--font-size-md);
   font-weight: var(--font-weight-bold);
@@ -299,16 +299,16 @@
 
 @media (hover: hover) and (pointer: fine) {
   .stepBtn:hover:not(:disabled) {
-    background-color: var(--color-primary);
-    color: var(--color-on-primary);
-    border-color: var(--color-primary);
+    background-color: var(--color-action);
+    color: var(--color-on-action);
+    border-color: transparent;
   }
 }
 
 .stepBtn:active:not(:disabled) {
-  background-color: var(--color-primary);
-  color: var(--color-on-primary);
-  border-color: var(--color-primary);
+  background-color: var(--color-action);
+  color: var(--color-on-action);
+  border-color: transparent;
   transition-duration: var(--duration-press-quick);
   transition-timing-function: var(--ease-out);
 }
@@ -332,7 +332,7 @@
   width: 48px;
   text-align: center;
   background-color: var(--color-surface-elevated);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-edge);
   border-radius: var(--radius-md);
   color: var(--color-text-primary);
   font-size: var(--font-size-lg);
@@ -362,12 +362,11 @@
 }
 
 .scoreInput:focus {
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 2px rgb(73 242 27 / 0.15);
+  border-color: var(--color-focus);
 }
 
 .scoreInput:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--color-focus);
   outline-offset: -2px;
 }
 
@@ -382,8 +381,8 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-1);
-  background-color: var(--color-primary);
-  color: var(--color-on-primary);
+  background-color: var(--color-action);
+  color: var(--color-on-action);
   border: none;
   border-radius: var(--radius-md);
   padding: var(--space-2) var(--space-4);
@@ -398,13 +397,13 @@
 
 @media (hover: hover) and (pointer: fine) {
   .saveBtn:hover:not(:disabled):not([aria-disabled='true']) {
-    background-color: var(--color-primary-hover);
+    background-color: var(--color-action-hover);
   }
 }
 
 .saveBtn:active:not(:disabled):not([aria-disabled='true']) {
   transform: scale(var(--scale-press));
-  background-color: var(--color-primary-hover);
+  background-color: var(--color-action-hover);
 }
 
 .saveBtn:disabled {
@@ -418,8 +417,8 @@
 
 .saveBtn.saveBtnDone {
   background-color: transparent;
-  color: var(--color-primary);
-  box-shadow: inset 0 0 0 1px rgb(73 242 27 / 0.4);
+  color: var(--color-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
   cursor: default;
   transition-property: opacity, transform;
 }
@@ -443,7 +442,7 @@
 
 .errorMsg {
   font-size: var(--font-size-xs);
-  color: #f25b1b;
+  color: var(--color-danger);
   margin: 0;
 }
 
@@ -479,13 +478,13 @@
 
 @media (hover: hover) and (pointer: fine) {
   .outcomeBtn:hover:not(:disabled) {
-    border-color: var(--color-primary);
+    border-color: var(--color-accent);
   }
 }
 
 .outcomeBtn:active:not(:disabled) {
   transform: scale(var(--scale-press));
-  border-color: var(--color-primary);
+  border-color: var(--color-accent);
 }
 
 .outcomeBtn:disabled {
@@ -494,9 +493,9 @@
 }
 
 .outcomeBtnActive {
-  border-color: var(--color-primary);
-  color: var(--color-on-primary);
-  background-color: var(--color-primary);
+  border-color: transparent;
+  color: var(--color-on-action);
+  background-color: var(--color-action);
 }
 
 .outcomeSaved {
@@ -504,7 +503,7 @@
   align-items: center;
   gap: var(--space-1);
   font-size: var(--font-size-xs);
-  color: var(--color-primary);
+  color: var(--color-accent);
 }
 
 .penaltyResult {
@@ -569,13 +568,13 @@
 
 @media (hover: hover) and (pointer: fine) {
   .penaltyBtn:hover:not(:disabled) {
-    border-color: var(--color-primary);
+    border-color: var(--color-accent);
   }
 }
 
 .penaltyBtn:active:not(:disabled) {
   transform: scale(var(--scale-press));
-  border-color: var(--color-primary);
+  border-color: var(--color-accent);
 }
 
 .penaltyBtn:disabled {
@@ -584,9 +583,9 @@
 }
 
 .penaltyBtnActive {
-  border-color: var(--color-primary);
-  color: var(--color-on-primary);
-  background-color: var(--color-primary);
+  border-color: transparent;
+  color: var(--color-on-action);
+  background-color: var(--color-action);
 }
 
 .lockedPenalty {

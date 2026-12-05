@@ -30,7 +30,7 @@
 .staleWarning {
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-left: 3px solid #ffd43b;
+  border-left: 3px solid var(--color-warning);
   border-radius: var(--radius-md);
   padding: var(--space-4);
   margin: 0;
@@ -105,7 +105,7 @@
 }
 
 .sortActive {
-  color: var(--color-primary);
+  color: var(--color-accent);
 }
 
 .compName {
@@ -120,11 +120,11 @@
 }
 
 .status_ongoing {
-  color: var(--color-primary);
+  color: var(--color-accent);
 }
 
 .status_upcoming {
-  color: #4dabf7;
+  color: var(--color-info);
 }
 
 .status_finished {
@@ -144,7 +144,7 @@
 
 .todayBadge {
   display: block;
-  color: var(--color-primary);
+  color: var(--color-accent);
   font-size: var(--font-size-xs);
 }
 
@@ -157,16 +157,16 @@
 .sparkline {
   width: 72px;
   height: 20px;
-  stroke: var(--color-primary);
+  stroke: var(--color-progress);
   opacity: 0.8;
 }
 
 .trendUp {
-  color: var(--color-primary);
+  color: var(--color-accent);
 }
 
 .trendDown {
-  color: #ff8787;
+  color: var(--color-danger);
 }
 
 .muted {
@@ -178,12 +178,12 @@
 }
 
 .verdictStrong {
-  color: var(--color-primary);
+  color: var(--color-accent);
   font-weight: 600;
 }
 
 .verdictMaybe {
-  color: #ffd43b;
+  color: var(--color-warning);
 }
 
 .unmappedList {

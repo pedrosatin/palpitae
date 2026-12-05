@@ -32,19 +32,19 @@
 }
 
 .iconBtn:focus-visible {
-  color: var(--color-primary);
-  background-color: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  color: var(--color-accent);
+  background-color: var(--color-mine);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .iconBtn:hover {
-    color: var(--color-primary);
-    background-color: color-mix(in srgb, var(--color-primary) 12%, transparent);
+    color: var(--color-accent);
+    background-color: var(--color-mine);
   }
 }
 
 .iconBtnOpen {
-  color: var(--color-primary);
+  color: var(--color-accent);
 }
 
 .tooltip {

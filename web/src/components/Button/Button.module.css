@@ -43,21 +43,21 @@
 }
 
 .primary {
-  background-color: var(--color-primary);
-  color: var(--color-on-primary);
-  border-color: var(--color-primary);
+  background-color: var(--color-action);
+  color: var(--color-on-action);
+  border-color: transparent;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .primary:hover:not(:disabled) {
-    background-color: var(--color-primary-hover);
-    border-color: var(--color-primary-hover);
+    background-color: var(--color-action-hover);
+    border-color: transparent;
   }
 }
 
 .primary:active:not(:disabled) {
-  background-color: var(--color-primary-hover);
-  border-color: var(--color-primary-hover);
+  background-color: var(--color-action-hover);
+  border-color: transparent;
 }
 
 .secondary {
@@ -68,14 +68,14 @@
 
 @media (hover: hover) and (pointer: fine) {
   .secondary:hover:not(:disabled) {
-    border-color: var(--color-primary);
-    color: var(--color-primary);
+    border-color: var(--color-accent);
+    color: var(--color-accent);
   }
 }
 
 .secondary:active:not(:disabled) {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
 }
 
 .outline {
@@ -86,14 +86,14 @@
 
 @media (hover: hover) and (pointer: fine) {
   .outline:hover:not(:disabled) {
-    border-color: var(--color-primary);
-    color: var(--color-primary);
+    border-color: var(--color-accent);
+    color: var(--color-accent);
   }
 }
 
 .outline:active:not(:disabled) {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
 }
 
 .ghost {
@@ -122,14 +122,14 @@
 
 @media (hover: hover) and (pointer: fine) {
   .danger:hover:not(:disabled) {
-    border-color: #ff4d4f;
-    color: #ff4d4f;
-    background-color: color-mix(in srgb, #ff4d4f 8%, transparent);
+    border-color: var(--color-danger);
+    color: var(--color-danger);
+    background-color: color-mix(in srgb, var(--color-danger) 8%, transparent);
   }
 }
 
 .danger:active:not(:disabled) {
-  border-color: #ff4d4f;
-  color: #ff4d4f;
-  background-color: color-mix(in srgb, #ff4d4f 8%, transparent);
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+  background-color: color-mix(in srgb, var(--color-danger) 8%, transparent);
 }

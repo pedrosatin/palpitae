@@ -8,8 +8,8 @@
   margin: 0 0 var(--space-8);
   padding: var(--space-5);
   border-radius: var(--radius-lg);
-  background-color: color-mix(in srgb, var(--color-primary) 10%, var(--color-surface));
-  border: 1px solid color-mix(in srgb, var(--color-primary) 35%, transparent);
+  background-color: var(--color-mine);
+  border: 1px solid color-mix(in srgb, var(--color-accent) 35%, transparent);
 }
 
 .banner[data-kind='clear'] {
@@ -32,7 +32,7 @@
   font-weight: var(--font-weight-semibold);
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  color: var(--color-primary);
+  color: var(--color-accent);
 }
 
 .match {
@@ -58,8 +58,8 @@
   max-width: 100%;
   padding: var(--space-3) var(--space-6);
   border-radius: var(--radius-md);
-  background-color: var(--color-primary);
-  color: var(--color-on-primary);
+  background-color: var(--color-action);
+  color: var(--color-on-action);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-tight);
@@ -71,12 +71,12 @@
 
 @media (hover: hover) and (pointer: fine) {
   .action:hover {
-    background-color: var(--color-primary-hover);
+    background-color: var(--color-action-hover);
   }
 }
 
 .action:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
@@ -91,7 +91,7 @@
 }
 
 .check {
-  color: var(--color-primary);
+  color: var(--color-accent);
 }
 
 @media (max-width: 600px) {

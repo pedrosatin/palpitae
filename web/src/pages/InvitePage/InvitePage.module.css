@@ -71,7 +71,7 @@
 }
 
 .free {
-  color: var(--color-primary);
+  color: var(--color-accent);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
 }
@@ -91,16 +91,16 @@
 
 @media (hover: hover) and (pointer: fine) {
   .landingLink:hover {
-    color: var(--color-primary);
+    color: var(--color-accent);
     text-decoration: none;
   }
 }
 
 .landingButton {
   align-items: center;
-  background-color: var(--color-primary);
+  background-color: var(--color-action);
   border-radius: var(--radius-md);
-  color: var(--color-on-primary);
+  color: var(--color-on-action);
   display: flex;
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
@@ -112,7 +112,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .landingButton:hover {
-    background-color: var(--color-primary-hover);
+    background-color: var(--color-action-hover);
     text-decoration: none;
   }
 }

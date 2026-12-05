@@ -32,7 +32,7 @@ export default function Header({ user, onCreateGroup, onJoinGroup, onLogout }: H
         <div className={styles.actions}>
           <Button
             variant="secondary"
-            className={styles.actionButton}
+            className={`${styles.actionButton} ${styles.joinButton}`}
             onClick={() => {
               trackEvent('click_header_entrar_grupo')
               onJoinGroup()

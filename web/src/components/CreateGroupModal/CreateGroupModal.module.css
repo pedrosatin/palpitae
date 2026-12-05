@@ -34,14 +34,14 @@
 
 @media (hover: hover) and (pointer: fine) {
   .presetBtn:hover {
-    border-color: var(--color-primary);
+    border-color: var(--color-accent);
   }
 }
 
 .presetBtnActive {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
-  background-color: rgba(0, 0, 0, 0.04);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  background-color: var(--color-mine);
 }
 
 .pointsRow {
@@ -87,7 +87,7 @@
 }
 
 .pointsInput:focus {
-  border-color: var(--color-primary);
+  border-color: var(--color-focus);
 }
 
 .pointsInput:disabled {
@@ -119,13 +119,13 @@
 
 @media (hover: hover) and (pointer: fine) {
   .visibilityOption:hover {
-    border-color: var(--color-primary);
+    border-color: var(--color-accent);
   }
 }
 
 .visibilityOptionActive {
-  border-color: var(--color-primary);
-  background-color: color-mix(in srgb, var(--color-primary) 12%, var(--color-surface));
+  border-color: var(--color-accent);
+  background-color: var(--color-mine);
 }
 
 .visibilityTitle {
@@ -161,7 +161,7 @@
   font-family: 'Courier New', Courier, monospace;
   font-size: var(--font-size-xl);
   font-weight: var(--font-weight-bold);
-  color: var(--color-primary);
+  color: var(--color-accent);
   letter-spacing: 0.1em;
   flex: 1;
   text-align: center;

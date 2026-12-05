@@ -4,12 +4,7 @@
  * Single source of truth for all visual values used across the app.
  * All tokens are defined as CSS custom properties on :root.
  *
- * COLOR PALETTE — derived from brand SVGs in /assets/:
- *   Logo.svg / Icon.svg use a dark-theme variant:
- *     - #49F21B  bright lime green  → brand primary, CTAs, highlights
- *     - #ffffff  white              → text and icon on dark surfaces
- *   Logo 2.svg / Icon-1.svg use a light-theme variant with black text.
- *   This app uses the dark theme.
+ * COLOR PALETTE — dark by default, light with data-theme="light".
  *
  * USAGE:
  *   Import this file at the top of global.css (already done).
@@ -18,25 +13,49 @@
  */
 
 :root {
+  color-scheme: dark;
 
-  --color-primary: #49f21b;
-  --color-primary-hover: #3dd617;
-  --color-on-primary: #000000;
+  --color-bg: #111412;
+  --color-surface: #191e1b;
+  --color-surface-elevated: #232a25;
+  --color-border: #2a322c;
+  --color-edge: #76857a;
+  --color-text-primary: #f1f4f1;
+  --color-text-secondary: #a9b5ac;
+  --color-action: #49f21b;
+  --color-on-action: #0a1208;
+  --color-accent: #4ade80;
+  --color-tab: #49f21b;
+  --color-focus: #49f21b;
+  --color-progress: #49f21b;
+  --color-mine: #162617;
+  --color-on-mine: #f1f4f1;
+  --color-warning: #f3c15a;
+  --color-warning-bg: #2f2813;
+  --color-danger: #ff938a;
+  --color-bar: #111412;
+  --color-on-bar: #f1f4f1;
+  --color-bar-muted: #a9b5ac;
+  --color-bar-accent: #49f21b;
+  --color-bar-line: #262e29;
+  --color-band: #181d1a;
+  --color-on-band: #f1f4f1;
+  --color-band-muted: #a9b5ac;
+  --color-band-accent: #74e856;
+  --color-on-band-accent: #0a1a06;
+  --color-text-muted: #8e9a91;
+  --color-info: #78bfff;
+  --color-on-danger: #30100d;
 
-  --color-warning: #ffd43b;
-  --color-warning-bg: #f59e0b1a;
-  --color-warning-border: #f59e0b40;
-  --color-danger: #ff4d4f;
-  --color-success-bg: #176b0b;
-
-  --color-bg: #0d0d0d;
-  --color-surface: #1a1a1a;
-  --color-surface-elevated: #252525;
-  --color-border: #2a2a2a;
-
-  --color-text-primary: #ffffff;
-  --color-text-secondary: #b3b3b3;
-  --color-text-muted: #8f8f8f;
+  --color-action-hover: #3dd617;
+  --color-warning-border: color-mix(in srgb, var(--color-warning) 45%, transparent);
+  --color-google-bg: #ffffff;
+  --color-google-border: #dadce0;
+  --color-google-text: #3c4043;
+  --color-google-hover: #f8f9fa;
+  --color-google-pressed: #f1f3f4;
+  --color-scrim: rgb(0 0 0 / 0.75);
+  --color-mask-opaque: #000000;
 
   --font-family-base:
     -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
@@ -82,7 +101,8 @@
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.5);
   --shadow-md: 0 4px 12px rgb(0 0 0 / 0.4);
   --shadow-lg: 0 8px 24px rgb(0 0 0 / 0.5);
-  --shadow-glow-primary: 0 0 24px rgb(73 242 27 / 0.12);
+  --shadow-menu: 0 4px 12px rgb(0 0 0 / 0.1);
+  --shadow-tooltip: 0 4px 16px rgb(0 0 0 / 0.25);
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
@@ -108,6 +128,42 @@
   --scale-tooltip-from: 0.97;
   --offset-reveal: 4px;
   --offset-celebrate: 8px;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --color-bg: #f6f7f4;
+  --color-surface: #ffffff;
+  --color-surface-elevated: #edf0ea;
+  --color-border: #e2e6de;
+  --color-edge: #707b73;
+  --color-text-primary: #121712;
+  --color-text-secondary: #4d584f;
+  --color-action: #49f21b;
+  --color-on-action: #0a1208;
+  --color-accent: #157a38;
+  --color-tab: #111612;
+  --color-focus: #111612;
+  --color-progress: #15803d;
+  --color-mine: #ebf7e6;
+  --color-on-mine: #121712;
+  --color-warning: #8a4b06;
+  --color-warning-bg: #fcefd3;
+  --color-danger: #b42318;
+  --color-bar: #0d0d0d;
+  --color-on-bar: #ffffff;
+  --color-bar-muted: #b9c3bb;
+  --color-bar-accent: #49f21b;
+  --color-bar-line: #0d0d0d;
+  --color-band: #ffffff;
+  --color-on-band: #121712;
+  --color-band-muted: #4d584f;
+  --color-band-accent: #136c35;
+  --color-on-band-accent: #ffffff;
+  --color-text-muted: #58635a;
+  --color-info: #155f94;
+  --color-on-danger: #ffffff;
 }
 
 @media (prefers-reduced-motion: reduce) {

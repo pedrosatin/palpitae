@@ -3,8 +3,8 @@
   top: 0;
   z-index: 10;
   padding-top: env(safe-area-inset-top, 0px);
-  background-color: var(--color-surface);
-  border-bottom: 1px solid var(--color-border);
+  background-color: var(--color-bar);
+  border-bottom: 1px solid var(--color-bar-line);
 }
 
 .inner {
@@ -15,6 +15,10 @@
   margin: 0 auto;
   padding: var(--space-4) var(--space-6);
   gap: var(--space-4);
+}
+
+.header :focus-visible {
+  outline-color: var(--color-on-bar);
 }
 
 .logo {
@@ -28,12 +32,18 @@
   gap: var(--space-3);
 }
 
+.joinButton {
+  --color-text-primary: var(--color-on-bar);
+  --color-accent: var(--color-on-bar);
+  --color-border: var(--color-edge);
+}
+
 .userMenu {
   position: relative;
   display: flex;
   align-items: center;
   padding-left: var(--space-3);
-  border-left: 1px solid var(--color-border);
+  border-left: 1px solid var(--color-bar-line);
   margin-left: var(--space-1);
 }
 
@@ -53,18 +63,18 @@
 
 @media (hover: hover) and (pointer: fine) {
   .userMenuTrigger:hover {
-    background-color: var(--color-surface-elevated);
+    background-color: color-mix(in srgb, var(--color-on-bar) 14%, var(--color-bar));
   }
 }
 
 .userMenuTrigger:active {
   transform: scale(var(--scale-press));
-  background-color: var(--color-surface-elevated);
+  background-color: color-mix(in srgb, var(--color-on-bar) 14%, var(--color-bar));
 }
 
 .chevron {
   font-size: 10px;
-  color: var(--color-text-secondary);
+  color: var(--color-bar-muted);
   line-height: 1;
 }
 
@@ -76,7 +86,7 @@
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--shadow-menu);
   min-width: 120px;
   overflow: hidden;
   transform-origin: var(--transform-origin);
@@ -131,12 +141,13 @@
 
 .avatar {
   --avatar-size: 32px;
-  --avatar-color: var(--color-text-secondary);
+  --avatar-color: var(--color-bar-muted);
+  --color-surface-elevated: color-mix(in srgb, var(--color-on-bar) 14%, var(--color-bar));
 }
 
 .nickname {
   font-size: var(--font-size-sm);
-  color: var(--color-text-secondary);
+  color: var(--color-bar-muted);
   max-width: 160px;
   overflow: hidden;
   text-overflow: ellipsis;
