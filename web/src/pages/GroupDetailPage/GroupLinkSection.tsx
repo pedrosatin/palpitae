@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { trackEvent } from '../../analytics/ga'
 import Button from '../../components/Button'
 import ShareButtons from '../../components/ShareButtons'
@@ -20,11 +20,16 @@ export default function GroupLinkSection({ publicId, groupName }: GroupLinkSecti
   const [copied, setCopied] = useState(false)
   const link = buildGroupLink(publicId)
 
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(() => setCopied(false), 2000)
+    return () => clearTimeout(timer)
+  }, [copied])
+
   async function copyLink() {
     await navigator.clipboard.writeText(link)
     trackEvent('click_group_detail_copiar_link_pedido')
     setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
   }
 
   return (

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as ga from '../../analytics/ga'
@@ -28,6 +28,7 @@ beforeEach(() => {
 afterEach(() => {
   disableWebShare()
   vi.restoreAllMocks()
+  vi.useRealTimers()
 })
 
 describe('ShareButtons', () => {
@@ -88,6 +89,56 @@ describe('ShareButtons', () => {
       method: 'copy_link',
       context: 'create_group',
     })
+  })
+
+  it('restores the label two seconds after copying', async () => {
+    disableWebShare()
+    vi.useFakeTimers()
+    render(<ShareButtons shareLink={LINK} eventContext="create_group" />)
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Compartilhar' }))
+    })
+    act(() => {
+      vi.advanceTimersByTime(1999)
+    })
+    expect(screen.getByRole('button', { name: 'Link copiado!' })).toBeInTheDocument()
+    act(() => {
+      vi.advanceTimersByTime(1)
+    })
+    expect(screen.getByRole('button', { name: 'Compartilhar' })).toBeInTheDocument()
+  })
+
+  it('leaves no pending timer when unmounted while the copy notice shows', async () => {
+    disableWebShare()
+    vi.useFakeTimers()
+    const { unmount } = render(<ShareButtons shareLink={LINK} eventContext="create_group" />)
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Compartilhar' }))
+    })
+    expect(screen.getByRole('button', { name: 'Link copiado!' })).toBeInTheDocument()
+    unmount()
+
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('starts no timer when the copy resolves after unmount', async () => {
+    disableWebShare()
+    vi.useFakeTimers()
+    let finish!: () => void
+    vi.mocked(navigator.clipboard.writeText).mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+    )
+    const { unmount } = render(<ShareButtons shareLink={LINK} eventContext="create_group" />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Compartilhar' }))
+    unmount()
+    await act(async () => finish())
+
+    expect(vi.getTimerCount()).toBe(0)
   })
 
   it('opens WhatsApp with the prefilled link and tracks the event', async () => {

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { config } from '../../config'
@@ -9,6 +9,17 @@ const originalKey = config.tbbcSiteKey
 
 function reply(status = 201, body: unknown = { ok: true, id: 'rating-1' }) {
   return new Response(JSON.stringify(body), { status })
+}
+
+function renderEntered() {
+  vi.useFakeTimers()
+  const view = render(<PredictionsFeedback />)
+  act(() => {
+    vi.runAllTimers()
+  })
+  vi.useRealTimers()
+  expect((view.container.firstElementChild as HTMLElement).style.opacity).toBe('')
+  return view
 }
 
 describe('PredictionsFeedback', () => {
@@ -32,10 +43,8 @@ describe('PredictionsFeedback', () => {
 
   it('explains the recipient before voting and dismisses without sending', async () => {
     const fetch = vi.spyOn(globalThis, 'fetch')
-    const { rerender } = render(<PredictionsFeedback />)
-    await waitFor(() =>
-      expect(screen.getByText(/Sua avaliação será enviada e armazenada pela/)).toBeVisible(),
-    )
+    const { rerender } = renderEntered()
+    expect(screen.getByText(/Sua avaliação será enviada e armazenada pela/)).toBeVisible()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Agora não' }))
     rerender(<PredictionsFeedback />)
@@ -79,7 +88,7 @@ describe('PredictionsFeedback', () => {
         finish = resolve
       }),
     )
-    render(<PredictionsFeedback />)
+    renderEntered()
     await userEvent.click(screen.getByRole('button', { name: 'Sim' }))
     expect(screen.getByText('Enviando avaliação...')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Sim' })).toBeDisabled()
@@ -133,7 +142,7 @@ describe('PredictionsFeedback', () => {
       .mockResolvedValueOnce(reply())
       .mockRejectedValueOnce(new TypeError('Offline'))
       .mockResolvedValueOnce(reply(200))
-    render(<PredictionsFeedback />)
+    renderEntered()
     await userEvent.click(screen.getByRole('button', { name: 'Sim' }))
     await userEvent.type(await screen.findByLabelText('Comentário opcional'), 'Foi simples')
     await userEvent.click(screen.getByRole('button', { name: 'Enviar comentário' }))
