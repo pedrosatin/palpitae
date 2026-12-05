@@ -75,7 +75,7 @@ test.describe('Painel', () => {
       await mockDashboard(page)
       await page.goto('/')
 
-      const primary = page.getByRole('link', { name: 'Palpitar agora' })
+      const primary = page.getByRole('link', { name: /^Palpitar agora em / })
       const ongoing = page.getByRole('region', { name: 'Seus grupos' })
       const finished = page.getByRole('region', { name: 'Grupos encerrados' })
       const first = ongoing.getByRole('link', { name: 'Abrir grupo Champions', exact: true })

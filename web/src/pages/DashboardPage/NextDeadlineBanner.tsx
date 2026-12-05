@@ -8,19 +8,17 @@ export default function NextDeadlineBanner({
   banner,
   nowMs,
 }: {
-  banner: DeadlineBanner | null
+  banner: DeadlineBanner
   nowMs: number
 }) {
-  if (banner?.kind !== 'pending') {
+  if (banner.kind !== 'pending') {
     return (
       <section className={styles.banner} data-kind="clear" aria-label="Próximo prazo">
         <div className={styles.text}>
           <h1>Tudo palpitado</h1>
-          {banner && (
-            <p>
-              {banner.round.label} {allPredictedWord(banner.round.agreement)}
-            </p>
-          )}
+          <p>
+            {banner.round.label} {allPredictedWord(banner.round.agreement)}
+          </p>
         </div>
       </section>
     )
@@ -51,6 +49,7 @@ export default function NextDeadlineBanner({
         className={styles.action}
         to={predictionsPath(banner.groupId, match?.round ?? null)}
         title={`Palpitar em ${banner.groupName}`}
+        aria-label={`Palpitar agora em ${banner.groupName}`}
         onClick={() => trackEvent('click_dashboard_proximo_prazo')}
       >
         Palpitar agora

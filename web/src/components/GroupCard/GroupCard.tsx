@@ -5,6 +5,7 @@ import ShareGroupModal from '../ShareGroupModal'
 import { trackEvent } from '../../analytics/ga'
 import {
   groupRoundStatus,
+  groupRoundStatusLabel,
   groupRoundStatusText,
   type DeadlineMatch,
   type RoundAgreement,
@@ -118,9 +119,11 @@ export default function GroupCard({ group, nowMs, onClick }: GroupCardProps) {
             {summary}
           </p>
           {status && !pending && (
-            <p id={statusId} className={styles.summary}>
-              {groupRoundStatusText(status, nowMs)}
-            </p>
+            <StatusLine
+              id={statusId}
+              text={groupRoundStatusText(status, nowMs)}
+              label={groupRoundStatusLabel(status, nowMs)}
+            />
           )}
         </div>
         {pending && (
@@ -149,5 +152,20 @@ export default function GroupCard({ group, nowMs, onClick }: GroupCardProps) {
         </>
       )}
     </li>
+  )
+}
+
+function StatusLine({ id, text, label }: { id: string; text: string; label: string }) {
+  if (text === label)
+    return (
+      <p id={id} className={styles.summary}>
+        {text}
+      </p>
+    )
+  return (
+    <p id={id} className={styles.summary}>
+      <span aria-hidden="true">{text}</span>
+      <span className="sr-only">{label}</span>
+    </p>
   )
 }

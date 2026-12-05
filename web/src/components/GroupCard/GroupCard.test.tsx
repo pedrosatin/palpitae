@@ -83,6 +83,17 @@ describe('GroupCard', () => {
     expect(screen.getByText(text)).toBeInTheDocument()
   })
 
+  it('descreve a rodada completa ao leitor de tela sem "✓" e "·"', () => {
+    renderGroup({
+      current_round_label: 'Rodada 35',
+      current_round_agreement: 'fs',
+      next_match_at: '2026-11-14T21:30:00Z',
+    })
+    expect(screen.getByRole('link', { name: 'Abrir grupo Meu Grupo' })).toHaveAccessibleDescription(
+      'Brasileirão 2026 · 2º de 5 · 10 pts Rodada 35 completa, próximo jogo sáb 18:30',
+    )
+  })
+
   it('abre o grupo pelo link e registra o clique', async () => {
     renderGroup()
     const link = screen.getByRole('link', { name: 'Abrir grupo Meu Grupo' })

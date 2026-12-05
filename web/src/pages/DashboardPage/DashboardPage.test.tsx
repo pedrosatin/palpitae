@@ -517,7 +517,7 @@ describe('DashboardPage, próximo prazo e ordem por urgência', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(1)
     expect(within(banner).getByText('sáb, 14/11 às 18:30')).toBeInTheDocument()
     expect(within(banner).getByRole('heading', { name: 'Faltam 12 palpites' })).toBeInTheDocument()
-    const action = within(banner).getByRole('link', { name: 'Palpitar agora' })
+    const action = within(banner).getByRole('link', { name: /^Palpitar agora em / })
     expect(action).toHaveAttribute('href', '/grupos/realidade?rodada=21')
 
     const ongoingSection = screen.getByRole('heading', { name: 'Seus grupos' }).closest('section')!
@@ -562,6 +562,22 @@ describe('DashboardPage, próximo prazo e ordem por urgência', () => {
     expect(within(banner).queryByRole('link')).not.toBeInTheDocument()
     expect(screen.getByText('Rodada 35 completa ✓ · próximo jogo sáb 18:30')).toBeInTheDocument()
     expect(screen.getByText('Sem jogos marcados')).toBeInTheDocument()
+  })
+
+  it('sem pendência e sem rodada marcada, não afirma que está tudo palpitado', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      mockGroupsResponse([ongoingGroup('a', 'Bolão A', { live_matches: 1 })]),
+    )
+
+    render(
+      <MemoryRouter>
+        <DashboardPage user={user} onLogout={vi.fn()} />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('1 jogo ao vivo')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Próximo prazo' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Tudo palpitado')).not.toBeInTheDocument()
   })
 
   it('não mostra o código cru de uma rodada que a API não conhece', async () => {

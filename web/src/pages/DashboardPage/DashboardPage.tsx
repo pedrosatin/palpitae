@@ -124,7 +124,7 @@ function GroupsList({ groups, nowMs }: { groups: GroupWithStats[]; nowMs: number
 
   return (
     <>
-      {ongoing.length > 0 && <NextDeadlineBanner banner={banner} nowMs={nowMs} />}
+      {banner && <NextDeadlineBanner banner={banner} nowMs={nowMs} />}
       <div
         className={styles.sections}
         data-columns={ongoing.length > 0 && finished.length > 0 ? 2 : 1}
