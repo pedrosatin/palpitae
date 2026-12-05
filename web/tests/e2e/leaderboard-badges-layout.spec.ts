@@ -161,3 +161,17 @@ test('ranking no celular: primeira linha a no máximo 230 px', async ({ page }) 
   await expect(page.getByRole('columnheader', { name: 'Placares exatos' })).toBeVisible()
   expect((await row.boundingBox())?.y).toBeLessThanOrEqual(230)
 })
+
+test('ranking a 360 px: sem avatar, com exatos e o selo inteiro', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  await mockGroupRanking(page)
+  await page.goto(`/grupos/${GROUP_ID}?tab=leaderboard`)
+
+  const row = page.getByTitle(`Ver palpites de ${LONG_NAME}`)
+  await expect(row).toBeVisible()
+  await expect(page.getByRole('columnheader', { name: 'Placares exatos' })).toBeVisible()
+  await expect(row.getByText('MF', { exact: true })).toBeHidden()
+  const highlight = row.getByText('rei da rodada', { exact: true }).locator('xpath=..')
+  expect(await highlight.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0)
+})
+

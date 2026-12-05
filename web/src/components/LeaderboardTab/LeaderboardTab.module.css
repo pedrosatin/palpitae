@@ -185,20 +185,28 @@
   color: var(--color-on-mine);
 }
 
+@media (max-width: 389px) {
+  .thPts,
+  .thExact,
+  .thRound {
+    width: 2.75rem;
+  }
+}
+
+@media (max-width: 374px) {
+  .avatar {
+    display: none;
+  }
+}
+
 @media (max-width: 359px) {
   .thExact,
-  .tdExact,
-  .avatar {
+  .tdExact {
     display: none;
   }
 
   .thPos {
     width: 2.25rem;
-  }
-
-  .thPts,
-  .thRound {
-    width: 2.75rem;
   }
 }
 
