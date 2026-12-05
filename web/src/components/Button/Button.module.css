@@ -90,22 +90,22 @@
 @media (hover: hover) and (pointer: fine) {
   .secondary:hover:not(:disabled),
   .danger:hover:not(:disabled) {
-    background-color: var(--color-button-fill-pressed);
+    background-color: var(--color-surface-elevated);
   }
 
   .outline:hover:not(:disabled) {
-    background-color: var(--color-button-fill-pressed);
+    background-color: var(--color-surface-elevated);
     color: var(--color-text-primary);
   }
 }
 
 .secondary:active:not(:disabled),
 .danger:active:not(:disabled) {
-  background-color: var(--color-button-fill-pressed);
+  background-color: var(--color-surface-elevated);
 }
 
 .outline:active:not(:disabled) {
-  background-color: var(--color-button-fill-pressed);
+  background-color: var(--color-surface-elevated);
   color: var(--color-text-primary);
 }
 

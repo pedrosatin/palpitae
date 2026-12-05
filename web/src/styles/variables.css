@@ -19,7 +19,6 @@
   --color-surface: #191e1b;
   --color-surface-elevated: #232a25;
   --color-button-fill: color-mix(in srgb, var(--color-text-primary) 10%, var(--color-surface-elevated));
-  --color-button-fill-pressed: color-mix(in srgb, var(--color-text-primary) 18%, var(--color-surface-elevated));
   --color-border: #2a322c;
   --color-edge: #76857a;
   --color-text-primary: #f1f4f1;
