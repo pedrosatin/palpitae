@@ -1,6 +1,5 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Profiler } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { draftStorageKey } from '../../lib/predictionDraftStorage'
 import { CONNECTION_ERROR } from '../../lib/api'
