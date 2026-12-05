@@ -449,6 +449,24 @@ describe('useGroupTabs', () => {
     expect(result.current.showStandings).toBe(false)
   })
 
+  it('volta para Palpitar quando quem não é admin abre o link da aba Membros', () => {
+    const { result } = rtlRenderHook(() => useGroupTabs({ ...mockGroup, is_admin: false }), {
+      wrapper: ({ children }) =>
+        React.createElement(MemoryRouter, { initialEntries: ['/?tab=members'] }, children),
+    })
+
+    expect(result.current.activeTab).toBe('predictions')
+  })
+
+  it('mantém a aba Membros para o admin', () => {
+    const { result } = rtlRenderHook(() => useGroupTabs({ ...mockGroup, is_admin: true }), {
+      wrapper: ({ children }) =>
+        React.createElement(MemoryRouter, { initialEntries: ['/?tab=members'] }, children),
+    })
+
+    expect(result.current.activeTab).toBe('members')
+  })
+
   it('shows standings for regional cups with canonical competition_code', () => {
     const gauchoGroup: GroupDetail = {
       ...mockGroup,

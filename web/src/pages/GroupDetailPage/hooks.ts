@@ -88,8 +88,10 @@ export function useGroupTabs(group: GroupDetail | null) {
   const rawTab = parseTab(searchParams.get('tab'))
   const requestedRound = searchParams.get('rodada')
   const showStandings = isStandingsTabEligible(group?.competition_type, group?.competition_code)
-  const activeTab =
-    rawTab === 'standings' && group !== null && !showStandings ? DEFAULT_TAB : rawTab
+  const hiddenTab =
+    group !== null &&
+    ((rawTab === 'standings' && !showStandings) || (rawTab === 'members' && !group.is_admin))
+  const activeTab = hiddenTab ? DEFAULT_TAB : rawTab
 
   function setActiveTab(tab: Tab) {
     trackEvent('click_group_detail_tab', { tab })

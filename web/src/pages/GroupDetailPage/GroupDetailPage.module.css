@@ -53,7 +53,7 @@
 .groupBar {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) auto auto;
-  grid-template-rows: 60px auto;
+  grid-template-rows: minmax(60px, auto) auto;
   align-items: center;
   column-gap: var(--space-1);
   max-width: 1152px;
@@ -122,7 +122,6 @@
     color var(--duration-color) var(--ease-color),
     transform var(--duration-press) var(--ease-out);
 }
-
 
 .kebabBtn:focus-visible,
 .groupHome:focus-visible,
@@ -456,10 +455,10 @@
   }
 }
 
-@media (min-width: 900px) {
+@media (min-width: 1120px) {
   .groupBar {
     grid-template-columns: 44px minmax(0, 1fr) auto auto 44px 44px;
-    grid-template-rows: 60px;
+    grid-template-rows: minmax(60px, auto);
     column-gap: var(--space-3);
     box-shadow: inset 0 -1px var(--color-bar-line);
   }
