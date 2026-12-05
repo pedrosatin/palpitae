@@ -129,16 +129,19 @@ function StandingsTable({ teams }: { teams: TeamStanding[] }) {
             <th className={styles.num} title="Derrotas">
               D
             </th>
-            <th className={styles.num} title="Gols pró">
+            <th className={`${styles.num} ${styles.extra}`} title="Gols pró">
               GP
             </th>
-            <th className={styles.num} title="Gols contra">
+            <th className={`${styles.num} ${styles.extra}`} title="Gols contra">
               GC
             </th>
-            <th className={styles.num} title="Saldo de gols">
+            <th className={`${styles.num} ${styles.extra}`} title="Saldo de gols">
               SG
             </th>
-            <th className={styles.colForm} title="Resultados dos últimos 4 jogos">
+            <th
+              className={`${styles.colForm} ${styles.extra}`}
+              title="Resultados dos últimos 4 jogos"
+            >
               Últimas 4
             </th>
           </tr>
@@ -155,16 +158,18 @@ function StandingsTable({ teams }: { teams: TeamStanding[] }) {
                   loading="lazy"
                 />
               </td>
-              <td className={styles.colTeam}>{t.team_name}</td>
+              <td className={styles.colTeam} title={t.team_name}>
+                {t.team_name}
+              </td>
               <td className={styles.points}>{t.p}</td>
               <td>{t.j}</td>
               <td>{t.v}</td>
               <td>{t.e}</td>
               <td>{t.d}</td>
-              <td>{t.gf}</td>
-              <td>{t.ga}</td>
-              <td>{t.sg}</td>
-              <td className={styles.colForm}>
+              <td className={styles.extra}>{t.gf}</td>
+              <td className={styles.extra}>{t.ga}</td>
+              <td className={styles.extra}>{t.sg}</td>
+              <td className={`${styles.colForm} ${styles.extra}`}>
                 <span className={styles.form}>
                   {t.form.map((f, fi) => (
                     <span

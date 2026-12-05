@@ -5,26 +5,43 @@
 }
 
 .matchList {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
 }
 
-@media (min-width: 1024px) {
-  .matchList {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-  }
+.day {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.dayHeader {
+  margin: 0;
+  padding: 2px var(--space-1) 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+}
+
+.dayBlock {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+}
+
+.dayBlock > * + * {
+  box-shadow: inset 0 1px var(--color-border);
 }
 
 .matchCard {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
 }
 
 .matchHeader {
@@ -107,12 +124,12 @@
 }
 
 .pickersToggle:focus-visible {
-  background: var(--color-border);
+  background: var(--color-surface-elevated);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .pickersToggle:hover {
-    background: var(--color-border);
+    background: var(--color-surface-elevated);
   }
 }
 
@@ -136,7 +153,6 @@
   justify-content: center;
   width: 1.75rem;
   height: 1.75rem;
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-full);
   background: var(--color-surface-elevated);
   color: var(--color-text-primary);
@@ -145,7 +161,9 @@
 }
 
 .initialSelf {
-  border-color: var(--color-accent);
+  background: var(--color-mine);
+  box-shadow: inset 0 0 0 2px var(--color-accent);
+  color: var(--color-on-mine);
 }
 
 .pickersNames {
@@ -161,8 +179,7 @@
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--color-surface);
 }
 
@@ -204,7 +221,8 @@
 }
 
 .pickRowSelf {
-  background: var(--color-border);
+  background: var(--color-mine);
+  color: var(--color-on-mine);
 }
 
 .pickName {
@@ -260,6 +278,14 @@
   color: var(--color-text-secondary);
 }
 
+.pickRowSelf .pickName,
+.pickRowSelf .youTag,
+.pickRowSelf .pickScore,
+.pickRowSelf .noPick,
+.pickRowSelf .pointsZero {
+  color: var(--color-on-mine);
+}
+
 .hidden {
   margin: 0;
   font-size: var(--font-size-sm);
@@ -274,4 +300,12 @@
   margin: 0;
   padding: var(--space-8) 0;
   text-align: center;
+}
+
+@media (min-width: 1120px) {
+  .root {
+    width: 100%;
+    max-width: 45.5rem;
+    margin-inline: auto;
+  }
 }

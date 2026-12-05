@@ -16,24 +16,28 @@
   justify-content: space-between;
   gap: var(--space-2);
   width: 100%;
+  min-height: 44px;
   margin: 0;
-  padding: var(--space-2) 0;
+  padding: var(--space-2) var(--space-1) 0;
   border: none;
-  border-bottom: 1px solid var(--color-border);
   background: none;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  color: var(--color-text-primary);
+  font-family: inherit;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  text-align: left;
   cursor: pointer;
-  transition: color var(--duration-color) var(--ease-color);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .groupHeader:hover {
-    color: var(--color-text-primary);
+    color: var(--color-accent);
   }
+}
+
+.groupHeader:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
 }
 
 .groupHeaderStatic {
@@ -42,7 +46,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .groupHeaderStatic:hover {
-    color: var(--color-text-secondary);
+    color: var(--color-text-primary);
   }
 }
 
@@ -67,11 +71,12 @@
 
 .tableWrap {
   overflow-x: auto;
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
 }
 
 .table {
   width: 100%;
-  min-width: 38.5rem;
   table-layout: fixed;
   border-collapse: collapse;
   font-size: var(--font-size-sm);
@@ -91,12 +96,12 @@
   color: var(--color-text-primary);
 }
 
-.table tbody tr:nth-child(odd) td {
-  background: var(--color-surface);
+.table tbody tr + tr td {
+  box-shadow: inset 0 1px var(--color-border);
 }
 
 .colPos {
-  width: 2rem;
+  width: 2.25rem;
   text-align: center;
   color: var(--color-text-secondary);
 }
@@ -215,4 +220,48 @@
   box-shadow:
     0 0 0 1px var(--color-bg),
     0 0 0 2px var(--color-text-secondary);
+}
+
+@media (max-width: 679px) {
+  .extra {
+    display: none;
+  }
+
+  .table th,
+  .table td {
+    padding-inline: var(--space-1);
+  }
+
+  .colPos {
+    width: 1.75rem;
+  }
+
+  .colCrest {
+    width: 1.75rem;
+  }
+
+  .num {
+    width: 2rem;
+  }
+}
+
+@media (min-width: 680px) {
+  .table {
+    min-width: 38.5rem;
+  }
+}
+
+@media (max-width: 359px) {
+  .table th,
+  .table td {
+    padding-inline: 2px;
+  }
+
+  .colPos {
+    width: 1.5rem;
+  }
+
+  .num {
+    width: 1.625rem;
+  }
 }

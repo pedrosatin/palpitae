@@ -94,6 +94,7 @@ test.describe('Group Admin and Member Tools', () => {
       }
     })
 
+    await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(`/grupos/${GROUP_ID}`)
 
     await page.getByRole('link', { name: /Ranking/i }).click()

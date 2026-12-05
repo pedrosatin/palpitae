@@ -4,6 +4,7 @@ import StandingsTab from '../../components/StandingsTab'
 import GroupPicksTab from '../../components/GroupPicksTab'
 import LeaderboardTab from '../../components/LeaderboardTab'
 import MembersTab from '../../components/MembersTab'
+import RankingColumn from './RankingColumn'
 import { tiebreakSummary } from '../../lib/groupRules'
 import styles from './GroupDetailPage.module.css'
 
@@ -14,6 +15,8 @@ interface GroupTabContentProps {
   showStandings: boolean
   isAdmin: boolean
   userId: string
+  showRankingColumn?: boolean
+  expandRanking?: boolean
   onOpenRules?: () => void
   requestedRound?: string | null
   onRequestedRoundApplied?: () => void
@@ -28,6 +31,8 @@ export default function GroupTabContent({
   showStandings,
   isAdmin,
   userId,
+  showRankingColumn = false,
+  expandRanking = false,
   onOpenRules,
   requestedRound,
   onRequestedRoundApplied,
@@ -37,19 +42,32 @@ export default function GroupTabContent({
   return (
     <div className={styles.tabContent}>
       {activeTab === 'predictions' && (
-        <PredictionsTab
-          key={`${userId}:${groupId}`}
-          groupId={groupId}
-          groupName={group.name}
-          competitionId={group.competition_id}
-          userId={userId}
-          pointsExact={group.points_exact}
-          initialRound={requestedRound}
-          onInitialRoundApplied={onRequestedRoundApplied}
-          inviteCode={group.invite_code}
-          publicId={group.public_id}
-          isOwner={isAdmin}
-        />
+        <div className={showRankingColumn ? styles.withRanking : undefined}>
+          <div className={styles.mainColumn}>
+            <PredictionsTab
+              key={`${userId}:${groupId}`}
+              groupId={groupId}
+              groupName={group.name}
+              competitionId={group.competition_id}
+              userId={userId}
+              pointsExact={group.points_exact}
+              initialRound={requestedRound}
+              onInitialRoundApplied={onRequestedRoundApplied}
+              inviteCode={group.invite_code}
+              publicId={group.public_id}
+              isOwner={isAdmin}
+            />
+          </div>
+          {showRankingColumn && (
+            <RankingColumn
+              group={group}
+              groupId={groupId}
+              userId={userId}
+              expanded={expandRanking}
+              onOpenRules={onOpenRules}
+            />
+          )}
+        </div>
       )}
       {activeTab === 'standings' && showStandings && (
         <StandingsTab

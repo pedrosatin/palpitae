@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { renderWithQuery as render } from '../../test-utils'
 import userEvent from '@testing-library/user-event'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import * as ga from '../../analytics/ga'
 import GroupDetailPage from './GroupDetailPage'
@@ -814,5 +814,47 @@ describe('GroupDetailPage, regras do grupo', () => {
     await user.click(screen.getByRole('button', { name: 'Fechar' }))
 
     expect(link).toHaveFocus()
+  })
+})
+
+describe('GroupDetailPage – coluna do ranking no desktop', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: query === '(min-width: 1120px)',
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    )
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('tira a aba Ranking e mostra o ranking ao lado dos jogos, com Como pontua', async () => {
+    mockGroupFetch()
+    renderPage()
+
+    const column = await screen.findByRole('complementary', { name: 'Ranking' })
+    expect(within(column).getByTestId('leaderboard-tab')).toBeInTheDocument()
+    expect(within(column).getByText(/Placar exato vale 3 pontos/)).toBeInTheDocument()
+    expect(screen.getByTestId('predictions-tab')).toBeInTheDocument()
+    const tabs = screen.getByRole('navigation', { name: 'Abas do grupo' })
+    expect(within(tabs).queryByRole('link', { name: 'Ranking' })).not.toBeInTheDocument()
+
+    await userEvent.click(within(column).getByRole('button', { name: 'Regras completas' }))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('leva o link da aba Ranking aos jogos com o ranking ao lado', async () => {
+    mockGroupFetch()
+    renderPage('/groups/00000000-0000-4000-8000-000000000001?tab=leaderboard')
+
+    expect(await screen.findByRole('complementary', { name: 'Ranking' })).toBeInTheDocument()
+    expect(screen.getByTestId('predictions-tab')).toBeInTheDocument()
+    expect(screen.getAllByTestId('leaderboard-tab')).toHaveLength(1)
   })
 })
