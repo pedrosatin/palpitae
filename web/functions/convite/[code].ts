@@ -240,8 +240,8 @@ export function rewriteInviteHtml(
           el.setInnerContent(meta.title)
         },
       })
-      .on('meta[property="og:image"]', setContent(`${SITE_URL}/og-convite.png`))
-      .on('meta[name="twitter:image"]', setContent(`${SITE_URL}/og-convite.png`))
+      .on('meta[property="og:image"]', setContent(`${SITE_URL}/og-convite-2026-12.png`))
+      .on('meta[name="twitter:image"]', setContent(`${SITE_URL}/og-convite-2026-12.png`))
       .on(
         'meta[property="og:image:alt"]',
         setContent('Convite para entrar em um bolão no Palpitae'),

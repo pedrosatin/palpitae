@@ -4,7 +4,7 @@
 # We target "/" instead of "/index.html" because Cloudflare Pages strips
 # .html extensions and /index suffixes, which triggers an infinite-loop
 # detection that silently disables the rule.
-# Static assets (/guias/*, sitemap.xml, og-image.png, …) are matched before
+# Static assets (/guias/*, sitemap.xml, og-home-2026-12.png, …) are matched before
 # these rules, so they always win.
 #
 # Since the build pre-renders the landing page INTO index.html, these routes

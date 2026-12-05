@@ -23,7 +23,8 @@ import { CONTACT_EMAIL } from '../src/lib/contact'
 import { THEME_BOOTSTRAP_SCRIPT, THEME_COLOR } from '../src/lib/theme'
 
 const SITE_URL = 'https://palpitae.com.br'
-const OG_IMAGE_URL = `${SITE_URL}/og-image-brasileirao-2026.png`
+const OG_IMAGE_URL = `${SITE_URL}/og-home-2026-12.png`
+export const guideOgImagePath = (slug: string) => `/og/guias/${slug}-2026-12.png`
 const LOGIN_PATH = '/entrar'
 
 function loginHref(from: string, competitionSlug?: string): string {
@@ -912,7 +913,7 @@ export function renderGuide(g: Guide, gaId = ''): string {
     inLanguage: 'pt-BR',
     datePublished: g.published,
     dateModified: g.updated,
-    image: `${SITE_URL}/og/guias/${g.slug}.png`,
+    image: `${SITE_URL}${guideOgImagePath(g.slug)}`,
     mainEntityOfPage: `${SITE_URL}${path}`,
     author: { '@type': 'Organization', name: 'Palpitae' },
     publisher: {
@@ -950,7 +951,7 @@ export function renderGuide(g: Guide, gaId = ''): string {
   return `<!doctype html>
 <html lang="pt-BR">
   <head>
-${head(path, g.title, g.description, jsonLd, gaId, 'article', `${SITE_URL}/og/guias/${g.slug}.png`)}
+${head(path, g.title, g.description, jsonLd, gaId, 'article', `${SITE_URL}${guideOgImagePath(g.slug)}`)}
   </head>
   <body>
     ${siteHeader(`guia_${g.slug}_header`, g.competitionSlug)}
