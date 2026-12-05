@@ -137,6 +137,34 @@ test.describe('Landing: salto e motion', () => {
     expect(await title.boundingBox()).toEqual(loaded.title)
   })
 
+  test('a 1280 px o texto do hero já nasce no lugar antes de o picture existir', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/')
+    const picture = page.locator('main section picture').first()
+    await expect(picture.locator('img')).toHaveJSProperty('complete', true)
+    const title = page.getByRole('heading', { level: 1 })
+    const loaded = await title.boundingBox()
+
+    await picture.evaluate((element) => element.remove())
+
+    expect(await title.boundingBox()).toEqual(loaded)
+  })
+
+  test('a 1280 px o título não se mexe quando o resto do texto do hero chega', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/')
+    const link = page.getByRole('link', { name: 'Ver como funciona' })
+    const title = page.getByRole('heading', { level: 1 })
+    await expect(link).toBeVisible()
+    const loaded = await title.boundingBox()
+
+    await link.evaluate((element) => element.remove())
+
+    expect(await title.boundingBox()).toEqual(loaded)
+  })
+
   test('os links do topo fazem o mesmo fade de cor do botão Entrar', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto('/')

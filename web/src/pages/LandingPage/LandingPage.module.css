@@ -455,6 +455,11 @@
     align-items: center;
     gap: var(--space-16);
     padding-block: var(--space-12);
+    min-height: calc(540px + 2 * var(--space-12));
+  }
+
+  .heroCopy {
+    min-height: 351px;
   }
 
   .section {
