@@ -200,9 +200,8 @@ test.describe('em paisagem com entalhe', () => {
 
   async function expectEdgeToEdge(bar: Locator, firstControl: Locator) {
     await expect(firstControl).toBeVisible()
-    const edges = await horizontal(bar)
-    expect(edges).toEqual({ left: 0, right: width })
-    expect((await horizontal(firstControl)).left).toBe(side)
+    await expect.poll(() => horizontal(bar)).toEqual({ left: 0, right: width })
+    await expect.poll(async () => (await horizontal(firstControl)).left).toBe(side)
   }
 
   async function expectInsideInsets(page: Page) {
@@ -226,13 +225,13 @@ test.describe('em paisagem com entalhe', () => {
 
   test('barras de borda a borda e conteúdo fora do recuo nas telas logadas', async ({ page }) => {
     await openSignedIn(page, { path: predictions })
+    await expect(page.getByRole('group', { name: /^Flamengo contra Palmeiras/ })).toBeVisible()
     const header = page.getByRole('banner')
     const home = header.getByRole('link', { name: /voltar aos grupos/i })
     await expectEdgeToEdge(header, home)
     const firstTab = page.getByRole('link', { name: 'Palpitar', exact: true })
-    expect(await horizontal(firstTab.locator('..'))).toEqual({ left: 0, right: width })
+    await expect.poll(() => horizontal(firstTab.locator('..'))).toEqual({ left: 0, right: width })
     expect((await horizontal(firstTab)).left).toBe(side)
-    await expect(page.getByRole('group', { name: /^Flamengo contra Palmeiras/ })).toBeVisible()
     await expectInsideInsets(page)
 
     for (const tab of ['leaderboard', 'members']) {
