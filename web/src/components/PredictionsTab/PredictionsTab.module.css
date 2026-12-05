@@ -213,7 +213,7 @@
   text-align: center;
 }
 
-@media (max-width: 399px) {
+@media (max-width: 419px) {
   .root {
     gap: var(--space-1);
   }

@@ -67,26 +67,30 @@ test('a 320 px o controle de placar mantém 44 px e o estado de erro não rola d
   expect((await firstScreen(page)).sideScroll).toBeLessThanOrEqual(0)
 })
 
-test('a 320 px a lista não muda de y quando o prazo vira "menos de 1 min"', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 640 })
-  const start = Date.now()
-  await page.clock.install({ time: start })
-  await openSignedIn(page, { path: predictions })
-  await expect(games(page)).toHaveCount(10)
-  await page.clock.pauseAt(start + 27.5 * 60_000)
+for (const width of [320, 412]) {
+  test(`a ${width} px a lista não muda de y quando o prazo vira "menos de 1 min"`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 640 })
+    const start = Date.now()
+    await page.clock.install({ time: start })
+    await openSignedIn(page, { path: predictions })
+    await expect(games(page)).toHaveCount(10)
+    await page.clock.pauseAt(start + 27.5 * 60_000)
 
-  const line = progressLine(page)
-  await expect(line).toContainText('o próximo fecha em 2 min')
-  await expect(line.getByRole('status')).toHaveCSS('font-variant-numeric', 'tabular-nums')
-  await expect(line.locator('strong')).toHaveCSS('font-variant-numeric', 'tabular-nums')
-  const initial = await progressLayout(page)
+    const line = progressLine(page)
+    await expect(line).toContainText('o próximo fecha em 2 min')
+    await expect(line.getByRole('status')).toHaveCSS('font-variant-numeric', 'tabular-nums')
+    await expect(line.locator('strong')).toHaveCSS('font-variant-numeric', 'tabular-nums')
+    const initial = await progressLayout(page)
 
-  for (const text of ['em 1 min', 'em menos de 1 min', /Faltam 7.*em 59 min/]) {
-    await page.clock.fastForward('01:00')
-    await expect(line).toContainText(text)
-    expect(await progressLayout(page)).toEqual(initial)
-  }
-})
+    for (const text of ['em 1 min', 'em menos de 1 min', /Faltam 7.*em 59 min/]) {
+      await page.clock.fastForward('01:00')
+      await expect(line).toContainText(text)
+      expect(await progressLayout(page)).toEqual(initial)
+    }
+  })
+}
 
 test('a 320 px "Rodada completa" não muda a altura da linha', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 })
