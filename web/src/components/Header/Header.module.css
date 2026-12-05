@@ -128,6 +128,12 @@
 
 .dropdownItem[data-checked] {
   color: var(--color-accent);
+  font-weight: var(--font-weight-semibold);
+}
+
+.dropdownItem[data-checked]::after {
+  content: '✓';
+  float: right;
 }
 
 .themeGroup {

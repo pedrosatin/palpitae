@@ -21,6 +21,30 @@ test.describe('tema no primeiro acesso e seletor', () => {
     await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(17, 20, 18)')
   })
 
+  test('só o <head>, sem o JavaScript do app, já pinta o tema da escolha salva', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await page.addInitScript((key) => localStorage.setItem(key, 'light'), THEME_KEY)
+    await page.route(/\/(src|@vite|@react-refresh|node_modules)\//, (route) => route.abort())
+
+    await page.goto('/configuracoes', { waitUntil: 'domcontentloaded' })
+
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+    await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(246, 247, 244)')
+    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#f6f7f4')
+  })
+
+  test('só o <head>, sem escolha salva, segue o sistema claro', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.emulateMedia({ colorScheme: 'light' })
+    await page.route(/\/(src|@vite|@react-refresh|node_modules)\//, (route) => route.abort())
+
+    await page.goto('/configuracoes', { waitUntil: 'domcontentloaded' })
+
+    await expect(page.locator('html')).not.toHaveAttribute('data-theme')
+    await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(246, 247, 244)')
+  })
+
   test('a escolha no seletor vale entre recargas e não pisca', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.emulateMedia({ colorScheme: 'dark' })
@@ -46,9 +70,6 @@ test.describe('tema no primeiro acesso e seletor', () => {
     })
 
     for (let i = 0; i < 3; i++) {
-      await page.evaluate(() => {
-        ;(window as unknown as { __themeBgSamples?: string[] }).__themeBgSamples = []
-      })
       await page.reload({ waitUntil: 'domcontentloaded' })
       await expect(page.getByRole('heading', { name: 'Configurações' })).toBeVisible()
       await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')

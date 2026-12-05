@@ -12,33 +12,16 @@ const SERIES_VARS = [
   '--color-chart-8',
 ] as const
 
-const FALLBACK_SERIES = [
-  '#4ade80',
-  '#78bfff',
-  '#f3c15a',
-  '#ff938a',
-  '#b197fc',
-  '#63e6be',
-  '#ffa94d',
-  '#f783ac',
-] as const
-const FALLBACK_OTHER = '#868e96'
-
 export const SERIES_COLOR_COUNT = SERIES_VARS.length
 
-function readToken(name: string, fallback: string): string {
-  if (typeof document === 'undefined') return fallback
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback
-}
-
-/** Paleta das séries, lida dos tokens do tema ativo. */
+/** Paleta das séries por token, que acompanha a troca de tema sem recarregar. */
 export function getSeriesColors(): string[] {
-  return SERIES_VARS.map((name, i) => readToken(name, FALLBACK_SERIES[i]))
+  return SERIES_VARS.map((name) => `var(${name})`)
 }
 
 /** Cor do agrupamento "outros" quando há mais tipos que cores. */
 export function getOtherColor(): string {
-  return readToken('--color-chart-other', FALLBACK_OTHER)
+  return 'var(--color-chart-other)'
 }
 
 export interface StackedDay {

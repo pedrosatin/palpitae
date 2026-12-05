@@ -218,7 +218,7 @@ export default function SettingsPage({ user, onLogout, onLogoutAll }: SettingsPa
             <h2 className={styles.sectionTitle}>Aparência</h2>
             <fieldset className={styles.themeFieldset}>
               <legend className="sr-only">Tema</legend>
-              <div className={styles.themeList} role="radiogroup" aria-label="Tema">
+              <div className={styles.themeList}>
                 {THEME_PREFERENCES.map((option) => (
                   <label key={option} className={styles.themeOption}>
                     <input

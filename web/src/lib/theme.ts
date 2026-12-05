@@ -17,6 +17,7 @@ export const THEME_COLOR = {
 } as const
 
 const listeners = new Set<() => void>()
+let sessionPreference: ThemePreference | null = null
 
 function isPreference(value: string | null): value is ThemePreference {
   return value === 'system' || value === 'light' || value === 'dark'
@@ -24,6 +25,7 @@ function isPreference(value: string | null): value is ThemePreference {
 
 /** Lê a escolha salva. Storage bloqueado ou valor inválido viram `system`. */
 export function readThemePreference(): ThemePreference {
+  if (sessionPreference !== null) return sessionPreference
   try {
     const stored = localStorage.getItem(THEME_STORAGE_KEY)
     if (isPreference(stored)) return stored
@@ -66,7 +68,10 @@ export function setThemePreference(preference: ThemePreference): ResolvedTheme {
     } else {
       localStorage.setItem(THEME_STORAGE_KEY, preference)
     }
-  } catch {}
+    sessionPreference = null
+  } catch {
+    sessionPreference = preference
+  }
   const resolved = applyTheme(preference)
   for (const listener of listeners) listener()
   return resolved
@@ -97,6 +102,7 @@ export function bindThemeListeners(): () => void {
   }
   const onStorage = (event: StorageEvent) => {
     if (event.key !== null && event.key !== THEME_STORAGE_KEY) return
+    sessionPreference = null
     applyTheme(readThemePreference())
     for (const listener of listeners) listener()
   }

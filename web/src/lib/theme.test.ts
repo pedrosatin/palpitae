@@ -107,10 +107,15 @@ describe('theme', () => {
     expect(readThemePreference()).toBe('system')
     expect(setThemePreference('light')).toBe('light')
     expect(document.documentElement.getAttribute('data-theme')).toBe('light')
+    expect(readThemePreference()).toBe('light')
+    setThemePreference('system')
+    expect(readThemePreference()).toBe('system')
+    expect(document.documentElement.hasAttribute('data-theme')).toBe(false)
 
     spy.mockRestore()
     getSpy.mockRestore()
     removeSpy.mockRestore()
+    setThemePreference('system')
   })
 
   it('expõe o bootstrap com a chave e as cores da meta', () => {
