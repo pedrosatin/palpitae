@@ -162,6 +162,43 @@ describe('LoginPage em navegador embutido', () => {
     }
   })
 
+  it('avisa quando não consegue copiar, sem quebrar a tela', async () => {
+    const agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 WhatsApp/2.26')
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: vi.fn().mockRejectedValue(new Error('negado')) },
+      configurable: true,
+    })
+    try {
+      render(
+        <MemoryRouter initialEntries={['/entrar?convite=ABCD-EF23#topo']}>
+          <PublicGoogleLogin label="Entrar com Google" />
+        </MemoryRouter>,
+      )
+      await userEvent.click(screen.getByRole('button', { name: 'Copiar link' }))
+      expect(screen.getByRole('status')).toHaveTextContent('Não deu para copiar')
+    } finally {
+      agent.mockRestore()
+    }
+  })
+
+  it('no Android, o intent leva a busca da rota e deixa o fragmento de fora', () => {
+    const agent = vi
+      .spyOn(navigator, 'userAgent', 'get')
+      .mockReturnValue('Mozilla/5.0 (Linux; Android 15; Pixel 8; wv) Chrome/138.0')
+    try {
+      render(
+        <MemoryRouter initialEntries={['/entrar?convite=ABCD-EF23#topo']}>
+          <PublicGoogleLogin label="Entrar com Google" />
+        </MemoryRouter>,
+      )
+      const href = screen.getByRole('link', { name: 'Abrir no navegador' }).getAttribute('href') ?? ''
+      expect(href).toMatch(/^intent:\/\/[^/]+\/entrar\?convite=ABCD-EF23#Intent;/)
+      expect(href.split('#')).toHaveLength(2)
+    } finally {
+      agent.mockRestore()
+    }
+  })
+
   it.each([
     'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1',
     'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0 Mobile/15E148 Safari/604.1',

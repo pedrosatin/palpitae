@@ -17,7 +17,13 @@ export default function PublicGoogleLogin({
   const embedded = EMBEDDED_APP.test(agent) || ANDROID_WEBVIEW.test(agent)
 
   if (embedded) {
-    return <EmbeddedNotice path={`${pathname}${search}${hash}`} android={ANDROID.test(agent)} />
+    return (
+      <EmbeddedNotice
+        path={`${pathname}${search}`}
+        hash={hash}
+        android={ANDROID.test(agent)}
+      />
+    )
   }
 
   return (
@@ -31,17 +37,17 @@ export default function PublicGoogleLogin({
   )
 }
 
-function EmbeddedNotice({ path, android }: { path: string; android: boolean }) {
-  const [copied, setCopied] = useState(false)
-  const url = `${window.location.origin}${path}`
+function EmbeddedNotice({ path, hash, android }: { path: string; hash: string; android: boolean }) {
+  const [copy, setCopy] = useState<'idle' | 'done' | 'failed'>('idle')
+  const url = `${window.location.origin}${path}${hash}`
   const intent = `intent://${window.location.host}${path}#Intent;scheme=https;S.browser_fallback_url=${encodeURIComponent(url)};end`
 
-  async function copy() {
+  async function copyLink() {
     try {
       await navigator.clipboard.writeText(url)
-      setCopied(true)
+      setCopy('done')
     } catch {
-      setCopied(false)
+      setCopy('failed')
     }
   }
 
@@ -57,11 +63,12 @@ function EmbeddedNotice({ path, android }: { path: string; android: boolean }) {
           Abrir no navegador
         </a>
       )}
-      <button type="button" className={styles.copyButton} onClick={copy}>
+      <button type="button" className={styles.copyButton} onClick={copyLink}>
         Copiar link
       </button>
-      <p role="status" className={styles.copyStatus}>
-        {copied ? 'Link copiado. Cole no navegador do celular.' : ''}
+      <p role="status">
+        {copy === 'done' && 'Link copiado. Cole no navegador do celular.'}
+        {copy === 'failed' && 'Não deu para copiar. Toque e segure o link acima para copiar.'}
       </p>
     </div>
   )
