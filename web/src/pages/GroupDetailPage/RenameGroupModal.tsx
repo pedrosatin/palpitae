@@ -8,6 +8,7 @@ import { invalidateGroupsList } from '../../lib/groupsList'
 import { trackEvent } from '../../analytics/ga'
 import styles from './GroupDetailPage.module.css'
 import StableLabel from '../../components/StableLabel'
+import shared from '../../components/modal-shared.module.css'
 
 interface RenameGroupModalProps {
   isOpen: boolean
@@ -115,28 +116,38 @@ export function RenameGroupModal({
       analyticsId="configurar_grupo"
     >
       <form onSubmit={submitRename} className={styles.renameForm}>
-        <input
-          className={styles.renameInput}
-          type="text"
-          value={renameValue}
-          onChange={(e) => setRenameValue(e.target.value)}
-          maxLength={30}
-          placeholder="Nome do grupo"
-          autoFocus
-        />
+        <div className={shared.field}>
+          <label className={shared.label} htmlFor="edit-group-name">
+            Nome do grupo
+          </label>
+          <input
+            id="edit-group-name"
+            className={styles.renameInput}
+            type="text"
+            value={renameValue}
+            onChange={(e) => setRenameValue(e.target.value)}
+            maxLength={30}
+            placeholder="Nome do grupo"
+            autoFocus
+          />
+        </div>
         {currentPointsClassified !== undefined && (
           <>
-            <label htmlFor="edit-points-classified">Bônus classificado</label>
-            <input
-              id="edit-points-classified"
-              className={styles.renameInput}
-              type="number"
-              min={0}
-              max={10}
-              step={1}
-              value={pointsClassified}
-              onChange={(e) => setPointsClassified(Number(e.target.value))}
-            />
+            <div className={shared.field}>
+              <label className={shared.label} htmlFor="edit-points-classified">
+                Bônus classificado
+              </label>
+              <input
+                id="edit-points-classified"
+                className={styles.renameInput}
+                type="number"
+                min={0}
+                max={10}
+                step={1}
+                value={pointsClassified}
+                onChange={(e) => setPointsClassified(Number(e.target.value))}
+              />
+            </div>
             <p>
               Por acertar quem avança no jogo decisivo. Em ida e volta, considera seus dois
               palpites. 0 desliga. Alterar este valor recalcula os pontos dos jogos já encerrados.
