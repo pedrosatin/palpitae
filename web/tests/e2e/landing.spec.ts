@@ -50,3 +50,65 @@ test.describe('Landing and Auth Flow', () => {
     await expect(page.locator('h2').filter({ hasText: /Nenhum grupo|Seus grupos/i })).toBeVisible()
   })
 })
+
+test.describe('Landing e guias no celular', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/auth/me', (route) =>
+      route.fulfill({ status: 401, json: { message: 'Unauthorized' } }),
+    )
+  })
+
+  test('a 390 px cabe em 5.000 px, com login na primeira tela e capturas em tamanho legível', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/')
+
+    const google = page.getByRole('button', { name: 'Entrar com Google' }).first()
+    await expect(google).toBeVisible()
+    const googleBox = (await google.boundingBox())!
+    expect(googleBox.y + googleBox.height).toBeLessThanOrEqual(480)
+    await expect(page.getByText(/^Grátis, sem apostas, entre amigos\./)).toBeInViewport()
+
+    const shots = page.locator('main picture img')
+    await expect(shots).toHaveCount(3)
+    for (const shot of await shots.all()) {
+      await shot.scrollIntoViewIfNeeded()
+      await expect(shot).toHaveJSProperty('complete', true)
+      const { width, natural } = await shot.evaluate((img: HTMLImageElement) => ({
+        width: img.getBoundingClientRect().width,
+        natural: img.naturalWidth,
+      }))
+      expect(natural).toBeGreaterThanOrEqual(630)
+      expect(width).toBeGreaterThanOrEqual(320)
+    }
+
+    const height = await page.evaluate(() => document.documentElement.scrollHeight)
+    expect(height).toBeLessThanOrEqual(5000)
+
+    const answer = page.getByText('Não. O Palpitae funciona direto no navegador', { exact: false })
+    await expect(answer).toBeHidden()
+    await page.getByText('Preciso instalar algum aplicativo?').click()
+    await expect(answer).toBeVisible()
+  })
+
+  for (const path of ['/', '/guias/', '/guias/bolao-do-brasileirao/', '/privacidade']) {
+    test(`${path}: sem rolagem lateral a 320 px e paleta clara pelo atributo`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 640 })
+      await page.emulateMedia({ colorScheme: 'light' })
+      await page.goto(path)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+
+      const body = page.locator('body')
+      await expect(body).toHaveCSS('background-color', 'rgb(17, 20, 18)')
+      await page.locator('html').evaluate((el) => el.setAttribute('data-theme', 'light'))
+      await expect(body).toHaveCSS('background-color', 'rgb(246, 247, 244)')
+      await expect(page.locator('header').first()).toHaveCSS('background-color', 'rgb(13, 13, 13)')
+
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      )
+      expect(overflow).toBe(0)
+    })
+  }
+})

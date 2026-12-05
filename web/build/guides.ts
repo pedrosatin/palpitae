@@ -13,6 +13,9 @@
  * _redirects (`/* /index.html 200`), so these files win over the React app.
  */
 import { execSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import type { Connect, Plugin } from 'vite'
 import { analyticsHead, consentBanner, CONSENT_CSS, normalizeGaId } from './analytics'
 import { PRIVACY_PATH, privacyPolicy } from './privacy'
@@ -249,7 +252,7 @@ export const guides: Guide[] = [
           alt: 'Formulário Criar grupo do Palpitae com Brasileirão Série A 2026, modos Clássico, Só placar exato, Só vencedor e Personalizado, e visibilidade Oculto ou Sempre visível',
           caption:
             'No formulário de criação você escolhe a Série A disponível, a pontuação e se os palpites ficam ocultos até o jogo começar.',
-          width: 528,
+          width: 328,
           height: 834,
         },
       },
@@ -264,8 +267,8 @@ export const guides: Guide[] = [
           alt: 'Tela Grupo criado com o botão Chamar a galera no WhatsApp, código de convite e link para copiar',
           caption:
             'O botão Chamar a galera no WhatsApp é a ação principal para trazer os amigos ao bolão.',
-          width: 512,
-          height: 643,
+          width: 328,
+          height: 630,
         },
       },
       {
@@ -276,13 +279,13 @@ export const guides: Guide[] = [
           'A página do grupo junta o ranking do bolão e a tabela do Brasileirão, e os dois se atualizam sozinhos. Em 380 jogos, isso elimina a conta manual de pontos e de classificação.',
         ],
         figure: {
-          src: '/screenshots/guias/ranking-grupo.png',
-          webp: '/screenshots/guias/ranking-grupo.webp',
-          alt: 'Página do grupo no Palpitae com o ranking do bolão e as abas Palpitar, Tabela, Grupo, Ranking e Membros',
+          src: '/screenshots/ranking.png',
+          webp: '/screenshots/ranking.webp',
+          alt: 'Página do grupo no Palpitae com o ranking do bolão e as abas Palpitar, Ranking, Grupo e Tabela',
           caption:
             'No grupo, o ranking do bolão e a tabela do Brasileirão ficam nas abas Ranking e Tabela.',
-          width: 1192,
-          height: 512,
+          width: 360,
+          height: 450,
         },
       },
       {
@@ -716,46 +719,94 @@ function renderFigure(figure: GuideFigure): string {
   return `<figure class="shot">\n  ${picture}${caption}\n</figure>`
 }
 
+const PAGE_TOKENS = [
+  'bg',
+  'surface',
+  'surface-elevated',
+  'border',
+  'text-primary',
+  'text-secondary',
+  'action',
+  'on-action',
+  'action-hover',
+  'accent',
+  'focus',
+  'bar',
+  'on-bar',
+  'bar-muted',
+  'bar-accent',
+  'bar-line',
+]
+
+const TOKEN_LINE = new RegExp(
+  `^(?:color-scheme|--color-(?:${PAGE_TOKENS.join('|')})|--shadow-lg|--ease-(?:out|color)|--duration-(?:color|press)|--scale-press):[^;]+;$`,
+)
+
+function themeTokens(sheet: string, selector: string): string {
+  const start = sheet.indexOf(`\n${selector} {`)
+  if (start === -1) throw new Error(`Bloco ${selector} não encontrado em variables.css`)
+  const lines = sheet
+    .slice(start, sheet.indexOf('\n}', start))
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => TOKEN_LINE.test(line))
+  return `${selector}{${lines.join('')}}`
+}
+
+const VARIABLES_CSS = readFileSync(
+  join(dirname(fileURLToPath(import.meta.url)), '../src/styles/variables.css'),
+  'utf8',
+)
+
+const TOKENS_CSS = [':root', ':root[data-theme="light"]']
+  .map((selector) => themeTokens(VARIABLES_CSS, selector))
+  .join('\n')
+
 const PAGE_CSS = `
+${TOKENS_CSS}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-html{background:#0d0d0d;font-size:16px;-webkit-text-size-adjust:100%}
-body{background:#0d0d0d;color:#fff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Oxygen,Ubuntu,Cantarell,sans-serif;line-height:1.6;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
-a{color:#49f21b;text-decoration:none}
-a:hover{text-decoration:underline}
+html{background:var(--color-bg);font-size:16px;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+body{background:var(--color-bg);color:var(--color-text-primary);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Oxygen,Ubuntu,Cantarell,sans-serif;line-height:1.6;overflow-wrap:break-word;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+a{color:var(--color-accent);text-decoration:none}
+a:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
 img{display:block;max-width:100%}
 .wrap{max-width:720px;margin:0 auto;padding:0 20px 64px}
-header.site{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid #2a2a2a}
-header.site .brand img{height:24px;width:auto;opacity:.9}
-header.site .navcta{display:inline-flex;align-items:center;flex-shrink:0;min-height:44px;padding:8px 20px;border-radius:9999px;background:#49f21b;color:#000;font-size:.875rem;font-weight:600;line-height:1.25;transition:background-color 120ms ease}
-header.site .navcta:hover{background:#3dd617;text-decoration:none}
-header.site a:focus-visible,nav.crumbs a:focus-visible,footer.site a:focus-visible{outline:2px solid #49f21b;outline-offset:2px}
-nav.crumbs{font-size:.875rem;color:#a3a3a3;padding:20px 0 8px}
-nav.crumbs a{color:#a3a3a3}
-h1{font-size:1.875rem;line-height:1.25;margin:12px 0 16px}
+header.site{background:var(--color-bar);border-bottom:1px solid var(--color-bar-line);padding-top:env(safe-area-inset-top,0px)}
+header.site .inner{display:flex;align-items:center;justify-content:space-between;gap:16px;max-width:720px;min-height:60px;margin:0 auto;padding:4px max(20px,env(safe-area-inset-right)) 4px max(20px,env(safe-area-inset-left))}
+header.site .brand{display:flex;align-items:center;min-height:44px}
+header.site .brand img{height:26px;width:auto}
+header.site .navcta{display:inline-flex;align-items:center;flex-shrink:0;min-height:44px;padding:8px 20px;border-radius:.5rem;background:var(--color-action);color:var(--color-on-action);font-size:.875rem;font-weight:600;line-height:1.25;transition:background-color var(--duration-color) var(--ease-color),transform var(--duration-press) var(--ease-out)}
+header.site a:focus-visible{outline:2px solid var(--color-bar-accent);outline-offset:2px}
+nav.crumbs{font-size:.875rem;color:var(--color-text-secondary);padding:16px 0 4px}
+nav.crumbs a{color:var(--color-text-secondary);text-decoration:underline;text-underline-offset:3px}
+h1{font-size:1.875rem;line-height:1.25;margin:12px 0 16px;text-wrap:balance}
 h2{font-size:1.25rem;line-height:1.3;margin:36px 0 12px}
 p{margin:0 0 16px}
-.intro{color:#a3a3a3;font-size:1.125rem}
-.cta{margin:44px 0 8px;padding:24px;background:#1a1a1a;border:1px solid #2a2a2a;border-radius:12px;text-align:center}
-.cta a.btn{display:inline-block;margin-top:12px;padding:12px 24px;background:#49f21b;color:#000;font-weight:600;border-radius:9999px}
-.cta a.btn:hover{background:#3dd617;text-decoration:none}
-footer.site{margin-top:48px;padding-top:24px;border-top:1px solid #2a2a2a;color:#a3a3a3;font-size:.875rem}
+.intro{color:var(--color-text-secondary);font-size:1.125rem}
+.cta{margin:32px 0 8px;padding:20px;background:var(--color-surface);border-radius:1rem}
+.cta strong{display:block;font-size:1.125rem;line-height:1.35}
+.cta p{margin:4px 0 16px;color:var(--color-text-secondary)}
+.cta a.btn{display:flex;align-items:center;justify-content:center;min-height:48px;max-width:360px;padding:12px 24px;background:var(--color-action);color:var(--color-on-action);font-weight:700;text-align:center;border-radius:.75rem;transition:background-color var(--duration-color) var(--ease-color),transform var(--duration-press) var(--ease-out)}
+header.site .navcta:active,.cta a.btn:active{background:var(--color-action-hover);transform:scale(var(--scale-press))}
+footer.site{margin-top:48px;padding-top:24px;border-top:1px solid var(--color-border);color:var(--color-text-secondary);font-size:.875rem}
 footer.site a{text-decoration:underline;text-underline-offset:3px}
-ul.guides{list-style:none;display:flex;flex-direction:column;gap:16px;margin-top:12px}
-a.card{display:block;padding:20px 22px;background:#1a1a1a;border:1px solid #2a2a2a;border-radius:12px;transition:border-color 120ms ease,box-shadow 120ms ease,transform 120ms ease}
-a.card:hover{border-color:#49f21b;box-shadow:0 0 24px rgb(73 242 27 / .12);transform:translateY(-2px);text-decoration:none}
-a.card:focus-visible{outline:2px solid #49f21b;outline-offset:2px}
-a.card .card-title{display:block;color:#fff;font-size:1.125rem;font-weight:600}
-a.card .card-teaser{display:block;color:#a3a3a3;font-size:1rem;line-height:1.55;margin-top:6px}
-a.card .card-go{display:inline-block;color:#49f21b;font-size:.9375rem;font-weight:600;margin-top:14px}
-nav.related{margin:44px 0 8px;padding-top:8px;border-top:1px solid #2a2a2a}
-nav.related h2{font-size:1.125rem;margin:24px 0 12px}
-nav.related ul{list-style:none;display:flex;flex-direction:column;gap:10px}
-nav.related a{color:#49f21b;font-weight:500}
-section.faq h3{font-size:1.0625rem;line-height:1.35;margin:24px 0 8px}
-figure.shot{margin:8px 0 28px;padding:12px;background:#1a1a1a;border:1px solid #2a2a2a;border-radius:12px}
-figure.shot img{display:block;width:100%;max-width:100%;height:auto;margin:0 auto;border-radius:8px}
-figure.shot figcaption{margin-top:10px;color:#a3a3a3;font-size:.875rem;line-height:1.45}
-@media (prefers-reduced-motion:reduce){a.card,header.site .navcta{transition:none}a.card:hover{transform:none}}
+ul.rows{list-style:none;margin-top:12px;background:var(--color-surface);border-radius:1rem;overflow:hidden}
+ul.rows li+li{border-top:1px solid var(--color-border)}
+ul.rows a{display:block;padding:14px 16px;transition:background-color var(--duration-color) var(--ease-color)}
+ul.rows a:focus-visible{outline-offset:-2px}
+ul.rows a:active{background:var(--color-surface-elevated);text-decoration:none}
+ul.rows .row-title{display:block;font-size:1.0625rem;font-weight:600;line-height:1.35}
+ul.rows .row-teaser{display:block;margin-top:4px;color:var(--color-text-secondary);font-size:.9375rem;line-height:1.5}
+nav.related{margin:36px 0 8px}
+nav.related h2{margin:0}
+nav.related a{font-weight:600}
+section.faq h3{font-size:1.0625rem;line-height:1.35;padding-top:16px;margin:0 0 8px;border-top:1px solid var(--color-border)}
+figure.shot{max-width:376px;margin:8px auto 28px}
+figure.shot picture,figure.shot>img{display:block;padding:8px;background:var(--color-surface-elevated);border-radius:1rem}
+figure.shot img{display:block;width:100%;max-width:100%;height:auto;margin:0 auto;border-radius:.75rem}
+figure.shot figcaption{margin-top:8px;color:var(--color-text-secondary);font-size:.875rem;line-height:1.45}
+@media (hover:hover) and (pointer:fine){a:hover{text-decoration:underline}header.site .navcta:hover,.cta a.btn:hover{background:var(--color-action-hover);text-decoration:none}ul.rows a:hover{background:var(--color-surface-elevated);text-decoration:none}}
+@media (prefers-reduced-motion:reduce){:root{--scale-press:1}}
 ${CONSENT_CSS}
 `.trim()
 
@@ -806,7 +857,7 @@ function crumbs(parents: [name: string, href: string][], current: string): strin
 }
 
 function siteHeader(from: string, competitionSlug?: string): string {
-  return `<header class="site"><a class="brand" href="/" aria-label="Ir para a página inicial"><img src="/logo-text.svg" alt="Palpitae" width="94" height="24" /></a><a class="navcta" href="${escapeHtml(loginHref(from, competitionSlug))}">Entrar</a></header>`
+  return `<header class="site"><div class="inner"><a class="brand" href="/" aria-label="Ir para a página inicial"><img src="/logo-text.svg" alt="Palpitae" width="102" height="26" /></a><a class="navcta" href="${escapeHtml(loginHref(from, competitionSlug))}">Entrar</a></div></header>`
 }
 const SITE_FOOTER = `<footer class="site">Palpitae — bolões de futebol online e gratuitos. <a href="/">Voltar ao início</a> · <a href="${PRIVACY_PATH}">Política de privacidade</a><br><a href="https://pedrosatin.com" target="_blank" rel="noreferrer">Feito por Pedro Satin</a> · Contato: <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a></footer>`
 
@@ -876,8 +927,8 @@ export function renderGuide(g: Guide, gaId = ''): string {
   if (g.faq?.length) jsonLd.push(faqJsonLd(g.faq))
   const related = guides.filter((o) => o.slug !== g.slug)
   const relatedHtml = related.length
-    ? `<nav class="related" aria-label="Guias relacionados"><h2>Continue lendo</h2><ul>${related
-        .map((o) => `<li><a href="${guidePath(o.slug)}">${escapeHtml(o.title)}</a></li>`)
+    ? `<nav class="related" aria-label="Guias relacionados"><h2>Continue lendo</h2><ul class="rows">${related
+        .map((o) => `<li><a href="${guidePath(o.slug)}"><span class="row-title">${escapeHtml(o.title)}</span></a></li>`)
         .join('')}</ul></nav>`
     : ''
   const cta = g.cta ?? DEFAULT_CTA
@@ -892,8 +943,8 @@ export function renderGuide(g: Guide, gaId = ''): string {
 ${head(path, g.title, g.description, jsonLd, gaId, 'article', `${SITE_URL}/og/guias/${g.slug}.png`)}
   </head>
   <body>
+    ${siteHeader(`guia_${g.slug}_header`, g.competitionSlug)}
     <div class="wrap">
-      ${siteHeader(`guia_${g.slug}_header`, g.competitionSlug)}
       ${crumbs([['Início', '/'], ['Guias', '/guias/']], g.title)}
       <main>
         <article>
@@ -939,7 +990,7 @@ export function renderIndex(gaId = ''): string {
   const items = guides
     .map(
       (g) =>
-        `<li><a class="card" href="${guidePath(g.slug)}"><span class="card-title">${escapeHtml(g.title)}</span><span class="card-teaser">${escapeHtml(g.teaser)}</span><span class="card-go">Ler guia →</span></a></li>`,
+        `<li><a href="${guidePath(g.slug)}"><span class="row-title">${escapeHtml(g.title)}</span><span class="row-teaser">${escapeHtml(g.teaser)}</span></a></li>`,
     )
     .join('\n          ')
   return `<!doctype html>
@@ -948,13 +999,13 @@ export function renderIndex(gaId = ''): string {
 ${head(path, 'Guias de bolão de futebol', 'Guias para organizar bolão de futebol online com amigos ou colegas de trabalho: regras de pontuação, Brasileirão, Copa do Mundo, planilha e dicas de palpite.', jsonLd, gaId, 'website')}
   </head>
   <body>
+    ${siteHeader('guias_header')}
     <div class="wrap">
-      ${siteHeader('guias_header')}
       ${crumbs([['Início', '/']], 'Guias')}
       <main>
         <h1>Guias de bolão de futebol</h1>
         <p class="intro">Tudo o que você precisa para organizar e disputar bolões com os amigos.</p>
-        <ul class="guides">
+        <ul class="rows">
           ${items}
         </ul>
       </main>
@@ -1003,8 +1054,8 @@ export function renderPrivacy(gaId = ''): string {
 ${head(PRIVACY_PATH, p.title, p.description, jsonLd, gaId, 'website')}
   </head>
   <body>
+    ${siteHeader('privacidade_header')}
     <div class="wrap">
-      ${siteHeader('privacidade_header')}
       ${crumbs([['Início', '/']], p.title)}
       <main>
         <article>
@@ -1094,8 +1145,8 @@ export function render404(): string {
 .not-found{padding:56px 0 0}</style>
   </head>
   <body>
+    ${siteHeader('404_header')}
     <div class="wrap">
-      ${siteHeader('404_header')}
       <main>
         <article class="not-found">
           <h1>Página não encontrada</h1>

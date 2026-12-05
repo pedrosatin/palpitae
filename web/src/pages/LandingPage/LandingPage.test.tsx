@@ -100,48 +100,34 @@ describe('LandingPage – campeonatos', () => {
       }
     }
     expect(screen.getByText(catalogFaqAnswer())).toBeInTheDocument()
-    expect(screen.getByText(catalogEyebrow())).toBeInTheDocument()
+    expect(within(section).getByText(new RegExp(`^${catalogEyebrow()}\\.`))).toBeInTheDocument()
   })
 
-  it('não cita um campeonato com temporada no selo nem no FAQ', () => {
+  it('não cita um campeonato com temporada na seção nem no FAQ', () => {
     renderPage()
     expect(screen.queryByText(/Série A 2026/)).not.toBeInTheDocument()
   })
-
-  it('descreve a tela de palpites no texto alternativo', () => {
-    renderPage()
-    const shot = screen.getByAltText(/Tela de palpites de uma rodada/)
-    expect(shot).toHaveAttribute('width')
-    expect(shot).toHaveAttribute('height')
-  })
 })
 
-describe('LandingPage – preview antes do OAuth', () => {
-  it('mostra grupo, palpite e ranking com alt, width e height', () => {
-    renderPage()
-    const grupos = screen.getByAltText('Tela de grupos do Palpitae mostrando os bolões do usuário')
-    const palpites = screen.getByAltText(/Tela de palpites de uma rodada/)
-    const ranking = screen.getByAltText(/Ranking do bolão com Ana, Bruno, Carla e Diego/)
-    for (const img of [grupos, palpites, ranking]) {
-      expect(img).toHaveAttribute('width')
-      expect(img).toHaveAttribute('height')
-    }
-    expect(ranking).toHaveAttribute('width', '1100')
-    expect(ranking).toHaveAttribute('height', '640')
-  })
+const ALT_GRUPOS = /^Tela de grupos do Palpitae no celular/
+const ALT_PALPITES = /^Tela de palpites de uma rodada/
+const ALT_RANKING = /^Ranking do bolão no celular/
 
-  it('oferece ranking SVG no celular e WebP no desktop', () => {
+describe('LandingPage – preview antes do OAuth', () => {
+  it('mostra palpite, ranking e grupo em capturas de celular de 360 px, com alt e altura', () => {
     renderPage()
-    const ranking = screen.getByAltText(/Ranking do bolão com Ana, Bruno, Carla e Diego/)
-    const sources = [...ranking.closest('picture')!.querySelectorAll('source')]
-    const mobile = sources.find((s) => s.getAttribute('media') === '(max-width: 860px)')
-    const desktop = sources.find((s) => s.getAttribute('media') === '(min-width: 861px)')
-    expect(mobile?.getAttribute('srcset')).toContain('ranking-390.svg')
-    expect(mobile).toHaveAttribute('width', '390')
-    expect(mobile).toHaveAttribute('height', '640')
-    expect(desktop?.getAttribute('srcset')).toContain('ranking.webp')
-    expect(desktop).toHaveAttribute('width', '1100')
-    expect(desktop).toHaveAttribute('height', '640')
+    const shots = [
+      [ALT_PALPITES, '/screenshots/palpites', '524'],
+      [ALT_RANKING, '/screenshots/ranking', '450'],
+      [ALT_GRUPOS, '/screenshots/grupos', '444'],
+    ] as const
+    for (const [alt, path, height] of shots) {
+      const img = screen.getByAltText(alt)
+      expect(img).toHaveAttribute('src', `${path}.png`)
+      expect(img).toHaveAttribute('width', '360')
+      expect(img).toHaveAttribute('height', height)
+      expect(img.closest('picture')!.querySelector('source')).toHaveAttribute('srcset', `${path}.webp`)
+    }
   })
 
   it('explica entrada no meio da temporada e a ausência de importação de planilha', () => {
@@ -226,41 +212,18 @@ describe('LandingPage – rodapé', () => {
 })
 
 describe('LandingPage – carregamento das capturas', () => {
-  it('mantém o hero eager e a captura de palpites da seção de recursos lazy', () => {
+  it('carrega eager só a captura do topo, a mesma do preload', () => {
     renderPage()
-    const hero = screen.getByAltText('Tela de grupos do Palpitae mostrando os bolões do usuário')
+    const hero = screen.getByAltText(ALT_PALPITES)
     expect(hero).toHaveAttribute('loading', 'eager')
     expect(hero.getAttribute('fetchpriority')).toBe('high')
-    const palpites = screen.getByAltText(/Tela de palpites de uma rodada/)
-    expect(palpites).toHaveAttribute('loading', 'lazy')
-    expect(palpites.getAttribute('fetchpriority')).toBeNull()
-  })
-
-  it('oferece a captura de palpites em 640w e 1100w, mantendo width e height', () => {
-    renderPage()
-    const img = screen.getByAltText(/Tela de palpites de uma rodada/)
-    expect(img).toHaveAttribute('width', '1100')
-    expect(img).toHaveAttribute('height', '712')
-    const source = img.closest('picture')!.querySelector('source')
-    expect(source?.getAttribute('srcset')).toContain('palpites-640.webp 640w')
-    expect(source?.getAttribute('srcset')).toContain('palpites.webp 1100w')
-    expect(source?.getAttribute('sizes')).toContain('calc(100vw - 3rem)')
-  })
-
-  it('mantém as demais capturas lazy e sem srcset responsivo', () => {
-    renderPage()
-    const hero = screen.getByAltText('Tela de grupos do Palpitae mostrando os bolões do usuário')
-    expect(hero).toHaveAttribute('loading', 'eager')
-    expect(hero.getAttribute('fetchpriority')).toBe('high')
-    expect(hero.closest('picture')!.querySelector('source')?.getAttribute('srcset')).toBe(
-      '/screenshots/grupos.webp',
+    for (const alt of [ALT_RANKING, ALT_GRUPOS]) {
+      expect(screen.getByAltText(alt)).toHaveAttribute('loading', 'lazy')
+      expect(screen.getByAltText(alt).getAttribute('fetchpriority')).toBeNull()
+    }
+    const doc = new DOMParser().parseFromString(indexHtml, 'text/html')
+    expect(doc.querySelector('link[rel="preload"][as="image"]')?.getAttribute('href')).toBe(
+      hero.closest('picture')!.querySelector('source')!.getAttribute('srcset'),
     )
-    const lista = screen.getByAltText('Lista de grupos com membros, posição e pontos')
-    expect(lista).toHaveAttribute('loading', 'lazy')
-    expect(lista.closest('picture')!.querySelector('source')?.getAttribute('srcset')).toBe(
-      '/screenshots/grupos.webp',
-    )
-    const ranking = screen.getByAltText(/Ranking do bolão com Ana, Bruno, Carla e Diego/)
-    expect(ranking).toHaveAttribute('loading', 'lazy')
   })
 })

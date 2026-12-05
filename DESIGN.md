@@ -118,6 +118,10 @@ Regras de motion, toque, cor e dados extremos do app web (`web/`). Cada regra tr
   Why: quem chega por um link precisa identificar o bolão antes de decidir se entra.
   <!-- 2026-12-05: redesign Caderneta, ticket 06 -->
 
+- **Imagem do produto na landing e nos guias é recorte de tela de celular a 360 px de CSS, gravado com pelo menos 1,75x de densidade, e aparece perto de 1:1. Tela de desktop reduzida nunca.** Check: e2e `landing.spec.ts` › "a 390 px cabe em 5.000 px, com login na primeira tela e capturas em tamanho legível".
+  Why: a landing tinha 8.853 px no celular e "as 'capturas do produto' são telas de desktop reduzidas, ilegíveis".
+  <!-- 2026-12-05: ticket 07 do redesign Caderneta; diagnostico.md, item 10 -->
+
 ## Color
 
 - **Cor só por token de `variables.css`. Hex e funções de cor literal ficam na folha de tokens, inclusive quando usados dentro de `color-mix()`.** Check: `design-rules.test.ts` › "proíbe cores escritas à mão fora de variables.css".
@@ -126,3 +130,6 @@ Regras de motion, toque, cor e dados extremos do app web (`web/`). Cada regra tr
 - **Verde-limão preenche ações e selos com texto escuro. No tema escuro, também marca foco, aba e progresso. Links e texto verde usam `--color-accent`. Nenhum tema usa brilho verde.** Check: `tokens.test.ts` mede contraste dos pares da paleta A.
   Why: sobre branco, o verde-limão mede 1,5:1. Os tokens de texto, controles e traços precisam de contraste nos dois temas.
   <!-- 2026-12-05: redesign Caderneta, contrato visual da direção A -->
+- **Página estática (guias, privacidade, 404) não tem paleta própria: `web/build/guides.ts` lê os tokens de `variables.css` no build e os declara em `:root` e `:root[data-theme="light"]`.** Check: `guides.test.ts` › "declara a paleta de variables.css e não escreve cor fora dos tokens".
+  Why: o CSS à parte ficou com as cores antigas depois que o app trocou de paleta.
+  <!-- 2026-12-05: ticket 07 do redesign Caderneta: "o `PAGE_CSS` passa a declarar os mesmos tokens da paleta A" -->

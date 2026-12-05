@@ -38,7 +38,7 @@ test.describe('Cabeçalho das páginas estáticas a 390 px', () => {
       const cta = header.getByRole('link', { name: 'Entrar', exact: true })
       await expect(cta).toBeVisible()
       expect(await buttonStyle(cta)).toEqual(spa)
-      await expect(cta).toHaveCSS('color', 'rgb(0, 0, 0)')
+      await expect(cta).toHaveCSS('color', 'rgb(10, 18, 8)')
 
       const box = (await cta.boundingBox())!
       expect(box.height).toBeGreaterThanOrEqual(44)
