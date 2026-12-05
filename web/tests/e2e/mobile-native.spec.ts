@@ -124,6 +124,12 @@ test.describe('com toque', () => {
 
     await page.goto(`/grupos/${DEMO.memberGroupId}?tab=predictions`)
     await expectTouchHeight(page.getByRole('button', { name: 'Importar', exact: true }))
+    await expectTouchHeight(
+      page
+        .getByText(/palpites para importar de:|Importar palpites de:/)
+        .locator('..')
+        .getByRole('combobox'),
+    )
 
     await page.goto(predictions)
     await expectTouchHeight(page.getByRole('button', { name: 'fase eliminatória' }))

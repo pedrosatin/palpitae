@@ -71,11 +71,14 @@
 }
 
 .groupHome {
-  transition: transform var(--duration-press) var(--ease-out);
+  transition:
+    background-color var(--duration-press-quick) var(--ease-color),
+    transform var(--duration-press) var(--ease-out);
 }
 
 .groupHome:active {
   transform: scale(var(--scale-press));
+  background-color: color-mix(in srgb, var(--color-on-bar) 14%, var(--color-bar));
 }
 
 .groupMeta {

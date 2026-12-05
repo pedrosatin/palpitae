@@ -214,6 +214,13 @@ test.describe('com toque', () => {
     await expectColorPress(page, page.getByRole('button', { name: 'Salvar 1 palpite' }))
     await expectColorPress(page, page.getByRole('button', { name: /^Opções do grupo/ }))
 
+    await expectColorPress(page, page.getByRole('link', { name: 'Palpitaê: voltar aos grupos' }))
+    const hint = matchCard(page, 'Mirassol').getByRole('button', { name: 'fase eliminatória' })
+    for (const trigger of await hint.all()) await expectColorPress(page, trigger)
+
+    await page.goto(`/grupos/${DEMO.ownerGroupId}?tab=leaderboard`)
+    await expectColorPress(page, page.getByRole('button', { name: 'Como pontua' }))
+
     await page.goto('/')
     await expectColorPress(page, groupCardLink(page))
   })
