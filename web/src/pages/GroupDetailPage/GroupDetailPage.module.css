@@ -230,7 +230,7 @@
 }
 
 .menuItem[data-highlighted]:not([data-disabled]) {
-  background-color: color-mix(in srgb, var(--color-danger) 12%, transparent);
+  background-color: var(--color-surface-elevated);
   color: var(--color-danger);
 }
 

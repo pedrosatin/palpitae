@@ -204,3 +204,15 @@ it('usa tokens de cor na barra de salvar', () => {
   expect(rules.length).toBeGreaterThan(0)
   expect(rules.map(([, declarations]) => declarations).join(' ')).not.toMatch(/#[0-9a-f]{3,8}\b/i)
 })
+
+it('proíbe backdrop-filter no app e nas páginas estáticas', () => {
+  const staticStyles = import.meta.glob<string>('../../build/{analytics,guides}.ts', {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  })
+  const usesBackdrop = Object.entries({ ...stylesheets, ...staticStyles })
+    .filter(([, source]) => /\b(?:-webkit-)?backdrop-filter\s*:/i.test(source))
+    .map(([path]) => path)
+  expect(usesBackdrop).toEqual([])
+})

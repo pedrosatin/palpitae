@@ -52,6 +52,9 @@ for (const width of [390, 1440]) {
       await page.goto(path)
       const banner = page.getByRole('dialog', { name: 'Aviso de cookies' })
       await expect(banner).toBeVisible()
+      if (width === 390) {
+        expect((await banner.boundingBox())!.height).toBeLessThanOrEqual(76)
+      }
       const reject = banner.getByRole('button', { name: 'Recusar' })
       const accept = banner.getByRole('button', { name: 'Aceitar' })
 

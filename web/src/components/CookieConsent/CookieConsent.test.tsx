@@ -79,7 +79,7 @@ describe('CookieConsent', () => {
     mockGetStoredConsent.mockReturnValue(null)
     render(<CookieConsent />)
     const banner = screen.getByRole('dialog', { name: 'Aviso de cookies' })
-    expect(within(banner).getByRole('link', { name: 'política de privacidade' })).toHaveAttribute(
+    expect(within(banner).getByRole('link', { name: 'Política de privacidade' })).toHaveAttribute(
       'href',
       '/privacidade',
     )

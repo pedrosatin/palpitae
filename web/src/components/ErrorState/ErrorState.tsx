@@ -7,13 +7,6 @@ interface ErrorStateProps {
   className?: string
 }
 
-/**
- * Standard error banner shown when a tab or page fails to load.
- *
- * Single source of truth for the "erro ao carregar" look so every surface
- * (Palpitar, Grupo, Ranking, Membros...) reads the same — a surface card with
- * a red left accent, not bare orange text on some screens and a card on others.
- */
 export default function ErrorState({
   message = 'Erro ao carregar. Tente novamente.',
   children,

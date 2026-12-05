@@ -301,11 +301,7 @@ test.describe('desktop', () => {
     expect(tooltip.opacity).toBe('0')
   })
 
-  test('com transparência reduzida, o tooltip tem fundo opaco e sem desfoque', async ({ page }) => {
-    const cdp = await page.context().newCDPSession(page)
-    await cdp.send('Emulation.setEmulatedMedia', {
-      features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }],
-    })
+  test('o tooltip tem fundo opaco e sem desfoque', async ({ page }) => {
     await openSignedIn(page, { path: group })
     await penaltyHint(page).click()
     const tooltip = page.getByRole('tooltip')

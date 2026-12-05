@@ -6,14 +6,14 @@ import PenaltyBadge, { BallIcon } from './PenaltyBadge'
 
 describe('BallIcon', () => {
   it('renders the ball icon', () => {
-    render(<BallIcon />)
-    expect(screen.getByText('⚽')).toBeInTheDocument()
-    expect(screen.getByText('⚽')).toHaveAttribute('aria-hidden', 'true')
+    const { container } = render(<BallIcon />)
+    expect(container.querySelector('svg')).toBeInTheDocument()
+    expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
   })
 
   it('applies className when provided', () => {
-    render(<BallIcon className="custom-class" />)
-    const icon = screen.getByText('⚽')
+    const { container } = render(<BallIcon className="custom-class" />)
+    const icon = container.querySelector('svg')
     expect(icon).toHaveClass('custom-class')
   })
 })
@@ -28,10 +28,10 @@ describe('PenaltyBadge', () => {
   })
 
   it('renders the team name and icon', () => {
-    render(<PenaltyBadge team="BRA" tooltip="Brazil won" />)
+    const { container } = render(<PenaltyBadge team="BRA" tooltip="Brazil won" />)
     expect(screen.getByRole('button', { name: 'Pênaltis: BRA. Brazil won' })).toBeInTheDocument()
     expect(screen.getByText('BRA')).toBeInTheDocument()
-    expect(screen.getByText('⚽')).toBeInTheDocument()
+    expect(container.querySelector('svg')).toBeInTheDocument()
   })
 
   it('não abre o tooltip no hover nem no foco', () => {

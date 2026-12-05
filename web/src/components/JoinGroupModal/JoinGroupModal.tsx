@@ -1,3 +1,4 @@
+import CheckIcon from '../CheckIcon'
 import { useEffect, useRef, useState } from 'react'
 import { buildApiUrl } from '../../config'
 import { type JoinGroupEntryMethod, trackJoinGroup } from '../../analytics/funnel'
@@ -121,7 +122,7 @@ export default function JoinGroupModal({
 function SuccessView({ joined, onClose }: { joined: JoinedGroup; onClose: () => void }) {
   return (
     <div className={shared.success}>
-      <div className={shared.successIcon}>🏆</div>
+      <CheckIcon className={shared.successIcon} />
       <h3 className={shared.successTitle}>Você entrou no grupo!</h3>
       <p className={shared.successName}>{joined.name}</p>
       <div className={shared.successCta}>

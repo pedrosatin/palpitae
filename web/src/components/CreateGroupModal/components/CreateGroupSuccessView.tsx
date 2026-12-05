@@ -1,3 +1,4 @@
+import CheckIcon from '../../CheckIcon'
 import { useEffect, useRef, useState } from 'react'
 import { trackShareInvite, type ShareInviteMethod } from '../../../analytics/funnel'
 import { trackEvent } from '../../../analytics/ga'
@@ -44,7 +45,7 @@ export default function CreateGroupSuccessView({ created, onClose }: CreateGroup
 
   return (
     <div className={shared.success}>
-      <div className={shared.successIcon}>🎉</div>
+      <CheckIcon className={shared.successIcon} />
       <h3 className={shared.successTitle}>Grupo criado!</h3>
       <p className={shared.successName}>{created.name}</p>
 

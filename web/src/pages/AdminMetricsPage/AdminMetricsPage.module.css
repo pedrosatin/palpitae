@@ -201,7 +201,6 @@
 .samplingWarning {
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-left: 3px solid var(--color-warning);
   padding: var(--space-4);
   border-radius: var(--radius-md);
   color: var(--color-warning);

@@ -124,12 +124,12 @@
   .danger:hover:not(:disabled) {
     border-color: var(--color-danger);
     color: var(--color-danger);
-    background-color: color-mix(in srgb, var(--color-danger) 8%, transparent);
+    background-color: var(--color-surface-elevated);
   }
 }
 
 .danger:active:not(:disabled) {
   border-color: var(--color-danger);
   color: var(--color-danger);
-  background-color: color-mix(in srgb, var(--color-danger) 8%, transparent);
+  background-color: var(--color-surface-elevated);
 }
