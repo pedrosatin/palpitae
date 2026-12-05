@@ -123,13 +123,6 @@
     transform var(--duration-press) var(--ease-out);
 }
 
-@media (pointer: fine) {
-  .kebabBtn {
-    width: 32px;
-    height: 32px;
-    justify-self: center;
-  }
-}
 
 .kebabBtn:focus-visible,
 .groupHome:focus-visible,
@@ -160,6 +153,19 @@
   color: var(--color-on-action);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-bold);
+}
+
+@media (pointer: fine) {
+  .kebabBtn {
+    width: 32px;
+    height: 32px;
+    justify-self: center;
+  }
+
+  .pendingBadge {
+    top: -6px;
+    right: -5px;
+  }
 }
 
 .desktopAccount {
