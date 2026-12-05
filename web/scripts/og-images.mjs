@@ -146,7 +146,7 @@ footer{display:flex;align-items:center;justify-content:space-between;margin:0 72
 `
 
 const guidePage = (guide) =>
-  `<header>${ball}<span>Palpitaê · guias</span></header>
+  `<header>${ball}<span>Palpitae · guias</span></header>
   <main><h1>${escapeHtml(guide.title)}</h1></main>
   <footer class="muted"><span>Bolões de futebol com seus amigos</span><span>palpitae.com.br</span></footer>`
 
