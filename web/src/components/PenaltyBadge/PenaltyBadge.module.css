@@ -47,7 +47,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .accent:hover:not(:disabled) {
-    background-color: var(--color-mine);
+    background-color: color-mix(in srgb, var(--color-mine) 75%, var(--color-surface-elevated));
   }
 }
 
