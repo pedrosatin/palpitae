@@ -20,6 +20,28 @@
   margin: 0 auto;
 }
 
+.errorTitle {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-2xl);
+  line-height: var(--line-height-tight);
+}
+
+.errorText {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.loadError {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.loadError p {
+  margin: 0;
+}
+
 .loadingText {
   color: var(--color-text-secondary);
   font-size: var(--font-size-md);
@@ -409,8 +431,6 @@
 .codeLabel {
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 .codeValueRow,
@@ -422,11 +442,11 @@
 }
 
 .code {
-  font-family: 'Courier New', Courier, monospace;
+  font-family: var(--font-family-base);
+  font-variant-numeric: tabular-nums;
   font-size: var(--font-size-lg);
   font-weight: var(--font-weight-bold);
   color: var(--color-accent);
-  letter-spacing: 0.1em;
   flex: 1;
   overflow-wrap: anywhere;
 }

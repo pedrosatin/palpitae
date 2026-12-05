@@ -214,76 +214,78 @@ export default function SettingsPage({ user, onLogout, onLogoutAll }: SettingsPa
             </ErrorState>
           )}
 
-          <section className={styles.section}>
-            <h2 className={styles.sectionTitle}>Aparência</h2>
-            <fieldset className={styles.themeFieldset}>
-              <legend className="sr-only">Tema</legend>
-              <div className={styles.themeList}>
-                {THEME_PREFERENCES.map((option) => (
-                  <label key={option} className={styles.themeOption}>
-                    <input
-                      type="radio"
-                      name="tema"
-                      className={styles.themeRadio}
-                      value={option}
-                      checked={preference === option}
-                      onChange={() => handleThemeChange(option)}
-                    />
-                    <span className={styles.rowLabel}>{THEME_LABELS[option]}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-          </section>
+          <div className={styles.surface}>
+            <section className={styles.section}>
+              <h2 className={styles.sectionTitle}>Aparência</h2>
+              <fieldset className={styles.themeFieldset}>
+                <legend className="sr-only">Tema</legend>
+                <div className={styles.themeList}>
+                  {THEME_PREFERENCES.map((option) => (
+                    <label key={option} className={styles.themeOption}>
+                      <input
+                        type="radio"
+                        name="tema"
+                        className={styles.themeRadio}
+                        value={option}
+                        checked={preference === option}
+                        onChange={() => handleThemeChange(option)}
+                      />
+                      <span className={styles.rowLabel}>{THEME_LABELS[option]}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            </section>
 
-          <section className={styles.section}>
-            <h2 className={styles.sectionTitle}>E-mails</h2>
+            <section className={styles.section}>
+              <h2 className={styles.sectionTitle}>E-mails</h2>
 
-            <label className={styles.row}>
-              <span className={styles.rowText}>
-                <span className={styles.rowLabel}>Lembretes de palpite</span>
-                <span className={styles.rowHint}>{REMINDER_RULE}</span>
-              </span>
-              <input
-                type="checkbox"
-                className={styles.toggle}
-                checked={roundReminders ?? false}
-                disabled={roundReminders === null || saving}
-                onChange={(e) => handleOpenModal(e.target.checked)}
-              />
-            </label>
-          </section>
-
-          <Collapse open={success}>
-            <div className={styles.successMessage} role="status">
-              <CheckIcon />
-              Configuração salva com sucesso.
-            </div>
-          </Collapse>
-
-          <section className={styles.section}>
-            <h2 className={styles.sectionTitle}>Conta</h2>
-
-            {logoutAll.error && <ErrorState>{logoutAll.error}</ErrorState>}
-
-            <div className={styles.row}>
-              <span className={styles.rowText}>
-                <span className={styles.rowLabel}>Sair de todos os dispositivos</span>
-                <span className={styles.rowHint}>
-                  Encerra a sessão em todos os navegadores e celulares, inclusive neste.
+              <label className={styles.row}>
+                <span className={styles.rowText}>
+                  <span className={styles.rowLabel}>Lembretes de palpite</span>
+                  <span className={styles.rowHint}>{REMINDER_RULE}</span>
                 </span>
-              </span>
-              <Button
-                variant="danger"
-                size="sm"
-                type="button"
-                onClick={logoutAll.logoutAll}
-                disabled={logoutAll.loggingOut}
-              >
-                {logoutAll.loggingOut ? 'Saindo…' : 'Sair de todos'}
-              </Button>
-            </div>
-          </section>
+                <input
+                  type="checkbox"
+                  className={styles.toggle}
+                  checked={roundReminders ?? false}
+                  disabled={roundReminders === null || saving}
+                  onChange={(e) => handleOpenModal(e.target.checked)}
+                />
+              </label>
+            </section>
+
+            <Collapse open={success}>
+              <div className={styles.successMessage} role="status">
+                <CheckIcon />
+                Configuração salva com sucesso.
+              </div>
+            </Collapse>
+
+            <section className={styles.section}>
+              <h2 className={styles.sectionTitle}>Conta</h2>
+
+              {logoutAll.error && <ErrorState>{logoutAll.error}</ErrorState>}
+
+              <div className={styles.row}>
+                <span className={styles.rowText}>
+                  <span className={styles.rowLabel}>Sair de todos os dispositivos</span>
+                  <span className={styles.rowHint}>
+                    Encerra a sessão em todos os navegadores e celulares, inclusive neste.
+                  </span>
+                </span>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  type="button"
+                  onClick={logoutAll.logoutAll}
+                  disabled={logoutAll.loggingOut}
+                >
+                  {logoutAll.loggingOut ? 'Saindo…' : 'Sair de todos'}
+                </Button>
+              </div>
+            </section>
+          </div>
         </div>
       </main>
 

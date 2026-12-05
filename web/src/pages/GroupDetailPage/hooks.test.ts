@@ -559,9 +559,10 @@ describe('useGroupTabs', () => {
 })
 
 const mockApiFetch = vi.mocked(apiFetch)
-function mockResponse(body: unknown, ok = true) {
+function mockResponse(body: unknown, ok = true, status = ok ? 200 : 404) {
   return {
     ok,
+    status,
     json: async () => body,
   } as Response
 }
@@ -606,6 +607,18 @@ describe('useGroupDetail', () => {
     expect(result.current.error).toBe('Grupo não encontrado')
   })
 
+  it('trata 5xx como falha de carga, não como grupo inexistente', async () => {
+    mockApiFetch.mockResolvedValueOnce(mockResponse({ error: 'boom' }, false, 500))
+
+    const { result } = renderHook(() => useGroupDetail('g1'))
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false)
+    })
+
+    expect(result.current.error).toBe('Não foi possível carregar o grupo')
+  })
+
   it('handles network errors correctly', async () => {
     mockApiFetch.mockRejectedValueOnce(new Error('Network error'))
 
@@ -616,7 +629,7 @@ describe('useGroupDetail', () => {
     })
 
     expect(result.current.group).toBeNull()
-    expect(result.current.error).toBe('Network error')
+    expect(result.current.error).toBe('Não foi possível carregar o grupo')
   })
 
   it('does nothing if groupId is undefined', () => {

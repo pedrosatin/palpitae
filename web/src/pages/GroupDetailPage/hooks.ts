@@ -31,6 +31,9 @@ function paramsForTab(params: URLSearchParams, tab: Tab): URLSearchParams {
   return next
 }
 
+export const GROUP_NOT_FOUND = 'Grupo não encontrado'
+export const GROUP_LOAD_ERROR = 'Não foi possível carregar o grupo'
+
 export function groupDetailQueryKey(groupId: string) {
   return ['groups', 'detail', groupId] as const
 }
@@ -38,7 +41,8 @@ export function groupDetailQueryKey(groupId: string) {
 export function fetchGroupDetail(groupId: string): Promise<GroupDetail> {
   return apiFetch(buildApiUrl(`/groups/${encodeURIComponent(groupId)}`))
     .then((r) => {
-      if (!r.ok) throw new Error('Grupo não encontrado')
+      if (r.status === 404) throw new Error(GROUP_NOT_FOUND)
+      if (!r.ok) throw new Error(GROUP_LOAD_ERROR)
       return r.json() as Promise<unknown>
     })
     .then((body) => {
@@ -78,7 +82,13 @@ export function useGroupDetail(groupId: string | undefined) {
     group: groupId ? (query.data ?? null) : null,
     setGroup,
     loading: groupId ? query.isPending : true,
-    error: query.error instanceof Error ? query.error.message : query.isError ? 'Grupo não encontrado' : null,
+    error: !query.isError
+      ? null
+      : query.error.message === GROUP_NOT_FOUND
+        ? GROUP_NOT_FOUND
+        : GROUP_LOAD_ERROR,
+    retry: () => void query.refetch(),
+    retrying: query.isFetching,
   }
 }
 
