@@ -59,7 +59,7 @@ test('abre as telas logadas e salva um palpite com a API simulada', async ({ pag
   await page.getByRole('link', { name: 'Tabela', exact: true }).tap()
   await expect(page.getByRole('table')).toBeVisible()
   await page.getByRole('link', { name: 'Grupo', exact: true }).tap()
-  await expect(page.getByText('Flamengo', { exact: true }).first()).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Palpites da rodada' })).toBeVisible()
   await page.getByRole('link', { name: 'Ranking', exact: true }).tap()
   await page.getByTitle('Ver palpites de Rafa').tap()
   const modal = page.getByRole('dialog')
