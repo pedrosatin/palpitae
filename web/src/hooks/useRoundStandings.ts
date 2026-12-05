@@ -52,8 +52,8 @@ export function useRoundStandings(groupId: string, enabled = true) {
 
   const data = query.isError || !query.data ? NO_ROUND : query.data
   return {
-    round: data.round,
-    standings: data.standings,
+    round: typeof data.round === 'string' ? data.round : null,
+    standings: Array.isArray(data.standings) ? data.standings : [],
     loading: query.isPending,
   }
 }

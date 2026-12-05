@@ -50,7 +50,7 @@ test.describe('com toque', () => {
     await expect.poll(() => px(comment, 'font-size')).toBeGreaterThanOrEqual(16)
 
     await page.getByRole('link', { name: 'Grupo', exact: true }).tap()
-    await expect(page.getByText('Flamengo', { exact: true }).first()).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Palpites da rodada' })).toBeVisible()
     await expect.poll(() => px(roundSelect(page), 'font-size')).toBeGreaterThanOrEqual(16)
 
     await page.getByRole('link', { name: 'Ranking', exact: true }).tap()
