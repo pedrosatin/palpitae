@@ -20,6 +20,13 @@ import { extractLocs, HOST, KEY, KEY_LOCATION } from '../scripts/indexnow.mjs'
 const GA_ID = 'G-TEST123'
 const CONSENT_KEY = 'palpitae:analytics-consent'
 
+function expectOgImage(path: string) {
+  const image = readFileSync(join(process.cwd(), 'public', path))
+  expect(image.readUInt32BE(16), path).toBe(1200)
+  expect(image.readUInt32BE(20), path).toBe(630)
+  expect(image.length, path).toBeLessThan(300_000)
+}
+
 function jsonLdBlocks(html: string): Record<string, unknown>[] {
   return [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map(
     (m) => JSON.parse(m[1]) as Record<string, unknown>,
@@ -142,10 +149,8 @@ describe('guide catalog', () => {
       expect(article!.datePublished).toBe(g.published)
       expect(article!.dateModified).toBe(g.updated)
       expect((article!.datePublished as string) <= (article!.dateModified as string)).toBe(true)
-      expect(article!.image).toBe(`https://palpitae.com.br/og/guias/${g.slug}.png`)
-      const image = readFileSync(join(process.cwd(), 'public', 'og', 'guias', `${g.slug}.png`))
-      expect(image.readUInt32BE(16)).toBe(1200)
-      expect(image.readUInt32BE(20)).toBe(630)
+      expect(article!.image).toBe(`https://palpitae.com.br/og/guias/${g.slug}-2026-12.png`)
+      expectOgImage(`og/guias/${g.slug}-2026-12.png`)
     }
   })
 })
@@ -315,13 +320,36 @@ describe('landing guide links', () => {
   })
 })
 
+describe('prévias de link', () => {
+  const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8')
+
+  it('serve a imagem nova na home, nas páginas estáticas e no convite', () => {
+    const home = 'https://palpitae.com.br/og-home-2026-12.png'
+    const index = read('index.html')
+    expect(index).toContain(`<meta property="og:image" content="${home}" />`)
+    expect(index).toContain(`<meta name="twitter:image" content="${home}" />`)
+    expect(renderIndex()).toContain(`<meta property="og:image" content="${home}" />`)
+    expect(read('functions/convite/[code].ts')).toContain('/og-convite-2026-12.png')
+    expectOgImage('og-home-2026-12.png')
+    expectOgImage('og-convite-2026-12.png')
+  })
+
+  it('não deixa os arquivos do visual antigo em public/', () => {
+    const old = ['og-image.png', 'og-image-brasileirao-2026.png', 'og-convite.png', 'og-convite.svg']
+    const guideFiles = guides.flatMap((g) => [`og/guias/${g.slug}.png`, `og/guias/${g.slug}.svg`])
+    for (const path of [...old, ...guideFiles]) {
+      expect(existsSync(join(process.cwd(), 'public', path)), path).toBe(false)
+    }
+  })
+})
+
 describe('guide social meta', () => {
   it('emits Twitter Cards and article og:type on guide pages', () => {
     const html = renderGuide(guides[0])
     expect(html).toContain('<meta name="twitter:card" content="summary_large_image" />')
     expect(html).toContain(`<meta name="twitter:title" content="${escapeHtml(guides[0].title)}" />`)
     expect(html).toContain(
-      `<meta name="twitter:image" content="https://palpitae.com.br/og/guias/${guides[0].slug}.png" />`,
+      `<meta name="twitter:image" content="https://palpitae.com.br/og/guias/${guides[0].slug}-2026-12.png" />`,
     )
     expect(html).toContain('<meta property="og:type" content="article" />')
   })
@@ -335,6 +363,15 @@ describe('guide social meta', () => {
         '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111412" />',
       )
     }
+  })
+
+  it('describes the preview image with the guide title, and the site image elsewhere', () => {
+    expect(renderGuide(guides[0])).toContain(
+      `<meta property="og:image:alt" content="${escapeHtml(guides[0].title)}" />`,
+    )
+    expect(renderIndex()).toContain(
+      '<meta property="og:image:alt" content="Palpitae | Bolão de futebol online grátis com os amigos" />',
+    )
   })
 
   it('uses website og:type on the /guias/ index', () => {

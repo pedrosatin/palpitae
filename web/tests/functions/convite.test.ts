@@ -328,9 +328,9 @@ describe('onRequest (workerd)', () => {
     )
     expect(metaContent(html, 'name', 'twitter:title')).toBe(title.replaceAll('"', '&quot;'))
     expect(metaContent(html, 'name', 'twitter:description')).toBe(description)
-    expect(metaContent(html, 'property', 'og:image')).toBe('https://palpitae.com.br/og-convite.png')
+    expect(metaContent(html, 'property', 'og:image')).toBe('https://palpitae.com.br/og-convite-2026-12.png')
     expect(metaContent(html, 'name', 'twitter:image')).toBe(
-      'https://palpitae.com.br/og-convite.png',
+      'https://palpitae.com.br/og-convite-2026-12.png',
     )
     expect(metaContent(html, 'property', 'og:image:alt')).toContain('Convite')
     expect(metaContent(html, 'name', 'twitter:image:alt')).toContain('Convite')
@@ -382,7 +382,7 @@ describe('onRequest (workerd)', () => {
 
     expect(res.status).toBe(200)
     expect(metaContent(html, 'property', 'og:title')).toContain('convite')
-    expect(metaContent(html, 'property', 'og:image')).toBe('https://palpitae.com.br/og-convite.png')
+    expect(metaContent(html, 'property', 'og:image')).toBe('https://palpitae.com.br/og-convite-2026-12.png')
     expect(metaContent(html, 'name', 'robots')).toBe('noindex')
   })
 
