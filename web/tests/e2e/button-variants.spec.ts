@@ -66,7 +66,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
     test('primário desabilitado tem a aparência da barra de salvar', async ({ page }) => {
       await openSignedIn(page, { path: '/' })
-      await page.getByRole('button', { name: 'Usar código' }).first().tap()
+      await page.getByRole('button', { name: 'Entrar com código' }).first().tap()
       const submit = page.getByRole('dialog').getByRole('button', { name: 'Entrar', exact: true })
       await expect(submit).toBeDisabled()
       const found = await look(submit)

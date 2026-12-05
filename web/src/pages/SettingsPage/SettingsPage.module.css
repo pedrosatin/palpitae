@@ -16,23 +16,25 @@
   margin-bottom: var(--space-6);
 }
 
-.section {
+.surface {
   background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  padding: var(--space-6);
+  overflow: clip;
 }
 
-.section + .section {
-  margin-top: var(--space-6);
+.section {
+  padding: var(--space-5) var(--space-4);
+}
+
+.section ~ .section {
+  box-shadow: inset 0 1px var(--color-border);
 }
 
 .sectionTitle {
-  font-size: 0.875rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
   color: var(--color-text-secondary);
-  margin: 0 0 var(--space-4);
+  margin: 0 0 var(--space-3);
 }
 
 .themeFieldset {
@@ -52,6 +54,8 @@
   align-items: center;
   gap: var(--space-3);
   min-height: 44px;
+  margin-inline: calc(-1 * var(--space-4));
+  padding-inline: var(--space-4);
   cursor: pointer;
   transition: background-color var(--duration-press-quick) var(--ease-color);
 }
@@ -78,6 +82,8 @@ label.row:active:not(:has(:disabled)) {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-6);
+  margin-inline: calc(-1 * var(--space-4));
+  padding: var(--space-1) var(--space-4);
   cursor: pointer;
   transition: background-color var(--duration-press-quick) var(--ease-color);
 }
@@ -126,11 +132,8 @@ label.row:active:not(:has(:disabled)) {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  background-color: var(--color-surface);
-  padding: var(--space-4);
-  border-radius: var(--radius-md);
+  padding: 0 var(--space-4) var(--space-4);
   color: var(--color-accent);
-  margin-top: var(--space-4);
 }
 
 .modalText {
