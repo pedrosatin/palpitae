@@ -102,6 +102,8 @@
   width: 100%;
   margin: 0 auto;
   padding: var(--space-6) var(--space-5);
+  padding-inline: max(var(--space-5), env(safe-area-inset-left))
+    max(var(--space-5), env(safe-area-inset-right));
 }
 
 .heroCopy {
@@ -191,6 +193,8 @@
   width: 100%;
   margin: 0 auto;
   padding: var(--space-5);
+  padding-inline: max(var(--space-5), env(safe-area-inset-left))
+    max(var(--space-5), env(safe-area-inset-right));
 }
 
 .sectionTitle {
@@ -418,6 +422,8 @@
   justify-content: center;
   gap: var(--space-2) var(--space-5);
   padding: var(--space-6) var(--space-5);
+  padding-inline: max(var(--space-5), env(safe-area-inset-left))
+    max(var(--space-5), env(safe-area-inset-right));
   border-top: 1px solid var(--color-border);
   text-align: center;
   overflow-wrap: anywhere;

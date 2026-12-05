@@ -3,6 +3,8 @@
   background-color: var(--color-bg);
   color: var(--color-text-primary);
   padding: var(--space-8) var(--space-6);
+  padding-inline: max(var(--space-6), env(safe-area-inset-left))
+    max(var(--space-6), env(safe-area-inset-right));
 }
 
 .titleRow {
