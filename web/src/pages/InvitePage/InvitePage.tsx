@@ -1,12 +1,10 @@
-import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import Card from '../../components/Card'
-import GoogleDataNotice from '../../components/GoogleDataNotice'
-import GoogleLoginButton from '../../components/GoogleLoginButton'
+import { DetailRow, ParticipantCount, PublicEntry } from '../../components/PublicEntry/PublicEntry'
+import PublicGoogleLogin from '../../components/PublicEntry/PublicGoogleLogin'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { markInviteAccepted, normalizeInviteCode } from '../../lib/invite'
 import { describeScoring, type InvitePreview } from '../../lib/invitePreview'
-import styles from './InvitePage.module.css'
+import styles from '../../components/PublicEntry/PublicEntry.module.css'
 import { type InviteState, useInvitePreview } from './useInvitePreview'
 
 function inviteTitle(state: InviteState): string {
@@ -42,7 +40,7 @@ function InviteContent({ code }: { code: string | null }) {
   if (state.status === 'invalid' || !code) return <InvalidInvite code={code} />
 
   return (
-    <InviteShell>
+    <PublicEntry>
       {state.status === 'loading' && <p className={styles.notice}>Carregando convite...</p>}
 
       {state.status === 'unavailable' && (
@@ -58,23 +56,23 @@ function InviteContent({ code }: { code: string | null }) {
 
       {state.status !== 'loading' && (
         <>
-          <p className={styles.free}>Grátis, sem apostas</p>
-          <GoogleDataNotice />
-          <GoogleLoginButton
+          <p className={styles.free}>Grátis, entre amigos, sem apostas.</p>
+          <PublicGoogleLogin
             label="Entrar com Google e participar"
             redirect={`?convite=${encodeURIComponent(code)}`}
             onBeforeRedirect={state.status === 'ready' ? () => markInviteAccepted(code) : undefined}
-          />
-          {state.status === 'ready' && (
-            <p className={styles.hint}>Depois do login, você já entra no grupo.</p>
-          )}
+          >
+            {state.status === 'ready' && (
+              <p className={styles.notice}>Depois do login, você já entra no grupo.</p>
+            )}
+          </PublicGoogleLogin>
         </>
       )}
 
       <Link to="/" className={styles.landingLink}>
         Conhecer o Palpitae
       </Link>
-    </InviteShell>
+    </PublicEntry>
   )
 }
 
@@ -83,33 +81,27 @@ function InviteDetails({ preview }: { preview: InvitePreview }) {
   return (
     <>
       <div className={styles.heading}>
-        <p className={styles.eyebrow}>Convite para o bolão</p>
+        <p className={styles.notice}>
+          {preview.adminName
+            ? `${preview.adminName} te chamou para o bolão`
+            : 'Você recebeu um convite para o bolão'}
+        </p>
         <h1 className={styles.title}>{preview.groupName}</h1>
       </div>
       <dl className={styles.details}>
         {preview.competitionName && (
           <DetailRow label="Campeonato">{preview.competitionName}</DetailRow>
         )}
-        {preview.adminName && <DetailRow label="Quem administra">{preview.adminName}</DetailRow>}
-        <DetailRow label="Participantes">{preview.memberCount}</DetailRow>
-        {scoring && <DetailRow label="Pontuação">{scoring}</DetailRow>}
+        <ParticipantCount count={preview.memberCount} />
+        {scoring && <DetailRow label="Pontos">{scoring}</DetailRow>}
       </dl>
     </>
   )
 }
 
-function DetailRow({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className={styles.detailRow}>
-      <dt className={styles.detailLabel}>{label}</dt>
-      <dd className={styles.detailValue}>{children}</dd>
-    </div>
-  )
-}
-
 function InvalidInvite({ code }: { code: string | null }) {
   return (
-    <InviteShell>
+    <PublicEntry>
       <div className={styles.heading}>
         <h1 className={styles.title}>Este convite não vale mais</h1>
         <p className={styles.notice}>Peça um link novo a quem te convidou.</p>
@@ -122,17 +114,6 @@ function InvalidInvite({ code }: { code: string | null }) {
           Já tem conta? Entre para conferir
         </Link>
       )}
-    </InviteShell>
-  )
-}
-
-function InviteShell({ children }: { children: ReactNode }) {
-  return (
-    <main className={styles.root}>
-      <Card className={styles.card}>
-        <img src="/logo-text.svg" alt="Palpitae" className={styles.logo} />
-        {children}
-      </Card>
-    </main>
+    </PublicEntry>
   )
 }

@@ -1,0 +1,163 @@
+.root {
+  min-height: 100svh;
+  background: var(--color-bg);
+}
+
+.bar {
+  background: var(--color-bar);
+  border-bottom: 1px solid var(--color-bar-line);
+  padding-top: env(safe-area-inset-top);
+  margin-inline: calc(-1 * env(safe-area-inset-left)) calc(-1 * env(safe-area-inset-right));
+  padding-inline: max(var(--space-5), env(safe-area-inset-left))
+    max(var(--space-5), env(safe-area-inset-right));
+}
+
+.barInner {
+  display: flex;
+  align-items: center;
+  min-height: 60px;
+  max-width: 1120px;
+  margin-inline: auto;
+}
+
+.logo {
+  display: block;
+  height: 26px;
+  width: auto;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 480px;
+  margin-inline: auto;
+  padding: var(--space-8) var(--space-5) calc(var(--space-6) + env(safe-area-inset-bottom));
+  overflow-wrap: anywhere;
+}
+
+.heading {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.title {
+  font-size: var(--font-size-3xl);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+}
+
+.details {
+  margin: 0;
+}
+
+.detailRow {
+  align-items: baseline;
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  gap: var(--space-4);
+  justify-content: space-between;
+  padding-block: var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+.detailLabel {
+  color: var(--color-text-secondary);
+}
+
+.detailValue {
+  min-width: 0;
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+  text-align: right;
+}
+
+.free {
+  color: var(--color-accent);
+  font-weight: var(--font-weight-semibold);
+}
+
+.notice {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.browserNotice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.pageUrl {
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.copyButton {
+  min-height: 44px;
+  padding: var(--space-3) var(--space-5);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  transition: transform var(--duration-press) var(--ease-out);
+}
+
+.copyButton:active {
+  transform: scale(var(--scale-press));
+}
+
+.landingLink,
+.landingButton {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  transition: transform var(--duration-press) var(--ease-out);
+}
+
+.landingLink {
+  align-self: flex-start;
+  width: fit-content;
+  color: var(--color-accent);
+  text-decoration: underline;
+}
+
+.landingButton {
+  justify-content: center;
+  background: var(--color-action);
+  color: var(--color-on-action);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-5);
+}
+
+.landingLink:active,
+.landingButton:active {
+  transform: scale(var(--scale-press));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .landingButton:hover {
+    background: var(--color-action-hover);
+    text-decoration: none;
+  }
+}
+
+.googleAction > button {
+  min-height: 44px;
+  transition:
+    background-color var(--duration-color) var(--ease-color),
+    box-shadow var(--duration-color) var(--ease-color),
+    transform var(--duration-press) var(--ease-out);
+}
+
+.googleAction > button:active {
+  transform: scale(var(--scale-press));
+}

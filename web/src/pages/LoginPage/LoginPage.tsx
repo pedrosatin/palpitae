@@ -1,13 +1,12 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import Card from '../../components/Card'
 import ErrorState from '../../components/ErrorState'
-import GoogleDataNotice from '../../components/GoogleDataNotice'
-import GoogleLoginButton from '../../components/GoogleLoginButton'
+import { PublicEntry } from '../../components/PublicEntry/PublicEntry'
+import PublicGoogleLogin from '../../components/PublicEntry/PublicGoogleLogin'
 import { trackEvent } from '../../analytics/ga'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { consumeLogoutUnconfirmed, consumeSessionExpired } from '../../lib/api'
-import styles from './LoginPage.module.css'
+import styles from '../../components/PublicEntry/PublicEntry.module.css'
 
 const SESSION_EXPIRED_NOTICE = 'Sua sessão expirou. Entre novamente para continuar.'
 const LOGOUT_UNCONFIRMED_NOTICE =
@@ -20,44 +19,25 @@ function consumeLoginNotice(): string | null {
   return sessionExpired ? SESSION_EXPIRED_NOTICE : null
 }
 
-/**
- * Login page — entry point for unauthenticated users.
- *
- * Layout: full-viewport centered card containing the logo, a short
- * tagline, the Google data notice, and a single "Sign in with Google" CTA.
- *
- * The button navigates to the backend's /auth/google endpoint, which
- * initiates the PKCE OAuth2 flow. No credentials are handled client-side.
- */
 export default function LoginPage() {
   useDocumentTitle('Entrar')
 
   const [notice] = useState(consumeLoginNotice)
 
   return (
-    <main className={styles.root}>
-      <Card className={styles.card}>
-        <img src="/logo-text.svg" alt="Palpitae logo" className={styles.logo} />
+    <PublicEntry>
+      {notice && <ErrorState message={notice} />}
 
-        {notice && <ErrorState className={styles.sessionNotice} message={notice} />}
+      <div className={styles.heading}>
+        <h1 className={styles.title}>Bem-vindo ao Palpitae</h1>
+        <p className={styles.notice}>Bolões de futebol com seus amigos</p>
+      </div>
 
-        <div className={styles.text}>
-          <h1 className={styles.title}>Bem-vindo ao Palpitae</h1>
-          <p className={styles.subtitle}>Bolões de futebol com seus amigos</p>
-        </div>
+      <PublicGoogleLogin />
 
-        <GoogleDataNotice />
-
-        <GoogleLoginButton />
-
-        <Link
-          to="/"
-          className={styles.previewLink}
-          onClick={() => trackEvent('click_login_conheca')}
-        >
-          ← Conheça o Palpitae
-        </Link>
-      </Card>
-    </main>
+      <Link to="/" className={styles.landingLink} onClick={() => trackEvent('click_login_conheca')}>
+        ← Conheça o Palpitae
+      </Link>
+    </PublicEntry>
   )
 }

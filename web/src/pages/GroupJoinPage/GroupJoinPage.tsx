@@ -1,17 +1,17 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { trackJoinRequest } from '../../analytics/funnel'
 import { trackEvent } from '../../analytics/ga'
 import Button from '../../components/Button'
-import Card from '../../components/Card'
-import GoogleLoginButton from '../../components/GoogleLoginButton'
+import { DetailRow, ParticipantCount, PublicEntry } from '../../components/PublicEntry/PublicEntry'
+import PublicGoogleLogin from '../../components/PublicEntry/PublicGoogleLogin'
 import { buildApiUrl } from '../../config'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { apiFetch, readApiError } from '../../lib/api'
 import { normalizePublicId } from '../../lib/groupLink'
 import type { User } from '../../types'
-import styles from '../InvitePage/InvitePage.module.css'
+import styles from '../../components/PublicEntry/PublicEntry.module.css'
 
 type Preview = {
   groupName: string
@@ -20,9 +20,7 @@ type Preview = {
   joinRequestsEnabled: boolean
 }
 
-type Membership =
-  | { status: 'member'; groupId: string }
-  | { status: 'pending' | 'none' }
+type Membership = { status: 'member'; groupId: string } | { status: 'pending' | 'none' }
 
 type State =
   | { status: 'loading' }
@@ -37,21 +35,29 @@ async function lookupGroup(publicId: string): Promise<State> {
     if (!res.ok) return { status: 'unavailable' }
     const body = (await res.json()) as {
       group?: {
-        group_name?: string
-        competition_name?: string | null
+        group_name?: unknown
+        competition_name?: unknown
         member_count?: number
-        join_requests_enabled?: boolean
+        join_requests_enabled?: unknown
       }
     }
-    const g = body.group
-    if (!g?.group_name || typeof g.member_count !== 'number') return { status: 'unavailable' }
+    const g = body?.group
+    if (
+      typeof g?.group_name !== 'string' ||
+      !g.group_name.trim() ||
+      typeof g.member_count !== 'number' ||
+      !Number.isSafeInteger(g.member_count) ||
+      g.member_count < 0 ||
+      typeof g.join_requests_enabled !== 'boolean'
+    )
+      return { status: 'unavailable' }
     return {
       status: 'ready',
       preview: {
         groupName: g.group_name,
-        competitionName: g.competition_name ?? null,
+        competitionName: typeof g.competition_name === 'string' ? g.competition_name : null,
         memberCount: g.member_count,
-        joinRequestsEnabled: Boolean(g.join_requests_enabled),
+        joinRequestsEnabled: g.join_requests_enabled,
       },
     }
   } catch {
@@ -106,15 +112,11 @@ function membershipQueryKey(publicId: string, userId: string) {
   return ['groups', 'join-requests', 'me', publicId, userId] as const
 }
 
-function GroupJoinContent({
-  publicId,
-  user,
-}: {
-  publicId: string | null
-  user: User | null
-}) {
+function GroupJoinContent({ publicId, user }: { publicId: string | null; user: User | null }) {
   const queryClient = useQueryClient()
-  const [state, setState] = useState<State>(publicId ? { status: 'loading' } : { status: 'invalid' })
+  const [state, setState] = useState<State>(
+    publicId ? { status: 'loading' } : { status: 'invalid' },
+  )
   const navigate = useNavigate()
   const [submitting, setSubmitting] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
@@ -152,7 +154,10 @@ function GroupJoinContent({
         body: JSON.stringify({ public_id: publicId }),
       })
       if (!res.ok) {
-        const body = (await res.clone().json().catch(() => ({}))) as {
+        const body = (await res
+          .clone()
+          .json()
+          .catch(() => ({}))) as {
           error?: string
           group_id?: string
         }
@@ -180,7 +185,7 @@ function GroupJoinContent({
 
   if (state.status === 'invalid' || !publicId) {
     return (
-      <Shell>
+      <PublicEntry testId="group-join-page">
         <div className={styles.heading}>
           <h1 className={styles.title}>Este link não vale mais</h1>
           <p className={styles.notice}>Peça um link novo a quem te convidou.</p>
@@ -188,7 +193,7 @@ function GroupJoinContent({
         <Link to="/" className={styles.landingButton}>
           Conhecer o Palpitae
         </Link>
-      </Shell>
+      </PublicEntry>
     )
   }
 
@@ -197,7 +202,7 @@ function GroupJoinContent({
   const alreadyMember = membership?.status === 'member'
 
   return (
-    <Shell>
+    <PublicEntry testId="group-join-page">
       {state.status === 'loading' && <p className={styles.notice}>Carregando grupo...</p>}
       {state.status === 'unavailable' && (
         <div className={styles.heading}>
@@ -208,19 +213,19 @@ function GroupJoinContent({
       {preview && (
         <>
           <div className={styles.heading}>
-            <p className={styles.eyebrow}>Pedido de entrada</p>
+            <p className={styles.notice}>Peça para participar do bolão</p>
             <h1 className={styles.title}>{preview.groupName}</h1>
           </div>
           <dl className={styles.details}>
             {preview.competitionName && (
               <DetailRow label="Campeonato">{preview.competitionName}</DetailRow>
             )}
-            <DetailRow label="Participantes">{preview.memberCount}</DetailRow>
+            <ParticipantCount count={preview.memberCount} />
           </dl>
         </>
       )}
 
-      <p className={styles.free}>Grátis, sem apostas</p>
+      <p className={styles.free}>Grátis, entre amigos, sem apostas.</p>
 
       {alreadyMember && membership ? (
         <>
@@ -242,10 +247,7 @@ function GroupJoinContent({
         ) : null
       ) : (
         canRequest && (
-          <GoogleLoginButton
-            label="Entrar com Google para pedir"
-            redirect={`/grupo/${publicId}`}
-          />
+          <PublicGoogleLogin label="Entrar com Google para pedir" redirect={`/grupo/${publicId}`} />
         )
       )}
 
@@ -271,26 +273,6 @@ function GroupJoinContent({
       <Link to="/" className={styles.landingLink}>
         Conhecer o Palpitae
       </Link>
-    </Shell>
-  )
-}
-
-function DetailRow({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className={styles.detailRow}>
-      <dt className={styles.detailLabel}>{label}</dt>
-      <dd className={styles.detailValue}>{children}</dd>
-    </div>
-  )
-}
-
-function Shell({ children }: { children: ReactNode }) {
-  return (
-    <main className={styles.root} data-testid="group-join-page">
-      <Card className={styles.card}>
-        <img src="/logo-text.svg" alt="Palpitae" className={styles.logo} />
-        {children}
-      </Card>
-    </main>
+    </PublicEntry>
   )
 }

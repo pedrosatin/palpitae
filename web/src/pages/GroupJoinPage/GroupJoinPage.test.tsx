@@ -61,16 +61,34 @@ describe('GroupJoinPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Bolão da Firma' })).toBeInTheDocument()
     expect(screen.getByText('Brasileirão')).toBeInTheDocument()
-    expect(screen.getByText('3')).toBeInTheDocument()
+    expect(screen.getByText('3 pessoas')).toBeInTheDocument()
     expect(screen.queryByText(/Dono|Membro|admin/i)).not.toBeInTheDocument()
     expect(screen.getByText(/Entrar com Google para pedir/i)).toBeInTheDocument()
   })
 
+  it('mostra o estado indisponível quando a prévia do grupo tem formato inesperado', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      Response.json({
+        group: { group_name: { text: 'Bolão' }, member_count: 3, join_requests_enabled: true },
+      }),
+    )
+
+    renderWithQuery(
+      <MemoryRouter initialEntries={[`/grupo/${PUBLIC_ID}`]}>
+        <Routes>
+          <Route path="/grupo/:publicId" element={<GroupJoinPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(
+      await screen.findByRole('heading', { name: 'Alguém te chamou para um bolão' }),
+    ).toBeInTheDocument()
+  })
+
   it('usuário logado envia pedido', async () => {
     vi.mocked(apiFetch)
-      .mockResolvedValueOnce(
-        Response.json({ status: 'none' }),
-      )
+      .mockResolvedValueOnce(Response.json({ status: 'none' }))
       .mockResolvedValueOnce(
         Response.json({ request: { id: 'r1', status: 'pending' } }, { status: 201 }),
       )
@@ -93,9 +111,7 @@ describe('GroupJoinPage', () => {
   })
 
   it('membro que já participa vê link para o grupo', async () => {
-    vi.mocked(apiFetch).mockResolvedValue(
-      Response.json({ status: 'member', group_id: 'g1' }),
-    )
+    vi.mocked(apiFetch).mockResolvedValue(Response.json({ status: 'member', group_id: 'g1' }))
 
     renderWithQuery(
       <MemoryRouter initialEntries={[`/grupo/${PUBLIC_ID}`]}>
@@ -130,9 +146,7 @@ describe('GroupJoinPage', () => {
       </MemoryRouter>,
     )
 
-    expect(
-      await screen.findByText(/Você já pediu entrada neste grupo/i),
-    ).toBeInTheDocument()
+    expect(await screen.findByText(/Você já pediu entrada neste grupo/i)).toBeInTheDocument()
     expect(screen.queryByTestId('pedir-entrada')).not.toBeInTheDocument()
   })
 
@@ -155,9 +169,9 @@ describe('GroupJoinPage', () => {
     await screen.findByRole('heading', { name: 'Bolão da Firma' })
     await userEvent.click(await screen.findByTestId('pedir-entrada'))
     await waitFor(() => expect(trackJoinRequest).toHaveBeenCalled())
-    expect(
-      queryClient.getQueryData(['groups', 'join-requests', 'me', PUBLIC_ID, user.id]),
-    ).toEqual({ status: 'pending' })
+    expect(queryClient.getQueryData(['groups', 'join-requests', 'me', PUBLIC_ID, user.id])).toEqual(
+      { status: 'pending' },
+    )
 
     unmount()
 
@@ -172,9 +186,7 @@ describe('GroupJoinPage', () => {
       { queryClient },
     )
 
-    expect(
-      await screen.findByText(/Você já pediu entrada neste grupo/i),
-    ).toBeInTheDocument()
+    expect(await screen.findByText(/Você já pediu entrada neste grupo/i)).toBeInTheDocument()
     expect(screen.queryByTestId('pedir-entrada')).not.toBeInTheDocument()
   })
 
@@ -198,8 +210,8 @@ describe('GroupJoinPage', () => {
     await userEvent.click(await screen.findByTestId('pedir-entrada'))
 
     expect(await screen.findByText('Você já participa')).toBeInTheDocument()
-    expect(
-      queryClient.getQueryData(['groups', 'join-requests', 'me', PUBLIC_ID, user.id]),
-    ).toEqual({ status: 'member', groupId: 'g1' })
+    expect(queryClient.getQueryData(['groups', 'join-requests', 'me', PUBLIC_ID, user.id])).toEqual(
+      { status: 'member', groupId: 'g1' },
+    )
   })
 })
