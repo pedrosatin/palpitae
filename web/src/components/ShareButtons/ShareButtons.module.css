@@ -23,7 +23,8 @@
   transition:
     background-color var(--duration-color) var(--ease-color),
     border-color var(--duration-color) var(--ease-color),
-    color var(--duration-color) var(--ease-color);
+    color var(--duration-color) var(--ease-color),
+    transform var(--duration-press) var(--ease-out);
   white-space: nowrap;
 }
 
@@ -31,6 +32,11 @@
   .shareBtn:hover {
     background-color: var(--color-action-hover);
   }
+}
+
+.shareBtn:active:not(:disabled) {
+  transform: scale(var(--scale-press));
+  background-color: var(--color-action-hover);
 }
 
 .tallBtn {
@@ -73,7 +79,8 @@
   transition:
     background-color var(--duration-color) var(--ease-color),
     border-color var(--duration-color) var(--ease-color),
-    color var(--duration-color) var(--ease-color);
+    color var(--duration-color) var(--ease-color),
+    transform var(--duration-press) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -81,6 +88,18 @@
     border-color: var(--color-accent);
     color: var(--color-accent);
   }
+}
+
+.quietBtn:active:not(:disabled) {
+  background-color: transparent;
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.iconBtn:active:not(:disabled) {
+  transform: scale(var(--scale-press));
+  border-color: var(--color-accent);
+  color: var(--color-accent);
 }
 
 .icon {

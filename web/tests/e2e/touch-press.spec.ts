@@ -133,6 +133,67 @@ test.describe('com toque', () => {
     await expectColorPress(page, link)
   })
 
+  test('abas do grupo pressionam só com cor', async ({ page }) => {
+    await openSignedIn(page, { path: predictions })
+    const tabs = page.getByRole('navigation', { name: 'Abas do grupo' }).getByRole('link')
+    await expect(tabs).toHaveCount(4)
+    for (const tab of await tabs.all()) await expectColorPress(page, tab)
+  })
+
+  test('logo do grupo, InfoHint e "Como pontua" encolhem na pressão', async ({ page }) => {
+    await openSignedIn(page, { path: predictions })
+    await expectScalePress(
+      page,
+      page.getByRole('link', { name: 'Palpitaê: voltar aos grupos' }),
+      0.97,
+    )
+    const hint = matchCard(page, 'Mirassol').getByRole('button', { name: 'fase eliminatória' })
+    for (const trigger of await hint.all()) await expectScalePress(page, trigger, 0.97)
+
+    await page.goto(`/grupos/${DEMO.ownerGroupId}?tab=leaderboard`)
+    await expectScalePress(page, page.getByRole('button', { name: 'Como pontua' }), 0.97)
+  })
+
+  test('WhatsApp e lista de quem palpitou encolhem na pressão', async ({ page }) => {
+    await openSignedIn(page, { path: `/grupos/${DEMO.ownerGroupId}?tab=group-picks` })
+    await expectScalePress(
+      page,
+      page.getByRole('button', { name: 'Lembrar no WhatsApp' }).first(),
+      0.97,
+    )
+    await expectScalePress(
+      page,
+      page.getByRole('button', { name: /^\d+ de \d+ palpit/ }).first(),
+      0.97,
+    )
+
+    await page.getByRole('button', { name: 'Convidar' }).tap()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).not.toHaveAttribute('data-starting-style')
+    await expectScalePress(
+      page,
+      dialog.getByRole('button', { name: 'Compartilhar no X' }).first(),
+      0.97,
+    )
+  })
+
+  test('predefinições e visibilidade do Criar grupo encolhem na pressão', async ({ page }) => {
+    await openSignedIn(page, { path: '/' })
+    await page.getByRole('button', { name: 'Criar grupo' }).first().tap()
+    const dialog = page.getByRole('dialog', { name: 'Criar grupo' })
+    await expect(dialog).not.toHaveAttribute('data-starting-style')
+    await expectScalePress(page, dialog.locator('[class*="presetBtn"]').last(), 0.97)
+    await expectScalePress(page, dialog.locator('[class*="visibilityOption_"]').last(), 0.97)
+  })
+
+  test('linhas de Configurações pressionam só com cor', async ({ page }) => {
+    await openSignedIn(page, { path: '/configuracoes' })
+    const reminders = page.locator('label', { hasText: 'Lembretes de palpite' })
+    await expect(reminders.getByRole('checkbox')).toBeEnabled()
+    await expectColorPress(page, reminders)
+    await expectColorPress(page, page.locator('label', { hasText: 'Sistema' }))
+  })
+
   test('botão desabilitado não pressiona', async ({ page }) => {
     await openSignedIn(page, { path: predictions })
     const save = page.getByRole('button', { name: 'Nenhum palpite novo' })
@@ -152,6 +213,13 @@ test.describe('com toque', () => {
     await card.getByRole('button', { name: 'Aumentar placar Palmeiras' }).tap()
     await expectColorPress(page, page.getByRole('button', { name: 'Salvar 1 palpite' }))
     await expectColorPress(page, page.getByRole('button', { name: /^Opções do grupo/ }))
+
+    await expectColorPress(page, page.getByRole('link', { name: 'Palpitaê: voltar aos grupos' }))
+    const hint = matchCard(page, 'Mirassol').getByRole('button', { name: 'fase eliminatória' })
+    for (const trigger of await hint.all()) await expectColorPress(page, trigger)
+
+    await page.goto(`/grupos/${DEMO.ownerGroupId}?tab=leaderboard`)
+    await expectColorPress(page, page.getByRole('button', { name: 'Como pontua' }))
 
     await page.goto('/')
     await expectColorPress(page, groupCardLink(page))

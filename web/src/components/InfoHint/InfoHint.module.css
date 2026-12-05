@@ -14,6 +14,29 @@
   padding: 0;
   font-family: var(--font-family-base);
   line-height: inherit;
+  transition:
+    color var(--duration-press-quick) var(--ease-color),
+    transform var(--duration-press) var(--ease-out);
+}
+
+@media (pointer: coarse) {
+  .labelText,
+  .iconBtn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+.labelText:active:not(:disabled) {
+  transform: scale(var(--scale-press));
+  color: var(--color-text-primary);
+}
+
+.iconBtn:active:not(:disabled) {
+  transform: scale(var(--scale-press));
+  color: var(--color-accent);
+  background-color: var(--color-mine);
 }
 
 .iconBtn {
@@ -28,7 +51,8 @@
   cursor: pointer;
   transition:
     color var(--duration-color) var(--ease-color),
-    background-color var(--duration-color) var(--ease-color);
+    background-color var(--duration-color) var(--ease-color),
+    transform var(--duration-press) var(--ease-out);
 }
 
 .iconBtn:focus-visible {

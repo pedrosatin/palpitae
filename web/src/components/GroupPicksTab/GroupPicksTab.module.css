@@ -114,6 +114,12 @@
   color: inherit;
   font-family: var(--font-family-base);
   cursor: pointer;
+  transition: transform var(--duration-press) var(--ease-out);
+}
+
+.pickersToggle:active:not(:disabled) {
+  transform: scale(var(--scale-press));
+  background: var(--color-surface-elevated);
 }
 
 .pickersToggle:focus-visible {

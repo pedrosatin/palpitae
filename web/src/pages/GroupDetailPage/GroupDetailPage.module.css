@@ -70,6 +70,17 @@
   border-radius: var(--radius-sm);
 }
 
+.groupHome {
+  transition:
+    background-color var(--duration-press-quick) var(--ease-color),
+    transform var(--duration-press) var(--ease-out);
+}
+
+.groupHome:active {
+  transform: scale(var(--scale-press));
+  background-color: color-mix(in srgb, var(--color-on-bar) 14%, var(--color-bar));
+}
+
 .groupMeta {
   min-width: 0;
 }
@@ -192,7 +203,7 @@
   max-width: min(18rem, var(--available-width));
   max-height: var(--available-height);
   overflow: auto;
-  background-color: var(--color-surface-elevated);
+  background-color: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   padding: var(--space-1);
@@ -256,7 +267,7 @@
 }
 
 .menuItemNeutral[data-highlighted] {
-  background-color: var(--color-surface);
+  background-color: var(--color-surface-elevated);
 }
 
 .joinRequestsLabel {
@@ -270,6 +281,20 @@
 
 .joinRequestsLabel input {
   margin-top: 0.2em;
+}
+
+@media (pointer: coarse) {
+  .joinRequestsLabel {
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .joinRequestsLabel input {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin: 0;
+  }
 }
 
 .renameForm {
@@ -421,6 +446,11 @@
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
   text-decoration: none;
+  transition: background-color var(--duration-press-quick) var(--ease-color);
+}
+
+.tab:active {
+  background-color: var(--color-surface-elevated);
 }
 
 .tab[aria-current='page'] {

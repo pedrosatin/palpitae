@@ -36,6 +36,12 @@
   font-weight: var(--font-weight-regular);
 }
 
+@media (pointer: coarse) {
+  .size-sm {
+    min-height: 44px;
+  }
+}
+
 .size-icon {
   padding: var(--space-2);
   border-radius: 50%;

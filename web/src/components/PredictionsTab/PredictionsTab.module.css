@@ -129,6 +129,7 @@
 
 @media (pointer: coarse) {
   .importBar .importSelect {
+    height: 44px;
     font-size: var(--font-size-md);
   }
 }

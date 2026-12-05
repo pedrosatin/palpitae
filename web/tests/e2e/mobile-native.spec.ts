@@ -30,6 +30,13 @@ function touchTargets(page: Page) {
   ]
 }
 
+async function expectTouchHeight(targets: Locator) {
+  await expect(targets.first()).toBeVisible()
+  for (const target of await targets.all()) {
+    await expect.poll(async () => (await box(target)).height).toBeGreaterThanOrEqual(44)
+  }
+}
+
 test.describe('com toque', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
@@ -104,6 +111,44 @@ test.describe('com toque', () => {
     }
   })
 
+  test('Membros, Configurações, Importar e InfoHint com alvo de 44 px', async ({ page }) => {
+    await openSignedIn(page, { path: `/grupos/${DEMO.ownerGroupId}?tab=members` })
+    for (const name of ['Aprovar', 'Recusar', 'Remover']) {
+      await expectTouchHeight(
+        page.getByRole('main').getByRole('button', { name: new RegExp(`^${name}`) }),
+      )
+    }
+
+    await page.goto('/configuracoes')
+    await expectTouchHeight(page.getByRole('button', { name: 'Sair de todos' }))
+
+    await page.goto(`/grupos/${DEMO.memberGroupId}?tab=predictions`)
+    await expectTouchHeight(page.getByRole('button', { name: 'Importar', exact: true }))
+    await expectTouchHeight(
+      page
+        .getByText(/palpites para importar de:|Importar palpites de:/)
+        .locator('..')
+        .getByRole('combobox'),
+    )
+
+    await page.goto(predictions)
+    await expectTouchHeight(page.getByRole('button', { name: 'fase eliminatória' }))
+  })
+
+  test('Configurar grupo e Criar grupo com alvo de 44 px', async ({ page }) => {
+    await openSignedIn(page, { path: predictions })
+    await page.getByRole('button', { name: /^Opções do grupo/ }).tap()
+    await page.getByRole('menuitem', { name: 'Configurações do grupo' }).tap()
+    await expectTouchHeight(page.locator('label[for="edit-join-requests"]'))
+
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Criar grupo' }).first().tap()
+    const dialog = page.getByRole('dialog', { name: 'Criar grupo' })
+    await expectTouchHeight(dialog.locator('[class*="presetBtn"]'))
+    await expectTouchHeight(dialog.locator('#points-exact, #points-winner'))
+    await expectTouchHeight(dialog.getByRole('button', { name: 'Placar exato' }))
+  })
+
   test('controles nativos no tema escuro e viewport que cobre a tela', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'dark' })
     await openSignedIn(page, { path: predictions })
@@ -142,6 +187,24 @@ test.describe('com toque', () => {
 
 test.describe('com mouse', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
+
+  test('Membros, Configurações e Criar grupo mantêm a altura do computador', async ({ page }) => {
+    const height = async (target: Locator) => {
+      await expect(target).toBeVisible()
+      return target.evaluate((element) => (element as HTMLElement).offsetHeight)
+    }
+    await openSignedIn(page, { path: `/grupos/${DEMO.ownerGroupId}?tab=members` })
+    expect(await height(page.getByRole('button', { name: /^Remover/ }).first())).toBe(25)
+
+    await page.goto('/configuracoes')
+    expect(await height(page.getByRole('button', { name: 'Sair de todos' }))).toBe(25)
+
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Criar grupo' }).first().click()
+    const dialog = page.getByRole('dialog', { name: 'Criar grupo' })
+    expect(await height(dialog.locator('[class*="presetBtn"]').first())).toBe(42)
+    expect(await height(dialog.locator('#points-exact'))).toBeLessThan(44)
+  })
 
   test('seletor de rodada mantém 14 px e os controles mantêm a altura', async ({ page }) => {
     await openSignedIn(page, { path: predictions })

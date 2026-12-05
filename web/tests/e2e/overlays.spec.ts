@@ -317,6 +317,28 @@ test.describe('desktop', () => {
   })
 })
 
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`o item destacado do menu do grupo difere do fundo no tema ${colorScheme}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme })
+    await openSignedIn(page, { path: `${group}?tab=predictions` })
+    await page.getByRole('button', { name: /^Opções do grupo/ }).click()
+    const menu = page.getByRole('menu')
+    const background = (locator: Locator) =>
+      locator.evaluate(async (element) => {
+        await Promise.all(element.getAnimations().map((animation) => animation.finished))
+        return getComputedStyle(element).backgroundColor
+      })
+    for (const name of ['Regras do grupo', 'Excluir grupo']) {
+      const item = page.getByRole('menuitem', { name })
+      await item.hover()
+      await expect(item).toHaveAttribute('data-highlighted', '')
+      expect(await background(item)).not.toBe(await background(menu))
+    }
+  })
+}
+
 test.describe('celular', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
