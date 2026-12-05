@@ -28,3 +28,20 @@ for (const width of [320, 390, 900, 1280]) {
     })
   })
 }
+
+test.describe('grupo inexistente a 390 px', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+
+  test('mostra o cabeçalho geral sem o esqueleto do grupo', async ({ page, baseURL }) => {
+    await openSignedIn(page, { baseUrl: baseURL })
+    await page.route(`**/api/groups/${DEMO.ownerGroupId}`, (route) =>
+      route.fulfill({ status: 404, json: { error: 'Grupo não encontrado' } }),
+    )
+
+    await page.goto(`/grupos/${DEMO.ownerGroupId}`)
+    await expect(page.getByText('Grupo não encontrado')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Usar código' })).toBeVisible()
+    await expect(page.locator('header[aria-busy="true"]')).toHaveCount(0)
+    await expect(page.getByRole('navigation', { name: 'Abas do grupo' })).toHaveCount(0)
+  })
+})

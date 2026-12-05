@@ -240,9 +240,9 @@ function AccountMenu({ account }: { account: GroupAccount }) {
   )
 }
 
-function GroupHeaderFrame({ children }: { children: ReactNode }) {
+function GroupHeaderFrame({ children, busy }: { children: ReactNode; busy?: boolean }) {
   return (
-    <header className={styles.groupHeader}>
+    <header className={styles.groupHeader} aria-busy={busy || undefined}>
       <div className={styles.groupBar}>
         <a
           href="/"
@@ -260,7 +260,7 @@ function GroupHeaderFrame({ children }: { children: ReactNode }) {
 
 export function GroupHeaderPlaceholder() {
   return (
-    <GroupHeaderFrame>
+    <GroupHeaderFrame busy>
       <div className={styles.groupMeta} aria-hidden="true">
         <div className={styles.groupName}>&nbsp;</div>
         <div className={styles.competition}>&nbsp;</div>
