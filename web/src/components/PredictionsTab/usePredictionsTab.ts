@@ -536,6 +536,7 @@ export function usePredictionsTab(
     sendable: save.sendable,
     pending: save.pending,
     cardErrors: save.cardErrors,
+    confirmed: save.confirmedSeqs,
     otherRoundsUnsaved: [...unsavedRounds].some((round) => round !== selectedRound),
     now,
   })

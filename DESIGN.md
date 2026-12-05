@@ -28,13 +28,15 @@ Regras de motion, toque, cor e dados extremos do app web (`web/`). Cada regra tr
 - **Aviso temporário fica inline, com `role="status"`, e entra e sai pelo `Collapse` (altura medida e opacidade em `--duration-collapse` com `--ease-out`). Nunca some de uma vez empurrando a página, e toast flutuante nunca.**
   Why: "Você entrou em X" e "Configuração salva com sucesso." "somem de uma vez e puxam a página uns 55 px para cima, às vezes no momento em que a pessoa toca num stepper."
   <!-- 2026-12-01: DECISOES.md, palpitae 2: "continuam inline, mas recolhem com transição de altura e opacidade em vez de sumir e empurrar a página"; palpitae 1: "Sonner não entra"; spec, Problem Statement -->
-- **A confirmação de "salvo" anima só na transição para salvo, depois do `ok` do servidor: o check do jogo e a troca de cor do botão único para "Tudo salvo". Montagem da rodada e modo otimista nunca animam.** Check: e2e `save-confirmation.spec.ts`.
+- **A confirmação de "salvo" anima só na transição para salvo, depois do `ok` do servidor: o check do jogo e, no botão único, o check e a cor de "Tudo salvo", que sai com a mesma transição no fim dos 2,5 s. "Salvar" para "Salvando..." é imediato. Montagem da rodada e modo otimista nunca animam.** Check: e2e `save-confirmation.spec.ts`.
   Why: o palpiteiro precisa "saber o que mudou agora" e não "ver o check acender e apagar num erro".
   <!-- 2026-12-01: spec, histórias 8 e 9 e Confirmação, avisos e momentos únicos: "nunca na montagem nem no modo otimista" -->
   <!-- 2026-12-05: redesign Caderneta, ticket 03: confirmação no botão único e erro por jogo -->
-- **A aba Palpitar tem um só botão de salvar. Ele diz "Tudo salvo" só quando a rodada exibida não tem envio em curso, palpite a enviar, jogo pela metade nem erro na tela.** Check: `PredictionsTab.save.test.tsx`.
+  <!-- 2026-12-05: polimento pós-redesign, decisão 1 do operador: "mantém a tinta `--color-mine` no "Tudo salvo" e acrescenta o check desenhado antes do rótulo, com saída suave da cor" -->
+- **A aba Palpitar tem um só botão de salvar. Ele diz "Tudo salvo" só quando a rodada exibida não tem envio em curso, palpite a enviar, jogo pela metade nem erro na tela, e houve um envio confirmado nela ou todo jogo aberto tem palpite salvo. Sem isso, e sem nada digitado, diz "Nenhum palpite novo", desabilitado.** Check: `PredictionsTab.save.test.tsx`.
   Why: um "Salvar" por jogo mais um "Salvar todos" davam onze botões para uma ação, e "Tudo salvo" ao lado de um jogo recusado afirmaria o que o servidor não confirmou.
   <!-- 2026-12-05: redesign Caderneta, decisão 3 do operador: "um botão "Salvar N palpites" que vira "Tudo salvo"" -->
+  <!-- 2026-12-05: polimento pós-redesign, decisão 2 do operador: "Rodada sem palpite: o botão diz "Nenhum palpite novo" (desabilitado)" -->
 - **Falha do envio inteiro (rede, tempo esgotado, qualquer 5xx ou 4xx) mantém o valor digitado e o rascunho, com o erro junto a cada jogo enviado. Só a recusa de um jogo (travado ou inexistente na resposta do lote, ou 4xx no envio de um jogo só) devolve o palpite salvo, sem nenhum quadro com o valor recusado. O rascunho enviado só sai depois da resposta.** Check: `PredictionsTab.save.test.tsx` e e2e `save-confirmation.spec.ts`.
   Why: o palpite digitado não pode se perder por um erro do envio, e o valor recusado de um jogo não pode parecer valer.
   <!-- 2026-12-05: redesign Caderneta, ticket 03: "O rascunho local continua intacto em erro"; #841 e #842: devolução do placar no 4xx; revisão da #849: 4xx do lote inteiro apagava os palpites digitados -->

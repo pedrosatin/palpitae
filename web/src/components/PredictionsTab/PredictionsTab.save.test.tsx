@@ -152,7 +152,8 @@ describe('PredictionsTab – botão único de salvar', () => {
     expect(button('Tudo salvo')).toBeDisabled()
     expect(button('Tudo salvo')).toHaveClass('buttonSaved')
     expect(screen.getAllByText('salvo')).toHaveLength(2)
-    expect(drawnChecks(container)).toHaveLength(2)
+    expect(drawnChecks(container)).toHaveLength(3)
+    expect(button('Tudo salvo').querySelector('[data-just-saved]')).not.toBeNull()
     expect(progress()).toHaveTextContent('Rodada completa')
     expect(score('Flamengo')).toHaveValue(1)
     expect(score('Corinthians')).toHaveValue(1)
@@ -171,6 +172,42 @@ describe('PredictionsTab – botão único de salvar', () => {
     await user.click(button('Próxima rodada'))
     await user.click(button('Rodada anterior'))
     expect(drawnChecks(container)).toHaveLength(0)
+  })
+
+  it.each([
+    ['sem palpite nem rascunho', []],
+    ['com parte dos jogos salva e nenhum envio', [savedPick('m1')]],
+  ])('rodada %s diz "Nenhum palpite novo"', async (_name, saved) => {
+    setupApi([m1, m2], saved)
+    renderTab()
+    await screen.findByText('Flamengo')
+
+    expect(button('Nenhum palpite novo')).toBeDisabled()
+    expect(screen.queryByText(/Tudo salvo/)).not.toBeInTheDocument()
+  })
+
+  it('envio parcial da rodada diz "Tudo salvo" com o check, que sai no fim do flash', async () => {
+    const api = setupApi([m1, m2])
+    renderTab()
+    const user = userEvent.setup()
+    await screen.findByText('Flamengo')
+    await user.click(button('Aumentar placar Flamengo'))
+    await user.click(button('Diminuir placar Palmeiras'))
+    await user.click(button('Salvar 1 palpite'))
+    await api.puts[0].respond(bulkOk(['m1']))
+
+    const saved = button('Tudo salvo')
+    expect(saved).toHaveClass('buttonSaved')
+    expect(saved.querySelector('[data-just-saved]')).not.toBeNull()
+
+    await waitFor(() => expect(saved).toHaveClass('buttonSettled'), { timeout: 4000 })
+    expect(saved).not.toHaveClass('buttonSaved')
+    expect(saved).toHaveAccessibleName('Tudo salvo')
+    expect(saved.querySelector('svg')).toBeNull()
+
+    await user.click(button('Aumentar placar Corinthians'))
+    await user.click(button('Aumentar placar Bahia'))
+    expect(button('Salvar 1 palpite')).not.toHaveClass('buttonSettled')
   })
 
   it('duplo toque envia uma vez só', async () => {

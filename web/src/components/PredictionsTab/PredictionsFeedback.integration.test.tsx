@@ -105,7 +105,7 @@ describe('feedback after confirmed prediction persistence', () => {
     await userEvent.click(screen.getByRole('button', { name: /próxima rodada/i }))
 
     await act(async () => finish())
-    expect(await screen.findByRole('button', { name: 'Tudo salvo' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Nenhum palpite novo' })).toBeInTheDocument()
     expect(screen.queryByText('Foi fácil salvar seus palpites?')).not.toBeInTheDocument()
   })
 

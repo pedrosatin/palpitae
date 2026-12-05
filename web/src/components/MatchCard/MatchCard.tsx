@@ -167,7 +167,7 @@ export default function MatchCard(props: MatchCardProps) {
 function StatusText({ status, justSaved }: { status: PredictionStatus; justSaved: boolean }) {
   return (
     <span className={`${styles.status} ${STATUS_CLASS[status]}`}>
-      {status === 'saved' && <CheckIcon className={styles.saveCheck} justSaved={justSaved} />}
+      {status === 'saved' && <CheckIcon justSaved={justSaved} />}
       {PREDICTION_STATUS_LABEL[status]}
     </span>
   )

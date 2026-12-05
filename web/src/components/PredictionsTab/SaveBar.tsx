@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react'
 import Button from '../Button'
+import CheckIcon from '../CheckIcon'
 import Collapse from '../Collapse'
+import StableLabel from '../StableLabel'
 import PredictionsReplicateBar from './PredictionsReplicateBar'
 import type { usePredictionsTab } from './usePredictionsTab'
 import styles from './SaveBar.module.css'
@@ -53,12 +55,23 @@ export default function SaveBar({
     canRetryReplicate,
   })
   const lastBulkErrorRef = useRef<string | null>(bulkError)
+  const flashedRef = useRef(false)
+  const interruptedRef = useRef(false)
 
   if (lastRoundRef.current !== roundKey) {
     lastRoundRef.current = roundKey
+    flashedRef.current = false
+    interruptedRef.current = false
     lastStatusRef.current = { replicating: false, replicateFeedback: [], canRetryReplicate: false }
     lastBulkErrorRef.current = null
   }
+
+  if (saveState.saving || !savedAll) interruptedRef.current = false
+  else if (!saveState.done) interruptedRef.current = true
+  const flashing = savedAll && saveState.done && !interruptedRef.current
+  if (flashing) flashedRef.current = true
+  else if (!saveState.done) flashedRef.current = false
+  const flashClass = flashing ? styles.buttonSaved : flashedRef.current && styles.buttonSettled
 
   const hasStatus = replicating || replicateFeedback.length > 0 || canRetryReplicate
   if (hasStatus) {
@@ -130,11 +143,16 @@ export default function SaveBar({
         />
       )}
       <Button
-        className={`${styles.button} ${savedAll && saveState.done ? styles.buttonSaved : ''}`}
+        className={`${styles.button} ${flashClass || ''}`}
         onClick={handleSaveAll}
         disabled={!saveState.canSave}
       >
-        {saveState.label}
+        <StableLabel reserve={['Tudo salvo nesta rodada', 'Nenhum palpite novo']}>
+          <span className={styles.text}>
+            {flashing && <CheckIcon className={styles.check} justSaved />}
+            {saveState.label}
+          </span>
+        </StableLabel>
       </Button>
       <span className="sr-only" aria-live="polite">
         {saveState.saving ? 'Salvando palpites...' : ''}

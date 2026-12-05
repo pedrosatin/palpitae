@@ -55,7 +55,7 @@ describe('PredictionsTab – barra de salvar', () => {
   it('aparece, com espaço reservado no fim da página, quando há jogo editável', async () => {
     mockApi([makeMatch({ id: 'm1' }), makeMatch({ id: 'm2', status: 'finished' })])
     const { container } = renderTab()
-    expect(await screen.findByRole('button', { name: 'Tudo salvo' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Nenhum palpite novo' })).toBeInTheDocument()
     expect(container.firstElementChild).toHaveClass('rootWithSaveBar')
   })
 
@@ -82,7 +82,9 @@ describe('PredictionsTab – barra de salvar', () => {
     mockApi(matches, predictions)
     const { container } = renderTab()
     await waitForCards()
-    expect(screen.queryByRole('button', { name: /^(Salvar|Tudo salvo)/ })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /^(Salvar|Tudo salvo|Nenhum palpite novo)/ }),
+    ).not.toBeInTheDocument()
     expect(container.firstElementChild).not.toHaveClass('rootWithSaveBar')
   })
 
@@ -93,9 +95,11 @@ describe('PredictionsTab – barra de salvar', () => {
     ])
     renderTab()
     await waitForCards()
-    expect(screen.queryByRole('button', { name: /^(Salvar|Tudo salvo)/ })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /^(Salvar|Tudo salvo|Nenhum palpite novo)/ }),
+    ).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /próxima rodada/i }))
-    expect(await screen.findByRole('button', { name: 'Tudo salvo' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Nenhum palpite novo' })).toBeInTheDocument()
   })
 
   it('mantém o rascunho e o contador ao passar por uma rodada encerrada e voltar', async () => {
@@ -113,7 +117,9 @@ describe('PredictionsTab – barra de salvar', () => {
     expect(screen.getByRole('button', { name: 'Salvar 1 palpite' })).toBeEnabled()
 
     await userEvent.click(screen.getByRole('button', { name: /rodada anterior/i }))
-    expect(screen.queryByRole('button', { name: /^(Salvar|Tudo salvo)/ })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /^(Salvar|Tudo salvo|Nenhum palpite novo)/ }),
+    ).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: /próxima rodada/i }))
     expect(await screen.findByRole('button', { name: 'Salvar 1 palpite' })).toBeEnabled()
@@ -221,11 +227,11 @@ describe('PredictionsTab – resultado do envio em lote', () => {
     expect(screen.queryByText('Erro ao salvar palpites')).not.toBeInTheDocument()
   })
 
-  function deferredBulk(respond: () => Promise<Response>) {
+  function deferredBulk(respond: () => Promise<Response>, alsoSaved: string[] = []) {
     const control = { finish: () => {} }
     mockApi(
       [...round1, round2],
-      [savedPick('m1')],
+      [savedPick('m1'), ...alsoSaved.map(savedPick)],
       '1',
       () =>
         new Promise<Response>((resolve) => {
@@ -248,7 +254,7 @@ describe('PredictionsTab – resultado do envio em lote', () => {
     await saveAndLeaveRound1()
 
     await act(async () => bulk.finish())
-    const next = await screen.findByRole('button', { name: 'Tudo salvo' })
+    const next = await screen.findByRole('button', { name: 'Nenhum palpite novo' })
     expect(next).not.toHaveClass('buttonSaved')
 
     await userEvent.click(screen.getByRole('button', { name: /rodada anterior/i }))
@@ -257,7 +263,7 @@ describe('PredictionsTab – resultado do envio em lote', () => {
   })
 
   it('o erro de um envio que volta depois da troca de rodada espera na rodada de origem', async () => {
-    const bulk = deferredBulk(() => json({ error: 'Erro ao salvar palpites' }, 500))
+    const bulk = deferredBulk(() => json({ error: 'Erro ao salvar palpites' }, 500), [round2.id])
     await saveAndLeaveRound1()
 
     await act(async () => bulk.finish())

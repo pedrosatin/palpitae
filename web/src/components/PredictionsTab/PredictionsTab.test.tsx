@@ -341,7 +341,7 @@ describe('PredictionsTab – Initialisation', () => {
     render(<PredictionsTab groupId="g1" competitionId="c1" />)
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Tudo salvo' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Nenhum palpite novo' })).toBeDisabled()
     })
 
     await userEvent.click(screen.getByRole('button', { name: /Aumentar placar Argentina/i }))
@@ -389,7 +389,7 @@ describe('PredictionsTab – Initialisation', () => {
     })
 
     render(<PredictionsTab groupId="g1" competitionId="c1" />)
-    await waitFor(() => screen.getByRole('button', { name: 'Tudo salvo' }))
+    await waitFor(() => screen.getByRole('button', { name: 'Nenhum palpite novo' }))
 
     expect(screen.queryByRole('radio', { name: 'BRA' })).not.toBeInTheDocument()
 
@@ -511,7 +511,7 @@ describe('PredictionsTab – analytics', () => {
     })
 
     render(<PredictionsTab groupId="g1" competitionId="c1" />)
-    await waitFor(() => screen.getByRole('button', { name: 'Tudo salvo' }))
+    await waitFor(() => screen.getByRole('button', { name: 'Nenhum palpite novo' }))
 
     await userEvent.click(screen.getByRole('button', { name: /Aumentar placar Argentina/i }))
     await userEvent.click(screen.getByRole('button', { name: /Diminuir placar Brasil/i }))

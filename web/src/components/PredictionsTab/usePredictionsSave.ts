@@ -129,7 +129,8 @@ function bumped(prev: Map<string, number>, matchIds: string[]) {
 
 function useSaveBarStatus(selectedRound: string | undefined) {
   const [savingAll, setSavingAll] = useState(false)
-  const [savedAll, setSavedAll] = useState(false)
+  const [savedRound, setSavedRound] = useState<{ round: string | undefined } | null>(null)
+  const savedAll = savedRound !== null && savedRound.round === selectedRound
   const [hasSavedPredictions, setHasSavedPredictions] = useState(false)
   const [bulkErrorState, setBulkErrorState] = useState<{
     round: string | undefined
@@ -145,7 +146,7 @@ function useSaveBarStatus(selectedRound: string | undefined) {
   useEffect(() => {
     roundViewRef.current += 1
     clearTimeout(flashTimer.current)
-    setSavedAll(false)
+    setSavedRound(null)
     setBulkErrorState(null)
   }, [selectedRound])
 
@@ -153,13 +154,13 @@ function useSaveBarStatus(selectedRound: string | undefined) {
 
   function clearResult() {
     clearTimeout(flashTimer.current)
-    setSavedAll(false)
+    setSavedRound(null)
     setBulkErrorState(null)
   }
 
   function flashSaved() {
-    setSavedAll(true)
-    flashTimer.current = setTimeout(() => setSavedAll(false), SAVED_FLASH_MS)
+    setSavedRound({ round: selectedRound })
+    flashTimer.current = setTimeout(() => setSavedRound(null), SAVED_FLASH_MS)
   }
 
   return {

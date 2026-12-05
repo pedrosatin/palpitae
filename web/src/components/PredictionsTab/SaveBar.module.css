@@ -9,7 +9,8 @@
   gap: var(--space-1);
   padding: var(--space-2) calc(var(--space-4) + env(safe-area-inset-right, 0px))
     calc(
-      var(--space-3) + max(0px, env(safe-area-inset-bottom, 0px) - var(--consent-banner-height, 0px))
+      var(--space-3) +
+        max(0px, env(safe-area-inset-bottom, 0px) - var(--consent-banner-height, 0px))
     )
     calc(var(--space-4) + env(safe-area-inset-left, 0px));
   background: var(--color-surface);
@@ -119,10 +120,26 @@
 .bar .button.buttonSaved {
   background-color: var(--color-mine);
   color: var(--color-on-mine);
+}
+
+.bar .button.buttonSaved,
+.bar .button.buttonSettled {
   transition:
     background-color var(--duration-color) var(--ease-color),
     color var(--duration-color) var(--ease-color),
     transform var(--duration-press) var(--ease-out);
+}
+
+.text {
+  position: relative;
+}
+
+.check {
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  margin-right: var(--space-2);
+  translate: 0 -50%;
 }
 
 @media (min-width: 1120px) {

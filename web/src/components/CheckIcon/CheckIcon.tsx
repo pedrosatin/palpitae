@@ -1,3 +1,5 @@
+import styles from './CheckIcon.module.css'
+
 /** Marca de confirmação decorativa. O texto ao lado diz o estado. */
 export default function CheckIcon({
   className,
@@ -8,7 +10,7 @@ export default function CheckIcon({
 }) {
   return (
     <svg
-      className={className}
+      className={[styles.icon, className].filter(Boolean).join(' ')}
       width="12"
       height="12"
       viewBox="0 0 16 16"
