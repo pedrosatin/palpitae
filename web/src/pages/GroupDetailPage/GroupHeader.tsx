@@ -1,4 +1,8 @@
-import { useRef } from 'react'
+import { useRef, useSyncExternalStore, type ReactNode, type MouseEvent } from 'react'
+import { Link } from 'react-router-dom'
+import Avatar from '../../components/Avatar'
+import Button from '../../components/Button'
+import type { User } from './types'
 import { trackEvent } from '../../analytics/ga'
 import LazyMenu from '../../components/LazyMenu/LazyMenu'
 import {
@@ -6,7 +10,27 @@ import {
   showsCompetitionTestingNotice,
 } from '../../lib/competitionTestingNotice'
 import { positionLabel } from '../../lib/groupPosition'
+import type { BaseUiOverlays } from '../../lib/loadBaseUiOverlays'
 import styles from './GroupDetailPage.module.css'
+
+export interface GroupAccount {
+  user: User
+  onLogout: () => void
+  onCreate: () => void
+  onJoin: () => void
+}
+
+const desktopQuery = '(min-width: 900px)'
+
+function subscribeToDesktop(onChange: () => void) {
+  const query = window.matchMedia?.(desktopQuery)
+  query?.addEventListener('change', onChange)
+  return () => query?.removeEventListener('change', onChange)
+}
+
+function isDesktopViewport() {
+  return window.matchMedia?.(desktopQuery).matches ?? false
+}
 
 interface GroupHeaderProps {
   group: {
@@ -14,10 +38,16 @@ interface GroupHeaderProps {
     competition_id: string
     competition_name: string | null
     competition_testing_notice?: boolean
-    member_count: number
     user_position: number | null
     user_points: number
   }
+  tabs?: ReactNode
+  membersHref?: string
+  membersActive?: boolean
+  onMembersClick?: (event: MouseEvent<HTMLAnchorElement>) => void
+  pendingCount?: number
+  onOpenInvite?: () => void
+  account?: GroupAccount
   isAdmin: boolean
   onOpenRename: () => void
   onOpenRules?: () => void
@@ -27,18 +57,15 @@ interface GroupHeaderProps {
   leaving: boolean
 }
 
-type GroupMenuProps = Omit<GroupHeaderProps, 'group'>
-
-function StatItem({ value, label }: { value: string | number; label: string }) {
-  return (
-    <div className={styles.statItem}>
-      <span className={styles.statValue}>{value}</span>
-      <span className={styles.statLabel}>{label}</span>
-    </div>
-  )
-}
+type GroupMenuProps = Omit<GroupHeaderProps, 'group' | 'tabs' | 'onOpenInvite'> & { name: string }
 
 function GroupMenu({
+  name,
+  membersHref,
+  membersActive,
+  onMembersClick,
+  pendingCount = 0,
+  account,
   isAdmin,
   onOpenRename,
   onOpenRules,
@@ -48,6 +75,7 @@ function GroupMenu({
   leaving,
 }: GroupMenuProps) {
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const desktop = useSyncExternalStore(subscribeToDesktop, isDesktopViewport, () => false)
 
   function fromTrigger(action: () => void) {
     return () => {
@@ -56,18 +84,46 @@ function GroupMenu({
     }
   }
 
+  const pendingLabel =
+    pendingCount === 1 ? '1 pedido pendente' : `${pendingCount} pedidos pendentes`
+
   return (
     <LazyMenu
       triggerRef={triggerRef}
       triggerClassName={styles.kebabBtn}
-      triggerAriaLabel="Opções do grupo"
-      triggerChildren="⋯"
+      triggerAriaLabel={pendingCount ? `Opções do grupo, ${pendingLabel}` : 'Opções do grupo'}
+      triggerChildren={
+        <>
+          ⋯
+          {pendingCount > 0 && (
+            <span className={styles.pendingBadge} aria-hidden="true">
+              {pendingCount}
+            </span>
+          )}
+        </>
+      }
       positionerClassName={styles.menuPositioner}
       popupClassName={styles.menu}
-      align="start"
+      align="end"
       sideOffset={8}
       renderItems={(Menu) => (
         <>
+          <div className={styles.menuGroupName}>{name}</div>
+          {membersHref && (
+            <Menu.LinkItem
+              className={styles.menuItemNeutral}
+              closeOnClick
+              render={
+                <a
+                  href={membersHref}
+                  onClick={onMembersClick}
+                  aria-current={membersActive ? 'page' : undefined}
+                />
+              }
+            >
+              Membros{pendingCount > 0 && ` · ${pendingLabel}`}
+            </Menu.LinkItem>
+          )}
           {onOpenRules && (
             <Menu.Item
               className={styles.menuItemNeutral}
@@ -101,36 +157,136 @@ function GroupMenu({
               {leaving ? 'Saindo...' : 'Sair do grupo'}
             </Menu.Item>
           )}
+          {account && (
+            <>
+              <Menu.Item
+                className={styles.menuItemNeutral}
+                onClick={fromTrigger(() => {
+                  trackEvent('click_header_entrar_grupo')
+                  account.onJoin()
+                })}
+              >
+                Entrar em grupo
+              </Menu.Item>
+              {account.user.feature_flags?.create_group && (
+                <Menu.Item
+                  className={styles.menuItemNeutral}
+                  onClick={fromTrigger(() => {
+                    trackEvent('click_header_criar_grupo')
+                    account.onCreate()
+                  })}
+                >
+                  Criar grupo
+                </Menu.Item>
+              )}
+              {!desktop && <AccountMenuItems Menu={Menu} onLogout={account.onLogout} />}
+            </>
+          )}
         </>
       )}
     />
   )
 }
 
-export function GroupHeader({ group, ...menuProps }: GroupHeaderProps) {
-  const showTestingNotice = showsCompetitionTestingNotice(group)
+function AccountMenuItems({
+  Menu,
+  onLogout,
+}: {
+  Menu: BaseUiOverlays['Menu']
+  onLogout: () => void
+}) {
   return (
-    <div className={styles.groupHeader}>
-      <div className={styles.groupMeta}>
-        <span className={styles.competition}>{group.competition_name ?? group.competition_id}</span>
-        <div className={styles.groupNameRow}>
-          <h1 className={styles.groupName}>{group.name}</h1>
-          <GroupMenu {...menuProps} />
-        </div>
-        {showTestingNotice && (
-          <p className={styles.testingNotice} role="status">
-            {COMPETITION_TESTING_NOTICE_TEXT}
-          </p>
-        )}
-      </div>
-      <div className={styles.groupActions}>
-        <div className={styles.stats}>
-          <StatItem value={group.member_count} label="membros" />
-          <StatItem value={positionLabel(group.user_position)} label="sua posição" />
-          <StatItem value={group.user_points} label="pontos" />
-        </div>
-      </div>
+    <>
+      <Menu.LinkItem
+        className={styles.menuItemNeutral}
+        closeOnClick
+        render={<Link to="/configuracoes" />}
+        onClick={() => trackEvent('click_header_configuracoes')}
+      >
+        Configurações
+      </Menu.LinkItem>
+      <Menu.Item
+        className={styles.menuItemNeutral}
+        onClick={() => {
+          trackEvent('click_header_logout')
+          onLogout()
+        }}
+      >
+        Sair
+      </Menu.Item>
+    </>
+  )
+}
+
+function AccountMenu({ account }: { account: GroupAccount }) {
+  const name = account.user.nickname?.trim() || account.user.email
+  return (
+    <div className={styles.desktopAccount}>
+      <LazyMenu
+        triggerClassName={styles.kebabBtn}
+        triggerAriaLabel={`Menu de ${name}`}
+        triggerChildren={
+          <Avatar name={name} src={account.user.avatar_url} className={styles.avatar} />
+        }
+        positionerClassName={styles.menuPositioner}
+        popupClassName={styles.menu}
+        align="end"
+        onOpenChange={(open) => {
+          if (open) trackEvent('click_header_user_menu')
+        }}
+        renderItems={(Menu) => <AccountMenuItems Menu={Menu} onLogout={account.onLogout} />}
+      />
     </div>
+  )
+}
+
+export function GroupHeader({ group, tabs, onOpenInvite, ...menuProps }: GroupHeaderProps) {
+  const summary = `${group.competition_name ?? group.competition_id} · ${positionLabel(group.user_position ?? null)} · ${group.user_points ?? 0} pts`
+  return (
+    <header className={styles.groupHeader}>
+      <div className={styles.groupBar}>
+        <a
+          href="/"
+          className={styles.groupHome}
+          aria-label="Palpitaê: voltar aos grupos"
+          onClick={() => trackEvent('click_header_logo')}
+        >
+          <img src="/Icon.svg" alt="" width="32" height="32" />
+        </a>
+        <div className={styles.groupMeta}>
+          <h1 className={styles.groupName} title={group.name}>
+            {group.name}
+          </h1>
+          <p className={styles.competition} title={summary}>
+            {summary}
+          </p>
+        </div>
+        {tabs}
+        {onOpenInvite && (
+          <Button
+            className={styles.inviteButton}
+            aria-haspopup="dialog"
+            onClick={(event) => {
+              event.currentTarget.focus()
+              onOpenInvite()
+            }}
+          >
+            Convidar
+          </Button>
+        )}
+        <GroupMenu {...menuProps} name={group.name} />
+        {menuProps.account && <AccountMenu account={menuProps.account} />}
+      </div>
+    </header>
+  )
+}
+
+export function GroupTestingNotice({ group }: { group: GroupHeaderProps['group'] }) {
+  if (!showsCompetitionTestingNotice(group)) return null
+  return (
+    <p className={styles.testingNotice} role="status">
+      {COMPETITION_TESTING_NOTICE_TEXT}
+    </p>
   )
 }
 

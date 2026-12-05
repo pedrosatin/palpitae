@@ -11,6 +11,7 @@ const useIsomorphicLayoutEffect = typeof document !== 'undefined' ? useLayoutEff
 export type ModalAnalyticsId =
   | 'palpites_membro'
   | 'confirmacao'
+  | 'convidar_membros'
   | 'criar_grupo'
   | 'entrar_grupo'
   | 'regras_grupo'

@@ -89,7 +89,7 @@ function userMenuTrigger(page: Page) {
 }
 
 function groupMenuTrigger(page: Page) {
-  return page.getByRole('button', { name: 'Opções do grupo' })
+  return page.getByRole('button', { name: /^Opções do grupo/ })
 }
 
 function penaltyHint(page: Page) {
@@ -247,7 +247,7 @@ test.describe('desktop', () => {
     await expect(userMenu).toBeHidden()
 
     await groupMenuTrigger(page).click()
-    await expectOriginOnTrigger(groupMenuTrigger(page), page.getByRole('menu'), 'left')
+    await expectOriginOnTrigger(groupMenuTrigger(page), page.getByRole('menu'), 'right')
     await page.getByRole('menuitem', { name: 'Regras do grupo' }).click()
 
     const dialog = page.getByRole('dialog', { name: 'Regras do grupo' })

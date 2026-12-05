@@ -24,7 +24,6 @@ async function expectNoSideScroll(page: Page) {
 
     const containerIssues: string[] = []
     for (const element of document.querySelectorAll<HTMLElement>('main *')) {
-      if (element.matches('[data-testid="group-tabs"]')) continue
       const style = getComputedStyle(element)
       if (style.overflowX !== 'auto' && style.overflowX !== 'scroll') continue
       if (element.scrollWidth > element.clientWidth) {
@@ -84,8 +83,8 @@ test('pior caso a 320 px: nenhuma tela rola para o lado', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Pedidos pendentes (3)' })).toBeVisible()
   await expect(page.getByText('50 membros neste grupo')).toBeVisible()
   await expect(page.getByTitle(christopher)).toBeVisible()
-  const menu = page.getByRole('button', { name: `Menu de ${self}` })
-  await expect(menu.locator('[aria-hidden="true"]').first()).toHaveText('👩🏽‍💻')
+  const menu = page.getByRole('button', { name: /Opções do grupo, 3 pedidos pendentes/ })
+  await expect(menu).toBeVisible()
   await expectNoSideScroll(page)
 })
 

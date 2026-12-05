@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach, Mock } from 'vitest'
 import { renderHook as rtlRenderHook, waitFor, act } from '@testing-library/react'
-import { groupDetailQueryKey, useGroupActions, useGroupDetail, useGroupTabs, useTabsOffset } from './hooks'
+import { groupDetailQueryKey, useGroupActions, useGroupDetail, useGroupTabs } from './hooks'
 import { useNavigate, NavigateFunction, MemoryRouter, useLocation } from 'react-router-dom'
 import { roundStandingsQueryKey } from '../../hooks/useRoundStandings'
 import { apiFetch } from '../../lib/api'
@@ -449,6 +449,24 @@ describe('useGroupTabs', () => {
     expect(result.current.showStandings).toBe(false)
   })
 
+  it('volta para Palpitar quando quem não é admin abre o link da aba Membros', () => {
+    const { result } = rtlRenderHook(() => useGroupTabs({ ...mockGroup, is_admin: false }), {
+      wrapper: ({ children }) =>
+        React.createElement(MemoryRouter, { initialEntries: ['/?tab=members'] }, children),
+    })
+
+    expect(result.current.activeTab).toBe('predictions')
+  })
+
+  it('mantém a aba Membros para o admin', () => {
+    const { result } = rtlRenderHook(() => useGroupTabs({ ...mockGroup, is_admin: true }), {
+      wrapper: ({ children }) =>
+        React.createElement(MemoryRouter, { initialEntries: ['/?tab=members'] }, children),
+    })
+
+    expect(result.current.activeTab).toBe('members')
+  })
+
   it('shows standings for regional cups with canonical competition_code', () => {
     const gauchoGroup: GroupDetail = {
       ...mockGroup,
@@ -608,77 +626,6 @@ describe('useGroupDetail', () => {
     expect(result.current.group).toBeNull()
     expect(result.current.error).toBeNull()
     expect(mockApiFetch).not.toHaveBeenCalled()
-  })
-})
-
-describe('useTabsOffset', () => {
-  let mockHeader: HTMLElement
-  const originalResizeObserver = window.ResizeObserver
-
-  beforeEach(() => {
-    mockHeader = document.createElement('header')
-    vi.spyOn(mockHeader, 'clientHeight', 'get').mockReturnValue(100)
-    document.body.appendChild(mockHeader)
-  })
-
-  afterEach(() => {
-    if (document.body.contains(mockHeader)) {
-      document.body.removeChild(mockHeader)
-    }
-    window.ResizeObserver = originalResizeObserver
-    vi.restoreAllMocks()
-  })
-
-  it('returns 0 if header is not found', () => {
-    if (document.body.contains(mockHeader)) {
-      document.body.removeChild(mockHeader)
-    }
-    const { result } = rtlRenderHook(() => useTabsOffset())
-    expect(result.current).toBe(0)
-  })
-
-  it('updates offset initially', () => {
-    const { result } = rtlRenderHook(() => useTabsOffset())
-    expect(result.current).toBe(100)
-  })
-
-  it('uses ResizeObserver when available', () => {
-    const mockObserve = vi.fn()
-    const mockDisconnect = vi.fn()
-    window.ResizeObserver = vi.fn().mockImplementation(function (this: any) {
-      this.observe = mockObserve
-      this.disconnect = mockDisconnect
-    }) as unknown as typeof ResizeObserver
-
-    const { unmount } = rtlRenderHook(() => useTabsOffset())
-
-    expect(window.ResizeObserver).toHaveBeenCalled()
-    expect(mockObserve).toHaveBeenCalledWith(mockHeader)
-
-    unmount()
-    expect(mockDisconnect).toHaveBeenCalled()
-  })
-
-  it('falls back to window resize event when ResizeObserver is not available', () => {
-    // @ts-ignore
-    delete (window as any).ResizeObserver
-
-    const addEventListenerSpy = vi.spyOn(window, 'addEventListener')
-    const removeEventListenerSpy = vi.spyOn(window, 'removeEventListener')
-
-    const { result, unmount } = rtlRenderHook(() => useTabsOffset())
-
-    expect(addEventListenerSpy).toHaveBeenCalledWith('resize', expect.any(Function))
-
-    vi.spyOn(mockHeader, 'clientHeight', 'get').mockReturnValue(200)
-    act(() => {
-      window.dispatchEvent(new Event('resize'))
-    })
-
-    expect(result.current).toBe(200)
-
-    unmount()
-    expect(removeEventListenerSpy).toHaveBeenCalledWith('resize', expect.any(Function))
   })
 })
 

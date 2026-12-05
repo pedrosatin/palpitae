@@ -28,31 +28,27 @@ export default function GroupLinkSection({ publicId, groupName }: GroupLinkSecti
   }
 
   return (
-    <section className={styles.inviteSection} data-testid="group-link-section">
-      <h2 className={styles.inviteTitle}>
-        <span className={styles.inviteTitleText}>Link do grupo</span>
-      </h2>
-      <div className={styles.inviteBody} data-expanded>
-        <p className={styles.inviteAloneNote}>
-          Qualquer membro pode compartilhar. Quem abrir pede para entrar; o dono aprova.
-        </p>
-        <div className={`${styles.linkBox} ${styles.linkBoxStandalone}`}>
-          <span className={styles.codeLabel}>Link para pedir entrada</span>
-          <div className={styles.linkValueRow}>
-            <span className={shared.linkText}>{link}</span>
-            <Button variant="outline" size="sm" onClick={copyLink}>
-              <StableLabel reserve={['Copiado!', 'Copiar link']}>
-                {copied ? 'Copiado!' : 'Copiar link'}
-              </StableLabel>
-            </Button>
-          </div>
+    <section data-testid="group-link-section">
+      <h2 className={styles.inviteTitle}>Link do grupo</h2>
+      <p className={styles.inviteAloneNote}>
+        Qualquer membro pode compartilhar. Quem abrir pede para entrar; o dono aprova.
+      </p>
+      <div className={`${styles.linkBox} ${styles.linkBoxStandalone}`}>
+        <span className={styles.codeLabel}>Link para pedir entrada</span>
+        <div className={styles.linkValueRow}>
+          <span className={shared.linkText}>{link}</span>
+          <Button variant="outline" size="sm" onClick={copyLink}>
+            <StableLabel reserve={['Copiado!', 'Copiar link']}>
+              {copied ? 'Copiado!' : 'Copiar link'}
+            </StableLabel>
+          </Button>
         </div>
-        <ShareButtons
-          shareLink={link}
-          eventContext="group_link"
-          message={buildGroupLinkMessage(groupName)}
-        />
       </div>
+      <ShareButtons
+        shareLink={link}
+        eventContext="group_link"
+        message={buildGroupLinkMessage(groupName)}
+      />
     </section>
   )
 }

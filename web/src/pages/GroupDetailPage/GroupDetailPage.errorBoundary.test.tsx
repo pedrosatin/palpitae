@@ -86,7 +86,7 @@ describe('GroupDetailPage, aba que quebra no render', () => {
     renderPage('/groups/00000000-0000-4000-8000-000000000001?tab=leaderboard')
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível mostrar esta aba.')
-    expect(screen.getByTestId('header')).toBeInTheDocument()
+    expect(screen.getByRole('banner')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Grupo Teste' })).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('link', { name: 'Palpitar' }))

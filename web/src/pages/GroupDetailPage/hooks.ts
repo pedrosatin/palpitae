@@ -1,5 +1,5 @@
 import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom'
 import { trackEvent } from '../../analytics/ga'
 import { useConfirm } from '../../components/ConfirmModal'
@@ -88,8 +88,10 @@ export function useGroupTabs(group: GroupDetail | null) {
   const rawTab = parseTab(searchParams.get('tab'))
   const requestedRound = searchParams.get('rodada')
   const showStandings = isStandingsTabEligible(group?.competition_type, group?.competition_code)
-  const activeTab =
-    rawTab === 'standings' && group !== null && !showStandings ? DEFAULT_TAB : rawTab
+  const hiddenTab =
+    group !== null &&
+    ((rawTab === 'standings' && !showStandings) || (rawTab === 'members' && !group.is_admin))
+  const activeTab = hiddenTab ? DEFAULT_TAB : rawTab
 
   function setActiveTab(tab: Tab) {
     trackEvent('click_group_detail_tab', { tab })
@@ -121,30 +123,6 @@ export function useGroupTabs(group: GroupDetail | null) {
     requestedRound,
     clearRequestedRound,
   }
-}
-
-export function useTabsOffset() {
-  const [tabsOffset, setTabsOffset] = useState(0)
-
-  useEffect(() => {
-    const header = document.querySelector('header')
-    if (!header) return
-
-    const updateOffset = () => setTabsOffset(header.clientHeight)
-
-    updateOffset()
-
-    if (typeof ResizeObserver !== 'undefined') {
-      const observer = new ResizeObserver(updateOffset)
-      observer.observe(header)
-      return () => observer.disconnect()
-    }
-
-    window.addEventListener('resize', updateOffset)
-    return () => window.removeEventListener('resize', updateOffset)
-  }, [])
-
-  return tabsOffset
 }
 
 export function useGroupActions(groupId: string | undefined, user: User) {
