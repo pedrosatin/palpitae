@@ -312,6 +312,7 @@
 }
 
 .faqQuestion::after {
+  content: '+';
   content: '+' / '';
   flex-shrink: 0;
   color: var(--color-text-secondary);
@@ -319,6 +320,7 @@
 }
 
 .faqItem[open] > .faqQuestion::after {
+  content: '−';
   content: '−' / '';
 }
 
