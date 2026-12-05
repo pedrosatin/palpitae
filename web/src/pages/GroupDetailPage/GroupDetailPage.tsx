@@ -13,6 +13,7 @@ import GroupHeader, {
 } from './GroupHeader'
 import { lazyWithReload } from '../../lib/chunkRecovery'
 import RenameGroupModal from './RenameGroupModal'
+import Button from '../../components/Button'
 import ErrorState from '../../components/ErrorState'
 import ErrorBoundary, { TabError } from '../../components/ErrorBoundary'
 import { apiFetch } from '../../lib/api'
@@ -24,7 +25,13 @@ import styles from './GroupDetailPage.module.css'
 import { type User, TAB_LABELS, isGroupId, parseGroupDetail } from './types'
 import GroupTabs from './GroupTabs'
 import GroupTabContent from './GroupTabContent'
-import { useGroupDetail, useGroupTabs, useGroupActions } from './hooks'
+import {
+  GROUP_LOAD_ERROR,
+  GROUP_NOT_FOUND,
+  useGroupDetail,
+  useGroupTabs,
+  useGroupActions,
+} from './hooks'
 import { trackEvent } from '../../analytics/ga'
 
 interface GroupDetailPageProps {
@@ -83,14 +90,47 @@ function GroupPageFrame({ user, onLogout, renderHeader, modals, children }: Grou
   )
 }
 
+function BackToGroups() {
+  return (
+    <Link to="/" className={styles.backLink}>
+      ← Voltar para Meus grupos
+    </Link>
+  )
+}
+
 function GroupNotFound() {
   useDocumentTitle(undefined)
   return (
     <>
-      <ErrorState message="Grupo não encontrado" />
-      <Link to="/" className={styles.backLink}>
-        ← Voltar para Meus grupos
-      </Link>
+      <div role="alert">
+        <h1 className={styles.errorTitle}>{GROUP_NOT_FOUND}</h1>
+        <p className={styles.errorText}>
+          Este grupo não existe ou você não tem mais acesso a ele.
+        </p>
+      </div>
+      <BackToGroups />
+    </>
+  )
+}
+
+function GroupLoadError({ onRetry, retrying }: { onRetry: () => void; retrying: boolean }) {
+  return (
+    <>
+      <ErrorState className={styles.loadError}>
+        <p>{GROUP_LOAD_ERROR}</p>
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={retrying}
+          onClick={() => {
+            trackEvent('click_group_detail_tentar_novamente')
+            onRetry()
+          }}
+        >
+          Tentar novamente
+        </Button>
+      </ErrorState>
+      <BackToGroups />
     </>
   )
 }
@@ -123,7 +163,7 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
   const navigate = useNavigate()
   const location = useLocation()
 
-  const { group, setGroup, loading, error } = useGroupDetail(groupId)
+  const { group, setGroup, loading, error, retry, retrying } = useGroupDetail(groupId)
   const {
     activeTab: requestedTab,
     showStandings,
@@ -262,14 +302,12 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
   if (loading) {
     content = <p className={styles.loadingText}>Carregando grupo...</p>
   } else if (error || !group) {
-    content = (
-      <>
-        <ErrorState message={error ?? 'Grupo não encontrado'} />
-        <Link to="/" className={styles.backLink}>
-          ← Voltar para Meus grupos
-        </Link>
-      </>
-    )
+    content =
+      error === GROUP_LOAD_ERROR ? (
+        <GroupLoadError onRetry={retry} retrying={retrying} />
+      ) : (
+        <GroupNotFound />
+      )
   } else {
     content = (
       <>

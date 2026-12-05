@@ -129,6 +129,7 @@ function mockGroupFetch(
 ) {
   vi.spyOn(globalThis, 'fetch').mockResolvedValue({
     ok,
+    status: ok ? 200 : 404,
     json: async () => ({ group }),
   } as Response)
 }
@@ -492,6 +493,24 @@ describe('GroupDetailPage – group not found', () => {
     expect(screen.getByText('Home')).toBeInTheDocument()
   })
 
+  it.each([
+    ['500', () => Promise.resolve({ ok: false, status: 500 } as Response)],
+    ['falha de rede', () => Promise.reject(new TypeError('Failed to fetch'))],
+  ])('%s oferece "Tentar novamente" e carrega o grupo na segunda vez', async (_nome, falha) => {
+    mockGroupFetch()
+    vi.mocked(globalThis.fetch).mockImplementationOnce(falha)
+
+    renderPage()
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Não foi possível carregar o grupo')
+    expect(screen.queryByText('Grupo não encontrado')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+
+    expect(await screen.findByTestId('group-tabs')).toBeInTheDocument()
+  })
+
   it('mostra erro com saída quando o grupo chega fora do formato', async () => {
     mockGroupFetch({
       id: '00000000-0000-4000-8000-000000000001',
@@ -501,7 +520,7 @@ describe('GroupDetailPage – group not found', () => {
     renderPage()
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Resposta inesperada do servidor. Tente novamente.',
+      'Não foi possível carregar o grupo',
     )
     expect(screen.getByRole('link', { name: /voltar para meus grupos/i })).toHaveAttribute(
       'href',
