@@ -353,13 +353,6 @@
   flex-direction: row-reverse;
 }
 
-.predCrest {
-  width: 1.25rem;
-  height: 1.25rem;
-  object-fit: contain;
-  flex-shrink: 0;
-}
-
 .predVs {
   flex: 1;
   text-align: center;

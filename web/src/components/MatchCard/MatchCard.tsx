@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { formatMatchTime } from '../../lib/matchTime'
 import { isResultOverdue } from '../../lib/resultOverdue'
 import { pickPoints, pointsLabel } from '../../lib/roundSummary'
@@ -6,6 +5,7 @@ import TieInfo from './TieInfo'
 import CheckIcon from '../CheckIcon'
 import InfoHint from '../InfoHint/InfoHint'
 import PenaltyBadge, { BallIcon } from '../PenaltyBadge'
+import TeamCrest from '../TeamCrest'
 import styles from './MatchCard.module.css'
 import { PREDICTION_STATUS_LABEL, type PredictionStatus } from './predictionStatus'
 import { useMatchCard, type UseMatchCardProps } from './useMatchCard'
@@ -268,28 +268,6 @@ function PenaltyPicker({
       </div>
     )
   }
-}
-
-function TeamCrest({ src, shortName }: { src?: string | null; shortName: string }) {
-  const [failedSrc, setFailedSrc] = useState<string | null>(null)
-
-  if (src && src !== failedSrc) {
-    return (
-      <img
-        className={styles.crest}
-        src={src}
-        alt={shortName}
-        loading="lazy"
-        onError={() => setFailedSrc(src)}
-      />
-    )
-  }
-
-  return (
-    <span className={styles.crestFallback} aria-hidden="true">
-      {shortName}
-    </span>
-  )
 }
 
 function MatchTeams({ match, when }: { match: Match; when: React.ReactNode }) {

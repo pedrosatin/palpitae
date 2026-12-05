@@ -66,13 +66,6 @@
   justify-content: flex-start;
 }
 
-.crest {
-  width: 1.25rem;
-  height: 1.25rem;
-  flex-shrink: 0;
-  object-fit: contain;
-}
-
 .vs,
 .finalScore {
   flex-shrink: 0;

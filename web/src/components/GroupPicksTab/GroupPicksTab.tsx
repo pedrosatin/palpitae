@@ -8,6 +8,7 @@ import { isResultOverdue } from '../../lib/resultOverdue'
 import { teamShortName, type Match } from '../MatchCard/types'
 import PenaltyBadge from '../PenaltyBadge'
 import RoundHeader from '../RoundHeader/RoundHeader'
+import TeamCrest from '../TeamCrest'
 import { MatchPickers, RoundReminderSummary } from './GroupPicksPresence'
 import styles from './GroupPicksTab.module.css'
 import {
@@ -95,11 +96,10 @@ function MatchPicksCard({
     <div className={styles.matchCard}>
       <div className={styles.matchHeader}>
         <span className={styles.team}>
-          <img
-            className={styles.crest}
+          <TeamCrest
             src={match.home_team_logo}
-            alt={match.home_team_short_name}
-            loading="lazy"
+            shortName={match.home_team_short_name}
+            size="sm"
           />
           {match.home_team_short_name}
         </span>
@@ -112,11 +112,10 @@ function MatchPicksCard({
         )}
         <span className={`${styles.team} ${styles.teamAway}`}>
           {match.away_team_short_name}
-          <img
-            className={styles.crest}
+          <TeamCrest
             src={match.away_team_logo}
-            alt={match.away_team_short_name}
-            loading="lazy"
+            shortName={match.away_team_short_name}
+            size="sm"
           />
         </span>
       </div>

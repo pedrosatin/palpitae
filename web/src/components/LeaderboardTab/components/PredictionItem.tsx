@@ -1,3 +1,4 @@
+import TeamCrest from '../../TeamCrest'
 import styles from '../LeaderboardTab.module.css'
 import type { UserPrediction } from '../types'
 
@@ -31,23 +32,13 @@ export function PredictionItem({ prediction: p }: PredictionItemProps) {
     <li className={styles.predItem}>
       <div className={styles.predMatch}>
         <span className={styles.predTeam}>
-          <img
-            src={p.home_team_logo}
-            alt={p.home_team_short_name}
-            className={styles.predCrest}
-            loading="lazy"
-          />
+          <TeamCrest src={p.home_team_logo} shortName={p.home_team_short_name} size="sm" />
           {p.home_team_short_name}
         </span>
         <span className={styles.predVs}>×</span>
         <span className={`${styles.predTeam} ${styles.predTeamAway}`}>
           {p.away_team_short_name}
-          <img
-            src={p.away_team_logo}
-            alt={p.away_team_short_name}
-            className={styles.predCrest}
-            loading="lazy"
-          />
+          <TeamCrest src={p.away_team_logo} shortName={p.away_team_short_name} size="sm" />
         </span>
       </div>
       {hasPrediction ? (
