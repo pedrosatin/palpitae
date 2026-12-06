@@ -1,3 +1,4 @@
+import type { MouseEvent } from 'react'
 import { type Tab, type GroupDetail } from './types'
 import PredictionsTab from '../../components/PredictionsTab'
 import StandingsTab from '../../components/StandingsTab'
@@ -22,6 +23,8 @@ interface GroupTabContentProps {
   onRequestedRoundApplied?: () => void
   onMemberRemoved?: (userId: string) => void
   onJoinRequestDecided?: (action: 'approve' | 'reject') => void
+  predictionsHref?: string
+  onOpenPredictions?: (event: MouseEvent<HTMLAnchorElement>) => void
 }
 
 export default function GroupTabContent({
@@ -38,6 +41,8 @@ export default function GroupTabContent({
   onRequestedRoundApplied,
   onMemberRemoved,
   onJoinRequestDecided,
+  predictionsHref,
+  onOpenPredictions,
 }: GroupTabContentProps) {
   return (
     <div className={styles.tabContent}>
@@ -72,8 +77,11 @@ export default function GroupTabContent({
       {activeTab === 'standings' && showStandings && (
         <StandingsTab
           competitionId={group.competition_id}
+          groupId={groupId}
           competitionType={group.competition_type}
           competitionCode={group.competition_code}
+          predictionsHref={predictionsHref}
+          onOpenPredictions={onOpenPredictions}
         />
       )}
       {activeTab === 'group-picks' && (

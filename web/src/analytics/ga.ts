@@ -201,6 +201,7 @@ export const EVENT_ALLOWED_PARAMS: Record<string, readonly string[]> = {
   change_predictions_aplicar_outros_grupos: ['enabled'],
   click_predictions_aplicar_outros_grupos: ['groups'],
   click_standings_ver_grupo: ['group'],
+  click_standings_simular: ['mode'],
   click_admin_metrics_filtro_campeonato: ['filter', 'value'],
   click_admin_metrics_arquivo_mes: ['month'],
   click_admin_metrics_periodo: ['days'],

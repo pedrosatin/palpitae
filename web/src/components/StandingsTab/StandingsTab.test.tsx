@@ -1051,3 +1051,259 @@ describe('StandingsTab — empty state for eligible regional cups', () => {
     expect(screen.queryByText(EMPTY_CLASSIFICATION)).not.toBeInTheDocument()
   })
 })
+
+describe('StandingsTab — tabela com meus palpites', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+    mockTrackEvent.mockClear()
+  })
+
+  function leagueMatch(
+    id: string,
+    home: [string, string],
+    away: [string, string],
+    score: [number, number] | null,
+    status: Match['status'] = score ? 'finished' : 'scheduled',
+  ): Match {
+    return makeMatch({
+      id,
+      phase: 'REGULAR_SEASON',
+      group_name: null,
+      status,
+      home_score: score?.[0] ?? null,
+      away_score: score?.[1] ?? null,
+      start_time: status === 'finished' ? '2026-11-01T19:00:00Z' : '2026-12-07T19:00:00Z',
+      home_team_id: home[0],
+      home_team_name: home[1],
+      home_team_short_name: home[0].toUpperCase(),
+      away_team_id: away[0],
+      away_team_name: away[1],
+      away_team_short_name: away[0].toUpperCase(),
+    })
+  }
+
+  function mockFetchWithPicks(
+    matches: Match[],
+    predictions: Array<{
+      match_id: string
+      user_id: string
+      predicted_home_score: number
+      predicted_away_score: number
+    }>,
+  ) {
+    return vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+      const u = url.toString()
+      if (u.includes('/predictions/group')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            self_user_id: 'eu',
+            members: [],
+            predictions,
+          }),
+        } as Response)
+      }
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({ matches }),
+      } as Response)
+    })
+  }
+
+  it('busca palpites só ao escolher "Meus palpites", filtra por self_user_id, mostra faixa Simulação, cobertura, ± acessível e volta para "Atual"', async () => {
+    const user = userEvent.setup()
+    const matches = [
+      leagueMatch('m1', ['pal', 'Palmeiras'], ['fla', 'Flamengo'], [1, 0]),
+      leagueMatch('m2', ['pal', 'Palmeiras'], ['fla', 'Flamengo'], null),
+      leagueMatch('m3', ['fla', 'Flamengo'], ['pal', 'Palmeiras'], null),
+    ]
+    const fetchSpy = mockFetchWithPicks(matches, [
+      { match_id: 'm2', user_id: 'eu', predicted_home_score: 0, predicted_away_score: 3 },
+      { match_id: 'm2', user_id: 'outro', predicted_home_score: 5, predicted_away_score: 0 },
+      { match_id: 'm3', user_id: 'outro', predicted_home_score: 0, predicted_away_score: 4 },
+    ])
+    const onOpenPredictions = vi.fn((e: React.MouseEvent<HTMLAnchorElement>) => e.preventDefault())
+
+    render(
+      <StandingsTab
+        competitionId="bra"
+        groupId="g1"
+        competitionType="league"
+        competitionCode="bra.1"
+        predictionsHref="/grupos/g1"
+        onOpenPredictions={onOpenPredictions}
+      />,
+    )
+
+    await screen.findByText('Palmeiras')
+    expect(
+      fetchSpy.mock.calls.some(([url]) => url.toString().includes('/predictions/group')),
+    ).toBe(false)
+
+    const initialRows = screen.getAllByRole('row').slice(1)
+    expect(initialRows[0]).toHaveTextContent('Palmeiras')
+    expect(initialRows[1]).toHaveTextContent('Flamengo')
+
+    await user.click(screen.getByRole('button', { name: 'Meus palpites' }))
+
+    expect(mockTrackEvent).toHaveBeenCalledWith('click_standings_simular', {
+      mode: 'meus_palpites',
+    })
+    expect(await screen.findByText('Simulação')).toBeInTheDocument()
+    expect(
+      screen.getByText('Tabela se 1 jogo terminar como você palpitou. 1 jogo sem palpite fica de fora.'),
+    ).toBeInTheDocument()
+
+    const simRows = screen.getAllByRole('row').slice(1)
+    expect(simRows[0]).toHaveTextContent('Flamengo')
+    expect(simRows[0]).toHaveTextContent('sobe 1 posição')
+    expect(simRows[1]).toHaveTextContent('Palmeiras')
+    expect(simRows[1]).toHaveTextContent('cai 1 posição')
+
+    const shortcut = screen.getByRole('link', { name: 'Palpitar' })
+    expect(shortcut).toHaveAttribute('href', '/grupos/g1')
+    await user.click(shortcut)
+    expect(onOpenPredictions).toHaveBeenCalledTimes(1)
+
+    await user.click(screen.getByRole('button', { name: 'Atual' }))
+    expect(mockTrackEvent).toHaveBeenCalledWith('click_standings_simular', { mode: 'atual' })
+    expect(screen.queryByText('Simulação')).not.toBeInTheDocument()
+    const restoredRows = screen.getAllByRole('row').slice(1)
+    expect(restoredRows[0]).toHaveTextContent('Palmeiras')
+    expect(restoredRows[1]).toHaveTextContent('Flamengo')
+  })
+
+  it('mostra estado vazio com atalho para Palpitar quando a pessoa não tem palpites nos jogos que faltam', async () => {
+    const user = userEvent.setup()
+    const matches = [
+      leagueMatch('m1', ['pal', 'Palmeiras'], ['fla', 'Flamengo'], [1, 0]),
+      leagueMatch('m2', ['pal', 'Palmeiras'], ['fla', 'Flamengo'], null),
+    ]
+    mockFetchWithPicks(matches, [
+      { match_id: 'm2', user_id: 'outro', predicted_home_score: 2, predicted_away_score: 0 },
+    ])
+    const onOpenPredictions = vi.fn((e: React.MouseEvent<HTMLAnchorElement>) => e.preventDefault())
+
+    render(
+      <StandingsTab
+        competitionId="bra"
+        groupId="g1"
+        competitionType="league"
+        competitionCode="bra.1"
+        predictionsHref="/grupos/g1"
+        onOpenPredictions={onOpenPredictions}
+      />,
+    )
+
+    await screen.findByText('Palmeiras')
+    await user.click(screen.getByRole('button', { name: 'Meus palpites' }))
+
+    expect(
+      await screen.findByText(
+        'Você ainda não palpitou nos jogos que faltam. Faça seus palpites para ver como a tabela ficaria.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+
+    const link = screen.getByRole('link', { name: 'Ir para Palpitar' })
+    expect(link).toHaveAttribute('href', '/grupos/g1')
+    await user.click(link)
+    expect(onOpenPredictions).toHaveBeenCalledTimes(1)
+  })
+
+  it('oculta o controle quando todos os jogos da tabela já terminaram', async () => {
+    const matches = [leagueMatch('m1', ['pal', 'Palmeiras'], ['fla', 'Flamengo'], [1, 0])]
+    mockFetchWithPicks(matches, [])
+
+    render(
+      <StandingsTab
+        competitionId="bra"
+        groupId="g1"
+        competitionType="league"
+        competitionCode="bra.1"
+      />,
+    )
+
+    await screen.findByText('Palmeiras')
+    expect(screen.queryByRole('button', { name: 'Meus palpites' })).not.toBeInTheDocument()
+  })
+
+  it('funciona por grupo em copa com fase de grupos em aberto e oculta quando só restam jogos de mata-mata', async () => {
+    const user = userEvent.setup()
+    const openGroupMatches = [
+      makeMatch({
+        id: 'g1',
+        group_name: 'A',
+        phase: 'GROUP_STAGE',
+        status: 'finished',
+        home_score: 1,
+        away_score: 0,
+        home_team_id: 'bra',
+        home_team_name: 'Brasil',
+        away_team_id: 'arg',
+        away_team_name: 'Argentina',
+      }),
+      makeMatch({
+        id: 'g2',
+        group_name: 'A',
+        phase: 'GROUP_STAGE',
+        status: 'scheduled',
+        home_score: null,
+        away_score: null,
+        home_team_id: 'arg',
+        home_team_name: 'Argentina',
+        away_team_id: 'bra',
+        away_team_name: 'Brasil',
+      }),
+    ]
+    mockFetchWithPicks(openGroupMatches, [
+      { match_id: 'g2', user_id: 'eu', predicted_home_score: 3, predicted_away_score: 0 },
+    ])
+
+    const { unmount } = render(
+      <StandingsTab
+        competitionId="lib"
+        groupId="group-cup"
+        competitionType="cup"
+        competitionCode="conmebol.libertadores"
+      />,
+    )
+
+    await screen.findByText('Grupo A')
+    await user.click(screen.getByRole('button', { name: 'Meus palpites' }))
+    expect(await screen.findByText('Simulação')).toBeInTheDocument()
+    const rows = screen.getAllByRole('row').slice(1)
+    expect(rows[0]).toHaveTextContent('Argentina')
+    unmount()
+
+    const finishedGroupMatches = [
+      makeMatch({
+        id: 'g1',
+        group_name: 'A',
+        phase: 'GROUP_STAGE',
+        status: 'finished',
+        home_score: 1,
+        away_score: 0,
+      }),
+      makeMatch({
+        id: 'ko1',
+        group_name: null,
+        phase: 'QUARTER_FINALS',
+        status: 'scheduled',
+        home_score: null,
+        away_score: null,
+      }),
+    ]
+    mockFetchWithPicks(finishedGroupMatches, [])
+    render(
+      <StandingsTab
+        competitionId="lib-done"
+        groupId="group-cup-done"
+        competitionType="cup"
+        competitionCode="conmebol.libertadores"
+      />,
+    )
+    await screen.findByText('Grupo A')
+    expect(screen.queryByRole('button', { name: 'Meus palpites' })).not.toBeInTheDocument()
+  })
+})
