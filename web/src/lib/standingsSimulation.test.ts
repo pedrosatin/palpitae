@@ -131,6 +131,15 @@ describe('applyPicksToMatches', () => {
     expect(result.withoutPick).toBe(1)
     expect(result.matches[0]).toBe(liveMatch)
   })
+
+  it('não simula jogo ao vivo sem os dois placares disponíveis', () => {
+    const liveMatch = match('live1', 'fla', 'bot', null, '2026-12-06T19:00:00Z', 'live')
+    const result = applyPicksToMatches([liveMatch], new Map([['live1', { home: 2, away: 1 }]]))
+
+    expect(result.simulated).toBe(0)
+    expect(result.unverifiedLive).toBe(1)
+    expect(result.matches[0]).toBe(liveMatch)
+  })
 })
 
 describe('positionDeltas', () => {

@@ -10,6 +10,7 @@ export interface SimulatedMatches {
   matches: Match[]
   simulated: number
   keptLive: number
+  unverifiedLive: number
   withoutPick: number
 }
 
@@ -19,12 +20,17 @@ export function applyPicksToMatches(
 ): SimulatedMatches {
   let simulated = 0
   let keptLive = 0
+  let unverifiedLive = 0
   let withoutPick = 0
   const result = matches.map((m) => {
     if (m.status === 'finished') return m
     const pick = picks.get(m.id)
     if (!pick) {
       withoutPick += 1
+      return m
+    }
+    if (m.status === 'live' && (m.home_score === null || m.away_score === null)) {
+      unverifiedLive += 1
       return m
     }
     if (
@@ -39,7 +45,7 @@ export function applyPicksToMatches(
     simulated += 1
     return { ...m, status: 'finished' as const, home_score: pick.home, away_score: pick.away }
   })
-  return { matches: result, simulated, keptLive, withoutPick }
+  return { matches: result, simulated, keptLive, unverifiedLive, withoutPick }
 }
 
 export function positionDeltas(

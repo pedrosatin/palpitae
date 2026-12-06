@@ -336,7 +336,7 @@
 .simBadge {
   display: inline-flex;
   align-items: center;
-  padding: 2px var(--space-2);
+  padding: var(--space-1) var(--space-2);
   border: 1px solid var(--color-warning-border);
   border-radius: var(--radius-full);
   color: var(--color-warning);
@@ -420,6 +420,9 @@
   color: var(--color-on-action);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-bold);
+  font-family: inherit;
+  border: 0;
+  cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition:
     transform var(--duration-press) var(--ease-out),
@@ -444,10 +447,10 @@
 
 .delta {
   display: block;
-  font-size: 0.625rem;
+  font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
   line-height: 1;
-  margin-top: 1px;
+  margin-top: var(--space-1);
   font-variant-numeric: tabular-nums;
 }
 

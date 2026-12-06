@@ -17,6 +17,7 @@ import {
 } from '../../lib/standings'
 import {
   type PickScore,
+  type SimulatedMatches,
   applyPicksToMatches,
   positionDeltas,
 } from '../../lib/standingsSimulation'
@@ -305,7 +306,12 @@ function SimulationToggle({
   )
 }
 
-function simulationNote(simulated: number, keptLive: number, withoutPick: number): string {
+function simulationNote(
+  simulated: number,
+  keptLive: number,
+  unverifiedLive: number,
+  withoutPick: number,
+): string {
   const missing =
     withoutPick === 0
       ? ''
@@ -313,13 +319,142 @@ function simulationNote(simulated: number, keptLive: number, withoutPick: number
         ? ' 1 jogo sem palpite fica de fora.'
         : ` ${withoutPick} jogos sem palpite ficam de fora.`
 
-  if (simulated === 0 && keptLive > 0) {
-    return `Seu palpite nos jogos ao vivo já foi ultrapassado; a tabela usa o placar atual.${missing}`
-  }
-
   const jogos = simulated === 1 ? '1 jogo' : `${simulated} jogos`
-  const base = `Tabela se ${jogos} terminar${simulated === 1 ? '' : 'em'} como você palpitou.`
-  return `${base}${missing}`
+  const base = simulated > 0
+    ? `Tabela se ${jogos} terminar${simulated === 1 ? '' : 'em'} como você palpitou.`
+    : ''
+  const liveNotes = [
+    keptLive === 1
+      ? '1 jogo ao vivo já passou do seu palpite; usamos o placar atual.'
+      : keptLive > 1
+        ? `${keptLive} jogos ao vivo já passaram do seu palpite; usamos o placar atual.`
+        : '',
+    unverifiedLive === 1
+      ? '1 jogo ao vivo sem placar completo fica fora da simulação.'
+      : unverifiedLive > 1
+        ? `${unverifiedLive} jogos ao vivo sem placar completo ficam fora da simulação.`
+        : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+  return [base, liveNotes, missing.trim()].filter(Boolean).join(' ')
+}
+
+function SimulationUI({
+  canSimulate,
+  simulate,
+  onChange,
+  showEmptySimulation,
+  pending,
+  error,
+  simulation,
+  predictionsHref,
+  onOpenPredictions,
+  onRetry,
+}: {
+  canSimulate: boolean
+  simulate: boolean
+  onChange: (value: boolean) => void
+  showEmptySimulation: boolean
+  pending: boolean
+  error: boolean
+  simulation: SimulatedMatches | null
+  predictionsHref?: string
+  onOpenPredictions?: (event: MouseEvent<HTMLAnchorElement>) => void
+  onRetry: () => void
+}) {
+  return (
+    <>
+      {canSimulate ? (
+        <div className={styles.simBar}>
+          <SimulationToggle simulate={simulate} onChange={onChange} />
+          {simulate && !showEmptySimulation && !pending && !error && simulation ? (
+            <div className={styles.simBanner} role="status">
+              <div className={styles.simBannerBody}>
+                <span className={styles.simBadge}>Simulação</span>
+                <p className={styles.simNote}>
+                  {simulationNote(
+                    simulation.simulated,
+                    simulation.keptLive,
+                    simulation.unverifiedLive,
+                    simulation.withoutPick,
+                  )}
+                </p>
+              </div>
+              {predictionsHref ? (
+                <a
+                  href={predictionsHref}
+                  onClick={onOpenPredictions}
+                  className={styles.simLink}
+                >
+                  Palpitar
+                </a>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {simulate && error ? (
+        <div className={styles.simEmpty} role="alert">
+          <p className={styles.simEmptyText}>Não deu para carregar seus palpites.</p>
+          <button type="button" className={styles.simAction} onClick={onRetry}>
+            Tentar novamente
+          </button>
+        </div>
+      ) : simulate && pending ? (
+        <p className={styles.loading} role="status">
+          Carregando seus palpites...
+        </p>
+      ) : showEmptySimulation ? (
+        <div className={styles.simEmpty} role="status">
+          <span className={styles.simBadge}>Simulação</span>
+          <p className={styles.simEmptyText}>
+            Você ainda não palpitou nos jogos que faltam. Faça seus palpites para ver como a tabela
+            ficaria.
+          </p>
+          {predictionsHref ? (
+            <a href={predictionsHref} onClick={onOpenPredictions} className={styles.simAction}>
+              Ir para Palpitar
+            </a>
+          ) : null}
+        </div>
+      ) : null}
+    </>
+  )
+}
+
+function SimulationGroups({
+  groups,
+  standings,
+  simulatedStandings,
+  onSelectGroup,
+}: {
+  groups: string[]
+  standings: Map<string, TeamStanding[]>
+  simulatedStandings: Map<string, TeamStanding[]> | null
+  onSelectGroup: (group: string) => void
+}) {
+  return groups.map((group) => {
+    const current = standings.get(group)!
+    const simulated = simulatedStandings?.get(group) ?? current
+    return (
+      <div key={group} className={styles.group}>
+        <GroupTitle group={group} onSelect={onSelectGroup} />
+        {isGeneralRanking(group) ? (
+          <p className={styles.incompleteNote} role="note">
+            A ESPN não entrega grupos completos nesta fase. Este ranking junta todos os jogos e não é
+            a classificação oficial dos grupos.
+          </p>
+        ) : null}
+        {simulatedStandings ? (
+          <StandingsTable teams={simulated} deltas={positionDeltas(current, simulated)} />
+        ) : (
+          <StandingsTable teams={current} />
+        )}
+      </div>
+    )
+  })
 }
 
 export default function StandingsTab({
@@ -371,7 +506,8 @@ export default function StandingsTab({
       ? applyPicksToMatches(tableMatches, selfPicks(picksQuery.data))
       : null
   const hasSimulationData =
-    simulation !== null && (simulation.simulated > 0 || simulation.keptLive > 0)
+    simulation !== null &&
+    (simulation.simulated > 0 || simulation.keptLive > 0 || simulation.unverifiedLive > 0)
   const showEmptySimulation =
     canSimulate && simulate && simulation !== null && !hasSimulationData
   const simulatedStandings = hasSimulationData
@@ -385,80 +521,26 @@ export default function StandingsTab({
 
   return (
     <div className={styles.root}>
-      {canSimulate ? (
-        <div className={styles.simBar}>
-          <SimulationToggle simulate={simulate} onChange={setSimulate} />
-          {simulate && !showEmptySimulation ? (
-            <div className={styles.simBanner} role="status">
-              <div className={styles.simBannerBody}>
-                <span className={styles.simBadge}>Simulação</span>
-                <p className={styles.simNote}>
-                  {picksQuery.isError
-                    ? 'Não deu para carregar seus palpites.'
-                    : simulation
-                      ? simulationNote(
-                          simulation.simulated,
-                          simulation.keptLive,
-                          simulation.withoutPick,
-                        )
-                      : 'Carregando seus palpites...'}
-                </p>
-              </div>
-              {predictionsHref ? (
-                <a
-                  href={predictionsHref}
-                  onClick={onOpenPredictions}
-                  className={styles.simLink}
-                >
-                  Palpitar
-                </a>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
+      <SimulationUI
+        canSimulate={canSimulate}
+        simulate={simulate}
+        onChange={setSimulate}
+        showEmptySimulation={showEmptySimulation}
+        pending={picksQuery.isPending}
+        error={picksQuery.isError}
+        simulation={simulation}
+        predictionsHref={predictionsHref}
+        onOpenPredictions={onOpenPredictions}
+        onRetry={() => void picksQuery.refetch()}
+      />
+      {!showEmptySimulation && !(simulate && (picksQuery.isPending || picksQuery.isError)) ? (
+        <SimulationGroups
+          groups={groups}
+          standings={standings}
+          simulatedStandings={simulatedStandings}
+          onSelectGroup={setSelectedGroup}
+        />
       ) : null}
-
-      {showEmptySimulation ? (
-        <div className={styles.simEmpty} role="status">
-          <span className={styles.simBadge}>Simulação</span>
-          <p className={styles.simEmptyText}>
-            Você ainda não palpitou nos jogos que faltam. Faça seus palpites para ver como a tabela
-            ficaria.
-          </p>
-          {predictionsHref ? (
-            <a
-              href={predictionsHref}
-              onClick={onOpenPredictions}
-              className={styles.simAction}
-            >
-              Ir para Palpitar
-            </a>
-          ) : null}
-        </div>
-      ) : (
-        groups.map((group) => (
-          <div key={group} className={styles.group}>
-            <GroupTitle group={group} onSelect={setSelectedGroup} />
-            {isGeneralRanking(group) ? (
-              <p className={styles.incompleteNote} role="note">
-                A ESPN não entrega grupos completos nesta fase. Este ranking junta todos os jogos e
-                não é a classificação oficial dos grupos.
-              </p>
-            ) : null}
-            {simulatedStandings ? (
-              <StandingsTable
-                teams={simulatedStandings.get(group) ?? standings.get(group)!}
-                deltas={positionDeltas(
-                  standings.get(group)!,
-                  simulatedStandings.get(group) ?? standings.get(group)!,
-                )}
-              />
-            ) : (
-              <StandingsTable teams={standings.get(group)!} />
-            )}
-          </div>
-        ))
-      )}
 
       <GroupMatchesModal
         selectedGroup={selectedGroup}

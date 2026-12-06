@@ -1173,6 +1173,33 @@ describe('StandingsTab — tabela com meus palpites', () => {
     expect(restoredRows[1]).toHaveTextContent('Flamengo')
   })
 
+  it('esconde a classificação atual enquanto carrega os palpites da simulação', async () => {
+    const user = userEvent.setup()
+    const matches = [
+      leagueMatch('m1', ['pal', 'Palmeiras'], ['fla', 'Flamengo'], [1, 0]),
+      leagueMatch('m2', ['pal', 'Palmeiras'], ['fla', 'Flamengo'], null),
+    ]
+    vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+      if (url.toString().includes('/predictions/group')) return new Promise(() => {})
+      return Promise.resolve({ ok: true, json: async () => ({ matches }) } as Response)
+    })
+
+    render(
+      <StandingsTab
+        competitionId="bra"
+        groupId="g1"
+        competitionType="league"
+        competitionCode="bra.1"
+      />,
+    )
+
+    await screen.findByText('Palmeiras')
+    await user.click(screen.getByRole('button', { name: 'Meus palpites' }))
+
+    expect(screen.getByText('Carregando seus palpites...')).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  })
+
   it('mostra estado vazio com atalho para Palpitar quando a pessoa não tem palpites nos jogos que faltam', async () => {
     const user = userEvent.setup()
     const matches = [
