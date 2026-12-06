@@ -71,8 +71,7 @@ test('atalho no aviso de cobertura abre a aba Palpitar do mesmo grupo', async ({
 
   await banner.getByRole('link', { name: 'Palpitar' }).click()
   await expect(page).toHaveURL(new RegExp(`${groupPath}$`))
-  await expect(page.getByRole('link', { name: 'Palpitar' })).toHaveAttribute(
-    'aria-current',
-    'page',
-  )
+  await expect(
+    page.getByTestId('group-tabs').getByRole('link', { name: 'Palpitar' }),
+  ).toHaveAttribute('aria-current', 'page')
 })
