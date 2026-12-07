@@ -22,6 +22,7 @@ import {
   positionDeltas,
 } from '../../lib/standingsSimulation'
 import { type StandingsZone, standingsZoneAt, standingsZones } from '../../lib/standingsZones'
+import { draftRowKey } from '../../lib/standingsDraftMoves'
 import { standingsDraftKey } from '../../lib/standingsDraftStorage'
 import ErrorState from '../ErrorState'
 import type { GroupPicksResponse } from '../GroupPicksTab/useGroupPicksTab'
@@ -188,12 +189,16 @@ function ZoneLegend({ zones }: { zones: StandingsZone[] }) {
 }
 
 function StandingsTable({
+  group,
   teams,
   deltas,
   zones,
+  movedRows,
 }: {
+  group: string
   teams: TeamStanding[]
   zones: StandingsZone[]
+  movedRows?: ReadonlySet<string>
   deltas?: Map<string, number>
 }) {
   return (
@@ -237,48 +242,55 @@ function StandingsTable({
           </tr>
         </thead>
         <tbody>
-          {teams.map((t, i) => (
-            <tr key={t.team_id}>
-              <PositionCell
-                position={i + 1}
-                delta={deltas ? (deltas.get(t.team_id) ?? 0) : null}
-                zones={zones}
-              />
-              <td className={styles.colCrest}>
-                <TeamCrest src={t.team_logo} shortName={t.team_short_name} size="sm" />
-              </td>
-              <td className={styles.colTeam} title={t.team_name}>
-                {t.team_name}
-              </td>
-              <td className={styles.points}>{t.p}</td>
-              <td>{t.j}</td>
-              <td>{t.v}</td>
-              <td>{t.e}</td>
-              <td>{t.d}</td>
-              <td className={styles.extra}>{t.gf}</td>
-              <td className={styles.extra}>{t.ga}</td>
-              <td className={styles.extra}>{t.sg}</td>
-              <td className={`${styles.colForm} ${styles.extra}`}>
-                <span className={styles.form}>
-                  {t.form.map((f, fi) => (
-                    <span
-                      key={fi}
-                      role="img"
-                      aria-label={f.label}
-                      title={f.label}
-                      className={[
-                        styles.formBadge,
-                        FORM_CLASS[f.result],
-                        fi === t.form.length - 1 ? styles.formLatest : '',
-                      ].join(' ')}
-                    >
-                      <span aria-hidden="true">{FORM_GLYPHS[f.result]}</span>
-                    </span>
-                  ))}
-                </span>
-              </td>
-            </tr>
-          ))}
+          {teams.map((t, i) => {
+            const row = draftRowKey(group, t.team_id)
+            return (
+              <tr
+                key={t.team_id}
+                data-draft-row={movedRows && row}
+                data-draft-moved={movedRows?.has(row) || undefined}
+              >
+                <PositionCell
+                  position={i + 1}
+                  delta={deltas ? (deltas.get(t.team_id) ?? 0) : null}
+                  zones={zones}
+                />
+                <td className={styles.colCrest}>
+                  <TeamCrest src={t.team_logo} shortName={t.team_short_name} size="sm" />
+                </td>
+                <td className={styles.colTeam} title={t.team_name}>
+                  {t.team_name}
+                </td>
+                <td className={styles.points}>{t.p}</td>
+                <td>{t.j}</td>
+                <td>{t.v}</td>
+                <td>{t.e}</td>
+                <td>{t.d}</td>
+                <td className={styles.extra}>{t.gf}</td>
+                <td className={styles.extra}>{t.ga}</td>
+                <td className={styles.extra}>{t.sg}</td>
+                <td className={`${styles.colForm} ${styles.extra}`}>
+                  <span className={styles.form}>
+                    {t.form.map((f, fi) => (
+                      <span
+                        key={fi}
+                        role="img"
+                        aria-label={f.label}
+                        title={f.label}
+                        className={[
+                          styles.formBadge,
+                          FORM_CLASS[f.result],
+                          fi === t.form.length - 1 ? styles.formLatest : '',
+                        ].join(' ')}
+                      >
+                        <span aria-hidden="true">{FORM_GLYPHS[f.result]}</span>
+                      </span>
+                    ))}
+                  </span>
+                </td>
+              </tr>
+            )
+          })}
         </tbody>
       </table>
     </div>
@@ -485,6 +497,7 @@ function SimulationGroups({
   competitionCode,
   standings,
   simulatedStandings,
+  movedRows,
   onSelectGroup,
 }: {
   groups: string[]
@@ -492,6 +505,7 @@ function SimulationGroups({
   competitionCode: StandingsTabProps['competitionCode']
   standings: Map<string, TeamStanding[]>
   simulatedStandings: Map<string, TeamStanding[]> | null
+  movedRows?: ReadonlySet<string>
   onSelectGroup: (group: string) => void
 }) {
   return groups.map((group) => {
@@ -508,6 +522,8 @@ function SimulationGroups({
           </p>
         ) : null}
         <StandingsTable
+          group={group}
+          movedRows={movedRows}
           teams={simulated}
           deltas={simulatedStandings ? positionDeltas(current, simulated) : undefined}
           zones={zones}
@@ -516,6 +532,11 @@ function SimulationGroups({
       </div>
     )
   })
+}
+
+function compareStandingsGroups(a: string, b: string): number {
+  const isNamedGroup = (group: string) => !isLeagueTable(group) && !isGeneralRanking(group)
+  return Number(isNamedGroup(a)) - Number(isNamedGroup(b)) || a.localeCompare(b)
 }
 
 export default function StandingsTab({
@@ -577,18 +598,19 @@ export default function StandingsTab({
     ? computeStandings(simulation.matches, competitionCode)
     : null
 
-  const groups = [...standings.keys()].sort((a, b) => {
-    const rank = (g: string) => (isLeagueTable(g) || isGeneralRanking(g) ? 0 : 1)
-    return rank(a) - rank(b) || a.localeCompare(b)
-  })
+  const groups = [...standings.keys()].sort(compareStandingsGroups)
 
-  const renderGroups = (projected: Map<string, TeamStanding[]> | null) => (
+  const renderGroups = (
+    projected: Map<string, TeamStanding[]> | null,
+    movedRows?: ReadonlySet<string>,
+  ) => (
     <SimulationGroups
       groups={groups}
       competitionType={competitionType}
       competitionCode={competitionCode}
       standings={standings}
       simulatedStandings={projected}
+      movedRows={movedRows}
       onSelectGroup={setSelectedGroup}
     />
   )
@@ -620,7 +642,9 @@ export default function StandingsTab({
           picks={picks}
           groupPredictions={picksQuery.data?.predictions ?? []}
           defaultRound={matchesQuery.data.default_round}
-          renderTable={(draft) => renderGroups(computeStandings(draft, competitionCode))}
+          competitionType={competitionType}
+          competitionCode={competitionCode}
+          renderTable={renderGroups}
         />
       ) : showTable ? (
         renderGroups(simulatedStandings)

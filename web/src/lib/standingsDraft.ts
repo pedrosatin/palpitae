@@ -43,6 +43,15 @@ export function sameScore(a: PickScore | null, b: PickScore | null): boolean {
   return a?.home === b?.home && a?.away === b?.away
 }
 
+export function setDraftScore(
+  scores: Map<string, PickScore | null>,
+  { match, pick }: DraftMatch,
+  score: PickScore,
+) {
+  if (sameScore(draftScore(match, pick), score)) scores.delete(match.id)
+  else scores.set(match.id, score)
+}
+
 export function applyDraftMatches(games: DraftMatch[]): Match[] {
   return games.map(({ match, score }) =>
     match.status === 'finished' || score === null

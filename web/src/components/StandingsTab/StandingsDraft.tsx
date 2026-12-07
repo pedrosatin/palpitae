@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { MemberPrediction } from '../GroupPicksTab/useGroupPicksTab'
 import type { Match } from '../MatchCard/types'
 import TeamCrest from '../TeamCrest'
@@ -6,9 +6,8 @@ import {
   applyDraftMatches,
   canStepScore,
   draftMatches,
-  draftScore,
   matchScore,
-  sameScore,
+  setDraftScore,
   stepDraftRound,
   stepDraftScore,
   updateRoundDraft,
@@ -16,6 +15,8 @@ import {
   type DraftScores,
   type ScoreSide,
 } from '../../lib/standingsDraft'
+import { computeStandings, type CompetitionType, type TeamStanding } from '../../lib/standings'
+import { draftMoveSummary, draftPositionMoves, type DraftMove } from '../../lib/standingsDraftMoves'
 import { applyCrowdPreset, applyRandomPreset } from '../../lib/standingsDraftPresets'
 import { readStandingsDraft, writeStandingsDraft } from '../../lib/standingsDraftStorage'
 import type { PickScore } from '../../lib/standingsSimulation'
@@ -124,10 +125,101 @@ function DraftSummary({ games }: { games: DraftMatch[] }) {
   const filled = open.filter(({ score }) => score !== null).length
   const adjusted = open.filter((game) => game.adjusted).length
   return (
-    <p className={styles.summary} role="status">
+    <p className={styles.summary}>
       <strong>Rascunho</strong> · não altera seus palpites · {filled} de {open.length} jogos com
       placar · {adjusted} {adjusted === 1 ? 'ajustado' : 'ajustados'}
     </p>
+  )
+}
+
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
+
+function useDraftTable(moves: DraftMove[] | null) {
+  const pane = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!moves?.length || !pane.current || window.matchMedia(REDUCED_MOTION).matches) return
+    const tokens = getComputedStyle(pane.current)
+    const timing = {
+      duration: Number.parseFloat(tokens.getPropertyValue('--duration-modal-in')),
+      easing: tokens.getPropertyValue('--ease-out').trim(),
+    }
+    const animations = Array.from(
+      pane.current.querySelectorAll<HTMLElement>('[data-draft-moved]'),
+      (row) => row.animate([{ opacity: 1 }, { opacity: 0.7 }, { opacity: 1 }], timing),
+    )
+    return () => animations.forEach((animation) => animation.cancel())
+  }, [moves])
+
+  const jumpToRow = (key: string) => {
+    const rows = pane.current?.querySelectorAll<HTMLElement>('[data-draft-row]') ?? []
+    const row = Array.from(rows).find((candidate) => candidate.dataset.draftRow === key)
+    row?.scrollIntoView({
+      block: 'center',
+      inline: 'nearest',
+      behavior: window.matchMedia(REDUCED_MOTION).matches ? 'instant' : 'smooth',
+    })
+  }
+  return { pane, jumpToRow }
+}
+
+const NO_MOVES = 'Nenhum time mudou de posição'
+
+function moveLabel({ name, delta, zone }: DraftMove): string {
+  const distance = Math.abs(delta)
+  return `${name} ${delta > 0 ? 'sobe' : 'cai'} ${distance} ${distance === 1 ? 'posição' : 'posições'}${zone ? ` e ${zone}` : ''}`
+}
+
+function MoveSummary({
+  moves,
+  message,
+  onJump,
+}: {
+  moves: DraftMove[] | null
+  message: string
+  onJump: (row: string) => void
+}) {
+  const { visible, overflow, overflowLabel } = draftMoveSummary(moves ?? [])
+  const noMoves = moves?.length === 0
+  const changes = noMoves
+    ? NO_MOVES
+    : [...visible.map(moveLabel), overflowLabel].filter(Boolean).join('. ')
+  return (
+    <div className={styles.moveSummary}>
+      <span className="sr-only" role="status">
+        {`${message} ${changes}`.trim()}
+      </span>
+      <div className={styles.moveLine} role="group" aria-label="Mudanças na tabela">
+        {noMoves && <span>{NO_MOVES}</span>}
+        {visible.length > 0 && <strong>Na tabela:</strong>}
+        <div className={styles.moves}>
+          {visible.map((move) => (
+            <button
+              key={move.row}
+              type="button"
+              className={styles.move}
+              onClick={() => onJump(move.row)}
+              aria-label={moveLabel(move)}
+            >
+              <span className={styles.moveTeam} title={move.name}>
+                {move.name}
+              </span>
+              <span className={move.delta > 0 ? styles.moveUp : styles.moveDown}>
+                {move.delta > 0 ? '▲' : '▼'}
+                {Math.abs(move.delta)}
+              </span>
+              {move.zone && <span className={styles.moveZone}>{move.zone}</span>}
+            </button>
+          ))}
+        </div>
+        {overflow && (
+          <span>
+            <span aria-hidden="true">{overflow}</span>
+            <span className="sr-only">{overflowLabel}</span>
+          </span>
+        )}
+      </div>
+    </div>
   )
 }
 
@@ -138,6 +230,8 @@ function RoundPanel({
   onDraftChange,
   onRoundAction,
   message,
+  moves,
+  onJump,
   onReset,
 }: {
   games: DraftMatch[]
@@ -146,6 +240,8 @@ function RoundPanel({
   onDraftChange: (game: DraftMatch, score: PickScore) => void
   onRoundAction: (action: RoundAction) => void
   message: string
+  moves: DraftMove[] | null
+  onJump: (row: string) => void
   onReset: () => void
 }) {
   const [expanded, setExpanded] = useState(true)
@@ -175,6 +271,7 @@ function RoundPanel({
           {expanded ? 'Ver tabela' : 'Editar placares'}
         </button>
       </div>
+      <MoveSummary moves={moves} message={message} onJump={onJump} />
       <div className={styles.panelBody} id={bodyId} tabIndex={0} role="region" aria-label={label}>
         <div className={styles.roundActions}>
           {ROUND_ACTIONS.map(({ action, label }) => (
@@ -183,9 +280,7 @@ function RoundPanel({
             </button>
           ))}
         </div>
-        <p className={styles.actionMessage} role="status">
-          {message}
-        </p>
+        <p className={styles.actionMessage}>{message}</p>
         <ul className={styles.games} role="list">
           {games.map((game) => (
             <DraftGame
@@ -210,6 +305,8 @@ export default function StandingsDraft({
   groupPredictions,
   defaultRound,
   storageKey,
+  competitionType,
+  competitionCode,
   renderTable,
 }: {
   matches: Match[]
@@ -218,12 +315,17 @@ export default function StandingsDraft({
   groupPredictions: MemberPrediction[]
   defaultRound: string | null
   storageKey: string
-  renderTable: (matches: Match[]) => ReactNode
+  competitionType?: CompetitionType | null
+  competitionCode?: string | null
+  renderTable: (standings: Map<string, TeamStanding[]>, movedRows: ReadonlySet<string>) => ReactNode
 }) {
   const [overrides, setOverrides] = useState(() => readStandingsDraft(storageKey))
   const [selectedRound, setSelectedRound] = useState<string | null>(null)
   const [message, setMessage] = useState('')
+  const [moves, setMoves] = useState<DraftMove[] | null>(null)
+  const { pane, jumpToRow } = useDraftTable(moves)
   const games = draftMatches(matches, picks, overrides)
+  const standings = computeStandings(applyDraftMatches(games), competitionCode)
   const rounds = [...new Set(matches.map((match) => match.round))]
   const round =
     [selectedRound, defaultRound].find((id) => id !== null && rounds.includes(id)) ?? rounds.at(-1)!
@@ -234,15 +336,18 @@ export default function StandingsDraft({
     .sort((a, b) => Number(a.match.status === 'finished') - Number(b.match.status === 'finished'))
 
   const updateDraft = (scores: DraftScores) => {
+    const updated = computeStandings(
+      applyDraftMatches(draftMatches(matches, picks, scores)),
+      competitionCode,
+    )
+    setMoves(draftPositionMoves(standings, updated, competitionType, competitionCode))
     setOverrides(scores)
     writeStandingsDraft(storageKey, scores)
   }
   const updateScore = (game: DraftMatch, score: PickScore) => {
     setMessage('')
     const updated = new Map(overrides)
-    const id = game.match.id
-    if (sameScore(draftScore(game.match, game.pick), score)) updated.delete(id)
-    else updated.set(id, score)
+    setDraftScore(updated, game, score)
     updateDraft(updated)
   }
 
@@ -267,8 +372,14 @@ export default function StandingsDraft({
   return (
     <div className={styles.shell}>
       <DraftSummary games={games} />
-      <div className={styles.tablePane} tabIndex={0} role="region" aria-label="Tabela simulada">
-        {renderTable(applyDraftMatches(games))}
+      <div
+        ref={pane}
+        className={styles.tablePane}
+        tabIndex={0}
+        role="region"
+        aria-label="Tabela simulada"
+      >
+        {renderTable(standings, new Set(moves?.map(({ row }) => row)))}
         <p className={styles.comparison}>± em relação à tabela Atual</p>
       </div>
       <RoundPanel
@@ -278,6 +389,8 @@ export default function StandingsDraft({
         onDraftChange={updateScore}
         onRoundAction={updateRound}
         message={message}
+        moves={moves}
+        onJump={jumpToRow}
         onReset={() => {
           setMessage('')
           updateDraft(new Map())

@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import * as ga from '../../analytics/ga'
 import StandingsTab, {
   computeStandings,
@@ -1053,6 +1053,8 @@ describe('StandingsTab — empty state for eligible regional cups', () => {
 })
 
 describe('StandingsTab — tabela com meus palpites', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
   beforeEach(() => {
     vi.restoreAllMocks()
     mockTrackEvent.mockClear()
@@ -1185,6 +1187,7 @@ describe('StandingsTab — tabela com meus palpites', () => {
 
   it('edita o rascunho, calcula a diferença para Atual e prioriza um resultado novo', async () => {
     const user = userEvent.setup()
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
     const open = leagueMatch('open', ['fla', 'Flamengo'], ['pal', 'Palmeiras'], null)
     const next = {
       ...leagueMatch('next', ['pal', 'Palmeiras'], ['fla', 'Flamengo'], null),
@@ -1224,18 +1227,24 @@ describe('StandingsTab — tabela com meus palpites', () => {
     const awayRow = table.getByRole('row', { name: /Palmeiras/ })
     await user.click(away)
     expect(awayRow).toHaveTextContent('sobe 2 posições')
+    expect(awayRow).toHaveAttribute('data-draft-moved')
+    expect(panel.getByRole('button', { name: 'Palmeiras sobe 1 posição' })).toBeVisible()
     expect(game).toHaveTextContent('ajustado')
     await user.click(home)
     await user.click(panel.getByRole('button', { name: 'Limpar' }))
     expect(within(game).getAllByText('–')).toHaveLength(2)
     await user.click(panel.getByRole('button', { name: 'Galera' }))
-    expect(panel.getByRole('status')).toHaveTextContent('Nenhum jogo preenchido pela Galera.')
+    expect(panel.getByRole('paragraph')).toHaveTextContent(
+      'Nenhum jogo preenchido pela Galera.',
+    )
     expect(within(game).getAllByText('–')).toHaveLength(2)
     await user.click(panel.getByRole('button', { name: 'Sortear' }))
-    expect(panel.getByRole('status')).toHaveTextContent('2 jogos com placar sorteado')
+    expect(panel.getByRole('paragraph')).toHaveTextContent(
+      '2 jogos com placar sorteado',
+    )
     expect(within(game).queryByText('–')).not.toBeInTheDocument()
     await user.click(panel.getByRole('button', { name: 'Meus palpites' }))
-    expect(panel.getByRole('status')).toBeEmptyDOMElement()
+    expect(panel.getByRole('paragraph')).toBeEmptyDOMElement()
     await user.click(home)
     await user.click(panel.getByRole('button', { name: 'Voltar tudo aos meus palpites' }))
     expect(game).not.toHaveTextContent('ajustado')

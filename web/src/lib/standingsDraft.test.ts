@@ -191,6 +191,14 @@ const tally = (match: Match, home: number, away: number, locked: 0 | 1 = 1) => (
 })
 
 describe('Galera', () => {
+  it('remove o ajuste se a Galera voltar ao placar base', () => {
+    const overrides = new Map([[live.id, { home: 4, away: 1 }]])
+    const games = draftMatches([live], new Map([[live.id, pick]]), overrides)
+
+    expect(applyCrowdPreset(overrides, games, [tally(live, 2, 1)]).scores.size).toBe(0)
+    expect(overrides.get(live.id)).toEqual({ home: 4, away: 1 })
+  })
+
   it('aplica só o placar mais votado de um jogo iniciado e só conta palpites travados', () => {
     const overrides = new Map([[scheduled.id, pick]])
     const games = draftMatches([scheduled, live, finished], new Map(), overrides)
@@ -262,6 +270,18 @@ function seededRandom(seed: number) {
 }
 
 describe('Sortear', () => {
+  it('remove o ajuste quando o sorteio volta ao placar base', () => {
+    const overrides = new Map([[scheduled.id, pick]])
+    const games = draftMatches(
+      [scheduled],
+      new Map([[scheduled.id, { home: 0, away: 0 }]]),
+      overrides,
+    )
+
+    expect(applyRandomPreset(overrides, games, [], 0, () => 0).scores.size).toBe(0)
+    expect(overrides.get(scheduled.id)).toEqual(pick)
+  })
+
   it('usa os gols encerrados da competição, o mando e o tempo restante com semente fixa', () => {
     const historicHome = { ...finished, id: 'historic-home', home_score: 3, away_score: 2 }
     const historicAway = {
@@ -282,7 +302,6 @@ describe('Sortear', () => {
     expect([...result.scores]).toEqual([
       [scheduled.id, { home: 3, away: 1 }],
       [live.id, { home: 2, away: 3 }],
-      [late.id, liveScore],
     ])
     expect(result.message).toBe(
       '3 jogos com placar sorteado pela média de gols. 1 jogo ao vivo sem placar completo.',
