@@ -144,7 +144,7 @@ export function demoData() {
     competition_id: competition.id,
     competition_name: competition.name,
     competition_type: 'league',
-    competition_code: 'bra.1',
+    competition_code: 'BSA',
     competition_status: 'ongoing',
     is_admin: true,
     invite_code: null,

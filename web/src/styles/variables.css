@@ -46,6 +46,9 @@
   --color-on-band-accent: #0a1a06;
   --color-text-muted: #8e9a91;
   --color-info: #78bfff;
+  --color-standings-title: var(--color-warning);
+  --color-standings-continental: var(--color-info);
+  --color-standings-relegation: var(--color-danger);
   --color-on-danger: #30100d;
   --color-chart-1: #4ade80;
   --color-chart-2: #78bfff;
