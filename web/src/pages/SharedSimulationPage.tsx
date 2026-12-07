@@ -45,7 +45,7 @@ function SharedTable({ competitionId, hash }: { competitionId: string; hash: str
         competitionId={competitionId}
         competitionCode={group?.competition_code ?? sharedDraft.competitionCode}
         competitionType={group?.competition_type ?? sharedDraft.competitionType}
-        groupId={groupId}
+        groupId={group?.id}
         groupName={group?.name}
         sharedDraft={sharedDraft}
       />

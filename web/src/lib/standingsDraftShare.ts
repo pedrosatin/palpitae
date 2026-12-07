@@ -1,9 +1,10 @@
 import type { CompetitionType } from './standings'
-import type { DraftMatch, DraftScores } from './standingsDraft'
+import { MAX_SIMULATED_GOALS, type DraftMatch, type DraftScores } from './standingsDraft'
 import type { PickScore } from './standingsSimulation'
 
 const VERSION = '1'
-const VALID_ENTRY = /^([\w-]+):(\d{1,3}):(\d{1,3})$/
+const VALID_ENTRY = /^([\w-]+):(\d{1,2}):(\d{1,2})$/
+const MAX_ENCODED_LENGTH = 4000
 
 export interface DraftShareContext {
   competitionId: string
@@ -44,6 +45,7 @@ export function standingsDraftShareUrl(
 }
 
 function decodeScores(value: string | null): DraftScores | null {
+  if (value !== null && value.length > MAX_ENCODED_LENGTH) return null
   const [version, check, encoded, extra] = (value ?? '').split('.')
   if (version !== VERSION || encoded === undefined || extra !== undefined) return null
   if (check !== checksum(encoded)) return null
@@ -55,7 +57,9 @@ function decodeScores(value: string | null): DraftScores | null {
     if (!parsed) return null
     const [, id, home, away] = parsed
     if (scores.has(id)) return null
-    scores.set(id, { home: Number(home), away: Number(away) })
+    const score = { home: Number(home), away: Number(away) }
+    if (Math.max(score.home, score.away) > MAX_SIMULATED_GOALS) return null
+    scores.set(id, score)
   }
   return scores
 }

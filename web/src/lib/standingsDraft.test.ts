@@ -372,4 +372,20 @@ describe('link do rascunho', () => {
     expect(readStandingsDraftShare(url.hash.replace('s=1.', 's=1.x')).scores).toBeNull()
     expect(readStandingsDraftShare('#s=1.').scores).toBeNull()
   })
+
+  it('recusa link forjado com placar acima do teto ou longo demais', () => {
+    const fnv = (value: string) => {
+      let hash = 2166136261
+      for (const char of value) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619)
+      return (hash >>> 0).toString(36)
+    }
+    const link = (encoded: string) => `#s=1.${fnv(encoded)}.${encoded}`
+    expect(readStandingsDraftShare(link('m1:15:0')).scores).toEqual(
+      new Map([['m1', { home: 15, away: 0 }]]),
+    )
+    expect(readStandingsDraftShare(link('m1:16:0')).scores).toBeNull()
+    expect(readStandingsDraftShare(link('m1:999:0')).scores).toBeNull()
+    const longo = Array.from({ length: 600 }, (_, i) => `m${i}:1:0`).join(',')
+    expect(readStandingsDraftShare(link(longo)).scores).toBeNull()
+  })
 })
