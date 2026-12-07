@@ -84,7 +84,12 @@ export function logPostSyncFailures(
 ): number {
   let count = 0
   for (const outcome of run.outcomes) {
-    if (outcome.status !== 'done' || outcome.post?.kind !== 'error') continue
+    if (outcome.status !== 'done') continue
+    if (outcome.post?.kind === 'silent_error') {
+      count += 1
+      continue
+    }
+    if (outcome.post?.kind !== 'error') continue
     count += 1
     tryLogError(
       ae,
