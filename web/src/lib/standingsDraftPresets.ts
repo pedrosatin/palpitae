@@ -3,6 +3,7 @@ import type { Match } from '../components/MatchCard/types'
 import {
   MAX_SIMULATED_GOALS,
   matchScore,
+  setDraftScore,
   type DraftMatch,
   type DraftScores,
 } from './standingsDraft'
@@ -83,13 +84,14 @@ export function applyCrowdPreset(
   const scores = new Map(overrides)
   const counts = { tie: 0, hidden: 0, missing: 0, noScore: 0, unreachable: 0, aboveLimit: 0 }
   let applied = 0
-  for (const { match } of games) {
+  for (const game of games) {
+    const { match } = game
     if (match.status === 'finished') continue
     const result = crowdResult(match, predictions)
     if (typeof result === 'string') {
       counts[result]++
     } else {
-      scores.set(match.id, result)
+      setDraftScore(scores, game, result)
       applied++
     }
   }
@@ -185,14 +187,15 @@ export function applyRandomPreset(
   const scores = new Map(overrides)
   let applied = 0
   let noScore = 0
-  for (const { match } of games) {
+  for (const game of games) {
+    const { match } = game
     if (match.status === 'finished') continue
     const floor = match.status === 'scheduled' ? { home: 0, away: 0 } : matchScore(match)
     if (!floor) {
       noScore++
       continue
     }
-    scores.set(match.id, randomScore(match, floor, teams, now, random))
+    setDraftScore(scores, game, randomScore(match, floor, teams, now, random))
     applied++
   }
   const message = applied

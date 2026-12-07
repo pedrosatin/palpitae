@@ -276,7 +276,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     const hiddenGame = panel.getByRole('listitem', { name: 'Flamengo × Palmeiras' })
     const galera = panel.getByRole('button', { name: 'Galera', exact: true })
     const sortear = panel.getByRole('button', { name: 'Sortear', exact: true })
-    const feedback = panel.getByRole('status')
+    const feedback = panel.getByRole('status', { name: 'Resultado da ação' })
     for (const button of [galera, sortear]) {
       const bounds = (await button.boundingBox())!
       expect(bounds.width).toBeGreaterThanOrEqual(44)
@@ -317,3 +317,132 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(writes).toEqual([])
   })
 }
+
+test.describe('resumo dos movimentos no Simular', () => {
+  test.use({ hasTouch: true, isMobile: true })
+
+  for (const { width, colorScheme, reducedMotion } of [
+    { width: 320, colorScheme: 'light', reducedMotion: 'no-preference' },
+    { width: 320, colorScheme: 'dark', reducedMotion: 'reduce' },
+    { width: 390, colorScheme: 'dark', reducedMotion: 'no-preference' },
+  ] as const) {
+    test(`toque no resumo leva ao time a ${width} px no tema ${colorScheme} (${reducedMotion})`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height: 780 })
+      await page.emulateMedia({ colorScheme, reducedMotion })
+      await page.addInitScript(() => {
+        const animate = Element.prototype.animate
+        const scrollIntoView = Element.prototype.scrollIntoView
+        const log = { flashes: [] as string[], behavior: '' }
+        Object.assign(window, { draftMotion: log })
+        Element.prototype.animate = function (keyframes, options) {
+          if (this.hasAttribute('data-draft-moved')) {
+            log.flashes.push(this.getAttribute('data-draft-row')!)
+          }
+          return animate.call(this, keyframes, options)
+        }
+        Element.prototype.scrollIntoView = function (options) {
+          if (this.hasAttribute('data-draft-row') && typeof options === 'object') {
+            log.behavior = options.behavior ?? ''
+          }
+          scrollIntoView.call(this, options)
+        }
+      })
+      const motion = () =>
+        page.evaluate(
+          () => Reflect.get(window, 'draftMotion') as { flashes: string[]; behavior: string },
+        )
+      await openSignedIn(page, { path: `${groupPath}?tab=standings` })
+      await page.getByRole('button', { name: 'Simular', exact: true }).tap()
+      const panel = page.getByRole('region', { name: panelLabel })
+      const tablePane = page.getByRole('region', { name: 'Tabela simulada' })
+      const table = tablePane.getByRole('table')
+      const movedRows = table.locator('tbody tr[data-draft-moved]')
+      const summary = panel.getByRole('status').filter({ hasText: 'Na tabela:' })
+      const actionMessage = panel.getByRole('status', { name: 'Resultado da ação' })
+
+      const firstStepper = panel.getByRole('button', { name: /Mais um gol/ }).first()
+      const stepperTop = async () =>
+        (await firstStepper.boundingBox())!.y - (await panel.boundingBox())!.y
+      const before = await stepperTop()
+      await panel.getByRole('button', { name: 'Limpar', exact: true }).tap()
+      await expect(summary.getByRole('button')).toHaveCount(3)
+      const changed = await movedRows.evaluateAll((rows) =>
+        rows.map((row) => row.getAttribute('data-draft-row')),
+      )
+      expect(changed.length).toBeGreaterThan(3)
+      await expect(summary.getByText(`+${changed.length - 3}`, { exact: true })).toBeVisible()
+
+      const locations = await summary.getByRole('button').evaluateAll((buttons) => {
+        return buttons.map((button) => ({
+          top: button.getBoundingClientRect().top,
+          height: button.getBoundingClientRect().height,
+          overflow: button.scrollWidth - button.clientWidth,
+        }))
+      })
+      expect(new Set(locations.map(({ top }) => top)).size).toBe(3)
+      for (const { height, overflow } of locations) {
+        expect(height).toBeGreaterThanOrEqual(44)
+        expect(overflow).toBe(0)
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+      expect(
+        (await table.locator('tbody td:nth-child(3)').first().boundingBox())!.width,
+      ).toBeGreaterThanOrEqual(96)
+      expect(await stepperTop()).toBe(before)
+      if (reducedMotion === 'reduce') {
+        expect((await motion()).flashes).toEqual([])
+      } else {
+        await expect
+          .poll(async () => (await motion()).flashes.toSorted())
+          .toEqual(changed.toSorted())
+      }
+
+      const jump = summary.getByRole('button').last()
+      const team = await jump.locator('span').first().innerText()
+      const row = movedRows.filter({ has: page.getByRole('cell', { name: team, exact: true }) })
+      await expect(row).toHaveCount(1)
+      const tableScroll = () => tablePane.evaluate((node) => node.scrollTop)
+      const startingScroll = await tableScroll()
+      await jump.tap()
+      await expect.poll(tableScroll).toBeGreaterThan(startingScroll)
+      await expect
+        .poll(async () => {
+          const paneBounds = (await tablePane.boundingBox())!
+          const rowBounds = (await row.boundingBox())!
+          return (
+            rowBounds.y >= Math.max(paneBounds.y, 0) &&
+            rowBounds.y + rowBounds.height <= Math.min(paneBounds.y + paneBounds.height, 780) + 1
+          )
+        })
+        .toBe(true)
+      expect((await motion()).behavior).toBe(reducedMotion === 'reduce' ? 'instant' : 'smooth')
+      if (width === 320) {
+        const capture = testInfo.outputPath(`resumo-320-${colorScheme}.png`)
+        await page.screenshot({ path: capture, animations: 'disabled' })
+        await testInfo.attach('Resumo e linha do time', { path: capture, contentType: 'image/png' })
+      }
+
+      const priorFlashes = (await motion()).flashes
+      await panel.getByRole('button', { name: 'Ver tabela' }).tap()
+      await panel.getByRole('button', { name: 'Editar placares' }).tap()
+      await panel.getByRole('button', { name: 'Próxima rodada' }).tap()
+      await expect(summary.getByRole('button')).toHaveCount(3)
+      expect((await motion()).flashes).toEqual(priorFlashes)
+      const beforeFeedback = await stepperTop()
+      await panel.getByRole('button', { name: 'Galera', exact: true }).tap()
+      await expect(actionMessage).toContainText('Nenhum jogo preenchido')
+      expect(await stepperTop()).toBe(beforeFeedback)
+      await expect(panel.getByText('Nenhum time mudou de posição')).toBeVisible()
+      await expect(movedRows).toHaveCount(0)
+      await panel.getByRole('button', { name: 'Rodada anterior' }).tap()
+      await expect(actionMessage).toBeEmpty()
+
+      await page.getByRole('button', { name: 'Atual', exact: true }).tap()
+      await page.getByRole('button', { name: 'Simular', exact: true }).tap()
+      await expect(movedRows).toHaveCount(0)
+      expect((await motion()).flashes).toEqual(priorFlashes)
+    })
+  }
+})
