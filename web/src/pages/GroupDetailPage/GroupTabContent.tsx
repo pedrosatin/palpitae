@@ -76,6 +76,8 @@ export default function GroupTabContent({
       )}
       {activeTab === 'standings' && showStandings && (
         <StandingsTab
+          key={`${userId}:${groupId}:${group.competition_id}`}
+          userId={userId}
           competitionId={group.competition_id}
           groupId={groupId}
           competitionType={group.competition_type}

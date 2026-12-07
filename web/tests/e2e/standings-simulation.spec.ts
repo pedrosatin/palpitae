@@ -93,3 +93,149 @@ test('atalho no aviso de cobertura abre a aba Palpitar do mesmo grupo', async ({
     page.getByTestId('group-tabs').getByRole('link', { name: 'Palpitar' }),
   ).toHaveAttribute('aria-current', 'page')
 })
+
+const modeLabel = 'Qual tabela mostrar'
+const panelLabel = 'Placares da rodada'
+
+for (const width of [320, 390, 1024]) {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test(`Simular a ${width} px no tema ${colorScheme}`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: width > 1000 ? 900 : 780 })
+      await page.emulateMedia({ colorScheme })
+      await openSignedIn(page, { path: `${groupPath}?tab=standings` })
+
+      const modes = page.getByRole('group', { name: modeLabel })
+      await modes.getByRole('button', { name: 'Simular', exact: true }).click()
+      const panel = page.getByRole('region', { name: panelLabel })
+      const tablePane = page.getByRole('region', { name: 'Tabela simulada' })
+      const table = tablePane.getByRole('table')
+      const round = panel.getByRole('region', { name: 'Rodada 19' })
+      await expect(panel.getByText('em andamento')).toBeVisible()
+      await expect(tablePane.getByRole('list', { name: 'Zonas da classificação' })).toBeVisible()
+      await expect(tablePane.getByText('± em relação à tabela Atual')).toHaveCount(1)
+
+      const screenshot = testInfo.outputPath(`simular-${width}-${colorScheme}.png`)
+      await page.screenshot({ path: screenshot, fullPage: true })
+      await testInfo.attach('Modo Simular', { path: screenshot, contentType: 'image/png' })
+
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+      for (const region of [tablePane, round]) {
+        const overflow = await region.evaluate((node) => node.scrollWidth - node.clientWidth)
+        expect(overflow).toBe(0)
+      }
+      if (width === 320) {
+        const teamColumn = await table.locator('tbody td:nth-child(3)').first().boundingBox()
+        expect(teamColumn!.width).toBeGreaterThanOrEqual(96)
+      }
+
+      const last = round.getByRole('listitem').last()
+      const plus = last.getByRole('button', { name: 'Mais um gol do Juventude' })
+      const minus = last.getByRole('button', { name: 'Menos um gol do Juventude' })
+      await expect(minus).toBeDisabled()
+      await plus.focus()
+      const scroll = await round.evaluate((node) => {
+        node.scrollTop = node.scrollHeight
+        return node.scrollTop
+      })
+      const points = table.getByRole('row').filter({ hasText: 'Sport' }).getByRole('cell').nth(3)
+      await expect(points).toHaveText('6')
+      const target = await plus.boundingBox()
+      expect(target!.width).toBeGreaterThanOrEqual(44)
+      expect(target!.height).toBeGreaterThanOrEqual(44)
+      await plus.click()
+      await expect(points).toHaveText('4')
+      await expect(last.getByText('ajustado')).toBeVisible()
+      expect(await round.evaluate((node) => node.scrollTop)).toBe(scroll)
+      expect(scroll).toBeGreaterThan(0)
+      await expect(plus).toBeFocused()
+      await minus.focus()
+      await minus.press('Enter')
+      await expect(points).toHaveText('6')
+      await expect(minus).toBeFocused()
+      await expect(minus).toBeDisabled()
+
+      if (width < 720) {
+        const before = await tablePane.boundingBox()
+        await panel.getByRole('button', { name: 'Ver tabela' }).click()
+        await expect(round).toBeHidden()
+        expect((await tablePane.boundingBox())!.height).toBeGreaterThan(before!.height)
+        await table.getByRole('row').last().scrollIntoViewIfNeeded()
+        await expect(table.getByRole('row').last()).toBeInViewport()
+        await expect(panel.getByRole('button', { name: 'Editar placares' })).toBeVisible()
+      } else {
+        const tableBounds = await tablePane.boundingBox()
+        const panelBounds = await panel.boundingBox()
+        expect(tableBounds!.x + tableBounds!.width).toBeLessThanOrEqual(panelBounds!.x)
+      }
+    })
+  }
+}
+
+test('rascunho persiste por grupo e nunca grava palpites', async ({ page }) => {
+  const writes: string[] = []
+  page.on('request', (request) => {
+    if (
+      /\/(predictions)(\/|$)/.test(new URL(request.url()).pathname) &&
+      ['POST', 'PUT'].includes(request.method())
+    ) {
+      writes.push(request.url())
+    }
+  })
+  const path = `${groupPath}?tab=standings`
+  await openSignedIn(page, { path })
+  const enterSimulation = () =>
+    page
+      .getByRole('group', { name: modeLabel })
+      .getByRole('button', { name: 'Simular', exact: true })
+      .click()
+  const panel = page.getByRole('region', { name: panelLabel })
+  const game = panel.getByRole('listitem', { name: 'Botafogo × Fluminense' })
+  const addGoal = game.getByRole('button', { name: 'Mais um gol do Botafogo' })
+  const adjusted = game.getByText('ajustado')
+
+  await enterSimulation()
+  await expect(game.getByText(/seu palpite/)).toBeVisible()
+  const initialRow = await page
+    .getByRole('row')
+    .filter({ hasText: 'Botafogo' })
+    .first()
+    .innerText()
+  await addGoal.click()
+  await expect(adjusted).toBeVisible()
+  await panel.getByRole('button', { name: 'Próxima rodada' }).click()
+  await expect(panel.getByRole('region', { name: 'Rodada 20' })).toBeVisible()
+  await addGoal.click()
+  await expect(adjusted).toBeVisible()
+  await panel.getByRole('button', { name: 'Rodada anterior' }).click()
+  await expect(adjusted).toBeVisible()
+  await panel.getByRole('button', { name: 'Rodada anterior' }).click()
+  await expect(panel.getByRole('region', { name: 'Rodada 18' })).toBeVisible()
+  await expect(game.getByText('Encerrado')).toBeVisible()
+  await expect(addGoal).toHaveCount(0)
+
+  await page.reload()
+  await enterSimulation()
+  await expect(adjusted).toBeVisible()
+  await page.goto(`/grupos/${DEMO.memberGroupId}?tab=standings`)
+  await enterSimulation()
+  await expect(addGoal).toBeEnabled()
+  await expect(adjusted).toHaveCount(0)
+
+  await page.goto(path)
+  await enterSimulation()
+  await expect(adjusted).toBeVisible()
+  await panel.getByRole('button', { name: 'Limpar' }).click()
+  await expect(game.getByText('–', { exact: true })).toHaveCount(2)
+  await panel.getByRole('button', { name: 'Meus palpites', exact: true }).click()
+  await expect(adjusted).toHaveCount(0)
+  await addGoal.click()
+  await panel.getByRole('button', { name: 'Voltar tudo aos meus palpites' }).click()
+  await expect(adjusted).toHaveCount(0)
+  expect(await page.getByRole('row').filter({ hasText: 'Botafogo' }).first().innerText()).toBe(
+    initialRow,
+  )
+  await panel.getByRole('button', { name: 'Próxima rodada' }).click()
+  await expect(addGoal).toBeEnabled()
+  await expect(adjusted).toHaveCount(0)
+  expect(writes).toEqual([])
+})
