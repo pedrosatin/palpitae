@@ -501,15 +501,15 @@ export default function StandingsTab({
 
   const canSimulate =
     groupId !== undefined && tableMatches.some((m) => m.status !== 'finished')
+  const isSimulating = canSimulate && simulate
   const simulation =
-    canSimulate && simulate && picksQuery.data
+    isSimulating && picksQuery.data
       ? applyPicksToMatches(tableMatches, selfPicks(picksQuery.data))
       : null
   const hasSimulationData =
     simulation !== null &&
     (simulation.simulated > 0 || simulation.keptLive > 0 || simulation.unverifiedLive > 0)
-  const showEmptySimulation =
-    canSimulate && simulate && simulation !== null && !hasSimulationData
+  const showEmptySimulation = isSimulating && simulation !== null && !hasSimulationData
   const simulatedStandings = hasSimulationData
     ? computeStandings(simulation.matches, competitionCode)
     : null
@@ -523,7 +523,7 @@ export default function StandingsTab({
     <div className={styles.root}>
       <SimulationUI
         canSimulate={canSimulate}
-        simulate={simulate}
+        simulate={isSimulating}
         onChange={setSimulate}
         showEmptySimulation={showEmptySimulation}
         pending={picksQuery.isPending}
@@ -533,7 +533,7 @@ export default function StandingsTab({
         onOpenPredictions={onOpenPredictions}
         onRetry={() => void picksQuery.refetch()}
       />
-      {!showEmptySimulation && !(simulate && (picksQuery.isPending || picksQuery.isError)) ? (
+      {!showEmptySimulation && !(isSimulating && (picksQuery.isPending || picksQuery.isError)) ? (
         <SimulationGroups
           groups={groups}
           standings={standings}
