@@ -1129,20 +1129,25 @@ describe('StandingsTab — tabela com meus palpites', () => {
         competitionId="bra"
         groupId="g1"
         competitionType="league"
-        competitionCode="bra.1"
+        competitionCode="BSA"
         predictionsHref="/grupos/g1"
         onOpenPredictions={onOpenPredictions}
       />,
     )
 
     await screen.findByText('Palmeiras')
-    expect(
-      fetchSpy.mock.calls.some(([url]) => url.toString().includes('/predictions/group')),
-    ).toBe(false)
+    expect(fetchSpy.mock.calls.some(([url]) => url.toString().includes('/predictions/group'))).toBe(
+      false,
+    )
 
     const initialRows = screen.getAllByRole('row').slice(1)
     expect(initialRows[0]).toHaveTextContent('Palmeiras')
     expect(initialRows[1]).toHaveTextContent('Flamengo')
+    expect(initialRows[0]).toHaveTextContent('Título')
+    expect(initialRows[1]).toHaveTextContent('G6')
+    expect(screen.getByRole('list', { name: 'Zonas da classificação' })).toHaveTextContent(
+      /Título.*G6.*Z4/,
+    )
 
     await user.click(screen.getByRole('button', { name: 'Meus palpites' }))
 
@@ -1151,7 +1156,9 @@ describe('StandingsTab — tabela com meus palpites', () => {
     })
     expect(await screen.findByText('Simulação')).toBeInTheDocument()
     expect(
-      screen.getByText('Tabela se 1 jogo terminar como você palpitou. 1 jogo sem palpite fica de fora.'),
+      screen.getByText(
+        'Tabela se 1 jogo terminar como você palpitou. 1 jogo sem palpite fica de fora.',
+      ),
     ).toBeInTheDocument()
 
     const simRows = screen.getAllByRole('row').slice(1)
@@ -1159,6 +1166,9 @@ describe('StandingsTab — tabela com meus palpites', () => {
     expect(simRows[0]).toHaveTextContent('sobe 1 posição')
     expect(simRows[1]).toHaveTextContent('Palmeiras')
     expect(simRows[1]).toHaveTextContent('cai 1 posição')
+    expect(simRows[0]).toHaveTextContent('Título')
+    expect(simRows[1]).toHaveTextContent('G6')
+    expect(screen.getByRole('list', { name: 'Zonas da classificação' })).toBeVisible()
 
     const shortcut = screen.getByRole('link', { name: 'Palpitar' })
     expect(shortcut).toHaveAttribute('href', '/grupos/g1')

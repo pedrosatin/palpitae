@@ -21,6 +21,7 @@ import {
   applyPicksToMatches,
   positionDeltas,
 } from '../../lib/standingsSimulation'
+import { type StandingsZone, standingsZoneAt, standingsZones } from '../../lib/standingsZones'
 import ErrorState from '../ErrorState'
 import type { GroupPicksResponse } from '../GroupPicksTab/useGroupPicksTab'
 import { type Match } from '../MatchCard/types'
@@ -141,11 +142,55 @@ function DeltaMark({ delta }: { delta: number | undefined }) {
   )
 }
 
+const ZONE_CLASS: Record<StandingsZone['kind'], string> = {
+  title: styles.zoneTitle,
+  continental: styles.zoneContinental,
+  relegation: styles.zoneRelegation,
+}
+
+function PositionCell({
+  position,
+  delta,
+  zones,
+}: {
+  position: number
+  delta: number | null
+  zones: StandingsZone[]
+}) {
+  const zone = standingsZoneAt(zones, position)
+  const className = zone
+    ? `${styles.colPos} ${styles.zonedPosition} ${ZONE_CLASS[zone.kind]}`
+    : styles.colPos
+  return (
+    <td className={className}>
+      {position}
+      {zone ? <span className="sr-only"> {zone.label}</span> : null}
+      {delta !== null ? <DeltaMark delta={delta} /> : null}
+    </td>
+  )
+}
+
+function ZoneLegend({ zones }: { zones: StandingsZone[] }) {
+  if (zones.length === 0) return null
+
+  return (
+    <ul className={styles.zoneLegend} role="list" aria-label="Zonas da classificação">
+      {zones.map((zone) => (
+        <li className={ZONE_CLASS[zone.kind]} key={zone.kind}>
+          {zone.label}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function StandingsTable({
   teams,
   deltas,
+  zones,
 }: {
   teams: TeamStanding[]
+  zones: StandingsZone[]
   deltas?: Map<string, number>
 }) {
   return (
@@ -191,10 +236,11 @@ function StandingsTable({
         <tbody>
           {teams.map((t, i) => (
             <tr key={t.team_id}>
-              <td className={styles.colPos}>
-                {i + 1}
-                {deltas ? <DeltaMark delta={deltas.get(t.team_id)} /> : null}
-              </td>
+              <PositionCell
+                position={i + 1}
+                delta={deltas ? (deltas.get(t.team_id) ?? 0) : null}
+                zones={zones}
+              />
               <td className={styles.colCrest}>
                 <TeamCrest src={t.team_logo} shortName={t.team_short_name} size="sm" />
               </td>
@@ -426,11 +472,15 @@ function SimulationUI({
 
 function SimulationGroups({
   groups,
+  competitionType,
+  competitionCode,
   standings,
   simulatedStandings,
   onSelectGroup,
 }: {
   groups: string[]
+  competitionType: StandingsTabProps['competitionType']
+  competitionCode: StandingsTabProps['competitionCode']
   standings: Map<string, TeamStanding[]>
   simulatedStandings: Map<string, TeamStanding[]> | null
   onSelectGroup: (group: string) => void
@@ -438,6 +488,7 @@ function SimulationGroups({
   return groups.map((group) => {
     const current = standings.get(group)!
     const simulated = simulatedStandings?.get(group) ?? current
+    const zones = standingsZones(competitionType, competitionCode, group)
     return (
       <div key={group} className={styles.group}>
         <GroupTitle group={group} onSelect={onSelectGroup} />
@@ -447,11 +498,12 @@ function SimulationGroups({
             a classificação oficial dos grupos.
           </p>
         ) : null}
-        {simulatedStandings ? (
-          <StandingsTable teams={simulated} deltas={positionDeltas(current, simulated)} />
-        ) : (
-          <StandingsTable teams={current} />
-        )}
+        <StandingsTable
+          teams={simulated}
+          deltas={simulatedStandings ? positionDeltas(current, simulated) : undefined}
+          zones={zones}
+        />
+        <ZoneLegend zones={zones} />
       </div>
     )
   })
@@ -536,6 +588,8 @@ export default function StandingsTab({
       {!showEmptySimulation && !(isSimulating && (picksQuery.isPending || picksQuery.isError)) ? (
         <SimulationGroups
           groups={groups}
+          competitionType={competitionType}
+          competitionCode={competitionCode}
           standings={standings}
           simulatedStandings={simulatedStandings}
           onSelectGroup={setSelectedGroup}

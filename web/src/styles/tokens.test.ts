@@ -6,10 +6,10 @@ function readTokens(selector: string) {
   if (start === -1) throw new Error(`Bloco ${selector} não encontrado`)
   const block = css.slice(start, css.indexOf('}', start))
   return new Map(
-    Array.from(block.matchAll(/--color-([\w-]+):\s*(#[0-9a-f]{6});/gi), ([, name, value]) => [
-      name,
-      value,
-    ]),
+    Array.from(
+      block.matchAll(/--color-([\w-]+):\s*(#[0-9a-f]{6}|var\(--color-[\w-]+\));/gi),
+      ([, name, value]) => [name, value],
+    ),
   )
 }
 
@@ -66,6 +66,9 @@ const controlPairs = [
   ['tab', 'surface-elevated'],
   ['progress', 'surface'],
   ['progress', 'surface-elevated'],
+  ...['standings-title', 'standings-continental', 'standings-relegation'].flatMap((zone) =>
+    ['bg', 'surface'].map((surface) => [zone, surface]),
+  ),
 ]
 
 const dark = readTokens(':root')
@@ -78,7 +81,8 @@ describe.each([
   function token(name: string): string {
     const value = tokens.get(name)
     if (!value) throw new Error(`Token --color-${name} não encontrado`)
-    return value
+    const alias = value.match(/^var\(--color-([\w-]+)\)$/)
+    return alias ? token(alias[1]) : value
   }
 
   it.each(textPairs)('%s sobre %s tem pelo menos 4,5:1', (foreground, background) => {
@@ -91,7 +95,9 @@ describe.each([
 
   it('mantém a hierarquia entre primário, secundário e terciário', () => {
     const bg = token('bg')
-    expect(contrast(token('text-primary'), bg)).toBeGreaterThan(contrast(token('text-secondary'), bg))
+    expect(contrast(token('text-primary'), bg)).toBeGreaterThan(
+      contrast(token('text-secondary'), bg),
+    )
     expect(contrast(token('text-secondary'), bg)).toBeGreaterThan(contrast(token('text-muted'), bg))
   })
 })
