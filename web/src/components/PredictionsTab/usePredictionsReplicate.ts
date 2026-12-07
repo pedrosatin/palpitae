@@ -75,7 +75,7 @@ export function usePredictionsReplicate(scope: Scope, siblings: TargetGroup[]) {
     return () => leave(seen)
   }, [viewKey])
   useEffect(() => {
-    for (const f of feedback) if (f.ok) shown.current.add(f.id)
+    for (const f of feedback) if (f.kind === 'ok') shown.current.add(f.id)
   }, [feedback])
 
   useEffect(() => {
@@ -108,12 +108,12 @@ export function usePredictionsReplicate(scope: Scope, siblings: TargetGroup[]) {
         groups: result.groups.filter((g) => g.saved > 0).length,
       })
       finishReplicate(origin, {
-        ok: true,
+        kind: 'ok',
         message: describeReplicate(result, (id) => names.get(id) ?? 'outro grupo'),
       })
     } catch (e) {
       finishReplicate(origin, {
-        ok: false,
+        kind: 'error',
         message: `Salvo só neste grupo. Não foi possível aplicar nos outros. ${(e as Error).message}`,
         matchIds,
       })
@@ -121,13 +121,15 @@ export function usePredictionsReplicate(scope: Scope, siblings: TargetGroup[]) {
   }, [queryClient])
 
   const canRetry =
-    enabled && targets.length > 0 && inFlight === 0 && feedback.some((f) => !f.ok)
+    enabled && targets.length > 0 && inFlight === 0 && feedback.some((f) => f.kind === 'error')
 
   const retry = useCallback(() => {
     const { targets: current, enabled: on } = latest.current
     if (!on || current.length === 0) return
-    const ids = Array.from(new Set(feedback.filter((f) => !f.ok).flatMap((f) => f.matchIds ?? [])))
-    keepReplicateFeedback(viewKey, (f) => f.ok)
+    const ids = Array.from(
+      new Set(feedback.flatMap((f) => (f.kind === 'error' ? f.matchIds : []))),
+    )
+    keepReplicateFeedback(viewKey, (f) => f.kind === 'ok')
     void replicate(ids, round)
   }, [feedback, viewKey, round, replicate])
 

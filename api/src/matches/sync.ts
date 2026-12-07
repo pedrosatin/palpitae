@@ -2,7 +2,7 @@ import type { D1Database } from '@cloudflare/workers-types'
 import { runInBatches } from '../d1Batch'
 import { tryLogEvent } from '../observability/events'
 import { notifyHttpAttempt, type ProviderHttpObserver } from '../observability/providerHttp'
-import { CallBudgetExhaustedError, type CallGate } from './callBudget'
+import { assertCallsLeft, CallBudgetExhaustedError, type CallGate } from './callBudget'
 import { FOOTBALL_DATA_CLUBS } from './clubNames'
 import { createEspnGate } from './espnAccess'
 import type { EspnGate } from '../providers/espn'
@@ -650,9 +650,7 @@ function assertWriteBudget(
   matches: ApiMatch[],
   checksMissing: boolean,
 ): void {
-  if (!gate) return
-  const needed = syncWriteCalls(matches.length, countTeams(matches), checksMissing)
-  if (gate.callsLeft() < needed) throw new CallBudgetExhaustedError()
+  assertCallsLeft(gate, syncWriteCalls(matches.length, countTeams(matches), checksMissing))
 }
 
 /**

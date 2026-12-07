@@ -157,7 +157,11 @@ export default function PredictionsImportBar({
     >
       {content}
       {importFeedback && (
-        <span className={importFeedback.ok ? styles.importSuccess : styles.importError}>
+        <span
+          className={
+            importFeedback.kind === 'ok' ? styles.importSuccess : styles.importError
+          }
+        >
           {importFeedback.message}
         </span>
       )}

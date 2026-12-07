@@ -1,24 +1,33 @@
-import type { D1Database } from '@cloudflare/workers-types'
-import { logError, tryLogError, tryLogEvent } from '../observability/events'
-import { createProviderHttpObserver, type ProviderHttpContext } from '../observability/providerHttp'
+import { createProviderHttpObserver } from '../observability/providerHttp'
 import { CallBudgetExhaustedError } from './callBudget'
 import { isEspnRefusal } from './espnAccess'
-import { reconcileCompetitionStatus, type DiscoveryQueueGuard } from './competitionLifecycle'
 import type { ProviderDrain } from './drainCoordinator'
 import { CYCLE_FIXED_CALLS, type DrainBudget, type ItemBudget } from './drainBudget'
 import { FootballDataQuotaError } from './footballDataQuota'
+import {
+  advanceCompetitionStatus,
+  finalizeDrainRun,
+  httpContextOf,
+  scoreWithinBudget,
+} from './postSync'
 import { FootballDataSlotBusyError } from './providerBudget'
-import { MIN_SCORING_CALLS, scoreUnprocessedMatches } from './scoring'
+import { MIN_SCORING_CALLS } from './scoring'
 import { syncFixtures, syncWriteCalls, type SyncOptions } from './sync'
 import {
   drainProviderWork,
   WORK_BUSY_RETRY_MS,
   type DrainRun,
   type ProviderWorkItem,
-  type ProviderWorkKind,
   type SyncedHandler,
   type WorkOutcome,
 } from './providerWork'
+
+export {
+  advanceCompetitionStatus,
+  httpContextOf,
+  logPostSyncFailures,
+  scoreWithinBudget,
+} from './postSync'
 
 /**
  * Teto de `match_missing_from_feed` por execução, somando os itens (cada
@@ -33,11 +42,6 @@ export const MISSING_EVENTS_PER_DISCOVERY = 30
  * cada tick (`footballDataDrain`), que retoma o que ficou pendente por
  * orçamento, falha ou reinício, dentro da fatia de subrequests da invocação.
  */
-
-/** Quem disparou a tentativa, na telemetria por item. */
-export function httpContextOf(kind: ProviderWorkKind): ProviderHttpContext {
-  return kind === 'discovery' ? 'discovery' : kind === 'manual' ? 'sync' : 'poller'
-}
 
 /**
  * Rodada numérica vira `matchday`; fase de mata-mata ou rodada vazia buscam a
@@ -145,9 +149,7 @@ export function runFootballDataWorkItem(
       })
       return { item, status: 'done', result }
     } catch (err) {
-      // Falta de saldo não é falha do provedor: o dreno devolve o item sem tentativa.
       if (err instanceof CallBudgetExhaustedError) throw err
-      // Sem vaga ou em pausa, o provedor inteiro recusa: o dreno não tenta os demais.
       if (err instanceof FootballDataSlotBusyError) {
         return {
           item,
@@ -166,8 +168,6 @@ export function runFootballDataWorkItem(
           providerBlocked: true,
         }
       }
-      // Item de competição da ESPN (a retomada de uma descoberta que falhou): o acesso pausado
-      // devolve o item no prazo do bloqueio, sem tentativa. O dreno da football-data segue.
       if (isEspnRefusal(err)) {
         return { item, status: 'requeued', notBefore: err.retryAt, error: err.message }
       }
@@ -177,41 +177,6 @@ export function runFootballDataWorkItem(
         error: err instanceof Error ? err.message : String(err),
       }
     }
-  }
-}
-
-/**
- * Avança o status da competição depois de um sync bem-sucedido da descoberta.
- * Falha do D1 aqui vira `competition_status_error`, separada dos erros de
- * provedor; o status fica como estava e a próxima descoberta tenta de novo.
- * Falta de saldo de subrequests (`CallBudgetExhaustedError`) não vira evento:
- * sobe, e o dreno devolve o item sem tentativa para retomar.
- */
-export async function advanceCompetitionStatus(
-  db: D1Database,
-  ae: AnalyticsEngineDataset | undefined,
-  competitionId: string,
-  now: number,
-  tbdDiscarded: number,
-  queue?: DiscoveryQueueGuard,
-): Promise<boolean> {
-  try {
-    const status = await reconcileCompetitionStatus(db, competitionId, now, tbdDiscarded, queue)
-    if (status === 'finished') {
-      console.info(`[discovery] Competição ${competitionId} encerrada; sai da descoberta diária.`)
-    }
-    return true
-  } catch (err) {
-    // Falta de saldo não é falha do status: o item volta à fila sem tentativa e retoma.
-    if (err instanceof CallBudgetExhaustedError) throw err
-    logError(
-      ae,
-      'competition_status_error',
-      `[discovery] Status da competição não avançou comp=${competitionId}:`,
-      err,
-      { blobs: [competitionId] },
-    )
-    return false
   }
 }
 
@@ -253,57 +218,9 @@ export function footballDataSyncedHandler(deps: {
         deps.now ?? Date.now(),
         result?.discardedTbd ?? 0,
       )
-      if (!advanced) return { error: 'status não avançou', silent: true }
+      if (!advanced) return { kind: 'error', message: 'status não avançou', silent: true }
     }
   }
-}
-
-/**
- * Pontua a competição com o saldo do item, menos `reserved` chamadas que o
- * pós-sync ainda vai gastar. Devolve o que o pós-sync deve registrar quando a
- * pontuação não terminou ou falhou, e `undefined` quando terminou. Compartilhada
- * com o dreno da ESPN.
- */
-export async function scoreWithinBudget(
-  competitionId: string,
-  budget: ItemBudget,
-  reserved = 0,
-): Promise<{ error?: string; incomplete?: boolean } | undefined> {
-  try {
-    const outcome = await scoreUnprocessedMatches(
-      competitionId,
-      budget.db,
-      Math.max(0, budget.callsLeft() - reserved),
-    )
-    return outcome.complete ? undefined : { incomplete: true }
-  } catch (err) {
-    if (err instanceof CallBudgetExhaustedError) return { incomplete: true }
-    return { error: err instanceof Error ? err.message : String(err) }
-  }
-}
-
-/**
- * Registra o pós-sync que falhou. Falha do pós-sync não repete o item, mas não
- * pode sumir. `provider` entra na mensagem (o dreno da ESPN o informa).
- */
-export function logPostSyncFailures(
-  ae: AnalyticsEngineDataset | undefined,
-  run: DrainRun,
-  provider = '',
-): number {
-  const failures = run.outcomes.filter((outcome) => outcome.status === 'done' && outcome.postError)
-  for (const outcome of failures) {
-    if (outcome.status !== 'done' || outcome.postSilent) continue
-    // A telemetria que falha não derruba o dreno depois do trabalho feito.
-    tryLogError(
-      ae,
-      'football_api_error',
-      `[drain] Pós-sync${provider ? ` da ${provider}` : ''} falhou item=${outcome.item.kind}/${outcome.item.competitionCode}:`,
-      outcome.postError,
-      { blobs: ['drain_post_sync'] },
-    )
-  }
-  return failures.length
 }
 
 /**
@@ -332,8 +249,6 @@ async function drainFootballDataWork(
   const { ae } = deps
   const now = deps.now ?? Date.now()
   const startedAt = Date.now()
-  // Um saldo de `match_missing_from_feed` por execução do dreno, dividido entre
-  // as descobertas; os demais itens não registram (só a descoberta registra).
   const missingEvents = { remaining: MISSING_EVENTS_PER_DISCOVERY }
   const run = await drainProviderWork(budget, {
     provider: 'football-data',
@@ -349,20 +264,5 @@ async function drainFootballDataWork(
     costClass: footballDataCostClass,
     minItemCost: footballDataMinItemCalls(),
   })
-  const postFailures = logPostSyncFailures(ae, run)
-  // A gravação do estado que falhou (`settleError`) também marca a execução com erro.
-  const failed = run.failed > 0 || postFailures > 0 || run.settleError !== undefined
-  tryLogEvent(ae, 'provider_work_run', {
-    blobs: [failed ? 'error' : 'ok', 'football-data'],
-    doubles: [
-      run.claimed,
-      run.done,
-      run.requeued,
-      run.failed,
-      Date.now() - startedAt,
-      run.released,
-      budget.used,
-    ],
-  })
-  return run
+  return finalizeDrainRun({ ae, provider: 'football-data', startedAt, budget, run })
 }

@@ -42,6 +42,11 @@ export function callsLeft(budget: CallBudget): number {
   return Math.max(0, budget.limit - budget.used)
 }
 
+/** Recusa a gravação/trabalho se o porteiro não cobre `needed` chamadas. */
+export function assertCallsLeft(gate: CallGate | undefined, needed: number): void {
+  if (gate && gate.callsLeft() < needed) throw new CallBudgetExhaustedError()
+}
+
 /**
  * Devolve o mesmo D1, somando em `budget.used` cada chamada que sai por ele:
  * `first`, `run`, `all` e `raw` de uma instrução, `batch` e `exec`. Só conta;

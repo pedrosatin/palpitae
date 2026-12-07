@@ -7,12 +7,13 @@
  * fica até uma nova tentativa. Vale até recarregar a página.
  */
 
-export type ReplicateFeedback = {
-  id: number
-  ok: boolean
-  message: string
-  matchIds?: string[]
-}
+export type ReplicateFeedback =
+  | { id: number; kind: 'ok'; message: string }
+  | { id: number; kind: 'error'; message: string; matchIds: string[] }
+
+export type NewReplicateFeedback =
+  | { kind: 'ok'; message: string }
+  | { kind: 'error'; message: string; matchIds: string[] }
 
 export type ReplicateStatus = {
   inFlight: number
@@ -60,11 +61,18 @@ export function startReplicate(key: string) {
   update(key, (s) => ({ ...s, inFlight: s.inFlight + 1 }))
 }
 
+function withFeedbackId(entry: NewReplicateFeedback): ReplicateFeedback {
+  const id = ++nextId
+  return entry.kind === 'ok'
+    ? { id, kind: 'ok', message: entry.message }
+    : { id, kind: 'error', message: entry.message, matchIds: entry.matchIds }
+}
+
 /** Fecha um envio do contexto e guarda o resultado dele. */
-export function finishReplicate(key: string, entry: Omit<ReplicateFeedback, 'id'>) {
+export function finishReplicate(key: string, entry: NewReplicateFeedback) {
   update(key, (s) => ({
     inFlight: Math.max(0, s.inFlight - 1),
-    feedback: [...s.feedback, { ...entry, id: ++nextId }].slice(-MAX_FEEDBACK),
+    feedback: [...s.feedback, withFeedbackId(entry)].slice(-MAX_FEEDBACK),
   }))
 }
 
@@ -97,7 +105,7 @@ export function viewReplicateContext(key: string): (shownIds: ReadonlySet<number
     queueMicrotask(() => {
       if ((viewers.get(key) ?? 0) > 0) return
       viewers.delete(key)
-      keepReplicateFeedback(key, (f) => !f.ok || !shownIds.has(f.id))
+      keepReplicateFeedback(key, (f) => f.kind !== 'ok' || !shownIds.has(f.id))
     })
   }
 }

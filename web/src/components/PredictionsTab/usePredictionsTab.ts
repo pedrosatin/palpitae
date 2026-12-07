@@ -277,10 +277,9 @@ function usePredictionsImport({
   const [importSourceId, setImportSourceId] = useState<string>('')
   const [importing, setImporting] = useState(false)
   const [importedFromName, setImportedFromName] = useState<string | null>(null)
-  const [importFeedback, setImportFeedback] = useState<{
-    ok: boolean
-    message: string
-  } | null>(null)
+  const [importFeedback, setImportFeedback] = useState<
+    { kind: 'ok' | 'error'; message: string } | null
+  >(null)
 
   useEffect(() => {
     const current = { active: true }
@@ -325,7 +324,7 @@ function usePredictionsImport({
         invalidateGroupsList(queryClient)
         invalidateGroupPredictions(queryClient)
       }
-      if (msg) setImportFeedback({ ok: true, message: msg })
+      if (msg) setImportFeedback({ kind: 'ok', message: msg })
       const savedSince = new Set<string>()
       savedDuringRefresh.current = savedSince
       try {
@@ -342,7 +341,7 @@ function usePredictionsImport({
       } catch {
         if (current.active)
           setImportFeedback({
-            ok: false,
+            kind: 'error',
             message: [msg, 'Não foi possível atualizar os palpites na tela. Recarregue a página.']
               .filter(Boolean)
               .join(' '),
@@ -351,7 +350,7 @@ function usePredictionsImport({
         if (savedDuringRefresh.current === savedSince) savedDuringRefresh.current = null
       }
     } catch (e) {
-      if (current.active) setImportFeedback({ ok: false, message: (e as Error).message })
+      if (current.active) setImportFeedback({ kind: 'error', message: (e as Error).message })
     } finally {
       if (current.active) setImporting(false)
     }

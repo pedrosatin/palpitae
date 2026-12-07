@@ -143,6 +143,10 @@ function statusParts(
     }
     case 'empty':
       return { parts: ['Sem jogos marcados'], complete: false }
+    default: {
+      const _exhaustive: never = status
+      return _exhaustive
+    }
   }
 }
 

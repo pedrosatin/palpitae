@@ -122,9 +122,9 @@ async function syncAndScore(
   // que o upsert do sync zerou), com o saldo que sobra à competição. O que não coube segue sem
   // `scored_at` e o poller pontua pelo índice dos jogos pendentes.
   const scoring = await scoreWithinBudget(comp.id, span, RECONCILE_CALLS)
-  if (scoring?.error) throw new Error(scoring.error)
-  if (scoring?.incomplete) throw new CallBudgetExhaustedError()
-  return result
+  if (!scoring) return result
+  if (scoring.kind === 'incomplete') throw new CallBudgetExhaustedError()
+  throw new Error(scoring.message)
 }
 
 function deferFailedSync(run: DiscoveryRun, comp: ActiveCompetition, err: unknown): void {

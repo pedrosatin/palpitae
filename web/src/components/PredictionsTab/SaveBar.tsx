@@ -118,7 +118,7 @@ export default function SaveBar({
               <span className={styles.info}>Aplicando nos outros grupos...</span>
             )}
             {statusSnapshot.replicateFeedback.map((f) => (
-              <span key={f.id} className={f.ok ? styles.success : styles.error}>
+              <span key={f.id} className={f.kind === 'ok' ? styles.success : styles.error}>
                 {f.message}
               </span>
             ))}

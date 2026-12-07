@@ -13,7 +13,7 @@ import {
   requireScoreboardEvents,
 } from '../providers/espn'
 import type { ProviderHttpObserver } from '../observability/providerHttp'
-import { CallBudgetExhaustedError, type CallGate } from './callBudget'
+import { assertCallsLeft, type CallGate } from './callBudget'
 import {
   countTbdDiscards,
   isoSeconds,
@@ -377,9 +377,7 @@ function countEspnTeams(events: ValidEspnEvent[]): number {
 }
 
 function assertWriteBudget(gate: CallGate | undefined, events: ValidEspnEvent[]): void {
-  if (!gate) return
-  const needed = espnWriteCalls(events.length, countEspnTeams(events))
-  if (gate.callsLeft() < needed) throw new CallBudgetExhaustedError()
+  assertCallsLeft(gate, espnWriteCalls(events.length, countEspnTeams(events)))
 }
 
 async function upsertEspnCompetition(

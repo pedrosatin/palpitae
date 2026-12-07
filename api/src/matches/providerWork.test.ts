@@ -238,11 +238,14 @@ describe('fila durável do provedor', () => {
       item: work,
       status: 'done',
     }))
-    const onSynced = vi.fn(async () => ({ error: 'Scoring Error' }))
+    const onSynced = vi.fn(async () => ({ kind: 'error' as const, message: 'Scoring Error' }))
     const run = await drain(db, { provider: 'football-data', now, runItem, onSynced })
 
     expect(run.done).toBe(1)
-    expect(run.outcomes[0]).toMatchObject({ status: 'done', postError: 'Scoring Error' })
+    expect(run.outcomes[0]).toMatchObject({
+      status: 'done',
+      post: { kind: 'error', message: 'Scoring Error' },
+    })
     expect(rows(sqlite)[0]).toMatchObject({ status: 'done' })
   })
 
