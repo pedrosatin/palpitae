@@ -309,6 +309,7 @@ Para aceitar um parâmetro novo em produção, adicione a chave correspondente e
 | `change_predictions_aplicar_outros_grupos` | `enabled` |
 | `click_predictions_aplicar_outros_grupos` | `groups` |
 | `click_standings_ver_grupo` | `group` |
+| `click_standings_compartilhar` | `type` (`link` / `imagem`) |
 | `click_standings_simular` | `mode` (`atual` / `meus_palpites`) |
 | `click_admin_metrics_filtro_campeonato` | `filter`, `value` |
 | `click_admin_metrics_arquivo_mes` | `month` |

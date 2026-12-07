@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { type MouseEvent, useState } from 'react'
+import { type MouseEvent, type ReactNode, useState } from 'react'
 import { trackEvent } from '../../analytics/ga'
 import {
   competitionMatchesQueryOptions,
@@ -23,6 +23,7 @@ import {
 } from '../../lib/standingsSimulation'
 import { type StandingsZone, standingsZoneAt, standingsZones } from '../../lib/standingsZones'
 import { draftRowKey } from '../../lib/standingsDraftMoves'
+import type { readStandingsDraftShare } from '../../lib/standingsDraftShare'
 import { standingsDraftKey } from '../../lib/standingsDraftStorage'
 import ErrorState from '../ErrorState'
 import type { GroupPicksResponse } from '../GroupPicksTab/useGroupPicksTab'
@@ -61,6 +62,8 @@ const FORM_GLYPHS: Record<'v' | 'e' | 'd', string> = {
 interface StandingsTabProps {
   competitionId: string
   groupId?: string
+  groupName?: string
+  sharedDraft?: ReturnType<typeof readStandingsDraftShare>
   userId?: string
   competitionType?: CompetitionType | null
   competitionCode?: string | null
@@ -388,9 +391,10 @@ function simulationNote(
         : ` ${withoutPick} jogos sem palpite ficam de fora.`
 
   const jogos = simulated === 1 ? '1 jogo' : `${simulated} jogos`
-  const base = simulated > 0
-    ? `Tabela se ${jogos} terminar${simulated === 1 ? '' : 'em'} como você palpitou.`
-    : ''
+  const base =
+    simulated > 0
+      ? `Tabela se ${jogos} terminar${simulated === 1 ? '' : 'em'} como você palpitou.`
+      : ''
   const liveNotes = [
     keptLive === 1
       ? '1 jogo ao vivo já passou do seu palpite; usamos o placar atual.'
@@ -517,8 +521,8 @@ function SimulationGroups({
         <GroupTitle group={group} onSelect={onSelectGroup} />
         {isGeneralRanking(group) ? (
           <p className={styles.incompleteNote} role="note">
-            A ESPN não entrega grupos completos nesta fase. Este ranking junta todos os jogos e não é
-            a classificação oficial dos grupos.
+            A ESPN não entrega grupos completos nesta fase. Este ranking junta todos os jogos e não
+            é a classificação oficial dos grupos.
           </p>
         ) : null}
         <StandingsTable
@@ -539,49 +543,37 @@ function compareStandingsGroups(a: string, b: string): number {
   return Number(isNamedGroup(a)) - Number(isNamedGroup(b)) || a.localeCompare(b)
 }
 
-export default function StandingsTab({
+type RenderGroups = (
+  projected: Map<string, TeamStanding[]> | null,
+  movedRows?: ReadonlySet<string>,
+) => ReactNode
+
+function GroupStandings({
   competitionId,
-  groupId,
-  userId,
   competitionType,
   competitionCode,
+  groupId,
+  groupName,
+  userId,
   predictionsHref,
   onOpenPredictions,
-}: StandingsTabProps) {
-  const matchesQuery = useQuery(competitionMatchesQueryOptions(competitionId))
-  const [selectedGroup, setSelectedGroup] = useState<string | null>(null)
+  matches,
+  tableMatches,
+  standings,
+  defaultRound,
+  renderGroups,
+}: StandingsTabProps & {
+  matches: Match[]
+  tableMatches: Match[]
+  standings: Map<string, TeamStanding[]>
+  defaultRound: string | null
+  renderGroups: RenderGroups
+}) {
   const [mode, setMode] = useState<TableMode>('atual')
   const picksQuery = useQuery({
     ...groupPredictionsQueryOptions<GroupPicksResponse>(groupId ?? ''),
     enabled: mode !== 'atual' && groupId !== undefined,
   })
-
-  if (matchesQuery.isPending) {
-    return <p className={styles.loading}>Carregando classificação...</p>
-  }
-
-  if (matchesQuery.isError) {
-    return (
-      <ErrorState
-        message={matchesQueryErrorMessage(matchesQuery.error, true) ?? 'Erro ao carregar jogos'}
-      />
-    )
-  }
-
-  const matches = matchesQuery.data.matches
-  const tableMatches = matches.filter((m) => standingsBucket(m, competitionCode) !== null)
-  const standings = computeStandings(tableMatches, competitionCode)
-
-  if (standings.size === 0) {
-    return (
-      <p className={styles.empty}>
-        {isStandingsTabEligible(competitionType, competitionCode)
-          ? 'Ainda não há jogos das fases de classificação para montar a tabela.'
-          : 'Esta competição não tem fase de grupos.'}
-      </p>
-    )
-  }
-
   const canSimulate = groupId !== undefined && tableMatches.some((m) => m.status !== 'finished')
   const storageKey = groupId && userId ? standingsDraftKey(userId, groupId, competitionId) : null
   const activeMode = canSimulate ? mode : 'atual'
@@ -597,29 +589,12 @@ export default function StandingsTab({
   const simulatedStandings = hasSimulationData
     ? computeStandings(simulation.matches, competitionCode)
     : null
-
-  const groups = [...standings.keys()].sort(compareStandingsGroups)
-
-  const renderGroups = (
-    projected: Map<string, TeamStanding[]> | null,
-    movedRows?: ReadonlySet<string>,
-  ) => (
-    <SimulationGroups
-      groups={groups}
-      competitionType={competitionType}
-      competitionCode={competitionCode}
-      standings={standings}
-      simulatedStandings={projected}
-      movedRows={movedRows}
-      onSelectGroup={setSelectedGroup}
-    />
-  )
   const showTable =
     !showEmptySimulation &&
     !(activeMode !== 'atual' && (picksQuery.isPending || picksQuery.isError))
 
   return (
-    <div className={styles.root}>
+    <>
       <SimulationUI
         canSimulate={canSimulate}
         canEdit={storageKey !== null}
@@ -641,15 +616,98 @@ export default function StandingsTab({
           competitionMatches={matches}
           picks={picks}
           groupPredictions={picksQuery.data?.predictions ?? []}
-          defaultRound={matchesQuery.data.default_round}
+          defaultRound={defaultRound}
           competitionType={competitionType}
           competitionCode={competitionCode}
           renderTable={renderGroups}
+          currentStandings={standings}
+          shareContext={{ competitionId, competitionType, competitionCode, groupId, groupName }}
         />
       ) : showTable ? (
         renderGroups(simulatedStandings)
       ) : null}
+    </>
+  )
+}
 
+export default function StandingsTab(props: StandingsTabProps) {
+  const { competitionId, competitionType, competitionCode, groupId, groupName, sharedDraft } = props
+  const matchesQuery = useQuery(competitionMatchesQueryOptions(competitionId))
+  const [selectedGroup, setSelectedGroup] = useState<string | null>(null)
+
+  if (matchesQuery.isPending) {
+    return <p className={styles.loading}>Carregando classificação...</p>
+  }
+
+  if (matchesQuery.isError) {
+    return (
+      <ErrorState
+        message={matchesQueryErrorMessage(matchesQuery.error, true) ?? 'Erro ao carregar jogos'}
+      />
+    )
+  }
+
+  const { matches, default_round: defaultRound } = matchesQuery.data
+  const tableMatches = matches.filter((m) => standingsBucket(m, competitionCode) !== null)
+  const standings = computeStandings(tableMatches, competitionCode)
+
+  if (standings.size === 0) {
+    return (
+      <p className={styles.empty}>
+        {isStandingsTabEligible(competitionType, competitionCode)
+          ? 'Ainda não há jogos das fases de classificação para montar a tabela.'
+          : 'Esta competição não tem fase de grupos.'}
+      </p>
+    )
+  }
+
+  const groups = [...standings.keys()].sort(compareStandingsGroups)
+  const renderGroups: RenderGroups = (projected, movedRows) => (
+    <SimulationGroups
+      groups={groups}
+      competitionType={competitionType}
+      competitionCode={competitionCode}
+      standings={standings}
+      simulatedStandings={projected}
+      movedRows={movedRows}
+      onSelectGroup={setSelectedGroup}
+    />
+  )
+
+  return (
+    <div className={styles.root}>
+      {sharedDraft ? (
+        <>
+          {sharedDraft.scores === null && (
+            <p className={styles.simEmpty} role="status">
+              Não deu para ler este link. Você pode montar uma nova simulação.
+            </p>
+          )}
+          <StandingsDraft
+            storageKey={null}
+            matches={tableMatches}
+            competitionMatches={matches}
+            picks={new Map()}
+            groupPredictions={[]}
+            defaultRound={sharedDraft.round ?? defaultRound}
+            competitionType={competitionType}
+            competitionCode={competitionCode}
+            renderTable={renderGroups}
+            currentStandings={standings}
+            sharedDraft={sharedDraft.scores ?? new Map()}
+            shareContext={{ competitionId, competitionType, competitionCode, groupId, groupName }}
+          />
+        </>
+      ) : (
+        <GroupStandings
+          {...props}
+          matches={matches}
+          tableMatches={tableMatches}
+          standings={standings}
+          defaultRound={defaultRound}
+          renderGroups={renderGroups}
+        />
+      )}
       <GroupMatchesModal
         selectedGroup={selectedGroup}
         matches={matches}

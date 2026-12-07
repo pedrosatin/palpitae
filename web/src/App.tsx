@@ -35,6 +35,7 @@ const InvitePage = lazyWithReload(() => import('./pages/InvitePage'))
 const GroupJoinPage = lazyWithReload(() => import('./pages/GroupJoinPage/GroupJoinPage'))
 const DashboardPage = lazyWithReload(() => import('./pages/DashboardPage'))
 const GroupDetailPage = lazyWithReload(() => import('./pages/GroupDetailPage'))
+const SharedSimulationPage = lazyWithReload(() => import('./pages/SharedSimulationPage'))
 const SettingsPage = lazyWithReload(() => import('./pages/SettingsPage'))
 const AdminMetricsPage = lazyWithReload(() => import('./pages/AdminMetricsPage'))
 const AdminRadarPage = lazyWithReload(() => import('./pages/AdminRadarPage'))
@@ -231,6 +232,7 @@ function AppRoutes({ landingPrerenderizada }: { landingPrerenderizada: boolean }
           <Route path="/" element={<VisitorHome authResolved={status !== 'loading'} />} />
           <Route path="/convite/:code" element={<InvitePage />} />
           <Route path="/grupo/:publicId" element={<GroupJoinPage />} />
+          <Route path="/simulacao/:competitionId" element={<SharedSimulationPage />} />
           <Route path="/entrar" element={paintLandingEarly ? null : <LoginPage />} />
           <Route path="*" element={paintLandingEarly ? null : <LoginPage />} />
         </Routes>
@@ -257,6 +259,7 @@ function AppRoutes({ landingPrerenderizada }: { landingPrerenderizada: boolean }
             />
           }
         />
+        <Route path="/simulacao/:competitionId" element={<SharedSimulationPage signedIn />} />
         <Route path="/admin/metricas" element={<AdminMetricsPage />} />
         <Route path="/admin/oportunidades" element={<AdminRadarPage />} />
         <Route

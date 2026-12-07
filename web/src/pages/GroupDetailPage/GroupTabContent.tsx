@@ -80,6 +80,7 @@ export default function GroupTabContent({
           userId={userId}
           competitionId={group.competition_id}
           groupId={groupId}
+          groupName={group.name}
           competitionType={group.competition_type}
           competitionCode={group.competition_code}
           predictionsHref={predictionsHref}
