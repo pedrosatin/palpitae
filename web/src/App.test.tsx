@@ -12,6 +12,7 @@ import { SESSION_EXPIRED_EVENT } from './lib/api'
 import { groupsListQueryKey } from './lib/groupsList'
 import { appQueryClient } from './lib/queryClient'
 import { draftStorageKey } from './lib/predictionDraftStorage'
+import { standingsDraftKey } from './lib/standingsDraftStorage'
 
 vi.mock('./analytics/ga', () => ({ trackEvent: vi.fn(), trackPageView: vi.fn() }))
 const mockTrackEvent = vi.mocked(ga.trackEvent)
@@ -718,13 +719,18 @@ describe('App', () => {
     { reason: 'logout', effect: 'apaga', kept: false },
     { reason: 'logout-all', effect: 'apaga', kept: false },
     { reason: 'expired', effect: 'mantém', kept: true },
-  ])('$reason $effect os rascunhos de palpite', async ({ reason, kept }) => {
+  ])('$reason $effect os rascunhos de palpite e simulação', async ({ reason, kept }) => {
     fetchMock.mockResolvedValueOnce({
       ok: true,
       json: async () => ({ user: { id: '1', email: 'test@example.com' } }),
     })
     fetchMock.mockResolvedValueOnce({ ok: true })
-    const drafts = [draftStorageKey('1', 'g1'), draftStorageKey('outro', 'g2')]
+    const drafts = [
+      draftStorageKey('1', 'g1'),
+      draftStorageKey('outro', 'g2'),
+      standingsDraftKey('1', 'g1', 'c1'),
+      standingsDraftKey('outro', 'g2', 'c2'),
+    ]
     for (const key of drafts) localStorage.setItem(key, '{}')
     localStorage.setItem('palpitae:analytics-consent', 'granted')
     render(

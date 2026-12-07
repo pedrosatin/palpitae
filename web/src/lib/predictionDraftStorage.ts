@@ -105,12 +105,12 @@ export function writeStoredDrafts(key: string, drafts: DraftEntries): void {
 }
 
 /** Apaga os rascunhos de todos os usuários e grupos deste navegador. O logout chama esta função. */
-export function clearStoredDrafts(): void {
+export function clearStoredDrafts(prefix = `${KEY_PREFIX}:`): void {
   try {
     const keys: string[] = []
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i)
-      if (key?.startsWith(`${KEY_PREFIX}:`)) keys.push(key)
+      if (key?.startsWith(prefix)) keys.push(key)
     }
     for (const key of keys) localStorage.removeItem(key)
   } catch {

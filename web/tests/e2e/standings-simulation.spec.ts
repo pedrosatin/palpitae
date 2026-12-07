@@ -239,3 +239,81 @@ test('rascunho persiste por grupo e nunca grava palpites', async ({ page }) => {
   await expect(adjusted).toHaveCount(0)
   expect(writes).toEqual([])
 })
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`Galera protege palpites ocultos e Sortear preenche a rodada a 320 px no tema ${colorScheme}`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 320, height: 780 })
+    await page.emulateMedia({ colorScheme })
+    await page.addInitScript(() => {
+      Math.random = () => 0.6
+    })
+    const writes: string[] = []
+    page.on('request', (request) => {
+      if (
+        new URL(request.url()).pathname.startsWith('/api/predictions') &&
+        request.method() !== 'GET'
+      ) {
+        writes.push(request.url())
+      }
+    })
+    await openSignedIn(page, { path: `${groupPath}?tab=standings` })
+    const response = page.waitForResponse(
+      (res) => new URL(res.url()).pathname === '/api/predictions/group',
+    )
+    await page.getByRole('button', { name: 'Simular', exact: true }).click()
+    const data = await (await response).json()
+    expect(data.open_pickers['demo-19-1']).toContain('demo-rafa')
+    expect(
+      data.predictions.filter((p: { match_id: string }) => p.match_id === 'demo-19-1'),
+    ).toEqual([])
+    expect(
+      data.predictions.filter((p: { match_id: string }) => p.match_id === 'demo-19-2'),
+    ).toEqual([expect.objectContaining({ user_id: data.self_user_id, locked: 0 })])
+    const panel = page.getByRole('region', { name: panelLabel })
+    const game = panel.getByRole('listitem', { name: 'Botafogo × Fluminense' })
+    const hiddenGame = panel.getByRole('listitem', { name: 'Flamengo × Palmeiras' })
+    const galera = panel.getByRole('button', { name: 'Galera', exact: true })
+    const sortear = panel.getByRole('button', { name: 'Sortear', exact: true })
+    const feedback = panel.getByRole('status')
+    for (const button of [galera, sortear]) {
+      const bounds = (await button.boundingBox())!
+      expect(bounds.width).toBeGreaterThanOrEqual(44)
+      expect(bounds.height).toBeGreaterThanOrEqual(44)
+    }
+
+    await panel.getByRole('button', { name: 'Limpar', exact: true }).click()
+    await expect(game.getByText('–', { exact: true })).toHaveCount(2)
+    const live = panel.getByRole('listitem', { name: 'Sport × Juventude' })
+    await live.getByRole('button', { name: 'Mais um gol do Juventude' }).click()
+    await expect(live.getByText('ajustado')).toBeVisible()
+    await galera.click()
+    await expect(live.getByText('ajustado')).toHaveCount(0)
+    await expect(feedback).toHaveText(
+      '1 jogo com o placar mais palpitado do grupo. 8 jogos ainda não começaram.',
+    )
+    await expect(game.getByText('–', { exact: true })).toHaveCount(2)
+    await expect(hiddenGame.getByText('–', { exact: true })).toHaveCount(2)
+    await expect(live.getByText('Ao vivo · 1x0')).toBeVisible()
+    const crowd = testInfo.outputPath(`galera-320-${colorScheme}.png`)
+    await panel.scrollIntoViewIfNeeded()
+    await page.screenshot({ path: crowd })
+    await testInfo.attach('Galera', { path: crowd, contentType: 'image/png' })
+
+    await sortear.click()
+    await expect(feedback).toHaveText('9 jogos com placar sorteado pela média de gols.')
+    await expect(game.getByText('–', { exact: true })).toHaveCount(0)
+    const random = testInfo.outputPath(`sortear-320-${colorScheme}.png`)
+    await page.screenshot({ path: random })
+    await testInfo.attach('Sortear', { path: random, contentType: 'image/png' })
+
+    await panel.getByRole('button', { name: 'Próxima rodada' }).click()
+    await expect(feedback).toBeEmpty()
+    await galera.click()
+    await expect(feedback).toHaveText(
+      'Nenhum jogo preenchido pela Galera. 10 jogos ainda não começaram.',
+    )
+    expect(writes).toEqual([])
+  })
+}

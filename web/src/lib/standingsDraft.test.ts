@@ -9,6 +9,7 @@ import {
   stepDraftScore,
   updateRoundDraft,
 } from './standingsDraft'
+import { applyCrowdPreset, applyRandomPreset } from './standingsDraftPresets'
 import { readStandingsDraft, standingsDraftKey, writeStandingsDraft } from './standingsDraftStorage'
 import type { PickScore } from './standingsSimulation'
 
@@ -54,6 +55,8 @@ describe('rascunho da tabela', () => {
     const zero = { home: 0, away: 0 }
     expect(canStepScore(null, zero, 'home', -1)).toBe(false)
     expect(canStepScore(null, zero, 'away', 1)).toBe(true)
+    expect(stepDraftScore(null, zero, 'home', -1)).toEqual(zero)
+    expect(stepDraftScore(liveScore, liveScore, 'home', -1)).toEqual(liveScore)
     expect(stepDraftScore(null, zero, 'away', 1)).toEqual({ home: 0, away: 1 })
     expect(canStepScore(liveScore, liveScore, 'home', -1)).toBe(false)
     expect(canStepScore(pick, liveScore, 'home', -1)).toBe(true)
@@ -109,6 +112,20 @@ describe('rascunho da tabela', () => {
     expect(matches[1]).toMatchObject({ status: 'live', home_score: 1 })
   })
 
+  it('aceita um novo palpite depois de limpar um jogo que ainda não tinha palpite', () => {
+    const empty = new Map()
+    const overrides = new Map([[scheduled.id, pick]])
+    const cleared = updateRoundDraft(
+      overrides,
+      draftMatches([scheduled], empty, overrides),
+      'clear',
+    )
+    expect(cleared.has(scheduled.id)).toBe(false)
+    expect(draftMatches([scheduled], new Map([[scheduled.id, pick]]), cleared)[0].score).toEqual(
+      pick,
+    )
+  })
+
   it('prioriza gols reais que chegaram depois e o resultado real ao encerrar', () => {
     const overrides = new Map([[live.id, pick]])
     const newerLive = { ...live, home_score: 3 }
@@ -154,11 +171,134 @@ describe('armazenamento do rascunho', () => {
         negative: { home: -1, away: 0 },
         empty: null,
         array: [2, 1],
+        tooHigh: { home: 999, away: 0 },
+        max: { home: 15, away: 15 },
       }),
     )
     expect([...readStandingsDraft(key)]).toEqual([
       ['ok', pick],
       ['empty', null],
+      ['max', { home: 15, away: 15 }],
     ])
+  })
+})
+
+const tally = (match: Match, home: number, away: number, locked: 0 | 1 = 1) => ({
+  match_id: match.id,
+  locked,
+  predicted_home_score: home,
+  predicted_away_score: away,
+})
+
+describe('Galera', () => {
+  it('aplica só o placar mais votado de um jogo iniciado e só conta palpites travados', () => {
+    const overrides = new Map([[scheduled.id, pick]])
+    const games = draftMatches([scheduled, live, finished], new Map(), overrides)
+    const result = applyCrowdPreset(overrides, games, [
+      tally(scheduled, 11, 7),
+      tally(live, 7, 0, 0),
+      tally(live, 7, 0, 0),
+      tally(live, 7, 0, 0),
+      tally(live, 2, 0),
+      tally(live, 2, 0),
+      tally(live, 1, 0),
+      tally(finished, 9, 0),
+    ])
+    expect(result.scores).toEqual(
+      new Map([
+        [live.id, { home: 2, away: 0 }],
+        [scheduled.id, pick],
+      ]),
+    )
+    expect(result.message).toBe(
+      '1 jogo com o placar mais palpitado do grupo. 1 jogo ainda não começou.',
+    )
+  })
+
+  it('mantém o rascunho em empate nos dois sentidos e com placar inalcançável', () => {
+    const unreachable = { ...live, id: 'unreachable' }
+    const incomplete = { ...live, id: 'incomplete', away_score: null }
+    const missing = { ...live, id: 'missing' }
+    const aboveLimit = { ...live, id: 'above-limit' }
+    const overrides = new Map([
+      [live.id, pick],
+      [unreachable.id, pick],
+    ])
+    const games = draftMatches(
+      [live, unreachable, incomplete, missing, aboveLimit],
+      new Map(),
+      overrides,
+    )
+    const picks = [
+      tally(live, 1, 0),
+      tally(live, 3, 0),
+      tally(unreachable, 0, 9),
+      tally(incomplete, 2, 2),
+      tally(missing, 2, 1, 0),
+      tally(aboveLimit, 16, 0),
+    ]
+    for (const ordered of [picks, [...picks].reverse()]) {
+      const result = applyCrowdPreset(overrides, games, ordered)
+      expect(result.scores).toEqual(overrides)
+      expect(result.message).toBe(
+        [
+          'Nenhum jogo preenchido pela Galera.',
+          '1 jogo com empate na galera ficou como estava.',
+          '1 jogo sem palpites liberados.',
+          '1 jogo com placar mais palpitado acima do limite de 15 gols por time.',
+          '1 jogo ao vivo sem placar completo.',
+          '1 jogo em que o palpite mais popular já ficou para trás.',
+        ].join(' '),
+      )
+    }
+  })
+})
+
+function seededRandom(seed: number) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 2 ** 32
+  }
+}
+
+describe('Sortear', () => {
+  it('usa os gols encerrados da competição, o mando e o tempo restante com semente fixa', () => {
+    const historicHome = { ...finished, id: 'historic-home', home_score: 3, away_score: 2 }
+    const historicAway = {
+      ...finished,
+      id: 'historic-away',
+      home_team_id: 'PAL',
+      away_team_id: 'FLA',
+      home_score: 1,
+      away_score: 2,
+    }
+    const incomplete = { ...live, id: 'incomplete', away_score: null }
+    const late = { ...live, id: 'late', start_time: '2026-12-07T17:00:00Z' }
+    const games = draftMatches([scheduled, live, late, incomplete, finished], new Map(), new Map())
+    const history = [historicHome, historicAway, { ...live, home_score: 99 }]
+    const now = Date.parse('2026-12-07T20:00:00Z')
+    const result = applyRandomPreset(new Map(), games, history, now, seededRandom(42))
+
+    expect([...result.scores]).toEqual([
+      [scheduled.id, { home: 3, away: 1 }],
+      [live.id, { home: 2, away: 3 }],
+      [late.id, liveScore],
+    ])
+    expect(result.message).toBe(
+      '3 jogos com placar sorteado pela média de gols. 1 jogo ao vivo sem placar completo.',
+    )
+  })
+
+  it('usa médias de referência sem histórico e limita os gols ao teto da simulação', () => {
+    const overrides = new Map([['other-round', pick]])
+    const games = draftMatches([scheduled, finished], new Map(), overrides)
+    const result = applyRandomPreset(overrides, games, [], 0, () => 0.999999)
+    expect([...result.scores]).toEqual([
+      ['other-round', pick],
+      [scheduled.id, { home: 15, away: 15 }],
+    ])
+    const finishedOnly = applyRandomPreset(overrides, [games[1]], [])
+    expect(finishedOnly.scores).toEqual(overrides)
+    expect(finishedOnly.message).toBe('Nenhum jogo pôde ser sorteado.')
   })
 })

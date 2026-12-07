@@ -26,6 +26,7 @@ import { appQueryClient } from './lib/queryClient'
 import { INVITE_PATH_PREFIX } from './lib/invite'
 import { loggedInLoginTarget, pageLoadedFromHistory } from './lib/loginRedirect'
 import { clearStoredDrafts } from './lib/predictionDraftStorage'
+import { clearStandingsDrafts } from './lib/standingsDraftStorage'
 import LandingPage from './pages/LandingPage'
 import type { User } from './types'
 
@@ -162,6 +163,7 @@ function AppRoutes({ landingPrerenderizada }: { landingPrerenderizada: boolean }
     }: { clearDrafts?: boolean; beforeLeave?: () => void } = {}) => {
       if (clearDrafts) {
         clearStoredDrafts()
+        clearStandingsDrafts()
         clearSessionExpired()
       }
       appQueryClient.clear()

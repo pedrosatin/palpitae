@@ -616,7 +616,9 @@ export default function StandingsTab({
           key={storageKey}
           storageKey={storageKey}
           matches={tableMatches}
+          competitionMatches={matches}
           picks={picks}
+          groupPredictions={picksQuery.data?.predictions ?? []}
           defaultRound={matchesQuery.data.default_round}
           renderTable={(draft) => renderGroups(computeStandings(draft, competitionCode))}
         />
