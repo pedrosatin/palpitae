@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { runWithConcurrency } from '../concurrency'
 import realHeaders from './__fixtures__/football-data-headers-200.json'
 import {
   clearFootballDataPause,
@@ -10,7 +11,6 @@ import {
   footballDataPausedUntil,
   noteFootballDataResponse,
   readFootballDataQuota,
-  runWithConcurrency,
 } from './footballDataQuota'
 
 describe('footballDataQuota', () => {
@@ -26,7 +26,7 @@ describe('footballDataQuota', () => {
     let inFlight = 0
     let peak = 0
 
-    const results = await runWithConcurrency(2, items, async (n) => {
+    const results = await runWithConcurrency(2, items, async (n: number) => {
       inFlight++
       peak = Math.max(peak, inFlight)
       await new Promise((resolve) => setTimeout(resolve, 5))

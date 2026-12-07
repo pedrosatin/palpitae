@@ -1,4 +1,5 @@
 import type { D1Database } from '@cloudflare/workers-types'
+import { runWithConcurrency } from '../concurrency'
 import { logError, logEvent, tryLogEvent } from '../observability/events'
 import { createProviderHttpObserver } from '../observability/providerHttp'
 import { ESPN_MIN_INTERVAL_MS } from '../providers/espn'
@@ -15,7 +16,7 @@ import { scoreWindowFromEspn } from './espnFallback'
 import { isEspnRefusal } from './espnAccess'
 import { espnDeferralItems, espnSyncCost, type EspnWorkBase } from './espnWork'
 import { footballDataSyncCost } from './fdWork'
-import { FD_MAX_CONCURRENT_REQUESTS, runWithConcurrency } from './footballDataQuota'
+import { FD_MAX_CONCURRENT_REQUESTS } from './footballDataQuota'
 import {
   DAY_MS,
   EARLIEST_RESULT_MS,
