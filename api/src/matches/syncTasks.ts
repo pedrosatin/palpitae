@@ -1,5 +1,6 @@
+import { runWithConcurrency } from '../concurrency'
 import { ESPN_MAX_CONCURRENT_COMPETITIONS } from './espnQuota'
-import { FD_MAX_CONCURRENT_REQUESTS, runWithConcurrency } from './footballDataQuota'
+import { FD_MAX_CONCURRENT_REQUESTS } from './footballDataQuota'
 
 /**
  * Roda as tarefas de sync separadas por provedor, cada grupo com o próprio teto:

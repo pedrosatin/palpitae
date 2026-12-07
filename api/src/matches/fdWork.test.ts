@@ -244,7 +244,7 @@ describe('pós-sync sem saldo', () => {
 
     // Fatia de 6: 3 do estado e 3 de trabalho, abaixo das 4 que planejar e gravar exigem.
     const tight = new DrainBudget(db, 6).open(0)!
-    expect(await handler(manual, undefined, tight)).toEqual({ incomplete: true })
+    expect(await handler(manual, undefined, tight)).toEqual({ kind: 'incomplete' })
     expect(
       sqlite.prepare(`SELECT COUNT(*) AS n FROM matches WHERE scored_at IS NULL`).get(),
     ).toEqual({ n: 10 })
@@ -264,7 +264,7 @@ describe('pós-sync sem saldo', () => {
 
     // Fatia de 7: 3 do estado e 4 de trabalho; a descoberta reserva 1, sobram 3 para pontuar.
     const tight = new DrainBudget(db, 7).open(0)!
-    expect(await handler(discovery, undefined, tight)).toEqual({ incomplete: true })
+    expect(await handler(discovery, undefined, tight)).toEqual({ kind: 'incomplete' })
     expect(tight.used()).toBe(0)
 
     // Fatia de 8: 5 de trabalho, 4 para pontuar (a liga gasta 3) e 1 para o avanço do status.
@@ -302,7 +302,9 @@ describe('pós-sync sem saldo', () => {
 
     // Fatia de 6: 3 do estado e 3 de trabalho, abaixo das 4 que planejar e gravar exigem.
     const tight = new DrainBudget(db, 6).open(0)!
-    expect(await handler(item({ competitionId }), undefined, tight)).toEqual({ incomplete: true })
+    expect(await handler(item({ competitionId }), undefined, tight)).toEqual({
+      kind: 'incomplete',
+    })
     expect(tight.used()).toBe(0)
     expect(
       sqlite.prepare(`SELECT COUNT(*) AS n FROM matches WHERE scored_at IS NULL`).get(),

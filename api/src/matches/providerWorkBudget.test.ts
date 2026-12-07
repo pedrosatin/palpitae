@@ -195,7 +195,7 @@ describe('dreno da fila dentro do saldo de subrequests', () => {
 
     const run = await drain(budget, {
       runItem: spending(0),
-      onSynced: async () => ({ incomplete: true }),
+      onSynced: async () => ({ kind: 'incomplete' as const }),
     })
 
     expect(run).toMatchObject({ done: 0, requeued: 1, stoppedBy: 'budget' })

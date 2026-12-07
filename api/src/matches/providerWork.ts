@@ -1,5 +1,6 @@
 import type { D1Database, D1PreparedStatement } from '@cloudflare/workers-types'
 import { runWithConcurrency } from '../concurrency'
+import { assertNever } from '../never'
 import { CallBudgetExhaustedError } from './callBudget'
 import type { DrainBudget, ItemBudget } from './drainBudget'
 import { FD_MAX_CONCURRENT_REQUESTS } from './footballDataQuota'
@@ -69,16 +70,18 @@ export type NewWorkItem = {
   lastError?: string
 }
 
+/** Falha do pós-sync no item já sincronizado (não repete o sync). */
+export type PostSyncFailure =
+  | { kind: 'error'; message: string }
+  | { kind: 'silent_error'; message: string }
+
 /** Resultado de um item drenado, antes da gravação do estado na fila. */
 export type WorkOutcome =
   | {
       item: ProviderWorkItem
       status: 'done'
       result?: SyncResult
-      /** Falha do pós-sync que o item não repete: concluído, com erro no painel. */
-      postError?: string
-      /** Falha de pós-sync que já tem evento próprio e não vira erro do sync. */
-      postSilent?: boolean
+      post?: PostSyncFailure
     }
   /**
    * De volta à fila sem tentativa nova do provedor: sem vaga no orçamento ou
@@ -125,13 +128,14 @@ export type DrainRun = {
 }
 
 /**
- * O que o pós-sync acrescentou ao resultado do item. `error` registra a falha
- * no painel como erro do sync; `silent` marca uma falha que já tem evento
- * próprio (`competition_status_error`) e não vira `football_api_error`.
- * `incomplete` diz que o saldo acabou no meio do pós-sync (a pontuação, por
- * exemplo): o item volta à fila sem tentativa nova e retoma de onde parou.
+ * O que o pós-sync acrescentou ao resultado do item.
+ * - `incomplete`: saldo acabou no meio; o item volta à fila sem tentativa.
+ * - `error`: falha no painel como erro do sync (`silent` → evento próprio,
+ *   não vira `football_api_error`).
  */
-export type SyncedOutcome = { error?: string; silent?: boolean; incomplete?: boolean }
+export type SyncedOutcome =
+  | { kind: 'incomplete' }
+  | { kind: 'error'; message: string; silent?: true }
 
 export type SyncedHandler = (
   item: ProviderWorkItem,
@@ -511,14 +515,27 @@ async function applyPostSync(
   }
   try {
     const post = await ctx.opts.onSynced?.(outcome.item, outcome.result, span)
-    if (post?.incomplete) return resume()
-    if (post?.error) outcome.postError = post.error
-    if (post?.silent) outcome.postSilent = true
+    if (!post) return outcome
+    switch (post.kind) {
+      case 'incomplete':
+        return resume()
+      case 'error':
+        return {
+          ...outcome,
+          post: post.silent
+            ? { kind: 'silent_error', message: post.message }
+            : { kind: 'error', message: post.message },
+        }
+      default:
+        return assertNever(post)
+    }
   } catch (err) {
     if (err instanceof CallBudgetExhaustedError) return resume()
-    outcome.postError = err instanceof Error ? err.message : String(err)
+    return {
+      ...outcome,
+      post: { kind: 'error', message: err instanceof Error ? err.message : String(err) },
+    }
   }
-  return outcome
 }
 
 /**
@@ -611,6 +628,8 @@ function settleStatements(
           error: outcome.error,
           now,
         })
+      default:
+        return assertNever(outcome)
     }
   })
   for (const item of cycle.released) statements.push(releaseStatement(db, provider, item, now))

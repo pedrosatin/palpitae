@@ -7,13 +7,13 @@ import type { ProviderDrain } from './drainCoordinator'
 import { ESPN_REQUEST_CALLS, isEspnRefusal } from './espnAccess'
 import { ESPN_MAX_CONCURRENT_COMPETITIONS } from './espnQuota'
 import { espnWriteCalls } from './espnSync'
+import { RECONCILE_CALLS } from './fdWork'
 import {
   advanceCompetitionStatus,
-  RECONCILE_CALLS,
+  finalizeDrainRun,
   httpContextOf,
-  logPostSyncFailures,
   scoreWithinBudget,
-} from './fdWork'
+} from './postSync'
 import { readProviderState } from './providerBudget'
 import {
   deferralOf,
@@ -247,7 +247,7 @@ export function espnSyncedHandler(): SyncedHandler {
         Date.now(),
         evidence.tbd,
       )
-      if (!advanced) return { incomplete: true }
+      if (!advanced) return { kind: 'incomplete' }
     }
   }
 }
@@ -284,27 +284,19 @@ async function drainEspnWork(
     itemCost: espnItemCost,
     minItemCost: espnMinItemCalls(),
   })
-  const postFailures = logPostSyncFailures(ae, run, 'ESPN')
   if (run.claimed === 0) {
     // Sem saldo para um item não é fila parada: só a reclamação vazia pode ser acesso pausado.
     if (run.stoppedBy !== 'budget') await reportPausedAccess(budget, ae, now)
     return run
   }
-  // A gravação do estado que falhou (`settleError`) também marca a execução com erro.
-  const failed = run.failed > 0 || postFailures > 0 || run.settleError !== undefined
-  tryLogEvent(ae, 'provider_work_run', {
-    blobs: [failed ? 'error' : 'ok', 'espn'],
-    doubles: [
-      run.claimed,
-      run.done,
-      run.requeued,
-      run.failed,
-      Date.now() - startedAt,
-      run.released,
-      budget.used,
-    ],
+  return finalizeDrainRun({
+    ae,
+    provider: 'espn',
+    postLabel: 'ESPN',
+    startedAt,
+    budget,
+    run,
   })
-  return run
 }
 
 /**
