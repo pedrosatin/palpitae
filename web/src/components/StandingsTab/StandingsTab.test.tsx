@@ -1234,17 +1234,17 @@ describe('StandingsTab — tabela com meus palpites', () => {
     await user.click(panel.getByRole('button', { name: 'Limpar' }))
     expect(within(game).getAllByText('–')).toHaveLength(2)
     await user.click(panel.getByRole('button', { name: 'Galera' }))
-    expect(panel.getByRole('status', { name: 'Resultado da ação' })).toHaveTextContent(
+    expect(panel.getByRole('paragraph')).toHaveTextContent(
       'Nenhum jogo preenchido pela Galera.',
     )
     expect(within(game).getAllByText('–')).toHaveLength(2)
     await user.click(panel.getByRole('button', { name: 'Sortear' }))
-    expect(panel.getByRole('status', { name: 'Resultado da ação' })).toHaveTextContent(
+    expect(panel.getByRole('paragraph')).toHaveTextContent(
       '2 jogos com placar sorteado',
     )
     expect(within(game).queryByText('–')).not.toBeInTheDocument()
     await user.click(panel.getByRole('button', { name: 'Meus palpites' }))
-    expect(panel.getByRole('status', { name: 'Resultado da ação' })).toBeEmptyDOMElement()
+    expect(panel.getByRole('paragraph')).toBeEmptyDOMElement()
     await user.click(home)
     await user.click(panel.getByRole('button', { name: 'Voltar tudo aos meus palpites' }))
     expect(game).not.toHaveTextContent('ajustado')

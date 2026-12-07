@@ -49,5 +49,10 @@ export function draftPositionMoves(
 export function draftMoveSummary(moves: DraftMove[]) {
   const visible = moves.slice(0, 3)
   const remaining = moves.length - visible.length
-  return { visible, overflow: remaining > 0 ? `+${remaining}` : '' }
+  if (remaining === 0) return { visible, overflow: '', overflowLabel: '' }
+  return {
+    visible,
+    overflow: `+${remaining}`,
+    overflowLabel: remaining === 1 ? 'mais 1 time' : `mais ${remaining} times`,
+  }
 }

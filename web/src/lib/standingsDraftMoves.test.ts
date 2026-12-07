@@ -39,9 +39,22 @@ describe('mudanças do último ajuste na tabela', () => {
       ['Time 15', 7, ''],
       ['Time 8', -7, ''],
     ])
-    expect(draftMoveSummary(moves)).toEqual({ visible: moves.slice(0, 3), overflow: '+5' })
+    expect(draftMoveSummary(moves)).toEqual({
+      visible: moves.slice(0, 3),
+      overflow: '+5',
+      overflowLabel: 'mais 5 times',
+    })
+    expect(draftMoveSummary(moves.slice(0, 4))).toEqual({
+      visible: moves.slice(0, 3),
+      overflow: '+1',
+      overflowLabel: 'mais 1 time',
+    })
     expect(draftPositionMoves(after, after, 'league', 'BSA')).toEqual([])
-    expect(draftMoveSummary(moves.slice(0, 2)).overflow).toBe('')
+    expect(draftMoveSummary(moves.slice(0, 2))).toEqual({
+      visible: moves.slice(0, 2),
+      overflow: '',
+      overflowLabel: '',
+    })
   })
 
   it('compara cada grupo separadamente e omite as zonas quando não estão cadastradas', () => {

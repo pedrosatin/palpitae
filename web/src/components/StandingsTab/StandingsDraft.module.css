@@ -115,7 +115,19 @@
   display: none;
 }
 
-.roundActions,
+.roundActions {
+  display: flex;
+  gap: var(--space-1);
+  overflow: auto;
+  scrollbar-width: none;
+}
+
+.panel .roundActions > button {
+  flex: 1 0 auto;
+  padding-inline: var(--space-1);
+  font-size: var(--font-size-xs);
+}
+
 .teams {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -123,60 +135,44 @@
 }
 
 .actionMessage {
-  margin: var(--space-2) 0 0;
+  margin: var(--space-1) 0 0;
   color: var(--color-text-secondary);
   font-size: var(--font-size-xs);
   line-height: 1.4;
-  block-size: 3lh;
+  block-size: 2lh;
   overflow: auto;
 }
 
 .moveSummary {
-  display: grid;
-  flex-shrink: 0;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  min-block-size: calc(3 * 44px);
-  gap: var(--space-1);
+  flex: 0 0 44px;
+  min-width: 0;
   padding-inline: var(--space-2);
   color: var(--color-text-secondary);
   font-size: var(--font-size-xs);
 }
 
-.moveHeading,
-.moreMoves,
-.noMoves {
-  align-content: center;
-  block-size: 44px;
-}
-
-.noMoves {
-  grid-column: 1 / -1;
-  grid-row: 1;
-}
-
-.moveHeading {
-  grid-column: 1;
-}
-
-.moreMoves {
-  grid-column: 3;
-  align-self: end;
+.moveLine {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  block-size: 100%;
+  white-space: nowrap;
 }
 
 .moves {
-  grid-column: 2;
-  grid-row: 1;
-  display: grid;
-  grid-auto-rows: 44px;
+  display: flex;
+  flex: 1;
   min-width: 0;
+  overflow: auto;
+  scrollbar-width: none;
 }
 
 .panel button.move {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: var(--space-1);
-  min-height: 44px;
-  min-width: 0;
+  max-inline-size: 100%;
   padding-inline: var(--space-1);
   background: transparent;
   font-size: inherit;
@@ -207,7 +203,7 @@
 
 .games {
   padding: 0;
-  margin: var(--space-2) 0 0;
+  margin: 0;
   list-style: none;
 }
 
@@ -324,6 +320,6 @@
   }
 
   .panel[data-expanded='false'] .moveSummary {
-    display: grid;
+    display: block;
   }
 }

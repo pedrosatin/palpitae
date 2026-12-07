@@ -125,7 +125,7 @@ function DraftSummary({ games }: { games: DraftMatch[] }) {
   const filled = open.filter(({ score }) => score !== null).length
   const adjusted = open.filter((game) => game.adjusted).length
   return (
-    <p className={styles.summary} role="status">
+    <p className={styles.summary}>
       <strong>Rascunho</strong> · não altera seus palpites · {filled} de {open.length} jogos com
       placar · {adjusted} {adjusted === 1 ? 'ajustado' : 'ajustados'}
     </p>
@@ -139,9 +139,14 @@ function useDraftTable(moves: DraftMove[] | null) {
 
   useEffect(() => {
     if (!moves?.length || !pane.current || window.matchMedia(REDUCED_MOTION).matches) return
+    const tokens = getComputedStyle(pane.current)
+    const timing = {
+      duration: Number.parseFloat(tokens.getPropertyValue('--duration-modal-in')),
+      easing: tokens.getPropertyValue('--ease-out').trim(),
+    }
     const animations = Array.from(
       pane.current.querySelectorAll<HTMLElement>('[data-draft-moved]'),
-      (row) => row.animate([{ opacity: 1 }, { opacity: 0.7 }, { opacity: 1 }], 250),
+      (row) => row.animate([{ opacity: 1 }, { opacity: 0.7 }, { opacity: 1 }], timing),
     )
     return () => animations.forEach((animation) => animation.cancel())
   }, [moves])
@@ -158,44 +163,62 @@ function useDraftTable(moves: DraftMove[] | null) {
   return { pane, jumpToRow }
 }
 
+const NO_MOVES = 'Nenhum time mudou de posição'
+
+function moveLabel({ name, delta, zone }: DraftMove): string {
+  const distance = Math.abs(delta)
+  return `${name} ${delta > 0 ? 'sobe' : 'cai'} ${distance} ${distance === 1 ? 'posição' : 'posições'}${zone ? ` e ${zone}` : ''}`
+}
+
 function MoveSummary({
   moves,
+  message,
   onJump,
 }: {
   moves: DraftMove[] | null
+  message: string
   onJump: (row: string) => void
 }) {
-  const { visible, overflow } = draftMoveSummary(moves ?? [])
+  const { visible, overflow, overflowLabel } = draftMoveSummary(moves ?? [])
+  const noMoves = moves?.length === 0
+  const changes = noMoves
+    ? NO_MOVES
+    : [...visible.map(moveLabel), overflowLabel].filter(Boolean).join('. ')
   return (
-    <div className={styles.moveSummary} role="status">
-      {moves?.length === 0 && <span className={styles.noMoves}>Nenhum time mudou de posição</span>}
-      {visible.length > 0 && <strong className={styles.moveHeading}>Na tabela:</strong>}
-      <div className={styles.moves}>
-        {visible.map(({ row, name, delta, zone }) => (
-          <button
-            key={row}
-            type="button"
-            className={styles.move}
-            onClick={() => onJump(row)}
-            aria-label={`${name} ${delta > 0 ? 'sobe' : 'cai'} ${Math.abs(delta)} ${Math.abs(delta) === 1 ? 'posição' : 'posições'}${zone ? ` e ${zone}` : ''}`}
-          >
-            <span className={styles.moveTeam} title={name}>
-              {name}
-            </span>
-            <span className={delta > 0 ? styles.moveUp : styles.moveDown}>
-              {delta > 0 ? '▲' : '▼'}
-              {Math.abs(delta)}
-            </span>
-            {zone && <span className={styles.moveZone}>{zone}</span>}
-          </button>
-        ))}
+    <div className={styles.moveSummary}>
+      <span className="sr-only" role="status">
+        {`${message} ${changes}`.trim()}
+      </span>
+      <div className={styles.moveLine} role="group" aria-label="Mudanças na tabela">
+        {noMoves && <span>{NO_MOVES}</span>}
+        {visible.length > 0 && <strong>Na tabela:</strong>}
+        <div className={styles.moves}>
+          {visible.map((move) => (
+            <button
+              key={move.row}
+              type="button"
+              className={styles.move}
+              onClick={() => onJump(move.row)}
+              aria-label={moveLabel(move)}
+            >
+              <span className={styles.moveTeam} title={move.name}>
+                {move.name}
+              </span>
+              <span className={move.delta > 0 ? styles.moveUp : styles.moveDown}>
+                {move.delta > 0 ? '▲' : '▼'}
+                {Math.abs(move.delta)}
+              </span>
+              {move.zone && <span className={styles.moveZone}>{move.zone}</span>}
+            </button>
+          ))}
+        </div>
+        {overflow && (
+          <span>
+            <span aria-hidden="true">{overflow}</span>
+            <span className="sr-only">{overflowLabel}</span>
+          </span>
+        )}
       </div>
-      {overflow && (
-        <span className={styles.moreMoves}>
-          <span aria-hidden="true">{overflow}</span>
-          <span className="sr-only">mais {overflow.slice(1)} times</span>
-        </span>
-      )}
     </div>
   )
 }
@@ -248,7 +271,7 @@ function RoundPanel({
           {expanded ? 'Ver tabela' : 'Editar placares'}
         </button>
       </div>
-      <MoveSummary moves={moves} onJump={onJump} />
+      <MoveSummary moves={moves} message={message} onJump={onJump} />
       <div className={styles.panelBody} id={bodyId} tabIndex={0} role="region" aria-label={label}>
         <div className={styles.roundActions}>
           {ROUND_ACTIONS.map(({ action, label }) => (
@@ -257,9 +280,7 @@ function RoundPanel({
             </button>
           ))}
         </div>
-        <p className={styles.actionMessage} role="status" aria-label="Resultado da ação">
-          {message}
-        </p>
+        <p className={styles.actionMessage}>{message}</p>
         <ul className={styles.games} role="list">
           {games.map((game) => (
             <DraftGame
