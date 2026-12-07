@@ -259,3 +259,210 @@
     width: 1.625rem;
   }
 }
+
+.simBar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.simToggle {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-2);
+}
+
+.simOption {
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform var(--duration-press) var(--ease-out),
+    border-color var(--duration-color) var(--ease-color),
+    color var(--duration-color) var(--ease-color),
+    background-color var(--duration-color) var(--ease-color);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .simOption:hover {
+    border-color: var(--color-accent);
+  }
+}
+
+.simOption:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.simOption:active:not(:disabled) {
+  transform: scale(var(--scale-press));
+}
+
+.simOptionActive {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  background-color: var(--color-mine);
+}
+
+.simBanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-warning-bg);
+}
+
+.simBannerBody {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.simBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-full);
+  color: var(--color-warning);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.simNote {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-primary);
+  line-height: 1.4;
+}
+
+.simLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  color: var(--color-accent);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform var(--duration-press) var(--ease-out),
+    border-color var(--duration-color) var(--ease-color),
+    background-color var(--duration-color) var(--ease-color);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .simLink:hover {
+    text-decoration: none;
+    border-color: var(--color-accent);
+  }
+}
+
+.simLink:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.simLink:active {
+  transform: scale(var(--scale-press));
+}
+
+.simEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-4);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-warning-bg);
+  text-align: center;
+}
+
+.simEmptyText {
+  margin: 0;
+  max-width: 28rem;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+  line-height: 1.45;
+}
+
+.simAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  background-color: var(--color-action);
+  color: var(--color-on-action);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  font-family: inherit;
+  border: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform var(--duration-press) var(--ease-out),
+    background-color var(--duration-color) var(--ease-color);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .simAction:hover {
+    text-decoration: none;
+    background-color: var(--color-action-hover);
+  }
+}
+
+.simAction:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.simAction:active {
+  transform: scale(var(--scale-press));
+}
+
+.delta {
+  display: block;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+  margin-top: var(--space-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.deltaUp {
+  color: var(--color-accent);
+}
+
+.deltaDown {
+  color: var(--color-danger);
+}
+
+.deltaSame {
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-regular);
+}

@@ -340,6 +340,8 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
             onRequestedRoundApplied={clearRequestedRound}
             onMemberRemoved={handleMemberRemoved}
             onJoinRequestDecided={handleJoinRequestDecided}
+            predictionsHref={tabHref('predictions')}
+            onOpenPredictions={(event) => handleTabClick(event, 'predictions')}
           />
         </ErrorBoundary>
       </>
