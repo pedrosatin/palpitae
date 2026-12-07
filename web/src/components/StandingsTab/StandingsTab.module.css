@@ -316,7 +316,8 @@
 
 .simToggle {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: var(--space-2);
 }
 
@@ -513,4 +514,43 @@
 .deltaSame {
   color: var(--color-text-secondary);
   font-weight: var(--font-weight-regular);
+}
+
+@container draft-table (max-width: 615px) {
+  .table {
+    min-width: 0;
+  }
+
+  .extra {
+    display: none;
+  }
+
+  .table th,
+  .table td {
+    padding-inline: var(--space-1);
+  }
+
+  .colPos,
+  .colCrest {
+    width: 1.75rem;
+  }
+
+  .num {
+    width: 2rem;
+  }
+}
+
+@container draft-table (max-width: 327px) {
+  .table th,
+  .table td {
+    padding-inline: 2px;
+  }
+
+  .colPos {
+    width: 1.5rem;
+  }
+
+  .num {
+    width: 1.625rem;
+  }
 }

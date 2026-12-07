@@ -22,11 +22,13 @@ import {
   positionDeltas,
 } from '../../lib/standingsSimulation'
 import { type StandingsZone, standingsZoneAt, standingsZones } from '../../lib/standingsZones'
+import { standingsDraftKey } from '../../lib/standingsDraftStorage'
 import ErrorState from '../ErrorState'
 import type { GroupPicksResponse } from '../GroupPicksTab/useGroupPicksTab'
 import { type Match } from '../MatchCard/types'
 import Modal from '../Modal'
 import TeamCrest from '../TeamCrest'
+import StandingsDraft from './StandingsDraft'
 import styles from './StandingsTab.module.css'
 
 export {
@@ -58,6 +60,7 @@ const FORM_GLYPHS: Record<'v' | 'e' | 'd', string> = {
 interface StandingsTabProps {
   competitionId: string
   groupId?: string
+  userId?: string
   competitionType?: CompetitionType | null
   competitionCode?: string | null
   predictionsHref?: string
@@ -321,28 +324,35 @@ function selfPicks(data: GroupPicksResponse | undefined): Map<string, PickScore>
   return picks
 }
 
+const TABLE_MODES = [
+  { mode: 'atual', label: 'Atual' },
+  { mode: 'meus_palpites', label: 'Meus palpites' },
+  { mode: 'simular', label: 'Simular' },
+] as const
+type TableMode = (typeof TABLE_MODES)[number]['mode']
+
 function SimulationToggle({
-  simulate,
+  mode,
+  canEdit,
   onChange,
 }: {
-  simulate: boolean
-  onChange: (simulate: boolean) => void
+  mode: TableMode
+  canEdit: boolean
+  onChange: (mode: TableMode) => void
 }) {
+  const options = canEdit ? TABLE_MODES : TABLE_MODES.slice(0, 2)
   return (
     <div className={styles.simToggle} role="group" aria-label="Qual tabela mostrar">
-      {[
-        { value: false, mode: 'atual' as const, label: 'Atual' },
-        { value: true, mode: 'meus_palpites' as const, label: 'Meus palpites' },
-      ].map((opt) => (
+      {options.map((opt) => (
         <button
           key={opt.mode}
           type="button"
-          className={`${styles.simOption} ${simulate === opt.value ? styles.simOptionActive : ''}`}
-          aria-pressed={simulate === opt.value}
+          className={`${styles.simOption} ${mode === opt.mode ? styles.simOptionActive : ''}`}
+          aria-pressed={mode === opt.mode}
           onClick={() => {
-            if (simulate === opt.value) return
+            if (mode === opt.mode) return
             trackEvent('click_standings_simular', { mode: opt.mode })
-            onChange(opt.value)
+            onChange(opt.mode)
           }}
         >
           {opt.label}
@@ -388,7 +398,8 @@ function simulationNote(
 
 function SimulationUI({
   canSimulate,
-  simulate,
+  canEdit,
+  mode,
   onChange,
   showEmptySimulation,
   pending,
@@ -399,8 +410,9 @@ function SimulationUI({
   onRetry,
 }: {
   canSimulate: boolean
-  simulate: boolean
-  onChange: (value: boolean) => void
+  canEdit: boolean
+  mode: TableMode
+  onChange: (mode: TableMode) => void
   showEmptySimulation: boolean
   pending: boolean
   error: boolean
@@ -409,12 +421,13 @@ function SimulationUI({
   onOpenPredictions?: (event: MouseEvent<HTMLAnchorElement>) => void
   onRetry: () => void
 }) {
+  const simulate = mode !== 'atual'
   return (
     <>
       {canSimulate ? (
         <div className={styles.simBar}>
-          <SimulationToggle simulate={simulate} onChange={onChange} />
-          {simulate && !showEmptySimulation && !pending && !error && simulation ? (
+          <SimulationToggle mode={mode} canEdit={canEdit} onChange={onChange} />
+          {mode === 'meus_palpites' && !showEmptySimulation && !pending && !error && simulation ? (
             <div className={styles.simBanner} role="status">
               <div className={styles.simBannerBody}>
                 <span className={styles.simBadge}>Simulação</span>
@@ -428,11 +441,7 @@ function SimulationUI({
                 </p>
               </div>
               {predictionsHref ? (
-                <a
-                  href={predictionsHref}
-                  onClick={onOpenPredictions}
-                  className={styles.simLink}
-                >
+                <a href={predictionsHref} onClick={onOpenPredictions} className={styles.simLink}>
                   Palpitar
                 </a>
               ) : null}
@@ -512,6 +521,7 @@ function SimulationGroups({
 export default function StandingsTab({
   competitionId,
   groupId,
+  userId,
   competitionType,
   competitionCode,
   predictionsHref,
@@ -519,10 +529,10 @@ export default function StandingsTab({
 }: StandingsTabProps) {
   const matchesQuery = useQuery(competitionMatchesQueryOptions(competitionId))
   const [selectedGroup, setSelectedGroup] = useState<string | null>(null)
-  const [simulate, setSimulate] = useState(false)
+  const [mode, setMode] = useState<TableMode>('atual')
   const picksQuery = useQuery({
     ...groupPredictionsQueryOptions<GroupPicksResponse>(groupId ?? ''),
-    enabled: simulate && groupId !== undefined,
+    enabled: mode !== 'atual' && groupId !== undefined,
   })
 
   if (matchesQuery.isPending) {
@@ -551,17 +561,18 @@ export default function StandingsTab({
     )
   }
 
-  const canSimulate =
-    groupId !== undefined && tableMatches.some((m) => m.status !== 'finished')
-  const isSimulating = canSimulate && simulate
+  const canSimulate = groupId !== undefined && tableMatches.some((m) => m.status !== 'finished')
+  const storageKey = groupId && userId ? standingsDraftKey(userId, groupId, competitionId) : null
+  const activeMode = canSimulate ? mode : 'atual'
+  const picks = selfPicks(activeMode === 'atual' ? undefined : picksQuery.data)
   const simulation =
-    isSimulating && picksQuery.data
-      ? applyPicksToMatches(tableMatches, selfPicks(picksQuery.data))
+    activeMode === 'meus_palpites' && picksQuery.data
+      ? applyPicksToMatches(tableMatches, picks)
       : null
   const hasSimulationData =
     simulation !== null &&
-    (simulation.simulated > 0 || simulation.keptLive > 0 || simulation.unverifiedLive > 0)
-  const showEmptySimulation = isSimulating && simulation !== null && !hasSimulationData
+    simulation.simulated + simulation.keptLive + simulation.unverifiedLive > 0
+  const showEmptySimulation = simulation !== null && !hasSimulationData
   const simulatedStandings = hasSimulationData
     ? computeStandings(simulation.matches, competitionCode)
     : null
@@ -571,12 +582,27 @@ export default function StandingsTab({
     return rank(a) - rank(b) || a.localeCompare(b)
   })
 
+  const renderGroups = (projected: Map<string, TeamStanding[]> | null) => (
+    <SimulationGroups
+      groups={groups}
+      competitionType={competitionType}
+      competitionCode={competitionCode}
+      standings={standings}
+      simulatedStandings={projected}
+      onSelectGroup={setSelectedGroup}
+    />
+  )
+  const showTable =
+    !showEmptySimulation &&
+    !(activeMode !== 'atual' && (picksQuery.isPending || picksQuery.isError))
+
   return (
     <div className={styles.root}>
       <SimulationUI
         canSimulate={canSimulate}
-        simulate={isSimulating}
-        onChange={setSimulate}
+        canEdit={storageKey !== null}
+        mode={activeMode}
+        onChange={setMode}
         showEmptySimulation={showEmptySimulation}
         pending={picksQuery.isPending}
         error={picksQuery.isError}
@@ -585,15 +611,17 @@ export default function StandingsTab({
         onOpenPredictions={onOpenPredictions}
         onRetry={() => void picksQuery.refetch()}
       />
-      {!showEmptySimulation && !(isSimulating && (picksQuery.isPending || picksQuery.isError)) ? (
-        <SimulationGroups
-          groups={groups}
-          competitionType={competitionType}
-          competitionCode={competitionCode}
-          standings={standings}
-          simulatedStandings={simulatedStandings}
-          onSelectGroup={setSelectedGroup}
+      {showTable && activeMode === 'simular' && storageKey ? (
+        <StandingsDraft
+          key={storageKey}
+          storageKey={storageKey}
+          matches={tableMatches}
+          picks={picks}
+          defaultRound={matchesQuery.data.default_round}
+          renderTable={(draft) => renderGroups(computeStandings(draft, competitionCode))}
         />
+      ) : showTable ? (
+        renderGroups(simulatedStandings)
       ) : null}
 
       <GroupMatchesModal

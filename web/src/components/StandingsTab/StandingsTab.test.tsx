@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import * as ga from '../../analytics/ga'
@@ -1181,6 +1181,71 @@ describe('StandingsTab — tabela com meus palpites', () => {
     const restoredRows = screen.getAllByRole('row').slice(1)
     expect(restoredRows[0]).toHaveTextContent('Palmeiras')
     expect(restoredRows[1]).toHaveTextContent('Flamengo')
+  })
+
+  it('edita o rascunho, calcula a diferença para Atual e prioriza um resultado novo', async () => {
+    const user = userEvent.setup()
+    const open = leagueMatch('open', ['fla', 'Flamengo'], ['pal', 'Palmeiras'], null)
+    const next = {
+      ...leagueMatch('next', ['pal', 'Palmeiras'], ['fla', 'Flamengo'], null),
+      round: '2',
+      round_label: 'Rodada 2',
+    }
+    const live = leagueMatch('live', ['bot', 'Botafogo'], ['flu', 'Fluminense'], [1, 0], 'live')
+    const matches = [open, live, next]
+    mockFetchWithPicks(matches, [])
+    const { queryClient } = render(
+      <StandingsTab
+        competitionId="draft"
+        groupId="g-draft"
+        userId="eu"
+        competitionType="league"
+        competitionCode="BSA"
+      />,
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'Simular' }))
+    const panel = within(await screen.findByRole('region', { name: 'Placares da rodada' }))
+    const goBack = panel.getByRole('button', { name: 'Rodada anterior' })
+    const goNext = panel.getByRole('button', { name: 'Próxima rodada' })
+    expect(goBack).toBeEnabled()
+    expect(goNext).toBeDisabled()
+    await user.click(goBack)
+    const low = panel.getByRole('button', { name: 'Menos um gol do Botafogo' })
+    expect(low).toHaveAttribute('aria-disabled', 'true')
+    await user.click(low)
+    expect(panel.getByRole('listitem', { name: 'Botafogo × Fluminense' })).toHaveTextContent(
+      'Ao vivo · 1x0',
+    )
+    const home = panel.getByRole('button', { name: 'Mais um gol do Flamengo' })
+    const away = panel.getByRole('button', { name: 'Mais um gol do Palmeiras' })
+    const game = panel.getByRole('listitem', { name: 'Flamengo × Palmeiras' })
+    const table = within(screen.getByRole('region', { name: 'Tabela simulada' }))
+    const awayRow = table.getByRole('row', { name: /Palmeiras/ })
+    await user.click(away)
+    expect(awayRow).toHaveTextContent('sobe 2 posições')
+    expect(game).toHaveTextContent('ajustado')
+    await user.click(home)
+    await user.click(panel.getByRole('button', { name: 'Limpar' }))
+    expect(within(game).getAllByText('–')).toHaveLength(2)
+    await user.click(panel.getByRole('button', { name: 'Meus palpites' }))
+    await user.click(home)
+    await user.click(panel.getByRole('button', { name: 'Voltar tudo aos meus palpites' }))
+    expect(game).not.toHaveTextContent('ajustado')
+    await user.click(home)
+    await user.click(panel.getByRole('button', { name: 'Ver tabela' }))
+    await user.click(panel.getByRole('button', { name: 'Editar placares' }))
+
+    await act(async () => {
+      queryClient.setQueryData(['matches', 'draft'], {
+        matches: [{ ...open, status: 'finished', home_score: 0, away_score: 3 }, live, next],
+        default_round: '1',
+      })
+    })
+    expect(await within(game).findByText('Encerrado')).toBeInTheDocument()
+    expect(within(game).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(game).getByText('3')).toBeInTheDocument()
+    expect(panel.getAllByRole('listitem').at(-1)).toBe(game)
   })
 
   it('esconde a classificação atual enquanto carrega os palpites da simulação', async () => {
