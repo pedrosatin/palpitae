@@ -17,9 +17,6 @@ export const FD_RETRY_BACKOFF_MS = 6_000
 /** Tempo máximo de um request à football-data antes de abortar. */
 export const FD_TIMEOUT_MS = 10_000
 
-/** Reexportado de `../concurrency` para o poller e a descoberta manterem o import. */
-export { runWithConcurrency } from '../concurrency'
-
 /**
  * Pausa quando o 429, ou a resposta com cota zerada, chega sem reset legível:
  * uma janela inteira do free tier.
