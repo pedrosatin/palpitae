@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from 'react'
+import type { MemberPrediction } from '../GroupPicksTab/useGroupPicksTab'
 import type { Match } from '../MatchCard/types'
 import TeamCrest from '../TeamCrest'
 import {
@@ -15,9 +16,19 @@ import {
   type DraftScores,
   type ScoreSide,
 } from '../../lib/standingsDraft'
+import { applyCrowdPreset, applyRandomPreset } from '../../lib/standingsDraftPresets'
 import { readStandingsDraft, writeStandingsDraft } from '../../lib/standingsDraftStorage'
 import type { PickScore } from '../../lib/standingsSimulation'
 import styles from './StandingsDraft.module.css'
+
+type RoundAction = 'picks' | 'crowd' | 'random' | 'clear'
+
+const ROUND_ACTIONS = [
+  { action: 'picks', label: 'Meus palpites' },
+  { action: 'crowd', label: 'Galera' },
+  { action: 'random', label: 'Sortear' },
+  { action: 'clear', label: 'Limpar' },
+] as const
 
 const ZERO = { home: 0, away: 0 }
 const TEAMS = ['home', 'away'] as const
@@ -126,13 +137,15 @@ function RoundPanel({
   next,
   onDraftChange,
   onRoundAction,
+  message,
   onReset,
 }: {
   games: DraftMatch[]
   previous?: () => void
   next?: () => void
   onDraftChange: (game: DraftMatch, score: PickScore) => void
-  onRoundAction: (action: 'picks' | 'clear') => void
+  onRoundAction: (action: RoundAction) => void
+  message: string
   onReset: () => void
 }) {
   const [expanded, setExpanded] = useState(true)
@@ -164,13 +177,15 @@ function RoundPanel({
       </div>
       <div className={styles.panelBody} id={bodyId} tabIndex={0} role="region" aria-label={label}>
         <div className={styles.roundActions}>
-          <button type="button" onClick={() => onRoundAction('picks')}>
-            Meus palpites
-          </button>
-          <button type="button" onClick={() => onRoundAction('clear')}>
-            Limpar
-          </button>
+          {ROUND_ACTIONS.map(({ action, label }) => (
+            <button key={action} type="button" onClick={() => onRoundAction(action)}>
+              {label}
+            </button>
+          ))}
         </div>
+        <p className={styles.actionMessage} role="status">
+          {message}
+        </p>
         <ul className={styles.games} role="list">
           {games.map((game) => (
             <DraftGame
@@ -190,19 +205,24 @@ function RoundPanel({
 
 export default function StandingsDraft({
   matches,
+  competitionMatches,
   picks,
+  groupPredictions,
   defaultRound,
   storageKey,
   renderTable,
 }: {
   matches: Match[]
+  competitionMatches: Match[]
   picks: ReadonlyMap<string, PickScore>
+  groupPredictions: MemberPrediction[]
   defaultRound: string | null
   storageKey: string
   renderTable: (matches: Match[]) => ReactNode
 }) {
   const [overrides, setOverrides] = useState(() => readStandingsDraft(storageKey))
   const [selectedRound, setSelectedRound] = useState<string | null>(null)
+  const [message, setMessage] = useState('')
   const games = draftMatches(matches, picks, overrides)
   const rounds = [...new Set(matches.map((match) => match.round))]
   const round =
@@ -218,11 +238,30 @@ export default function StandingsDraft({
     writeStandingsDraft(storageKey, scores)
   }
   const updateScore = (game: DraftMatch, score: PickScore) => {
+    setMessage('')
     const updated = new Map(overrides)
     const id = game.match.id
     if (sameScore(draftScore(game.match, game.pick), score)) updated.delete(id)
     else updated.set(id, score)
     updateDraft(updated)
+  }
+
+  const updateRound = (action: RoundAction) => {
+    if (action === 'picks' || action === 'clear') {
+      setMessage('')
+      updateDraft(updateRoundDraft(overrides, roundGames, action))
+      return
+    }
+    const result =
+      action === 'crowd'
+        ? applyCrowdPreset(overrides, roundGames, groupPredictions)
+        : applyRandomPreset(overrides, roundGames, competitionMatches)
+    setMessage(result.message)
+    updateDraft(result.scores)
+  }
+  const selectRound = (id: string) => {
+    setSelectedRound(id)
+    setMessage('')
   }
 
   return (
@@ -234,11 +273,15 @@ export default function StandingsDraft({
       </div>
       <RoundPanel
         games={roundGames}
-        previous={previous !== round ? () => setSelectedRound(previous) : undefined}
-        next={next !== round ? () => setSelectedRound(next) : undefined}
+        previous={previous !== round ? () => selectRound(previous) : undefined}
+        next={next !== round ? () => selectRound(next) : undefined}
         onDraftChange={updateScore}
-        onRoundAction={(action) => updateDraft(updateRoundDraft(overrides, roundGames, action))}
-        onReset={() => updateDraft(new Map())}
+        onRoundAction={updateRound}
+        message={message}
+        onReset={() => {
+          setMessage('')
+          updateDraft(new Map())
+        }}
       />
     </div>
   )

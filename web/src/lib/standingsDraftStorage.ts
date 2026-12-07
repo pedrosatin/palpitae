@@ -1,13 +1,25 @@
 import { isRecord } from './responseShape'
-import type { DraftScores } from './standingsDraft'
+import { clearStoredDrafts } from './predictionDraftStorage'
+import { MAX_SIMULATED_GOALS, type DraftScores } from './standingsDraft'
 import type { PickScore } from './standingsSimulation'
 
+const KEY_PREFIX = 'palpitae:rascunho-simulacao:v1:'
+
+export function clearStandingsDrafts(): void {
+  clearStoredDrafts(KEY_PREFIX)
+}
+
 export function standingsDraftKey(userId: string, groupId: string, competitionId: string): string {
-  return `palpitae:rascunho-simulacao:v1:${JSON.stringify([userId, groupId, competitionId])}`
+  return `${KEY_PREFIX}${JSON.stringify([userId, groupId, competitionId])}`
 }
 
 function isGoalCount(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+  return (
+    typeof value === 'number' &&
+    Number.isSafeInteger(value) &&
+    value >= 0 &&
+    value <= MAX_SIMULATED_GOALS
+  )
 }
 
 function isDraftScore(value: unknown): value is PickScore | null {

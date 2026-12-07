@@ -69,7 +69,7 @@ export function stepDraftScore(
 ): PickScore {
   const base = score ?? floor
   const limit = Math.max(floor[side], MAX_SIMULATED_GOALS)
-  return { ...base, [side]: Math.min(limit, base[side] + delta) }
+  return { ...base, [side]: Math.max(floor[side], Math.min(limit, base[side] + delta)) }
 }
 
 export function updateRoundDraft(
@@ -78,9 +78,15 @@ export function updateRoundDraft(
   action: 'picks' | 'clear',
 ): DraftScores {
   const next = new Map(overrides)
-  for (const { match } of games) {
+  for (const { match, pick } of games) {
     next.delete(match.id)
-    if (action === 'clear' && match.status !== 'finished') next.set(match.id, null)
+    if (
+      action === 'clear' &&
+      match.status !== 'finished' &&
+      (match.status !== 'scheduled' || pick !== null)
+    ) {
+      next.set(match.id, null)
+    }
   }
   return next
 }
