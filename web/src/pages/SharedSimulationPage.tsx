@@ -1,0 +1,98 @@
+import { useQuery } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import ErrorState from '../components/ErrorState'
+import { PublicEntry } from '../components/PublicEntry/PublicEntry'
+import PublicGoogleLogin from '../components/PublicEntry/PublicGoogleLogin'
+import StandingsTab from '../components/StandingsTab'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { readStandingsDraftShare } from '../lib/standingsDraftShare'
+import { groupDetailQueryOptions } from './GroupDetailPage/hooks'
+import { isGroupId } from './GroupDetailPage/types'
+import styles from './SharedSimulationPage.module.css'
+
+function pendingLink(pathname: string, hash: string, signedIn: boolean): string {
+  if (hash || !signedIn) return hash
+  try {
+    return sessionStorage.getItem(`palpitae:simulacao:${pathname}`) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+function rememberLink(pathname: string, hash: string) {
+  try {
+    sessionStorage.setItem(`palpitae:simulacao:${pathname}`, hash)
+  } catch {
+    return
+  }
+}
+
+function SharedTable({ competitionId, hash }: { competitionId: string; hash: string }) {
+  const sharedDraft = readStandingsDraftShare(hash)
+  const groupId = isGroupId(sharedDraft.groupId) ? sharedDraft.groupId : undefined
+  const groupQuery = useQuery({
+    ...groupDetailQueryOptions(groupId ?? ''),
+    enabled: groupId !== undefined,
+    retry: false,
+  })
+  const group = groupQuery.data?.competition_id === competitionId ? groupQuery.data : undefined
+
+  return (
+    <div className={styles.table}>
+      {group && <Link to={`/grupos/${groupId}?tab=standings`}>{group.name}</Link>}
+      <StandingsTab
+        competitionId={competitionId}
+        competitionCode={group?.competition_code ?? sharedDraft.competitionCode}
+        competitionType={group?.competition_type ?? sharedDraft.competitionType}
+        groupId={groupId}
+        groupName={group?.name}
+        sharedDraft={sharedDraft}
+      />
+    </div>
+  )
+}
+
+export default function SharedSimulationPage({ signedIn = false }: { signedIn?: boolean }) {
+  const { competitionId } = useParams()
+  const { pathname, hash, key } = useLocation()
+  const navigate = useNavigate()
+  const [restoredHash] = useState(() => pendingLink(pathname, hash, signedIn))
+  useDocumentTitle('Simulação')
+
+  useEffect(() => {
+    if (signedIn && !hash && restoredHash) {
+      rememberLink(pathname, '')
+      void navigate({ pathname, hash: restoredHash }, { replace: true })
+    }
+  }, [signedIn, hash, restoredHash, pathname, navigate])
+
+  if (!competitionId || !/^[\w-]+$/.test(competitionId)) {
+    return (
+      <PublicEntry>
+        <ErrorState message="Link da simulação inválido." />
+      </PublicEntry>
+    )
+  }
+
+  if (!signedIn) {
+    return (
+      <PublicEntry>
+        <h1>Simulação</h1>
+        <p>Entre para carregar os resultados do campeonato e abrir a simulação.</p>
+        <PublicGoogleLogin
+          redirect={pathname}
+          onBeforeRedirect={() => rememberLink(pathname, hash)}
+        />
+      </PublicEntry>
+    )
+  }
+
+  return (
+    <main className={styles.root}>
+      <Link to="/">← Meus grupos</Link>
+      <h1>Simulação</h1>
+      <SharedTable key={key} competitionId={competitionId} hash={hash || restoredHash} />
+    </main>
+  )
+}

@@ -1,5 +1,6 @@
-import { expect, test } from '@playwright/test'
-import { DEMO, openSignedIn } from './support/mockApi.ts'
+import { readFile } from 'node:fs/promises'
+import { expect, test, type Page } from '@playwright/test'
+import { DEMO, mockApi, openSignedIn } from './support/mockApi.ts'
 
 const groupPath = `/grupos/${DEMO.ownerGroupId}`
 
@@ -489,6 +490,7 @@ test.describe('resumo dos movimentos no Simular', () => {
       await panel.getByRole('button', { name: 'Editar placares' }).tap()
       await panel.getByRole('button', { name: 'Próxima rodada' }).tap()
       await expect(summary.getByRole('button')).toHaveCount(3)
+      await expect(announcement).toBeEmpty()
       expect((await motion()).flashes).toEqual(priorFlashes)
       const beforeFeedback = await stepperTop()
       await panel.getByRole('button', { name: 'Galera', exact: true }).tap()
@@ -507,3 +509,80 @@ test.describe('resumo dos movimentos no Simular', () => {
     })
   }
 })
+
+async function copySimulation(page: Page): Promise<string> {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.getByRole('button', { name: 'Compartilhar', exact: true }).click()
+  await page.getByRole('button', { name: 'Copiar link', exact: true }).click()
+  await expect(page.getByText('Link copiado.')).toBeVisible()
+  return page.evaluate(() => navigator.clipboard.readText())
+}
+
+test('link abre a mesma tabela num contexto limpo, inclusive fora do grupo', async ({
+  page,
+  browser,
+}) => {
+  await openSignedIn(page, { path: `${groupPath}?tab=standings` })
+  await page.getByRole('button', { name: 'Simular', exact: true }).click()
+  const panel = page.getByRole('region', { name: panelLabel })
+  await panel.getByRole('button', { name: 'Sortear', exact: true }).click()
+  await panel.getByRole('button', { name: 'Próxima rodada', exact: true }).click()
+  await panel.getByRole('button', { name: 'Mais um gol do Botafogo' }).click()
+  const rows = page.getByRole('region', { name: 'Tabela simulada' }).getByRole('row')
+  const expected = await rows.allTextContents()
+  const url = await copySimulation(page)
+
+  const fresh = await browser.newContext()
+  try {
+    const reader = await fresh.newPage()
+    const apiRequests: string[] = []
+    reader.on('request', (request) => {
+      if (new URL(request.url()).pathname.startsWith('/api/')) apiRequests.push(request.url())
+    })
+    await mockApi(reader)
+    await reader.goto(url)
+    const table = reader.getByRole('region', { name: 'Tabela simulada' })
+    await expect(table.getByRole('row')).toHaveText(expected)
+    await expect(reader.getByRole('region', { name: 'Rodada 20' })).toBeVisible()
+    await expect(reader.getByRole('link', { name: 'Resenha da Rodada' })).toBeVisible()
+    await expect(reader.getByRole('list', { name: 'Zonas da classificação' })).toBeVisible()
+
+    await reader.route(`**/api/groups/${DEMO.ownerGroupId}`, (route) =>
+      route.fulfill({ status: 404, json: { error: 'Grupo não encontrado' } }),
+    )
+    await reader.reload()
+    await expect(table.getByRole('row')).toHaveText(expected)
+    await expect(reader.getByText('Resenha da Rodada')).toHaveCount(0)
+    expect(apiRequests.some((request) => /predictions|s=1\./.test(request))).toBe(false)
+  } finally {
+    await fresh.close()
+  }
+
+  for (const corrupted of [url.replace('s=1.', 's=99.'), url.replace('s=1.', 's=1.x')]) {
+    await page.goto(corrupted)
+    await expect(page.getByText(/Não deu para ler este link/)).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Tabela simulada' })).toBeVisible()
+    await page.getByRole('button', { name: 'Mais um gol do Botafogo' }).click()
+  }
+})
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`baixa PNG da tabela simulada no tema ${colorScheme}`, async ({ page }, testInfo) => {
+    await page.emulateMedia({ colorScheme })
+    await openSignedIn(page, { path: `${groupPath}?tab=standings` })
+    await page.getByRole('button', { name: 'Simular', exact: true }).click()
+    await page.getByRole('button', { name: 'Mais um gol do Juventude' }).click()
+    await page.getByRole('button', { name: 'Compartilhar', exact: true }).click()
+    const downloaded = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Compartilhar PNG' }).click()
+    const download = await downloaded
+    expect(download.suggestedFilename()).toBe('palpitae-simulacao.png')
+    const capture = testInfo.outputPath(`simulacao-${colorScheme}.png`)
+    await download.saveAs(capture)
+    const png = await readFile(capture)
+    expect(png.subarray(1, 4).toString()).toBe('PNG')
+    expect(png.readUInt32BE(16)).toBe(1080)
+    expect(png.readUInt32BE(20)).toBeGreaterThan(1000)
+    await testInfo.attach('PNG da simulação', { path: capture, contentType: 'image/png' })
+  })
+}

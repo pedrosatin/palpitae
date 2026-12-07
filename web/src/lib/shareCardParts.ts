@@ -93,10 +93,11 @@ export function drawFooter(ctx: CanvasRenderingContext2D, tagline: string, domai
  */
 export async function renderCardBlob(
   draw: (ctx: CanvasRenderingContext2D) => void,
+  height = SHARE_CARD_HEIGHT,
 ): Promise<Blob | null> {
   const canvas = document.createElement('canvas')
   canvas.width = SHARE_CARD_WIDTH
-  canvas.height = SHARE_CARD_HEIGHT
+  canvas.height = height
   const ctx = canvas.getContext('2d')
   if (!ctx) return null
 

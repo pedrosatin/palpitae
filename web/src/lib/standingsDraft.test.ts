@@ -9,6 +9,7 @@ import {
   stepDraftScore,
   updateRoundDraft,
 } from './standingsDraft'
+import { readStandingsDraftShare, standingsDraftShareUrl } from './standingsDraftShare'
 import { applyCrowdPreset, applyRandomPreset } from './standingsDraftPresets'
 import { readStandingsDraft, standingsDraftKey, writeStandingsDraft } from './standingsDraftStorage'
 import type { PickScore } from './standingsSimulation'
@@ -319,5 +320,56 @@ describe('Sortear', () => {
     const finishedOnly = applyRandomPreset(overrides, [games[1]], [])
     expect(finishedOnly.scores).toEqual(overrides)
     expect(finishedOnly.message).toBe('Nenhum jogo pôde ser sorteado.')
+  })
+})
+
+describe('link do rascunho', () => {
+  const context = {
+    competitionId: '00000000-0000-4000-8000-000000000011',
+    groupId: '00000000-0000-4000-8000-000000000012',
+    groupName: 'Nome privado do grupo',
+    competitionType: 'league' as const,
+    competitionCode: 'BSA',
+  }
+
+  it('recria três rodadas inteiras em menos de 2.000 caracteres', () => {
+    const matches = Array.from({ length: 30 }, (_, i) => ({
+      ...scheduled,
+      id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+      round: String(19 + Math.floor(i / 10)),
+    }))
+    const picks = new Map(matches.map(({ id }) => [id, { home: 15, away: 15 }]))
+    const scenario = draftMatches(matches, picks, new Map())
+    const url = new URL(standingsDraftShareUrl('https://palpitae.com.br', context, '21', scenario))
+    expect(url.href.length).toBeLessThan(2000)
+    expect(url.search).toBe('')
+    expect(url.href).not.toContain('Nome')
+    expect(readStandingsDraftShare(url.hash)).toEqual({
+      scores: picks,
+      round: '21',
+      groupId: context.groupId,
+      competitionCode: 'BSA',
+      competitionType: 'league',
+    })
+  })
+
+  it('copia só o cenário efetivo e dá prioridade aos resultados reais posteriores', () => {
+    const matches = [scheduled, live, finished]
+    const picks = new Map(matches.map(({ id }) => [id, pick]))
+    const games = draftMatches(matches, picks, new Map([[scheduled.id, null]]))
+    const url = new URL(standingsDraftShareUrl('https://palpitae.com.br', context, '19', games))
+    const { scores } = readStandingsDraftShare(url.hash)
+    expect(scores).toEqual(new Map([[live.id, pick]]))
+    const later = { ...live, status: 'finished' as const, home_score: 4 }
+    expect(applyDraftMatches(draftMatches([later], new Map(), scores!))).toEqual([later])
+  })
+
+  it('diferencia um link vazio de um formato desconhecido ou danificado', () => {
+    const games = draftMatches([scheduled], new Map(), new Map())
+    const url = new URL(standingsDraftShareUrl('https://palpitae.com.br', context, '19', games))
+    expect(readStandingsDraftShare(url.hash).scores).toEqual(new Map())
+    expect(readStandingsDraftShare(url.hash.replace('s=1.', 's=2.')).scores).toBeNull()
+    expect(readStandingsDraftShare(url.hash.replace('s=1.', 's=1.x')).scores).toBeNull()
+    expect(readStandingsDraftShare('#s=1.').scores).toBeNull()
   })
 })

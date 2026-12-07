@@ -19,6 +19,8 @@ import { computeStandings, type CompetitionType, type TeamStanding } from '../..
 import { draftMoveSummary, draftPositionMoves, type DraftMove } from '../../lib/standingsDraftMoves'
 import { applyCrowdPreset, applyRandomPreset } from '../../lib/standingsDraftPresets'
 import { readStandingsDraft, writeStandingsDraft } from '../../lib/standingsDraftStorage'
+import type { DraftShareContext } from '../../lib/standingsDraftShare'
+import StandingsShare from './StandingsShare'
 import type { PickScore } from '../../lib/standingsSimulation'
 import styles from './StandingsDraft.module.css'
 
@@ -174,7 +176,9 @@ function MoveSummary({
   moves,
   message,
   onJump,
+  announceMoves,
 }: {
+  announceMoves: boolean
   moves: DraftMove[] | null
   message: string
   onJump: (row: string) => void
@@ -187,7 +191,7 @@ function MoveSummary({
   return (
     <div className={styles.moveSummary}>
       <span className="sr-only" role="status">
-        {`${message} ${changes}`.trim()}
+        {`${message} ${announceMoves ? changes : ''}`.trim()}
       </span>
       <div className={styles.moveLine} role="group" aria-label="Mudanças na tabela">
         {noMoves && <span>{NO_MOVES}</span>}
@@ -233,7 +237,11 @@ function RoundPanel({
   moves,
   onJump,
   onReset,
+  announceMoves,
+  shared,
 }: {
+  announceMoves: boolean
+  shared: boolean
   games: DraftMatch[]
   previous?: () => void
   next?: () => void
@@ -271,10 +279,12 @@ function RoundPanel({
           {expanded ? 'Ver tabela' : 'Editar placares'}
         </button>
       </div>
-      <MoveSummary moves={moves} message={message} onJump={onJump} />
+      <MoveSummary moves={moves} message={message} announceMoves={announceMoves} onJump={onJump} />
       <div className={styles.panelBody} id={bodyId} tabIndex={0} role="region" aria-label={label}>
         <div className={styles.roundActions}>
-          {ROUND_ACTIONS.map(({ action, label }) => (
+          {ROUND_ACTIONS.filter(
+            ({ action }) => !shared || action === 'random' || action === 'clear',
+          ).map(({ action, label }) => (
             <button key={action} type="button" onClick={() => onRoundAction(action)}>
               {label}
             </button>
@@ -291,7 +301,7 @@ function RoundPanel({
           ))}
         </ul>
         <button type="button" className={styles.reset} onClick={onReset}>
-          Voltar tudo aos meus palpites
+          {shared ? 'Voltar à simulação recebida' : 'Voltar tudo aos meus palpites'}
         </button>
       </div>
     </section>
@@ -308,20 +318,29 @@ export default function StandingsDraft({
   competitionType,
   competitionCode,
   renderTable,
+  currentStandings,
+  shareContext,
+  sharedDraft,
 }: {
+  currentStandings: Map<string, TeamStanding[]>
+  shareContext?: DraftShareContext
+  sharedDraft?: DraftScores
   matches: Match[]
   competitionMatches: Match[]
   picks: ReadonlyMap<string, PickScore>
   groupPredictions: MemberPrediction[]
   defaultRound: string | null
-  storageKey: string
+  storageKey: string | null
   competitionType?: CompetitionType | null
   competitionCode?: string | null
   renderTable: (standings: Map<string, TeamStanding[]>, movedRows: ReadonlySet<string>) => ReactNode
 }) {
-  const [overrides, setOverrides] = useState(() => readStandingsDraft(storageKey))
+  const [overrides, setOverrides] = useState(
+    () => sharedDraft ?? (storageKey ? readStandingsDraft(storageKey) : new Map()),
+  )
   const [selectedRound, setSelectedRound] = useState<string | null>(null)
   const [message, setMessage] = useState('')
+  const [announceMoves, setAnnounceMoves] = useState(false)
   const [moves, setMoves] = useState<DraftMove[] | null>(null)
   const { pane, jumpToRow } = useDraftTable(moves)
   const games = draftMatches(matches, picks, overrides)
@@ -341,8 +360,9 @@ export default function StandingsDraft({
       competitionCode,
     )
     setMoves(draftPositionMoves(standings, updated, competitionType, competitionCode))
+    setAnnounceMoves(true)
     setOverrides(scores)
-    writeStandingsDraft(storageKey, scores)
+    if (storageKey) writeStandingsDraft(storageKey, scores)
   }
   const updateScore = (game: DraftMatch, score: PickScore) => {
     setMessage('')
@@ -367,35 +387,50 @@ export default function StandingsDraft({
   const selectRound = (id: string) => {
     setSelectedRound(id)
     setMessage('')
+    setAnnounceMoves(false)
   }
 
   return (
-    <div className={styles.shell}>
-      <DraftSummary games={games} />
-      <div
-        ref={pane}
-        className={styles.tablePane}
-        tabIndex={0}
-        role="region"
-        aria-label="Tabela simulada"
-      >
-        {renderTable(standings, new Set(moves?.map(({ row }) => row)))}
-        <p className={styles.comparison}>± em relação à tabela Atual</p>
+    <>
+      {shareContext && (
+        <StandingsShare
+          context={shareContext}
+          games={games}
+          current={currentStandings}
+          standings={standings}
+          round={round}
+          roundLabel={roundGames[0].match.round_label}
+        />
+      )}
+      <div className={styles.shell}>
+        <DraftSummary games={games} />
+        <div
+          ref={pane}
+          className={styles.tablePane}
+          tabIndex={0}
+          role="region"
+          aria-label="Tabela simulada"
+        >
+          {renderTable(standings, new Set(moves?.map(({ row }) => row)))}
+          <p className={styles.comparison}>± em relação à tabela Atual</p>
+        </div>
+        <RoundPanel
+          games={roundGames}
+          previous={previous !== round ? () => selectRound(previous) : undefined}
+          next={next !== round ? () => selectRound(next) : undefined}
+          onDraftChange={updateScore}
+          onRoundAction={updateRound}
+          message={message}
+          announceMoves={announceMoves}
+          shared={sharedDraft !== undefined}
+          moves={moves}
+          onJump={jumpToRow}
+          onReset={() => {
+            setMessage('')
+            updateDraft(sharedDraft ?? new Map())
+          }}
+        />
       </div>
-      <RoundPanel
-        games={roundGames}
-        previous={previous !== round ? () => selectRound(previous) : undefined}
-        next={next !== round ? () => selectRound(next) : undefined}
-        onDraftChange={updateScore}
-        onRoundAction={updateRound}
-        message={message}
-        moves={moves}
-        onJump={jumpToRow}
-        onReset={() => {
-          setMessage('')
-          updateDraft(new Map())
-        }}
-      />
-    </div>
+    </>
   )
 }

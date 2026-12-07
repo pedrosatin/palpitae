@@ -17,6 +17,7 @@
 # inline scripts in web/index.html. No redirect change was needed.
 /entrar / 200
 /grupos/* / 200
+/simulacao/* / 200
 /configuracoes / 200
 /admin/metricas / 200
 /admin/oportunidades / 200

@@ -11,6 +11,7 @@ import StandingsTab, {
 } from './StandingsTab'
 import { GENERAL_RANKING, LEAGUE, FORM_SIZE } from './StandingsTab'
 import { type Match } from '../MatchCard/types'
+import { readStandingsDraftShare } from '../../lib/standingsDraftShare'
 import { renderWithQuery as render } from '../../test-utils'
 
 vi.mock('../../analytics/ga', () => ({ trackEvent: vi.fn() }))
@@ -1423,5 +1424,33 @@ describe('StandingsTab — tabela com meus palpites', () => {
     )
     await screen.findByText('Grupo A')
     expect(screen.queryByRole('button', { name: 'Meus palpites' })).not.toBeInTheDocument()
+  })
+})
+
+describe('simulação recebida', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('abre o editor sem buscar palpites e permite copiar o cenário', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValueOnce(new Error())
+    mockFetch([makeMatch()])
+    vi.mocked(fetch).mockClear()
+    render(<StandingsTab competitionId="cup" sharedDraft={readStandingsDraftShare('#s=2.bad')} />)
+
+    expect(await screen.findByRole('region', { name: 'Tabela simulada' })).toBeVisible()
+    expect(screen.getByText(/Não deu para ler/)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Mais um gol do Brasil' }))
+    await user.click(screen.getByRole('button', { name: /^Compartilhar$/ }))
+    await user.click(screen.getByRole('button', { name: 'Copiar link' }))
+    const field = screen.getByRole('textbox', { name: 'Link da simulação' })
+    expect(readStandingsDraftShare(new URL((field as HTMLInputElement).value).hash).scores).toEqual(
+      new Map([['m1', { home: 1, away: 0 }]]),
+    )
+    await user.click(screen.getByRole('button', { name: 'Copiar link' }))
+    expect(await screen.findByText('Link copiado.')).toBeVisible()
+    expect(writeText).toHaveBeenCalledTimes(2)
+    expect(mockTrackEvent).toHaveBeenCalledWith('click_standings_compartilhar', { type: 'link' })
+    expect(vi.mocked(fetch).mock.calls.every(([url]) => !String(url).includes('predictions'))).toBe(true)
   })
 })
