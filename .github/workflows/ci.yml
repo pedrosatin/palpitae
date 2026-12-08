@@ -33,6 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 2
 
       # No PR o checkout é o merge commit: HEAD^1 é a ponta da base. Os testes da
@@ -48,7 +49,7 @@ jobs:
             files="$(git diff --no-renames --name-only HEAD^1 HEAD)"; then
             grep -qE '^(api/|test-vectors/|package(-lock)?\.json$|web/build/guides\.ts$|web/src/pages/LandingPage/competitionCatalog\.ts$|\.github/workflows/(ci|deploy-api|deploy-web)\.yml$)' <<<"$files" || api=false
             grep -qE '^(scripts/|\.github/workflows/|package(-lock)?\.json$)' <<<"$files" || scripts=false
-            grep -qE '^(scripts/backup/|api/migrations/)' <<<"$files" || backup=false
+            grep -qE '^(scripts/backup/|api/migrations/|package(-lock)?\.json$|\.github/workflows/(backup-d1|ci)\.yml$)' <<<"$files" || backup=false
           fi
           printf 'api=%s\nscripts=%s\nbackup=%s\n' "$api" "$scripts" "$backup" | tee -a "$GITHUB_OUTPUT"
 
@@ -59,6 +60,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -80,6 +83,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -107,6 +112,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Os testes de scripts/ usam só o Node, sem dependências para instalar.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -124,6 +131,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
