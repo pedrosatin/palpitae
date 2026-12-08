@@ -4,25 +4,25 @@ Regras de motion, toque, cor e dados extremos do app web (`web/`). Cada regra tr
 
 ## Motion
 
-- **Só `transform` e `opacity` se movem. Largura, altura, margem, `padding` e posição nunca transicionam; a única exceção é a altura medida do `Collapse`.** Check: `design-rules.test.ts` › "só transiciona transform, opacidade e cor".
+- **Só `transform` e `opacity` se movem. Largura, altura, margem, `padding` e posição nunca transicionam; a única exceção é a altura medida do `Collapse`.**
   Why: da skill `animate`, adotada pelo operador para esta rodada: "They skip layout and paint and run on the GPU"; `height` só se tolera em acordeão, onde não há equivalente em `transform`.
   <!-- 2026-12-01: DECISOES.md, regras comuns: "só `transform` e `opacity` (salvo exceção justificada na skill)"; spec do polimento: "altura medida é a exceção documentada do recolher"; porquê da skill animate -->
 - **Nada anima em ação de teclado nem de alta frequência: troca de aba, troca de rodada, ranking, valor do placar ao tocar "+" e "−", números do resumo da rodada e contador de progresso.**
   Why: o número do placar "é lido e corrigido em toques seguidos".
   <!-- 2026-12-01: DECISOES.md, regras comuns: "nada animado em ação de teclado ou de alta frequência"; palpitae 6: "Ranking, troca de aba e troca de rodada continuam sem animação"; spec, Out of Scope: "O número é lido e corrigido em toques seguidos" e "Alta frequência" -->
-- **Cada elemento anima em até 300 ms, modal incluído.** Check: `design-rules.test.ts` › "anima em até 300 ms".
+- **Cada elemento anima em até 300 ms, modal incluído.**
   Why: da skill `animate`, adotada pelo operador para esta rodada: "A 180ms dropdown feels more responsive than a 400ms one."
   <!-- 2026-12-01: DECISOES.md, regras comuns: "UI abaixo de 300 ms, modal e drawer até 300 ms"; porquê da skill animate -->
-- **Curva e duração só por token de `variables.css`: `--ease-out` em entrada, saída, pressão e altura; `--ease-in-out` em movimento na tela; `--ease-color` em hover e troca de cor. Valor escrito à mão (`ease`, `200ms`, `cubic-bezier(...)`) nunca fora da folha de tokens, e `ease-in` nunca.** Check: `style-rules.test.ts` › "usa só tokens de duração e curva fora da folha de tokens" e "fixa as curvas, durações, escalas e deslocamentos da série".
+- **Curva e duração só por token de `variables.css`: `--ease-out` em entrada, saída, pressão e altura; `--ease-in-out` em movimento na tela; `--ease-color` em hover e troca de cor. Valor escrito à mão (`ease`, `200ms`, `cubic-bezier(...)`) nunca fora da folha de tokens, e `ease-in` nunca.**
   Why: o motion antigo usava a curva nativa `ease` e durações digitadas à mão; `ease-in`, segundo a skill `animate` adotada pelo operador para esta rodada, "starts slow, delaying the exact moment the user is watching."
   <!-- 2026-12-01: DECISOES.md, regras comuns: "`ease-out` em entrada e saída"; spec, Problem Statement: "usa a curva nativa `ease` e durações digitadas à mão"; spec, Tokens e base de movimento; porquê da skill animate -->
-- **`transition` lista as propriedades. `transition: all` nunca.** Check: `style-rules.test.ts` › "lista a propriedade de cada transição, sem all e sem token solto".
+- **`transition` lista as propriedades. `transition: all` nunca.**
   Why: da skill `animation-performance`, adotada pelo operador para esta rodada: "`all` animates whatever changes next, including layout properties nobody intended to animate."
   <!-- 2026-12-01: regra e porquê da skill animation-performance ("Never `transition: all`"), que o operador mandou aplicar em 2026-11-30; #832 (fim do `transition: all`); ticket 09 do polimento -->
-- **Entrada parte de `opacity: 0` e de uma escala por token (`--scale-menu-from`, `--scale-modal-from`, `--scale-tooltip-from`). `scale(0)` nunca.** Check: `design-rules.test.ts` › "nunca parte de scale(0)".
+- **Entrada parte de `opacity: 0` e de uma escala por token (`--scale-menu-from`, `--scale-modal-from`, `--scale-tooltip-from`). `scale(0)` nunca.**
   Why: da skill `animate`, adotada pelo operador para esta rodada: "Nothing in the real world appears from nothing."
   <!-- 2026-12-01: DECISOES.md, regras comuns: "nunca `scale(0)`"; spec, Modal e menus; porquê da skill animate -->
-- **Movimento reduzido: escala e deslocamento só pelos tokens `--scale-*` e `--offset-*`, que o bloco `prefers-reduced-motion` de `variables.css` põe em 1 e em 0. Opacidade e cor continuam. Keyframe que move algo sem token traz o próprio bloco reduzido.** Check: `style-rules.test.ts` › "neutraliza toda escala e deslocamento quando o usuário pede movimento reduzido".
+- **Movimento reduzido: escala e deslocamento só pelos tokens `--scale-*` e `--offset-*`, que o bloco `prefers-reduced-motion` de `variables.css` põe em 1 e em 0. Opacidade e cor continuam. Keyframe que move algo sem token traz o próprio bloco reduzido.**
   Why: da skill `animate`, adotada pelo operador para esta rodada: "Reduced motion means fewer and gentler animations, not zero."
   <!-- 2026-12-01: DECISOES.md, regras comuns: "`prefers-reduced-motion` respeitado em tudo que entrar"; spec, Base de movimento reduzido; porquê da skill animate -->
 - **Aviso temporário fica inline, com `role="status"`, e entra e sai pelo `Collapse` (altura medida e opacidade em `--duration-collapse` com `--ease-out`). Nunca some de uma vez empurrando a página, e toast flutuante nunca.**
@@ -55,7 +55,7 @@ Regras de motion, toque, cor e dados extremos do app web (`web/`). Cada regra tr
 
 ## Interaction
 
-- **Hover só em `@media (hover: hover) and (pointer: fine)`.** Check: `style-rules.test.ts` › "deixa todo :hover dentro do media query de mouse, para o toque não prender o estado".
+- **Hover só em `@media (hover: hover) and (pointer: fine)`.**
   Why: "Depois de tocar no '+' do placar, o botão fica verde até a pessoa tocar em outro lugar."
   <!-- 2026-12-01: DECISOES.md, regras comuns: "hover só em `@media (hover: hover) and (pointer: fine)`"; spec, Problem Statement -->
 - **Todo pressionável tem estado de pressão: `:active` com `transform: scale(var(--scale-press))` em `--duration-press`. O stepper do placar e as linhas de lista pressionam só com cor. `-webkit-tap-highlight-color: transparent` só entra junto da pressão.** Check: e2e `touch-press.spec.ts`.
@@ -73,7 +73,7 @@ Regras de motion, toque, cor e dados extremos do app web (`web/`). Cada regra tr
 - **Alvo de toque de 44 px de altura em `(pointer: coarse)`; com mouse, o tamanho do desktop continua.** Check: e2e `mobile-native.spec.ts` › "Anterior, Próxima, seletor de rodada e menu do grupo com alvo de 44 px".
   Why: "para não errar o toque."
   <!-- 2026-12-01: spec, história 6: "Anterior, Próxima, o seletor de rodada e o menu do grupo tenham alvo de 44 px, para não errar o toque" -->
-- **`100dvh` nas raízes do app, `100svh` em Login, Convite e Landing, `100vh` nunca.** Check: `style-rules.test.ts` › "não usa 100vh, que no celular passa da área visível" e "usa 100svh nas primeiras telas e 100dvh nas raízes do app".
+- **`100dvh` nas raízes do app, `100svh` em Login, Convite e Landing, `100vh` nunca.**
   Why: "Com a barra de endereço visível, o `100vh` antigo passava da área visível e deslocava o cartão de Login e de Convite para baixo do centro."
   <!-- 2026-12-01: DECISOES.md, regras comuns: "`100dvh` no lugar de `100vh`"; PR #833, "O que muda" -->
 - **O app instalado na tela inicial é alvo: o viewport declara `viewport-fit=cover`, e todo elemento fixo ou colado a uma borda soma `env(safe-area-inset-*)` do lado em que encosta (cabeçalhos, barra de salvar, banner de cookies, modal).** Check: e2e `mobile-native.spec.ts` › "cabeçalho e barra de salvar fora do entalhe e do indicador de início" e `indexHtml.test.ts`.
@@ -82,7 +82,7 @@ Regras de motion, toque, cor e dados extremos do app web (`web/`). Cada regra tr
 - **O `body` não leva recuo lateral de área segura: a barra pinta de borda a borda, e o conteúdo dela e o de cada tela somam `max(token, env(safe-area-inset-*))`.** Check: e2e `mobile-native.spec.ts` › "barras de borda a borda e conteúdo fora do recuo nas telas logadas" e "barra de borda a borda e conteúdo fora do recuo nas telas públicas".
   Why: "A barra preta começa em x = 47 e deixa faixas claras dos dois lados; o primeiro controle fica em x = 94".
   <!-- 2026-12-05: polimento pós-redesign, consistencia.md, achado 10, paisagem de 844×390 com recuo lateral de 47 px -->
-- **Modal e menu usam `@base-ui/react`, só Dialog e Menu, estilizados à mão com os tokens. Outro componente do pacote pede ADR nova, e Sonner nunca entra.** Check: `design-rules.test.ts` › "traz do Base UI só Dialog e Menu, e nunca o Sonner".
+- **Modal e menu usam `@base-ui/react`, só Dialog e Menu, estilizados à mão com os tokens. Outro componente do pacote pede ADR nova, e Sonner nunca entra.**
   Why: "Foco preso, rolagem travada e Escape não se fazem bem à mão", e o Base UI "é headless e o estilo continua feito à mão com os tokens, o que preserva a intenção do ADR".
   <!-- 2026-12-01: DECISOES.md, palpitae 1; PR #835, "No código": "só Dialog e Menu, headless, estilizados à mão com os tokens; Sonner fora; outro componente pede ADR nova" -->
 - **Modal continua centralizado no celular, sem folha inferior.**
@@ -91,7 +91,7 @@ Regras de motion, toque, cor e dados extremos do app web (`web/`). Cada regra tr
 - **Overlay pesado (modal, menu) e qualquer dependência do mesmo porte carrega em chunk próprio, no primeiro uso. Nunca entra no chunk de uma tela que não o abre.**
   Why: separar o Base UI levou o Header de 48,8 para 3,1 kB gzip (#835).
   <!-- 2026-12-02: resposta do operador por Q&A ao item 9 da #843: regra geral de dependência para overlay pesado, citando o ganho da #835 (Header de 48,8 para 3,1 kB gzip) -->
-- **O tooltip tem fundo opaco. O app e as páginas estáticas não usam `backdrop-filter`.** Check: `style-rules.test.ts` e e2e `overlays.spec.ts` › "o tooltip tem fundo opaco e sem desfoque".
+- **O tooltip tem fundo opaco. O app e as páginas estáticas não usam `backdrop-filter`.** Check (suíte E2E noturna): e2e `overlays.spec.ts` › "o tooltip tem fundo opaco e sem desfoque".
   Why: o fundo opaco dá contraste constante ao texto sobre qualquer conteúdo.
   <!-- 2026-12-05: redesign Caderneta, ticket 08 -->
 
@@ -129,13 +129,13 @@ Regras de motion, toque, cor e dados extremos do app web (`web/`). Cada regra tr
 
 ## Color
 
-- **Cor só por token de `variables.css`. Hex e funções de cor literal ficam na folha de tokens, inclusive quando usados dentro de `color-mix()`.** Check: `design-rules.test.ts` › "proíbe cores escritas à mão fora de variables.css".
+- **Cor só por token de `variables.css`. Hex e funções de cor literal ficam na folha de tokens, inclusive quando usados dentro de `color-mix()`.**
   Why: os dois temas compartilham as mesmas folhas de componente. O teste exige zero cores literais por folha.
   <!-- 2026-12-05: redesign Caderneta, ticket 01; limite por folha baixado a zero -->
-- **Botão não tem contorno. `secondary` e `outline` preenchem com `--color-surface-elevated`; `danger` em repouso é texto `--color-danger` sobre o mesmo preenchimento; o vermelho cheio só aparece na confirmação. Recusar e Aceitar dos cookies são iguais entre si.** Check: `style-rules.test.ts` › "não desenha contorno nos botões nem nas escolhas de cookies" e e2e `button-variants.spec.ts`.
+- **Botão não tem contorno. `secondary` e `outline` preenchem com `--color-surface-elevated`; `danger` em repouso é texto `--color-danger` sobre o mesmo preenchimento; o vermelho cheio só aparece na confirmação. Recusar e Aceitar dos cookies são iguais entre si.** Check (suíte E2E noturna): e2e `button-variants.spec.ts`.
   Why: o contorno cinza era sobra do visual antigo, e o perigo tinha duas aparências.
   <!-- 2026-12-05: polimento pós-redesign, decisão do coordenador: "`secondary`/`outline` viram preenchimento `--color-surface-elevated` sem borda; `danger` em repouso é texto `--color-danger` sobre `--color-surface-elevated`; vermelho preenchido só na confirmação" -->
-- **Controle desabilitado usa `--opacity-disabled`. O botão primário desabilitado, como o da barra de salvar, troca o verde por `--color-surface-elevated` com `--color-text-secondary`, sem opacidade.** Check: `style-rules.test.ts` › "desabilita com a mesma opacidade, pelo token".
+- **Controle desabilitado usa `--opacity-disabled`. O botão primário desabilitado, como o da barra de salvar, troca o verde por `--color-surface-elevated` com `--color-text-secondary`, sem opacidade.**
   Why: havia três opacidades (0,35, 0,5 e 0,7) e o verde-limão a 50% ainda parecia acionável.
   <!-- 2026-12-05: polimento pós-redesign, achado 15 da auditoria de consistência -->
 - **Verde-limão preenche ações e selos com texto escuro. No tema escuro, também marca foco, aba e progresso. Links e texto verde usam `--color-accent`. Nenhum tema usa brilho verde.** Check: `tokens.test.ts` mede contraste dos pares da paleta A.

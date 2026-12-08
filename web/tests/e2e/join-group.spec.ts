@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 
 const GROUP_ID = '00000000-0000-4000-8000-0000000000c2'
 
-test.describe('Join Group Flow', () => {
+test.describe('Join Group Flow', { tag: '@smoke' }, () => {
   const corsHeaders = {
     'Access-Control-Allow-Origin': 'http://localhost:5173',
     'Access-Control-Allow-Credentials': 'true',

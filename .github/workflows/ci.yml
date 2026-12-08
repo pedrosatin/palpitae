@@ -2,6 +2,7 @@ name: CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - main
     paths-ignore:
@@ -18,12 +19,49 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Decide quais jobs o PR precisa. Falha aberta: fora de PR, ou se o diff não
+  # puder ser lido, tudo roda.
+  changes:
+    name: Arquivos alterados
+    if: ${{ github.event.pull_request.draft != true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      api: ${{ steps.filter.outputs.api }}
+      scripts: ${{ steps.filter.outputs.scripts }}
+      backup: ${{ steps.filter.outputs.backup }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      # No PR o checkout é o merge commit: HEAD^1 é a ponta da base. Os testes da
+      # API também leem test-vectors/, dois arquivos de web/ e os workflows de
+      # deploy.
+      - name: Filtrar
+        id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          api=true scripts=true backup=true
+          if [ "$EVENT_NAME" = pull_request ] && git rev-parse -q --verify HEAD^2 >/dev/null &&
+            files="$(git diff --no-renames --name-only HEAD^1 HEAD)"; then
+            grep -qE '^(api/|test-vectors/|package(-lock)?\.json$|web/build/guides\.ts$|web/src/pages/LandingPage/competitionCatalog\.ts$|\.github/workflows/(ci|deploy-api|deploy-web)\.yml$)' <<<"$files" || api=false
+            grep -qE '^(scripts/|\.github/workflows/|package(-lock)?\.json$)' <<<"$files" || scripts=false
+            grep -qE '^(scripts/backup/|api/migrations/|package(-lock)?\.json$|\.github/workflows/(backup-d1|ci)\.yml$)' <<<"$files" || backup=false
+          fi
+          printf 'api=%s\nscripts=%s\nbackup=%s\n' "$api" "$scripts" "$backup" | tee -a "$GITHUB_OUTPUT"
+
   lint:
     name: Lint
+    if: ${{ github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -35,14 +73,18 @@ jobs:
         run: npm ci
 
       - name: Lint
-        run: npm run lint
+        run: npx oxlint api web scripts
 
   api:
     name: API (typecheck e testes)
+    needs: changes
+    if: ${{ !cancelled() && github.event.pull_request.draft != true && needs.changes.outputs.api != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -64,10 +106,14 @@ jobs:
 
   scripts:
     name: Scripts (testes)
+    needs: changes
+    if: ${{ !cancelled() && github.event.pull_request.draft != true && needs.changes.outputs.scripts != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Os testes de scripts/ usam só o Node, sem dependências para instalar.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -79,10 +125,14 @@ jobs:
 
   backup:
     name: Backup (age + sqlite3)
+    needs: changes
+    if: ${{ !cancelled() && github.event.pull_request.draft != true && needs.changes.outputs.backup != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -126,26 +176,32 @@ jobs:
           npm run test:backup
           npm run test:backup:rehearsal
 
-  # Mantém o nome do job único anterior para quem o procura. Falha se qualquer
-  # um dos jobs acima falhar, for cancelado ou for pulado. Typecheck, testes,
-  # build e CSP da web ficam no job Test do Deploy Web (deploy-web.yml), que
-  # roda quando o PR mexe em web/; repetir aqui gastaria o mesmo trabalho no
-  # mesmo SHA.
+  # Mantém o nome do job único anterior para quem o procura. Falha se um job
+  # falhar ou for cancelado; api, scripts e backup podem ser pulados pelo filtro.
+  # Typecheck, testes, build e CSP da web ficam no job Test do Deploy Web
+  # (deploy-web.yml), que roda quando o PR mexe em web/.
   check:
     name: Lint, Typecheck and Test
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    if: ${{ always() }}
-    needs: [lint, api, scripts, backup]
+    if: ${{ always() && github.event.pull_request.draft != true }}
+    needs: [changes, lint, api, scripts, backup]
     steps:
       - name: Verificar o resultado dos jobs
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          REQUIRED: ${{ needs.changes.result }} ${{ needs.lint.result }}
+          OPTIONAL: ${{ needs.api.result }} ${{ needs.scripts.result }} ${{ needs.backup.result }}
         run: |
-          echo "Resultados: $RESULTS"
-          for result in $RESULTS; do
-            if [ "$result" != "success" ]; then
+          echo "Obrigatórios: $REQUIRED. Condicionais: $OPTIONAL."
+          for result in $REQUIRED; do
+            if [ "$result" != success ]; then
               echo "::error::Algum job do CI não terminou com sucesso."
+              exit 1
+            fi
+          done
+          for result in $OPTIONAL; do
+            if [ "$result" != success ] && [ "$result" != skipped ]; then
+              echo "::error::Algum job do CI falhou ou foi cancelado."
               exit 1
             fi
           done

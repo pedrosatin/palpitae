@@ -2,6 +2,7 @@ name: Deploy Web
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'web/**'
       - 'test-vectors/**'
@@ -40,6 +41,7 @@ concurrency:
 jobs:
   test:
     name: Test
+    if: ${{ github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -48,6 +50,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           # O lastmod do sitemap usa git log; checkout raso cai sempre na data de hoje.
           # O dist daqui e o que vai para producao.
           fetch-depth: 0
@@ -118,6 +121,8 @@ jobs:
       # pelo wrangler), dos scripts e do lockfile. O git tambem da ao wrangler o
       # commit do deploy. O sitemap ja vem pronto no artefato.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:

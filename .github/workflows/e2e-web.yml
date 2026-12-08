@@ -1,20 +1,17 @@
 name: E2E Web
 
-# Roda os testes Playwright de web/tests/e2e quando o PR mexe na web. Eles cobrem
-# o que o Vitest em jsdom não alcança: layout real de 320 a 1491px, fluxo entre
-# rotas, sessão atravessando reload e o caminho feliz completo. Os specs mockam a
-# API com page.route sobre dois Vite dev servers: não há backend nem secret.
+# No PR roda só o smoke: os testes marcados com @smoke, num único Vite dev
+# server. A suíte inteira de web/tests/e2e (layout, tokens, consentimento) roda no
+# cron noturno e no disparo manual. Os specs mockam a API com page.route: não há
+# backend nem secret.
 #
-# Fica fora do ci.yml de propósito. O agregador `check` de lá reprova job pulado,
-# e este só roda quando a web muda. Por isso o filtro de paths pode ficar no
-# gatilho. Ainda não é check obrigatório: primeiro se mede a instabilidade.
-#
-# O cron noturno roda só o teste do gtag real (cookie-consent-layout-real-gtag),
-# que baixa o script público do Google e por isso fica fora do PR. Sem a variável
-# REAL_GTAG_ID no repositório, esse job é pulado.
+# O teste do gtag real (cookie-consent-layout-real-gtag) baixa o script público do
+# Google e por isso fica fora do PR. Sem a variável REAL_GTAG_ID no repositório,
+# esse job é pulado.
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'web/**'
       - 'package-lock.json'
@@ -35,7 +32,7 @@ concurrency:
 jobs:
   e2e:
     name: E2E (Chromium)
-    if: github.event_name != 'schedule'
+    if: ${{ github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -43,6 +40,8 @@ jobs:
         working-directory: web
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -70,7 +69,14 @@ jobs:
         run: npx playwright install --with-deps --only-shell chromium
 
       - name: Run E2E
-        run: npm run test:e2e
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = pull_request ]; then
+            npm run test:e2e:smoke
+          else
+            npm run test:e2e
+          fi
 
       # O relatório HTML traz o trace da nova tentativa. Só sobe quando falha.
       - name: Upload report
@@ -92,6 +98,8 @@ jobs:
         working-directory: web
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:

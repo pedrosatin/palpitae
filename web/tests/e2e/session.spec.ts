@@ -42,7 +42,7 @@ async function logout(page: Page) {
   await page.getByRole('menuitem', { name: 'Sair', exact: true }).click()
 }
 
-test.describe('Sessão', () => {
+test.describe('Sessão', { tag: '@smoke' }, () => {
   test('o aviso de expiração não passa para o login seguinte', async ({ page }) => {
     const state = { authenticated: true, groupsStatus: 401, logoutStatus: 200 }
     await mockApi(page, state)

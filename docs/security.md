@@ -580,8 +580,8 @@ Hoje os workflows `deploy-api`, `deploy-web` e `radar-sync` leem o mesmo secret
 `CLOUDFLARE_API_TOKEN`. Quem consegue alterar o `radar-sync` em qualquer branch,
 por `workflow_dispatch`, ou alterar os deploys na `main`, alcança todos os
 recursos que o token cobre. As actions de terceiros ficam
-pinadas por SHA completo, e `scripts/workflows-check.test.mjs` falha se uma
-referência voltar a usar tag. Esta proposta reduz o alcance do token e depende de
+pinadas por SHA completo, com a versão em comentário; a revisão do PR confere que
+nenhuma referência voltou a usar tag. Esta proposta reduz o alcance do token e depende de
 configuração do operador na Cloudflare e nas configurações do repositório.
 
 Passos propostos:

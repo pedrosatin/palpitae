@@ -4,6 +4,7 @@ name: Dados pessoais
 # aconteceu. Este roda em todo PR e em todo push à main.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - main
   push:
@@ -21,11 +22,13 @@ concurrency:
 jobs:
   scan:
     name: Checar e-mails, UUIDs e códigos de convite
+    if: ${{ github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           # O script compara com o commit base e precisa dele no clone.
           fetch-depth: 0
 
