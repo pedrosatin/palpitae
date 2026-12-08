@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 
 const GROUP_ID = '00000000-0000-4000-8000-0000000000b1'
 
-test.describe('Happy Path - Palpitae', () => {
+test.describe('Happy Path - Palpitae', { tag: '@smoke' }, () => {
   test('Criar grupo, alterar rodada e fazer palpite em bulk', async ({ page }) => {
     page.on('console', (msg) => console.log('BROWSER CONSOLE:', msg.text()))
     page.on('pageerror', (err) => console.log('BROWSER ERROR:', err.message))

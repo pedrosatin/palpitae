@@ -14,7 +14,8 @@
     "type-check": "tsc --noEmit && tsc --noEmit -p functions",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:e2e:smoke": "E2E_SMOKE=1 playwright test --grep @smoke"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

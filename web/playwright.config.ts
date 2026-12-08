@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test'
 
 const consentPort = process.env.CONSENT_TEST_PORT || '5174'
 const consentUrl = `http://localhost:${consentPort}`
+const smoke = !!process.env.E2E_SMOKE
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -26,7 +27,7 @@ export default defineConfig({
       testMatch: /cookie-consent-layout/,
       use: { ...devices['Desktop Chrome'], baseURL: consentUrl },
     },
-  ],
+  ].slice(0, smoke ? 1 : undefined),
   webServer: [
     {
       command: 'VITE_API_URL=http://localhost:5173/api VITE_TBBC_SITE_KEY=e2e npm run dev',
@@ -38,5 +39,5 @@ export default defineConfig({
       url: consentUrl,
       reuseExistingServer: !process.env.CI,
     },
-  ],
+  ].slice(0, smoke ? 1 : undefined),
 })

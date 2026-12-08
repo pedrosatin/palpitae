@@ -4,6 +4,7 @@ name: Dados pessoais
 # aconteceu. Este roda em todo PR e em todo push à main.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - main
   push:
@@ -21,6 +22,7 @@ concurrency:
 jobs:
   scan:
     name: Checar e-mails, UUIDs e códigos de convite
+    if: ${{ github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

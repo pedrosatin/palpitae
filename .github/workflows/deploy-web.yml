@@ -2,6 +2,7 @@ name: Deploy Web
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'web/**'
       - 'test-vectors/**'
@@ -40,6 +41,7 @@ concurrency:
 jobs:
   test:
     name: Test
+    if: ${{ github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:

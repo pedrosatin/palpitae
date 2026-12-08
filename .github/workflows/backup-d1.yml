@@ -221,7 +221,7 @@ jobs:
           PALPITAE_BACKUP_TMP: ${{ runner.temp }}/palpitae-backup-tmp
         run: |
           set -euo pipefail
-          mkdir -m 700 -p "$PALPITAE_BACKUP_TMP"
+          install -d -m 700 "$PALPITAE_BACKUP_TMP"
           # Use the wrangler binary installed by npm ci from api/package-lock.json.
           ./api/node_modules/.bin/wrangler d1 export palpitae --remote \
             --output="$PALPITAE_BACKUP_TMP/dump.sql" \
