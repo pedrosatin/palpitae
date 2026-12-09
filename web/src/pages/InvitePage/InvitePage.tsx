@@ -95,7 +95,7 @@ function InviteDetails({ preview }: { preview: InvitePreview }) {
             ? `${preview.adminName} te chamou para o bolão`
             : 'Você recebeu um convite para o bolão'}
         </p>
-        <h1 className={styles.title}>{preview.groupName}</h1>
+        <h1 className={`${styles.title} ${styles.titleAsync}`}>{preview.groupName}</h1>
       </div>
       <dl className={styles.details}>
         {preview.competitionName && (

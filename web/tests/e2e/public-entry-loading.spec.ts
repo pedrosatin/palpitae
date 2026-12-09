@@ -98,6 +98,22 @@ test.describe('erro das fichas públicas', () => {
         await route.fulfill({ status: 401, json: {} })
         return
       }
+      await route.fulfill({ status: 404, json: {} })
+    })
+
+    await page.goto('/grupo/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
+    await expect(page.getByRole('heading', { name: 'Este link não vale mais' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Conhecer o Palpitae' })).toBeVisible()
+    await expect(page.getByRole('status', { name: 'Carregando grupo' })).toHaveCount(0)
+  })
+
+  test('grupo público inexistente (404) mostra a mesma saída', async ({ page }) => {
+    await page.route('**/api/**', async (route) => {
+      const { pathname } = new URL(route.request().url())
+      if (pathname.endsWith('/auth/me')) {
+        await route.fulfill({ status: 401, json: {} })
+        return
+      }
       if (pathname.includes('/public/groups/')) {
         await route.fulfill({ status: 404, json: { error: 'not found' } })
         return
@@ -105,7 +121,7 @@ test.describe('erro das fichas públicas', () => {
       await route.fulfill({ status: 404, json: {} })
     })
 
-    await page.goto('/grupo/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz')
+    await page.goto(`/grupo/${PUBLIC_ID}`)
     await expect(page.getByRole('heading', { name: 'Este link não vale mais' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Conhecer o Palpitae' })).toBeVisible()
     await expect(page.getByRole('status', { name: 'Carregando grupo' })).toHaveCount(0)

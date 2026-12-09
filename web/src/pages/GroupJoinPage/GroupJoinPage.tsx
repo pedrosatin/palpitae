@@ -219,7 +219,7 @@ function GroupJoinContent({ publicId, user }: { publicId: string | null; user: U
         <>
           <div className={styles.heading}>
             <p className={styles.notice}>Peça para participar do bolão</p>
-            <h1 className={styles.title}>{preview.groupName}</h1>
+            <h1 className={`${styles.title} ${styles.titleAsync}`}>{preview.groupName}</h1>
           </div>
           <dl className={styles.details}>
             {preview.competitionName && (

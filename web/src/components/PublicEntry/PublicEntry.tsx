@@ -34,7 +34,7 @@ export function DetailsPlaceholder({ rows }: { rows: number }) {
     <div className={styles.placeholder} role="status" aria-label="Carregando grupo">
       <div className={styles.heading} aria-hidden="true">
         <span className={`${styles.notice} ${styles.placeholderBar}`} />
-        <div className={styles.title}>
+        <div className={`${styles.title} ${styles.titleAsync}`}>
           <span className={styles.placeholderBar} />
         </div>
       </div>
