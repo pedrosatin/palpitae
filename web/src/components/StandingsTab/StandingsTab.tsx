@@ -362,7 +362,7 @@ function SimulationToggle({
         <button
           key={opt.mode}
           type="button"
-          className={`${styles.simOption} ${mode === opt.mode ? styles.simOptionActive : ''}`}
+          className={styles.simOption}
           aria-pressed={mode === opt.mode}
           onClick={() => {
             if (mode === opt.mode) return

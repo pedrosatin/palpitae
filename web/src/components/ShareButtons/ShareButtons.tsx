@@ -151,7 +151,7 @@ export default function ShareButtons({
     <div className={styles.shareRow}>
       <button
         type="button"
-        className={`${styles.shareBtn} ${secondary ? styles.quietBtn : ''}`}
+        className={`${styles.shareBtn} ${styles.secondaryBtn}`}
         onClick={handleShare}
       >
         <ShareIcon className={styles.icon} />

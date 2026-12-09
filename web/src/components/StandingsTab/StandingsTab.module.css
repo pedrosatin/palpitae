@@ -324,25 +324,21 @@
 .simOption {
   min-height: 44px;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
-  background-color: var(--color-surface);
-  color: var(--color-text-secondary);
+  background-color: var(--color-button-fill);
+  color: var(--color-text-primary);
   font-family: var(--font-family-base);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition:
-    transform var(--duration-press) var(--ease-out),
-    border-color var(--duration-color) var(--ease-color),
-    color var(--duration-color) var(--ease-color),
-    background-color var(--duration-color) var(--ease-color);
+  transition: transform var(--duration-press) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .simOption:hover {
-    border-color: var(--color-accent);
+  .simOption:not([aria-pressed='true']):hover {
+    background-color: var(--color-surface-elevated);
   }
 }
 
@@ -355,10 +351,9 @@
   transform: scale(var(--scale-press));
 }
 
-.simOptionActive {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-  background-color: var(--color-mine);
+.simOption[aria-pressed='true'] {
+  color: var(--color-on-band-accent);
+  background-color: var(--color-band-accent);
 }
 
 .simBanner {
@@ -408,24 +403,23 @@
   justify-content: center;
   min-height: 44px;
   padding: 0 var(--space-3);
-  border: 1px solid var(--color-warning-border);
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
-  background-color: var(--color-surface);
-  color: var(--color-accent);
+  background-color: var(--color-button-fill);
+  color: var(--color-text-primary);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
   white-space: nowrap;
   -webkit-tap-highlight-color: transparent;
   transition:
     transform var(--duration-press) var(--ease-out),
-    border-color var(--duration-color) var(--ease-color),
     background-color var(--duration-color) var(--ease-color);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .simLink:hover {
     text-decoration: none;
-    border-color: var(--color-accent);
+    background-color: var(--color-surface-elevated);
   }
 }
 
@@ -435,6 +429,7 @@
 }
 
 .simLink:active {
+  background-color: var(--color-surface-elevated);
   transform: scale(var(--scale-press));
 }
 

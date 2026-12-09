@@ -168,7 +168,8 @@
 }
 
 .code {
-  font-family: 'Courier New', Courier, monospace;
+  font-family: var(--font-family-base);
+  font-variant-numeric: tabular-nums;
   font-size: var(--font-size-xl);
   font-weight: var(--font-weight-bold);
   color: var(--color-accent);
