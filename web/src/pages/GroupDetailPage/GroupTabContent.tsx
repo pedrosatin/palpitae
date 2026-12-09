@@ -44,24 +44,36 @@ export default function GroupTabContent({
   predictionsHref,
   onOpenPredictions,
 }: GroupTabContentProps) {
+  const preseasonMembers = group.preseason ? (
+    <MembersTab groupId={groupId} currentUserId={userId} canManage={false} />
+  ) : null
+  const pendingRanking =
+    group.preseason || group.ranking_pending ? (
+      <p className={styles.rulesSummary}>
+        O ranking começa depois que os primeiros palpites forem pontuados.
+      </p>
+    ) : null
+
   return (
     <div className={styles.tabContent}>
       {activeTab === 'predictions' && (
         <div className={showRankingColumn ? styles.withRanking : undefined}>
           <div className={styles.mainColumn}>
-            <PredictionsTab
-              key={`${userId}:${groupId}`}
-              groupId={groupId}
-              groupName={group.name}
-              competitionId={group.competition_id}
-              userId={userId}
-              pointsExact={group.points_exact}
-              initialRound={requestedRound}
-              onInitialRoundApplied={onRequestedRoundApplied}
-              inviteCode={group.invite_code}
-              publicId={group.public_id}
-              isOwner={isAdmin}
-            />
+            {preseasonMembers ?? (
+              <PredictionsTab
+                key={`${userId}:${groupId}`}
+                groupId={groupId}
+                groupName={group.name}
+                competitionId={group.competition_id}
+                userId={userId}
+                pointsExact={group.points_exact}
+                initialRound={requestedRound}
+                onInitialRoundApplied={onRequestedRoundApplied}
+                inviteCode={group.invite_code}
+                publicId={group.public_id}
+                isOwner={isAdmin}
+              />
+            )}
           </div>
           {showRankingColumn && (
             <RankingColumn
@@ -69,12 +81,13 @@ export default function GroupTabContent({
               groupId={groupId}
               userId={userId}
               expanded={expandRanking}
+              emptyRanking={pendingRanking}
               onOpenRules={onOpenRules}
             />
           )}
         </div>
       )}
-      {activeTab === 'standings' && showStandings && (
+      {activeTab === 'standings' && showStandings && !group.preseason && (
         <StandingsTab
           key={`${userId}:${groupId}:${group.competition_id}`}
           userId={userId}
@@ -87,22 +100,24 @@ export default function GroupTabContent({
           onOpenPredictions={onOpenPredictions}
         />
       )}
-      {activeTab === 'group-picks' && (
-        <GroupPicksTab
-          groupId={groupId}
-          competitionId={group.competition_id}
-          groupName={group.name}
-          predictionsVisibility={group.predictions_visibility}
-        />
-      )}
-      {activeTab === 'leaderboard' && (
-        <LeaderboardTab
-          groupId={groupId}
-          currentUserId={userId}
-          tiebreakNote={tiebreakSummary(group.points_exact, group.points_winner)}
-          onOpenRules={onOpenRules}
-        />
-      )}
+      {activeTab === 'group-picks' &&
+        (preseasonMembers ?? (
+          <GroupPicksTab
+            groupId={groupId}
+            competitionId={group.competition_id}
+            groupName={group.name}
+            predictionsVisibility={group.predictions_visibility}
+          />
+        ))}
+      {activeTab === 'leaderboard' &&
+        (pendingRanking ?? (
+          <LeaderboardTab
+            groupId={groupId}
+            currentUserId={userId}
+            tiebreakNote={tiebreakSummary(group.points_exact, group.points_winner)}
+            onOpenRules={onOpenRules}
+          />
+        ))}
       {activeTab === 'members' && isAdmin && (
         <MembersTab
           groupId={groupId}

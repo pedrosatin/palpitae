@@ -188,7 +188,10 @@ describe('identidade da competição no sync da football-data', () => {
     stubFootballData({
       BSA: {
         competition: { id: 2013, code: 'BSA', name: 'Campeonato Brasileiro Série A' },
-        matches: [fdMatch(9301, '2027-04-03T21:30:00Z', 1, ARSENAL, CHELSEA)],
+        matches: [{
+          ...fdMatch(9301, '2027-04-03T21:30:00Z', 1, ARSENAL, CHELSEA),
+          season: { startDate: '2027-01-27' },
+        }],
       },
     })
 

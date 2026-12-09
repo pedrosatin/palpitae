@@ -12,6 +12,8 @@ import {
 } from '../security/limits'
 import type { AppContext } from '../types'
 
+import { preseasonFields, preseasonPendingSql } from '../competitions/preseason'
+
 const router = new Hono<AppContext>()
 
 const INVITE_CODE_RE = /^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/
@@ -22,6 +24,8 @@ const CACHE_MISS = 'public, max-age=60'
 type InvitePreviewRow = {
   group_name: string
   competition_name: string | null
+  preseason_pending: number | null
+  schedule_expected_on: string | null
   member_count: number
   admin_name: string | null
   points_exact: number | null
@@ -68,6 +72,8 @@ router.get('/invites/:code', async (c) => {
       `SELECT
          g.name AS group_name,
          c.name AS competition_name,
+         ${preseasonPendingSql} AS preseason_pending,
+         c.schedule_expected_on AS schedule_expected_on,
          (SELECT COUNT(*) FROM group_members gm WHERE gm.group_id = g.id) AS member_count,
          COALESCE(NULLIF(TRIM(p.nickname), ''), NULLIF(TRIM(u.user_name), '')) AS admin_name,
          g.points_exact AS points_exact,
@@ -96,6 +102,7 @@ router.get('/invites/:code', async (c) => {
     invite: {
       group_name: row.group_name,
       competition_name: row.competition_name ?? null,
+      ...preseasonFields(row),
       member_count: Number(row.member_count) || 0,
       admin_name: publicAdminName(row.admin_name),
       points_exact: row.points_exact ?? null,
@@ -107,6 +114,8 @@ router.get('/invites/:code', async (c) => {
 type GroupLinkPreviewRow = {
   group_name: string
   competition_name: string | null
+  preseason_pending: number | null
+  schedule_expected_on: string | null
   member_count: number
   join_requests_enabled: number
 }
@@ -133,6 +142,8 @@ router.get('/groups/:publicId', async (c) => {
       `SELECT
          g.name AS group_name,
          c.name AS competition_name,
+         ${preseasonPendingSql} AS preseason_pending,
+         c.schedule_expected_on AS schedule_expected_on,
          (SELECT COUNT(*) FROM group_members gm WHERE gm.group_id = g.id) AS member_count,
          g.join_requests_enabled AS join_requests_enabled
        FROM groups g
@@ -158,6 +169,7 @@ router.get('/groups/:publicId', async (c) => {
     group: {
       group_name: row.group_name,
       competition_name: row.competition_name ?? null,
+      ...preseasonFields(row),
       member_count: Number(row.member_count) || 0,
       join_requests_enabled: Boolean(row.join_requests_enabled),
     },

@@ -2,6 +2,7 @@ import { type Context, Hono } from 'hono'
 import { requireAuth } from '../auth/middleware'
 import { validateJson } from '../http/validateJson'
 import { defaultRoundSql, roundRuleBinds } from '../matches/defaultRound'
+import { preseasonPendingSql } from '../competitions/preseason'
 import { isMatchLocked, lockedSql } from '../matches/locking'
 import { matchGoesToPenalties, parsePenaltyPhases } from '../matches/penalties'
 import { isKnockoutPhase, orderByRound, roundLabel } from '../matches/rounds'
@@ -750,7 +751,7 @@ router.put(
        FROM matches m
        JOIN groups g ON g.competition_id = m.competition_id
        JOIN competitions c ON c.id = m.competition_id
-       WHERE m.id = ? AND g.id = ?`,
+       WHERE m.id = ? AND g.id = ? AND NOT (${preseasonPendingSql})`,
       )
       .bind(match_id, group_id)
       .first<{
@@ -1011,7 +1012,7 @@ async function handleBulkPut(
        FROM matches m
        JOIN groups g ON g.competition_id = m.competition_id
        JOIN competitions c ON c.id = m.competition_id
-       WHERE g.id = ? AND m.id IN (SELECT value FROM json_each(?))`,
+       WHERE g.id = ? AND NOT (${preseasonPendingSql}) AND m.id IN (SELECT value FROM json_each(?))`,
     )
     .bind(group_id, JSON.stringify(matchIds))
     .all<BulkMatchInfo>()

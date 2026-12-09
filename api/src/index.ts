@@ -10,6 +10,7 @@ import { competitionsRouter } from './competitions/router'
 import {
   DAILY_EXPORT_CRON,
   FIXTURE_DISCOVERY_CRON,
+  FIXTURE_DISCOVERY_UTC_HOUR,
   isResultPollerTick,
   POLLER_AND_DRAIN_CRON,
   ROUND_REMINDER_CRON,
@@ -25,6 +26,7 @@ import { matchesRouter } from './matches/router'
 import { notificationsRouter } from './notifications/router'
 import { mailjetCredentials } from './notifications/mailjet'
 import { sendPauseReturnReminders } from './notifications/pauseReturnReminder'
+import { sendScheduleReleaseEmails } from './notifications/scheduleRelease'
 import { reminderFetchBudget, sendRoundReminders } from './notifications/roundReminder'
 import { unsubSigningSecret } from './notifications/unsubscribeToken'
 import { logError, tryLogEvent } from './observability/events'
@@ -125,6 +127,11 @@ export default {
     }
 
     if (controller.cron === FIXTURE_DISCOVERY_CRON) {
+      if (new Date(controller.scheduledTime).getUTCHours() !== FIXTURE_DISCOVERY_UTC_HOUR) {
+        ctx.waitUntil(sendScheduleReleaseEmails(env, controller.scheduledTime))
+        return
+      }
+
       ctx.waitUntil(
         // O saldo de subrequests da invocação vale para a football-data e a ESPN juntas.
         discoverFixtures(env.DB, env.FOOTBALL_API_KEY ?? '', env.AE, controller.scheduledTime, {

@@ -6,6 +6,7 @@ import { assertCallsLeft, CallBudgetExhaustedError, type CallGate } from './call
 import { FOOTBALL_DATA_CLUBS } from './clubNames'
 import { createEspnGate } from './espnAccess'
 import type { EspnGate } from '../providers/espn'
+import { isBrasileirao } from '../competitions/preseason'
 import { isEspnPrimaryCompetition, syncEspnFixtures } from './espnSync'
 import { footballDataCompetitionConfig } from './footballDataCompetitions'
 import {
@@ -99,6 +100,7 @@ type ApiTeam = {
 type ApiMatch = {
   id: number
   utcDate: string
+  season?: { startDate?: string }
   status: string
   matchday: number | null
   stage: string
@@ -704,6 +706,20 @@ export async function syncFixtures(opts: SyncOptions): Promise<SyncResult> {
       discarded: 0,
       discardedTbd: 0,
       missing: 0,
+    }
+  }
+
+  if (season >= 2027 && isBrasileirao(competitionCode)) {
+    const yearPrefix = `${season}-`
+    if (
+      apiComp?.code !== 'BSA' ||
+      !isBrasileirao(String(apiComp.id)) ||
+      matches.some((match) =>
+        !match.season?.startDate?.startsWith(yearPrefix) ||
+        !match.utcDate?.startsWith(yearPrefix),
+      )
+    ) {
+      throw new Error(`A football-data retornou jogos fora da temporada ${season} do Brasileirão`)
     }
   }
 

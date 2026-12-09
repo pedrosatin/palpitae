@@ -1,3 +1,4 @@
+import { preseasonScheduleText } from '../../lib/preseason'
 import { Link, useParams } from 'react-router-dom'
 import { DetailRow, ParticipantCount, PublicEntry } from '../../components/PublicEntry/PublicEntry'
 import PublicGoogleLogin from '../../components/PublicEntry/PublicGoogleLogin'
@@ -93,6 +94,7 @@ function InviteDetails({ preview }: { preview: InvitePreview }) {
           <DetailRow label="Campeonato">{preview.competitionName}</DetailRow>
         )}
         <ParticipantCount count={preview.memberCount} />
+        {preview.preseason && <DetailRow label="Pré-temporada">{preseasonScheduleText(preview.preseason)}</DetailRow>}
         {scoring && <DetailRow label="Pontos">{scoring}</DetailRow>}
       </dl>
     </>

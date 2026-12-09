@@ -3,6 +3,7 @@ import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { requireAuth } from '../auth/middleware'
 import { hasPilotAccess, isAdminUser } from '../auth/permissions'
+import { preseasonPendingSql, registerPreseason } from '../competitions/preseason'
 import { validateJson } from '../http/validateJson'
 import { logError, logEvent, logRequestPerf } from '../observability'
 import { createProviderHttpObserver } from '../observability/providerHttp'
@@ -39,7 +40,7 @@ function matchesCacheControl(matches: { status: string }[]): string {
 const BROWSER_CACHE_CONTROL = 'private, max-age=60'
 
 /** Visibilidade e versão monotônica da lista, lidas antes do cache de borda. */
-export const COMPETITION_CACHE_STATE_SQL = `SELECT c.visibility, c.matches_version
+export const COMPETITION_CACHE_STATE_SQL = `SELECT c.visibility, c.matches_version, ${preseasonPendingSql} AS preseason_pending
 FROM competitions c
 WHERE c.id = ?`
 
@@ -47,7 +48,7 @@ async function fetchCompetitionCacheState(db: D1Database, competitionId: string)
   return db
     .prepare(COMPETITION_CACHE_STATE_SQL)
     .bind(competitionId)
-    .first<{ visibility: string | null; matches_version: number }>()
+    .first<{ visibility: string | null; matches_version: number; preseason_pending: number }>()
 }
 
 function matchesCacheKey(
@@ -277,6 +278,11 @@ async function handleGetMatches(c: Context<AppContext>) {
       return c.json({ error: 'Competição não encontrada' }, 404)
     }
 
+    if (competition?.preseason_pending) {
+      c.header('Cache-Control', 'private, no-store')
+      return c.json({ matches: [], ...(!round && !status ? { default_round: null } : {}) })
+    }
+
     const cache = edgeCacheFor(isPilot)
     const cacheKey = matchesCacheKey(
       c.req.url,
@@ -373,7 +379,16 @@ router.post(
   validateJson(syncBodySchema, mapSyncBodyError, { body: 'value' }),
   async (c) => {
     const body = c.req.valid('json')
-    const { competition, season, matchday, dates } = body
+    const { competition, season, matchday, dates, preseason } = body
+
+    if (preseason) {
+      if (matchday !== undefined || dates !== undefined) {
+        return c.json({ error: 'O cadastro de pré-temporada não recebe rodada ou datas de jogos.' }, 400)
+      }
+      const result = await registerPreseason(c.env.DB, competition, season, preseason.schedule_expected_on)
+      if ('error' in result) return c.json({ error: result.error }, result.status)
+      return c.json({ ok: true, competition: result.competition })
+    }
 
     const apiKey = c.env.FOOTBALL_API_KEY
     if (!isEspnPrimaryCompetition(competition) && !apiKey) {

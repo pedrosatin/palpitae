@@ -1,3 +1,4 @@
+import { parsePreseason, preseasonScheduleText, type Preseason } from '../../lib/preseason'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -16,6 +17,7 @@ import styles from '../../components/PublicEntry/PublicEntry.module.css'
 type Preview = {
   groupName: string
   competitionName: string | null
+  preseason?: Preseason
   memberCount: number
   joinRequestsEnabled: boolean
 }
@@ -37,6 +39,7 @@ async function lookupGroup(publicId: string): Promise<State> {
       group?: {
         group_name?: unknown
         competition_name?: unknown
+        preseason?: unknown
         member_count?: number
         join_requests_enabled?: unknown
       }
@@ -57,6 +60,7 @@ async function lookupGroup(publicId: string): Promise<State> {
         groupName: g.group_name,
         competitionName: typeof g.competition_name === 'string' ? g.competition_name : null,
         memberCount: g.member_count,
+        preseason: parsePreseason(g.preseason),
         joinRequestsEnabled: g.join_requests_enabled,
       },
     }
@@ -221,6 +225,7 @@ function GroupJoinContent({ publicId, user }: { publicId: string | null; user: U
               <DetailRow label="Campeonato">{preview.competitionName}</DetailRow>
             )}
             <ParticipantCount count={preview.memberCount} />
+            {preview.preseason && <DetailRow label="Pré-temporada">{preseasonScheduleText(preview.preseason)}</DetailRow>}
           </dl>
         </>
       )}

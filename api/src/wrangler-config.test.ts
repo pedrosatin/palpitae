@@ -108,7 +108,7 @@ describe('wrangler api config', () => {
     expect(POLLER_AND_DRAIN_CRON).toBe('0,5,10,20,25,30,35,40,50,55 * * * *')
     expect(DAILY_EXPORT_CRON).toBe('5 0 * * *')
     expect(ROUND_REMINDER_CRON).toBe('0 10 * * *')
-    expect(FIXTURE_DISCOVERY_CRON).toBe('15 6 * * *')
+    expect(FIXTURE_DISCOVERY_CRON).toBe('15 * * * *')
   })
 
   it('não passa do limite de cron triggers do plano Free da Cloudflare (erro 10072)', () => {

@@ -18,6 +18,7 @@ import styles from './MembersTab.module.css'
 interface MembersTabProps {
   groupId: string
   currentUserId: string
+  canManage?: boolean
   onMemberRemoved?: (userId: string) => void
   onJoinRequestDecided?: (action: 'approve' | 'reject') => void
 }
@@ -77,7 +78,7 @@ interface MemberItemProps {
   member: GroupMember
   currentUserId: string
   removing: string | null
-  onRemove: (userId: string, displayName: string) => void
+  onRemove?: (userId: string, displayName: string) => void
 }
 
 function MemberItem({ member, currentUserId, removing, onRemove }: MemberItemProps) {
@@ -96,7 +97,7 @@ function MemberItem({ member, currentUserId, removing, onRemove }: MemberItemPro
         </div>
       </div>
 
-      {member.user_id !== currentUserId && member.role !== 'owner' && (
+      {onRemove && member.user_id !== currentUserId && member.role !== 'owner' && (
         <Button
           variant="danger"
           size="sm"
@@ -113,6 +114,7 @@ function MemberItem({ member, currentUserId, removing, onRemove }: MemberItemPro
 export default function MembersTab({
   groupId,
   currentUserId,
+  canManage = true,
   onMemberRemoved,
   onJoinRequestDecided,
 }: MembersTabProps) {
@@ -122,7 +124,7 @@ export default function MembersTab({
     groupId,
     onMemberRemoved,
   )
-  const requestsPending = useJoinRequests(groupId).isPending
+  const requestsPending = useJoinRequests(groupId, true, canManage).isPending
 
   function handleDecided(action: 'approve' | 'reject') {
     if (action === 'approve') {
@@ -132,7 +134,7 @@ export default function MembersTab({
     onJoinRequestDecided?.(action)
   }
 
-  if (loading || requestsPending) {
+  if (loading || (canManage && requestsPending)) {
     return <p className={styles.loading}>Carregando membros...</p>
   }
 
@@ -142,7 +144,7 @@ export default function MembersTab({
 
   return (
     <div className={styles.root}>
-      <JoinRequestsList groupId={groupId} onDecided={handleDecided} emptyFocusRef={memberCountRef} />
+      {canManage && <JoinRequestsList groupId={groupId} onDecided={handleDecided} emptyFocusRef={memberCountRef} />}
       <p ref={memberCountRef} tabIndex={-1} className={styles.hint}>
         {members.length} {members.length === 1 ? 'membro' : 'membros'} neste grupo
       </p>
@@ -153,7 +155,7 @@ export default function MembersTab({
             member={member}
             currentUserId={currentUserId}
             removing={removing}
-            onRemove={removeMember}
+            onRemove={canManage ? removeMember : undefined}
           />
         ))}
       </ul>

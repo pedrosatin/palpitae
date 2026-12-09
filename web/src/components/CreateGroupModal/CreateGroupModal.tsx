@@ -79,7 +79,7 @@ export default function CreateGroupModal({
     return list.map((c) => (
       <option key={c.id} value={c.id}>
         {c.name}
-        {c.season ? ` ${c.season}` : ''}
+        {c.season ? (c.preseason ? ` (começa em ${c.season})` : ` ${c.season}`) : ''}
       </option>
     ))
   }

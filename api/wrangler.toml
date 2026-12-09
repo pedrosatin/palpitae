@@ -24,7 +24,7 @@ binding = "AE"
 dataset = "palpitae_events"
 
 [triggers]
-crons = ["0,5,10,20,25,30,35,40,50,55 * * * *", "5 0 * * *", "0 10 * * *", "15 6 * * *"]
+crons = ["0,5,10,20,25,30,35,40,50,55 * * * *", "5 0 * * *", "0 10 * * *", "15 * * * *"]
 
 # Cold path — bucket R2 onde o export diário grava events/YYYY/MM/DD.ndjson.
 # Criar antes do deploy (de api/):
