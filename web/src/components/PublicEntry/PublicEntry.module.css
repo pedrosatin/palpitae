@@ -49,6 +49,26 @@
   line-height: var(--line-height-tight);
 }
 
+.titleAsync {
+  min-block-size: 2lh;
+}
+
+.placeholder {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.placeholderBar {
+  display: block;
+  box-sizing: border-box;
+  width: 60%;
+  height: 1lh;
+  border-block: 0.25lh solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--color-border) padding-box;
+}
+
 .details {
   margin: 0;
 }
