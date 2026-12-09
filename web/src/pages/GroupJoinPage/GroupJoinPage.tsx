@@ -4,7 +4,12 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { trackJoinRequest } from '../../analytics/funnel'
 import { trackEvent } from '../../analytics/ga'
 import Button from '../../components/Button'
-import { DetailRow, ParticipantCount, PublicEntry } from '../../components/PublicEntry/PublicEntry'
+import {
+  DetailRow,
+  DetailsPlaceholder,
+  ParticipantCount,
+  PublicEntry,
+} from '../../components/PublicEntry/PublicEntry'
 import PublicGoogleLogin from '../../components/PublicEntry/PublicGoogleLogin'
 import { buildApiUrl } from '../../config'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
@@ -203,7 +208,7 @@ function GroupJoinContent({ publicId, user }: { publicId: string | null; user: U
 
   return (
     <PublicEntry testId="group-join-page">
-      {state.status === 'loading' && <p className={styles.notice}>Carregando grupo...</p>}
+      {state.status === 'loading' && <DetailsPlaceholder rows={2} />}
       {state.status === 'unavailable' && (
         <div className={styles.heading}>
           <h1 className={styles.title}>Alguém te chamou para um bolão</h1>

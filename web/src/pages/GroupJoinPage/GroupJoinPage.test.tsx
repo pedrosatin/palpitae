@@ -50,6 +50,21 @@ describe('GroupJoinPage', () => {
     vi.clearAllMocks()
   })
 
+  it('reserva a ficha e mantém o botão de entrada enquanto a prévia carrega', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    renderWithQuery(
+      <MemoryRouter initialEntries={[`/grupo/${PUBLIC_ID}`]}>
+        <Routes>
+          <Route path="/grupo/:publicId" element={<GroupJoinPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    const placeholder = screen.getByRole('status', { name: 'Carregando grupo' })
+    expect(placeholder.querySelectorAll('[class*="detailRow"]')).toHaveLength(2)
+    expect(screen.getByText(/Entrar com Google para pedir/i)).toBeInTheDocument()
+  })
+
   it('mostra prévia sem nomes de membros', async () => {
     renderWithQuery(
       <MemoryRouter initialEntries={[`/grupo/${PUBLIC_ID}`]}>

@@ -28,3 +28,23 @@ export function DetailRow({ label, children }: { label: string; children: ReactN
 export function ParticipantCount({ count }: { count: number }) {
   return <DetailRow label="Quem já está">{count === 1 ? '1 pessoa' : `${count} pessoas`}</DetailRow>
 }
+
+export function DetailsPlaceholder({ rows }: { rows: number }) {
+  return (
+    <div className={styles.placeholder} role="status" aria-label="Carregando grupo">
+      <div className={styles.heading} aria-hidden="true">
+        <span className={`${styles.notice} ${styles.placeholderBar}`} />
+        <div className={styles.title}>
+          <span className={styles.placeholderBar} />
+        </div>
+      </div>
+      <div className={styles.details} aria-hidden="true">
+        {Array.from({ length: rows }, (_, i) => (
+          <div key={i} className={styles.detailRow}>
+            <span className={styles.placeholderBar} />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}

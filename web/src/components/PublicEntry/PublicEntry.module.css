@@ -44,9 +44,26 @@
 }
 
 .title {
+  min-block-size: 2lh;
   font-size: var(--font-size-3xl);
   font-weight: var(--font-weight-bold);
   line-height: var(--line-height-tight);
+}
+
+.placeholder {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.placeholderBar {
+  display: block;
+  box-sizing: border-box;
+  width: 60%;
+  height: 1lh;
+  border-block: 0.25lh solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--color-border) padding-box;
 }
 
 .details {
