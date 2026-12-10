@@ -127,6 +127,24 @@ describe('GoogleOneTap', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3)
   })
 
+  it('depois de uma recusa, abre um novo prompt uma vez, com nonce novo e sem seleção automática', async () => {
+    respondAsVisitor()
+    fetchMock
+      .mockResolvedValueOnce(Response.json({ error: 'onetap_invalid' }, { status: 401 }))
+      .mockResolvedValueOnce(Response.json({ clientId, nonce: 'second-nonce' }))
+      .mockResolvedValueOnce(Response.json({ error: 'onetap_invalid' }, { status: 401 }))
+    open()
+    await submitCredential()
+    await waitFor(() => expect(initialize).toHaveBeenCalledTimes(2))
+    expect(initialize).toHaveBeenLastCalledWith(
+      expect.objectContaining({ nonce: 'second-nonce', auto_select: false }),
+    )
+    await submitCredential()
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(5))
+    expect(initialize).toHaveBeenCalledTimes(2)
+    expect(screen.getByRole('button', { name: 'Entrar com Google' })).toBeVisible()
+  })
+
   it('desliga a seleção automática na saída até o próximo login confirmado', async () => {
     const preventSilentAccess = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'credentials', {

@@ -28,7 +28,7 @@ let gis: Promise<GoogleIdentity> | undefined
 
 function loadGoogleIdentity(): Promise<GoogleIdentity> {
   if (window.google?.accounts.id) return Promise.resolve(window.google.accounts.id)
-  return (gis ??= new Promise((resolve, reject) => {
+  return (gis ??= new Promise<GoogleIdentity>((resolve, reject) => {
     const script = document.createElement('script')
     script.src = 'https://accounts.google.com/gsi/client'
     script.async = true
@@ -39,6 +39,9 @@ function loadGoogleIdentity(): Promise<GoogleIdentity> {
     }
     script.onerror = () => reject(new Error('GIS indisponível'))
     document.head.append(script)
+  }).catch((error: unknown) => {
+    gis = undefined
+    throw error
   }))
 }
 
@@ -68,12 +71,16 @@ export default function GoogleOneTap({
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ credential, origem: getSignupOrigin() || undefined }),
     })
-    if (res.status === 409 && isCurrent()) onConflict()
-    if (!res.ok) return
+    if (res.status === 409) {
+      if (isCurrent()) onConflict()
+      return 'conflict'
+    }
+    if (!res.ok) return 'failed'
 
     if (isCurrent()) onBeforeRedirect?.()
     markLoginStarted('google_onetap')
     await completeOneTap(destination, isCurrent)
+    return 'ok'
   })
 
   useEffect(() => {
@@ -81,9 +88,17 @@ export default function GoogleOneTap({
     const controller = new AbortController()
     let active = true
     let submitting = false
+    let retried = false
     let initialized: GoogleIdentity | undefined
 
-    async function prompt() {
+    function retryOnce() {
+      submitting = false
+      if (!active || retried) return
+      retried = true
+      void prompt(false).catch(() => {})
+    }
+
+    async function prompt(autoSelect = oneTapAutoSelectAllowed()) {
       const identity = await loadGoogleIdentity()
       if (!active) return
       const response = await fetch(buildApiUrl(ONE_TAP_PATH), {
@@ -100,9 +115,13 @@ export default function GoogleOneTap({
         callback: ({ credential }) => {
           if (!active || submitting) return
           submitting = true
-          void onCredential(credential, () => active).catch(() => {})
+          void onCredential(credential, () => active)
+            .catch(() => 'failed' as const)
+            .then((result) => {
+              if (result === 'failed') retryOnce()
+            })
         },
-        auto_select: oneTapAutoSelectAllowed(),
+        auto_select: autoSelect,
         context,
         cancel_on_tap_outside: true,
         itp_support: false,
