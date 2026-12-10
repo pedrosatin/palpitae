@@ -1,5 +1,6 @@
 import { notBannedSql } from '../groups/ranking'
 import type { Env } from '../types'
+import { hashUserId, logEvent } from '../observability/events'
 import { EmailError, sendEmail } from './email'
 import { signUnsubToken, unsubSigningSecret } from './unsubscribeToken'
 
@@ -25,16 +26,37 @@ type Recipient = {
 
 type ScheduleReleaseEnv = Pick<
   Env,
-  'DB' | 'RESEND_API_KEY' | 'BASE_URL' | 'FRONTEND_URL' | 'UNSUBSCRIBE_SECRET' | 'JWT_SECRET'
+  | 'DB'
+  | 'AE'
+  | 'RESEND_API_KEY'
+  | 'BASE_URL'
+  | 'FRONTEND_URL'
+  | 'UNSUBSCRIBE_SECRET'
+  | 'JWT_SECRET'
 >
 
 export async function sendScheduleReleaseEmails(env: ScheduleReleaseEnv, instantMs = Date.now()) {
-  const { DB: db, RESEND_API_KEY: apiKey } = env
+  const { DB: db, RESEND_API_KEY: apiKey, AE: ae } = env
   if (!apiKey) return
 
   const now = Math.floor(instantMs / 1000)
   const leaseCutoff = now - LEASE_SECONDS
   const retryCutoff = now - RETRY_SECONDS
+  const abandonedRow = await db
+    .prepare(
+      `SELECT COUNT(DISTINCT c.id || ':' || u.id) AS n
+     FROM competitions c
+     JOIN groups g ON g.competition_id = c.id
+     JOIN group_members gm ON gm.group_id = g.id
+     JOIN users u ON u.id = gm.user_id
+     LEFT JOIN email_schedule_release_sends s ON s.competition_id = c.id AND s.user_id = u.id
+     WHERE ${activeReleaseSql} AND ${eligibleMembershipSql}
+       AND u.email_unsubscribed_at IS NULL AND s.sent_at IS NULL
+       AND s.first_attempt_at IS NOT NULL AND s.first_attempt_at <= ?1`,
+    )
+    .bind(retryCutoff)
+    .first<{ n: number }>()
+  const abandoned = abandonedRow?.n ?? 0
   const { results } = await db
     .prepare(
       `SELECT DISTINCT u.id AS user_id, c.id AS competition_id, c.name AS competition_name, c.season
@@ -64,6 +86,7 @@ export async function sendScheduleReleaseEmails(env: ScheduleReleaseEnv, instant
       )
       .bind(retryCutoff, now)
       .run()
+    logEvent(ae, 'cron_schedule_release', { doubles: [0, 0, 0, abandoned] })
     return
   }
 
@@ -86,6 +109,8 @@ export async function sendScheduleReleaseEmails(env: ScheduleReleaseEnv, instant
      WHERE competition_id = ? AND user_id = ? AND last_attempt_at = ?`,
   )
   const accepted: D1PreparedStatement[] = []
+  let sentCount = 0
+  let failedCount = 0
   const home = (env.FRONTEND_URL || 'https://palpitae.com.br').replace(/\/+$/, '')
   const api = env.BASE_URL?.replace(/\/+$/, '')
   let lastSend = 0
@@ -122,8 +147,20 @@ export async function sendScheduleReleaseEmails(env: ScheduleReleaseEnv, instant
           idempotencyKey: `tabela-publicada/${competition_id}/${user_id}`,
         })
         accepted.push(sent.bind(now, competition_id, user_id, now))
+        sentCount += 1
+        logEvent(ae, 'email_schedule_release_sent', {
+          blobs: [await hashUserId(user_id).catch(() => '<hash-error>'), competition_id],
+        })
       } catch (error) {
         const status = error instanceof EmailError ? error.status : 0
+        failedCount += 1
+        logEvent(ae, 'email_schedule_release_failed', {
+          blobs: [
+            await hashUserId(user_id).catch(() => '<hash-error>'),
+            competition_id,
+            String(status),
+          ],
+        })
         console.error('[scheduleRelease] Falha no envio', { status })
         if (status === 401 || status === 403 || status === 429) {
           await db
@@ -139,5 +176,8 @@ export async function sendScheduleReleaseEmails(env: ScheduleReleaseEnv, instant
     }
   } finally {
     if (accepted.length) await db.batch(accepted)
+    logEvent(ae, 'cron_schedule_release', {
+      doubles: [results.length, sentCount, failedCount, abandoned],
+    })
   }
 }
