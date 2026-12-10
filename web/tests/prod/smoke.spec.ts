@@ -1,11 +1,19 @@
 import { test, expect, type Page } from '@playwright/test'
 
 const API_URL = process.env.PROD_API_URL ?? 'https://api.palpitae.com.br'
+const EXPECTED_VERSION = process.env.EXPECTED_VERSION
 
-type Problems = { console: string[]; responses: string[]; csp: string[] }
+const ANALYTICS_HOSTS = [
+  'googletagmanager.com',
+  'google-analytics.com',
+  'analytics.google.com',
+  'cloudflareinsights.com',
+]
+
+type Problems = { console: string[]; responses: string[] }
 
 function watch(page: Page, origin: string): Problems {
-  const problems: Problems = { console: [], responses: [], csp: [] }
+  const problems: Problems = { console: [], responses: [] }
   const apiOrigin = new URL(API_URL).origin
   page.on('console', (msg) => {
     if (msg.type() !== 'error') return
@@ -17,7 +25,6 @@ function watch(page: Page, origin: string): Problems {
     const url = new URL(response.url())
     if (url.origin !== origin && url.origin !== apiOrigin) return
     if (response.status() < 400) return
-    if (url.origin === apiOrigin && url.pathname === '/auth/me' && response.status() === 401) return
     problems.responses.push(`${response.status()} ${response.url()}`)
   })
   return problems
@@ -27,8 +34,17 @@ async function cspViolations(page: Page): Promise<string[]> {
   return page.evaluate(() => (window as unknown as { __csp: string[] }).__csp)
 }
 
-test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
+test.beforeEach(async ({ context }) => {
+  await context.route('**/*', (route) => {
+    const request = route.request()
+    const { hostname, pathname } = new URL(request.url())
+    const analytics =
+      ANALYTICS_HOSTS.some((host) => hostname === host || hostname.endsWith(`.${host}`)) ||
+      pathname.startsWith('/cdn-cgi/rum')
+    if (analytics || !['GET', 'HEAD'].includes(request.method())) return route.abort()
+    return route.continue()
+  })
+  await context.addInitScript(() => {
     const log: string[] = []
     ;(window as unknown as { __csp: string[] }).__csp = log
     document.addEventListener('securitypolicyviolation', (event) => {
@@ -37,11 +53,19 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
-test('a página inicial carrega sem erro, sem violação de CSP e com os cabeçalhos de segurança', async ({
+test('a produção serve o commit deste deploy', async ({ request }) => {
+  test.skip(!EXPECTED_VERSION, 'sem EXPECTED_VERSION, fora do deploy')
+  const response = await request.get(`/version.txt?smoke=${Date.now()}`)
+  expect(response.status()).toBe(200)
+  expect((await response.text()).trim()).toBe(EXPECTED_VERSION)
+})
+
+test('a página inicial inicia o app sem erro, sem violação de CSP e com os cabeçalhos de segurança', async ({
   page,
   baseURL,
 }) => {
   const problems = watch(page, new URL(baseURL!).origin)
+  const session = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/auth/me')
 
   const response = await page.goto('/')
   expect(response?.status()).toBe(200)
@@ -49,8 +73,11 @@ test('a página inicial carrega sem erro, sem violação de CSP e com os cabeça
   expect(csp).toContain("default-src 'self'")
   expect(response?.headers()['permissions-policy']).toBeTruthy()
 
+  const me = await session
+  expect(me.status()).toBe(200)
+  expect(await me.json()).toEqual({ authenticated: false })
+  await expect(page.getByRole('dialog', { name: 'Aviso de cookies' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Entrar com Google' }).first()).toBeVisible()
-  await page.waitForLoadState('networkidle')
 
   expect(problems.console).toEqual([])
   expect(problems.responses).toEqual([])
@@ -92,10 +119,10 @@ test('a API responde no health', async ({ request }) => {
   expect(await response.json()).toEqual({ status: 'ok' })
 })
 
-test('a página inicial não rola para o lado', async ({ page }, testInfo) => {
+test('a página inicial não rola para o lado com o aviso de cookies aberto', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'celular', 'medida só no celular')
   await page.goto('/')
-  await expect(page.getByRole('button', { name: 'Entrar com Google' }).first()).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Aviso de cookies' })).toBeVisible()
   const { scrollWidth, innerWidth } = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
     innerWidth: window.innerWidth,

@@ -154,6 +154,12 @@ jobs:
           npm ci --prefix "$RUNNER_TEMP/wrangler" --no-audit --no-fund
           echo "$RUNNER_TEMP/wrangler/node_modules/.bin" >> "$GITHUB_PATH"
 
+      # O smoke-prod espera este arquivo para saber que a produção já serve este
+      # deploy: um deploy que muda só HTML, cabeçalhos ou Functions mantém o hash
+      # do bundle JS e não serviria como marca.
+      - name: Stamp version
+        run: printf '%s\n' "$GITHUB_SHA" > dist/version.txt
+
       - name: Deploy to Cloudflare Pages
         run: wrangler pages deploy dist --project-name=palpitae-web --branch=main
         env:
@@ -188,27 +194,20 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
 
-      - name: Download dist
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: web-dist
-          path: web/dist
-
-      # Sem isto o smoke poderia passar contra o build anterior: confere que a
-      # produção já serve o bundle deste run. A espera cobre a propagação do
-      # Pages logo depois do wrangler.
-      - name: Wait for this build in production
+      # Sem isto o smoke poderia passar contra o deploy anterior. A espera cobre
+      # a propagação do Pages logo depois do wrangler; a query muda a chave do
+      # cache de borda a cada tentativa.
+      - name: Wait for this deploy in production
         run: |
-          expected=$(grep -oE '/assets/index-[A-Za-z0-9_-]+\.js' dist/index.html | head -n 1)
-          test -n "$expected"
           for attempt in $(seq 1 12); do
-            if curl -fsS --max-time 10 "$PROD_BASE_URL/" | grep -qF "$expected"; then
-              echo "Produção serve $expected"
+            served=$(curl -fsS --max-time 10 -H 'Cache-Control: no-cache' "$PROD_BASE_URL/version.txt?run=$GITHUB_RUN_ID-$attempt" || true)
+            if [ "$served" = "$GITHUB_SHA" ]; then
+              echo "Produção serve $GITHUB_SHA"
               exit 0
             fi
             sleep 10
           done
-          echo "::error::A produção não serve $expected depois de 2 minutos"
+          echo "::error::A produção não serve $GITHUB_SHA depois de 2 minutos (serve: ${served:-nada})"
           exit 1
 
       - name: Install dependencies
@@ -230,6 +229,7 @@ jobs:
       - name: Run production smoke
         env:
           CI: true
+          EXPECTED_VERSION: ${{ github.sha }}
         run: npm run test:e2e:prod
 
       - name: Upload report
