@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { MemberPrediction } from '../GroupPicksTab/useGroupPicksTab'
 import type { Match } from '../MatchCard/types'
 import TeamCrest from '../TeamCrest'
@@ -50,7 +50,7 @@ function SimulatedScore({
   game: DraftMatch
   floor: PickScore | null
   side: ScoreSide
-  onStep: (score: PickScore) => void
+  onStep: (score: PickScore, keyboard: boolean) => void
 }) {
   const { match, score } = game
   const team = match[`${side}_team_name`]
@@ -65,8 +65,8 @@ function SimulatedScore({
         className={styles.step}
         aria-label={`${label} um gol do ${team}`}
         aria-disabled={!enabled}
-        onClick={() => {
-          if (enabled) onStep(stepDraftScore(score, floor, side, delta))
+        onClick={(event) => {
+          if (enabled) onStep(stepDraftScore(score, floor, side, delta), event.detail === 0)
         }}
       >
         {glyph}
@@ -86,7 +86,13 @@ function scoreText(score: PickScore): string {
   return `${score.home}x${score.away}`
 }
 
-function DraftGame({ game, onStep }: { game: DraftMatch; onStep: (score: PickScore) => void }) {
+function DraftGame({
+  game,
+  onStep,
+}: {
+  game: DraftMatch
+  onStep: (score: PickScore, keyboard: boolean) => void
+}) {
   const { match, pick, adjusted } = game
   const actual = matchScore(match)
   const floor = match.status === 'scheduled' ? ZERO : match.status === 'live' ? actual : null
@@ -137,33 +143,93 @@ function DraftSummary({ games }: { games: DraftMatch[] }) {
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
 
+const BURST_GAP_MS = 400
+const SETTLE_MS = 100
+
+function fadeIn(row: HTMLElement) {
+  const tokens = getComputedStyle(row)
+  return row.animate([{ opacity: 0.6 }, { opacity: 1 }], {
+    duration: Number.parseFloat(tokens.getPropertyValue('--duration-collapse')),
+    easing: tokens.getPropertyValue('--ease-out').trim(),
+  })
+}
+
 function useDraftTable(moves: DraftMove[] | null) {
   const pane = useRef<HTMLDivElement>(null)
+  const lastAdjustment = useRef(Number.NEGATIVE_INFINITY)
+  const signal = useRef(true)
+  const stopLanding = useRef<() => void>(undefined)
 
-  useEffect(() => {
-    if (!moves?.length || !pane.current || window.matchMedia(REDUCED_MOTION).matches) return
-    const tokens = getComputedStyle(pane.current)
-    const timing = {
-      duration: Number.parseFloat(tokens.getPropertyValue('--duration-modal-in')),
-      easing: tokens.getPropertyValue('--ease-out').trim(),
-    }
+  const noteAdjustment = (kind: 'preset' | 'step' | 'keyboard') => {
+    const now = performance.now()
+    signal.current =
+      kind === 'preset' || (kind === 'step' && now - lastAdjustment.current > BURST_GAP_MS)
+    lastAdjustment.current = now
+  }
+
+  useLayoutEffect(() => {
+    if (
+      !signal.current ||
+      !moves?.length ||
+      !pane.current ||
+      window.matchMedia(REDUCED_MOTION).matches
+    )
+      return
     const animations = Array.from(
       pane.current.querySelectorAll<HTMLElement>('[data-draft-moved]'),
-      (row) => row.animate([{ opacity: 1 }, { opacity: 0.7 }, { opacity: 1 }], timing),
+      fadeIn,
     )
     return () => animations.forEach((animation) => animation.cancel())
   }, [moves])
 
-  const jumpToRow = (key: string) => {
-    const rows = pane.current?.querySelectorAll<HTMLElement>('[data-draft-row]') ?? []
-    const row = Array.from(rows).find((candidate) => candidate.dataset.draftRow === key)
-    row?.scrollIntoView({
-      block: 'center',
-      inline: 'nearest',
-      behavior: window.matchMedia(REDUCED_MOTION).matches ? 'instant' : 'smooth',
+  const jumpToRow = (key: string, keyboard: boolean) => {
+    const box = pane.current
+    const row = box
+      ? Array.from(box.querySelectorAll<HTMLElement>('[data-draft-row]')).find(
+          (candidate) => candidate.dataset.draftRow === key,
+        )
+      : undefined
+    if (!box || !row) return
+    stopLanding.current?.()
+    const instant = keyboard || window.matchMedia(REDUCED_MOTION).matches
+    const centered =
+      box.scrollTop +
+      row.getBoundingClientRect().top -
+      box.getBoundingClientRect().top -
+      (box.clientHeight - row.offsetHeight) / 2
+    const top = Math.min(Math.max(centered, 0), box.scrollHeight - box.clientHeight)
+    const stays = Math.abs(top - box.scrollTop) < 1
+    const native = Reflect.has(box, 'onscrollend')
+    box.scrollTo({ top, behavior: instant ? 'instant' : 'smooth' })
+    if (instant) return
+    if (stays) {
+      fadeIn(row)
+      return
+    }
+    const land = () => {
+      stopLanding.current = undefined
+      fadeIn(row)
+    }
+    if (native) {
+      box.addEventListener('scrollend', land, { once: true })
+      stopLanding.current = () => box.removeEventListener('scrollend', land)
+      return
+    }
+    let lastTop = box.scrollTop
+    let lastMove = performance.now()
+    let frame = requestAnimationFrame(function watch(now) {
+      if (box.scrollTop !== lastTop) {
+        lastTop = box.scrollTop
+        lastMove = now
+      }
+      const reached = Math.abs(box.scrollTop - top) < 1
+      const idle = now - lastMove > SETTLE_MS
+      if (reached || idle) land()
+      else frame = requestAnimationFrame(watch)
     })
+    stopLanding.current = () => cancelAnimationFrame(frame)
   }
-  return { pane, jumpToRow }
+  return { pane, jumpToRow, noteAdjustment }
 }
 
 const NO_MOVES = 'Nenhum time mudou de posição'
@@ -182,7 +248,7 @@ function MoveSummary({
   announceMoves: boolean
   moves: DraftMove[] | null
   message: string
-  onJump: (row: string) => void
+  onJump: (row: string, keyboard: boolean) => void
 }) {
   const { visible, overflow, overflowLabel } = draftMoveSummary(moves ?? [])
   const narrow = draftMoveSummary(moves ?? [], 1)
@@ -204,7 +270,7 @@ function MoveSummary({
               key={move.row}
               type="button"
               className={styles.move}
-              onClick={() => onJump(move.row)}
+              onClick={(event) => onJump(move.row, event.detail === 0)}
               aria-label={moveLabel(move)}
             >
               <span className={styles.moveTeam} title={move.name}>
@@ -253,11 +319,11 @@ function RoundPanel({
   games: DraftMatch[]
   previous?: () => void
   next?: () => void
-  onDraftChange: (game: DraftMatch, score: PickScore) => void
+  onDraftChange: (game: DraftMatch, score: PickScore, keyboard: boolean) => void
   onRoundAction: (action: RoundAction) => void
   message: string
   moves: DraftMove[] | null
-  onJump: (row: string) => void
+  onJump: (row: string, keyboard: boolean) => void
   onReset: () => void
 }) {
   const [expanded, setExpanded] = useState(true)
@@ -306,7 +372,7 @@ function RoundPanel({
             <DraftGame
               key={game.match.id}
               game={game}
-              onStep={(score) => onDraftChange(game, score)}
+              onStep={(score, keyboard) => onDraftChange(game, score, keyboard)}
             />
           ))}
         </ul>
@@ -352,7 +418,7 @@ export default function StandingsDraft({
   const [message, setMessage] = useState('')
   const [announceMoves, setAnnounceMoves] = useState(false)
   const [moves, setMoves] = useState<DraftMove[] | null>(null)
-  const { pane, jumpToRow } = useDraftTable(moves)
+  const { pane, jumpToRow, noteAdjustment } = useDraftTable(moves)
   const games = draftMatches(matches, picks, overrides)
   const standings = computeStandings(applyDraftMatches(games), competitionCode)
   const rounds = [...new Set(matches.map((match) => match.round))]
@@ -364,7 +430,8 @@ export default function StandingsDraft({
     .filter(({ match }) => match.round === round)
     .sort((a, b) => Number(a.match.status === 'finished') - Number(b.match.status === 'finished'))
 
-  const updateDraft = (scores: DraftScores) => {
+  const updateDraft = (scores: DraftScores, kind: 'preset' | 'step' | 'keyboard' = 'preset') => {
+    noteAdjustment(kind)
     const updated = computeStandings(
       applyDraftMatches(draftMatches(matches, picks, scores)),
       competitionCode,
@@ -374,11 +441,11 @@ export default function StandingsDraft({
     setOverrides(scores)
     if (storageKey) writeStandingsDraft(storageKey, scores)
   }
-  const updateScore = (game: DraftMatch, score: PickScore) => {
+  const updateScore = (game: DraftMatch, score: PickScore, keyboard: boolean) => {
     setMessage('')
     const updated = new Map(overrides)
     setDraftScore(updated, game, score)
-    updateDraft(updated)
+    updateDraft(updated, keyboard ? 'keyboard' : 'step')
   }
 
   const updateRound = (action: RoundAction) => {
