@@ -13,6 +13,13 @@
   border: 1px solid color-mix(in srgb, var(--color-accent) 35%, transparent);
   border-radius: var(--radius-lg);
   background-color: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  animation: soloInviteReveal var(--duration-collapse) var(--ease-out);
+}
+
+@keyframes soloInviteReveal {
+  from {
+    transform: translateY(var(--offset-reveal));
+  }
 }
 
 .soloInviteAfterSaveText {
@@ -221,6 +228,7 @@
 }
 
 .postponedHintLink {
+  touch-action: manipulation;
   padding: 0;
   border: 0;
   background: none;

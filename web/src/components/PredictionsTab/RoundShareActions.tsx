@@ -23,6 +23,7 @@ import {
 } from '../../lib/unlikelyExactShareCard'
 import { shareOrDownloadImage } from '../../lib/shareImage'
 import Button from '../Button'
+import StableLabel from '../StableLabel'
 import styles from './RoundSummary.module.css'
 
 interface RoundShareActionsProps {
@@ -244,7 +245,9 @@ export function RoundShareActions({
     <div className={styles.actions}>
       {canShareRound && (
         <Button variant="outline" size="sm" onClick={onShareRound} disabled={sharing}>
-          {sharing ? 'Gerando imagem...' : 'Compartilhar rodada'}
+          <StableLabel reserve={['Compartilhar rodada', 'Gerando imagem...']}>
+            {sharing ? 'Gerando imagem...' : 'Compartilhar rodada'}
+          </StableLabel>
         </Button>
       )}
       {crossed.length > 0 && (
@@ -254,7 +257,9 @@ export function RoundShareActions({
           onClick={onShareMilestone}
           disabled={sharingMilestone}
         >
-          {sharingMilestone ? 'Gerando imagem...' : 'Compartilhar marco'}
+          <StableLabel reserve={['Compartilhar marco', 'Gerando imagem...']}>
+            {sharingMilestone ? 'Gerando imagem...' : 'Compartilhar marco'}
+          </StableLabel>
         </Button>
       )}
       {canShareUnlikely && (
@@ -264,7 +269,9 @@ export function RoundShareActions({
           onClick={onShareUnlikely}
           disabled={sharingUnlikely}
         >
-          {sharingUnlikely ? 'Gerando imagem...' : 'Compartilhar placar improvável'}
+          <StableLabel reserve={['Compartilhar placar improvável', 'Gerando imagem...']}>
+            {sharingUnlikely ? 'Gerando imagem...' : 'Compartilhar placar improvável'}
+          </StableLabel>
         </Button>
       )}
       {shareError && (

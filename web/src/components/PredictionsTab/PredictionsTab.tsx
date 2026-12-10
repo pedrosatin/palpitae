@@ -2,6 +2,7 @@ import { useCallback, useRef } from 'react'
 import { trackEvent } from '../../analytics/ga'
 import { groupConsecutiveBy } from '../../lib/groupConsecutiveBy'
 import { leftoverMatchesText, previousLeftoverRound } from '../../lib/rounds'
+import Collapse from '../Collapse'
 import ErrorState from '../ErrorState'
 import MatchCard from '../MatchCard'
 import type { Match } from '../MatchCard/types'
@@ -287,13 +288,11 @@ export default function PredictionsTab({
 
       {hasSavedPredictions && <PredictionsFeedback />}
 
-      {isOwner &&
-        memberCount === 1 &&
-        inviteCode &&
-        confirmedSeqs.size > 0 &&
-        saveState.done && (
+      {isOwner && memberCount === 1 && inviteCode && (
+        <Collapse appear open={confirmedSeqs.size > 0 && saveState.done}>
           <SoloInviteAfterSave groupName={groupName} inviteCode={inviteCode} />
-        )}
+        </Collapse>
+      )}
 
       {showSaveBar && (
         <SaveBar
