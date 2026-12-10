@@ -27,6 +27,7 @@ import {
   tallyRound,
   type GroupRoundPick,
 } from '../../lib/roundSummary'
+import Collapse from '../Collapse'
 import type { Match, Prediction } from '../MatchCard/types'
 import { RoundShareActions } from './RoundShareActions'
 import { RoundSummaryStats } from './RoundSummaryStats'
@@ -179,7 +180,15 @@ export default function RoundSummary({
     loading: standingsPending,
   } = useRoundStandings(groupId, scope !== null)
 
-  if (!scope) return null
+  const matchesRound = roundMatches[0]?.round ?? ''
+  if (roundMatches.length === 0) return null
+  if (!scope) {
+    return (
+      <Collapse key={matchesRound} open={false}>
+        {null}
+      </Collapse>
+    )
+  }
 
   const own = tallyRound(scope.finished, [...predictions.values()], pointsExact)
   const standings = groupData
@@ -214,55 +223,57 @@ export default function RoundSummary({
   const pending = groupPending || standingsPending
 
   return (
-    <section
-      className={styles.summary}
-      aria-label="Resumo da rodada"
-      aria-busy={pending || undefined}
-    >
-      <h3 className={styles.title}>Resumo da rodada</h3>
-      <RoundSummaryStats own={own} pointsExact={pointsExact} />
-      {pending ? (
-        <GroupLinesPlaceholder />
-      ) : (
-        <>
-          {self && standings && (
-            <p className={`${styles.line} ${styles.placement}`}>
-              <strong>
-                {self.position}º de {standings.length}
-              </strong>{' '}
-              no grupo nesta rodada, com {pointsLabel(self.points)}.
-            </p>
-          )}
-          {streak !== undefined && (
-            <p className={styles.line} title={STREAK_HELP}>
-              {streakLabel(streak)}.
-            </p>
-          )}
-          {highlight && <p className={styles.line}>{highlight}.</p>}
-          {lantern && <p className={styles.line}>{lantern}.</p>}
-          {exacts && <p className={styles.line}>{exacts}.</p>}
-          {milestoneHighlight && <p className={styles.milestone}>{milestoneHighlight}.</p>}
-          {unlikelyHighlight && <p className={styles.unlikely}>{unlikelyHighlight}.</p>}
-        </>
-      )}
-      {notice && <p className={styles.notice}>{notice}.</p>}
-      {pending ? (
-        <ShareActionsPlaceholder />
-      ) : (
-        <RoundShareActions
-          groupName={groupName}
-          roundLabel={roundLabel}
-          streak={streak}
-          postponed={scope.postponed}
-          own={own}
-          standings={standings}
-          self={self}
-          crossed={crossed}
-          exactHits={exactHits}
-          unlikelyExact={unlikelyExact}
-          shareLink={shareLink}
-        />
-      )}
-    </section>
+    <Collapse key={matchesRound} open>
+      <section
+        className={styles.summary}
+        aria-label="Resumo da rodada"
+        aria-busy={pending || undefined}
+      >
+        <h3 className={styles.title}>Resumo da rodada</h3>
+        <RoundSummaryStats own={own} pointsExact={pointsExact} />
+        {pending ? (
+          <GroupLinesPlaceholder />
+        ) : (
+          <>
+            {self && standings && (
+              <p className={`${styles.line} ${styles.placement}`}>
+                <strong>
+                  {self.position}º de {standings.length}
+                </strong>{' '}
+                no grupo nesta rodada, com {pointsLabel(self.points)}.
+              </p>
+            )}
+            {streak !== undefined && (
+              <p className={styles.line} title={STREAK_HELP}>
+                {streakLabel(streak)}.
+              </p>
+            )}
+            {highlight && <p className={styles.line}>{highlight}.</p>}
+            {lantern && <p className={styles.line}>{lantern}.</p>}
+            {exacts && <p className={styles.line}>{exacts}.</p>}
+            {milestoneHighlight && <p className={styles.milestone}>{milestoneHighlight}.</p>}
+            {unlikelyHighlight && <p className={styles.unlikely}>{unlikelyHighlight}.</p>}
+          </>
+        )}
+        {notice && <p className={styles.notice}>{notice}.</p>}
+        {pending ? (
+          <ShareActionsPlaceholder />
+        ) : (
+          <RoundShareActions
+            groupName={groupName}
+            roundLabel={roundLabel}
+            streak={streak}
+            postponed={scope.postponed}
+            own={own}
+            standings={standings}
+            self={self}
+            crossed={crossed}
+            exactHits={exactHits}
+            unlikelyExact={unlikelyExact}
+            shareLink={shareLink}
+          />
+        )}
+      </section>
+    </Collapse>
   )
 }

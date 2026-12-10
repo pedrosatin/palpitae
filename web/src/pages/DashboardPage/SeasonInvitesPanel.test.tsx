@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as ga from '../../analytics/ga'
+import { renderWithQuery as render } from '../../test-utils'
 import * as seasonInvites from '../../lib/seasonInvites'
 import SeasonInvitesPanel from './SeasonInvitesPanel'
 

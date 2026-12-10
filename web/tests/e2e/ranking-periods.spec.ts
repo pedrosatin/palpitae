@@ -80,3 +80,34 @@ test('desktop: o seletor também funciona na coluna do ranking ao lado dos jogos
   const periodRows = await column.getByRole('table').getByRole('row').count()
   expect(periodRows).toBeGreaterThan(1)
 })
+
+test('a 320 px o esqueleto do recorte segura a altura até o turno chegar', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 })
+  await openSignedIn(page, { path: ranking })
+
+  let release = () => {}
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const rules = page.getByRole('button', { name: 'Como pontua' })
+  await expect(page.getByRole('row').filter({ hasText: 'Marina' })).toContainText('57')
+  await page.route('**/period-standings', async (route) => {
+    await held
+    await route.fallback()
+  })
+
+  await page
+    .getByRole('group', { name: 'Recorte do ranking' })
+    .getByRole('button', { name: 'Turno' })
+    .click()
+  await expect(page.getByText('Carregando recorte...')).toBeAttached()
+  await expect(page.getByRole('group', { name: 'Qual turno' })).toBeVisible()
+  const whileLoading = await rules.boundingBox()
+  release()
+
+  await expect(page.getByText('Pontos das rodadas 11 a 20.')).toBeVisible()
+  await expect(page.getByText('Carregando recorte...')).not.toBeAttached()
+  const loaded = await rules.boundingBox()
+
+  expect(Math.abs((loaded?.y ?? 0) - (whileLoading?.y ?? 0))).toBeLessThanOrEqual(1)
+})

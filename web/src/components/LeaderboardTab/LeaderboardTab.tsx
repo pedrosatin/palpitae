@@ -13,6 +13,7 @@ import {
   type PeriodKind,
 } from '../../lib/periodStandings'
 import Avatar from '../Avatar'
+import Collapse from '../Collapse'
 import ErrorState from '../ErrorState'
 import Select from '../Select'
 import { memberHighlights } from './memberHighlights'
@@ -119,33 +120,39 @@ function formatPartialUpdatedAt(iso: string): string {
   return date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 }
 
+function PlaceholderTable({ rows, round }: { rows: number; round: null | undefined }) {
+  return (
+    <div className={styles.root} aria-hidden="true">
+      <table className={styles.table}>
+        <RankingHead round={round} />
+        <tbody>
+          {Array.from({ length: rows }, (_, index) => (
+            <tr key={index}>
+              <td className={styles.tdPos}>{index + 1}</td>
+              <td className={styles.tdName}>
+                <div className={styles.nameCell}>
+                  <span className={styles.placeholderAvatar} />
+                  <span className={styles.placeholderName} />
+                </div>
+              </td>
+              {round !== null && <td />}
+              <td />
+              <td className={styles.tdExact} />
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 function CompactPlaceholder({ rows, hasMore }: { rows: number; hasMore: boolean }) {
   return (
     <>
       <p className="sr-only" role="status">
         Carregando classificação...
       </p>
-      <div className={styles.root} aria-hidden="true">
-        <table className={styles.table}>
-          <RankingHead round={undefined} />
-          <tbody>
-            {Array.from({ length: rows }, (_, index) => (
-              <tr key={index}>
-                <td className={styles.tdPos}>{index + 1}</td>
-                <td className={styles.tdName}>
-                  <div className={styles.nameCell}>
-                    <span className={styles.placeholderAvatar} />
-                    <span className={styles.placeholderName} />
-                  </div>
-                </td>
-                <td />
-                <td />
-                <td className={styles.tdExact} />
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <PlaceholderTable rows={rows} round={undefined} />
       {hasMore && <div className={styles.placeholderMore} aria-hidden="true" />}
       <p className={styles.rulesNote} aria-hidden="true">
         <span>&nbsp;</span>
@@ -169,6 +176,8 @@ interface PeriodNavProps {
   periods: ReturnType<typeof usePeriodStandings>['data']
   activeTurno: 'turno-1' | 'turno-2' | null
   activeMonth: string | null
+  loading: boolean
+  turnoChoice: 'turno-1' | 'turno-2' | null
   onKind: (kind: PeriodKind) => void
   onTurno: (turnoId: 'turno-1' | 'turno-2') => void
   onMonth: (monthId: string) => void
@@ -181,6 +190,8 @@ function PeriodNav({
   periods,
   activeTurno,
   activeMonth,
+  loading,
+  turnoChoice,
   onKind,
   onTurno,
   onMonth,
@@ -211,14 +222,14 @@ function PeriodNav({
       {competitionType === 'cup' && viewKind === 'mes' && (
         <p className={styles.periodNote}>{CUP_WITHOUT_TURNO_NOTE}</p>
       )}
-      {viewKind === 'turno' && periods?.turno && activeTurno && (
+      {viewKind === 'turno' && showTurno && (loading || (periods?.turno && activeTurno)) && (
         <div role="group" aria-label="Qual turno" className={styles.periodToggle}>
           {(['turno-1', 'turno-2'] as const).map((turnoId) => (
             <button
               key={turnoId}
               type="button"
               className={styles.periodOption}
-              aria-pressed={activeTurno === turnoId}
+              aria-pressed={(loading ? turnoChoice : activeTurno) === turnoId}
               onClick={() => onTurno(turnoId)}
             >
               {formatTurnoLabel(turnoId)}
@@ -226,21 +237,31 @@ function PeriodNav({
           ))}
         </div>
       )}
-      {viewKind === 'mes' && periods && periods.months.length > 0 && activeMonth && (
+      {viewKind === 'mes' && (loading || (periods && periods.months.length > 0 && activeMonth)) && (
         <Select
           className={styles.periodSelect}
           aria-label="Mês do recorte"
-          value={activeMonth}
+          value={loading ? '' : (activeMonth ?? '')}
+          disabled={loading}
           onChange={(event) => onMonth(event.target.value)}
         >
-          {periods.months.map((month) => (
-            <option key={month} value={month}>
-              {formatMonthLabel(month)}
-            </option>
-          ))}
+          {loading ? (
+            <option value="">Carregando meses...</option>
+          ) : (
+            periods?.months.map((month) => (
+              <option key={month} value={month}>
+                {formatMonthLabel(month)}
+              </option>
+            ))
+          )}
         </Select>
       )}
       {scope && <p className={styles.periodScope}>{scope}</p>}
+      {viewKind === 'turno' && showTurno && loading && (
+        <p className={styles.periodScope} aria-hidden="true">
+          &nbsp;
+        </p>
+      )}
     </div>
   )
 }
@@ -362,6 +383,7 @@ export default function LeaderboardTab({
   const [viewKind, setViewKind] = useState<PeriodKind>('temporada')
   const [turnoChoice, setTurnoChoice] = useState<'turno-1' | 'turno-2' | null>(null)
   const [monthChoice, setMonthChoice] = useState<string | null>(null)
+  const [bannerLabel, setBannerLabel] = useState('')
 
   const periodEnabled = viewKind !== 'temporada'
   const {
@@ -462,6 +484,8 @@ export default function LeaderboardTab({
       periods={periods}
       activeTurno={activeTurno}
       activeMonth={activeMonth}
+      loading={periodEnabled && periodLoading}
+      turnoChoice={turnoChoice}
       onKind={changeKind}
       onTurno={chooseTurno}
       onMonth={chooseMonth}
@@ -510,10 +534,13 @@ export default function LeaderboardTab({
   const truncated = compact && !expanded && orderedMembers.length > COMPACT_ROWS
   const visibleMembers = truncated ? orderedMembers.slice(0, COMPACT_ROWS) : orderedMembers
   const updatedLabel = live && !periodEnabled ? formatPartialUpdatedAt(partial.updated_at) : ''
+  if (updatedLabel && updatedLabel !== bannerLabel) setBannerLabel(updatedLabel)
   const periodPeriod = activeTurno ?? activeMonth
   const periodRows =
     inPeriodView && periods && periodPeriod ? periods.standings[periodPeriod] ?? [] : []
-  const listedCount = periodEnabled ? periodRows.length : members.length
+  const listedCount = periodEnabled && !periodLoading ? periodRows.length : members.length
+  const placeholderRows =
+    compact && !expanded ? Math.min(members.length, COMPACT_ROWS) : members.length
 
   const periodEmpty =
     viewKind === 'turno' && periods && periods.turno === null
@@ -526,19 +553,26 @@ export default function LeaderboardTab({
     <>
       {periodNav}
 
-      {live && !periodEnabled && (
+      <Collapse open={live && !periodEnabled}>
         <p className={styles.partialBanner}>
           <span className="sr-only" role="status">
             Parcial provisória do ranking disponível.
           </span>
           Parcial provisória
-          {updatedLabel ? ` · atualizada às ${updatedLabel}` : ''}
+          {bannerLabel ? ` · atualizada às ${bannerLabel}` : ''}
         </p>
-      )}
+      </Collapse>
 
       {periodEmpty && <p className={styles.periodEmpty}>{periodEmpty}</p>}
       {periodEnabled && periodError && <p className={styles.periodEmpty}>{PERIOD_ERROR_TEXT}</p>}
-      {periodEnabled && periodLoading && <p className={styles.loading}>Carregando recorte...</p>}
+      {periodEnabled && periodLoading && (
+        <>
+          <p className="sr-only" role="status">
+            Carregando recorte...
+          </p>
+          <PlaceholderTable rows={placeholderRows} round={null} />
+        </>
+      )}
 
       {inPeriodView && periods && periodPeriod && !periodEmpty && !periodError ? (
         <PeriodBody
@@ -656,7 +690,7 @@ export default function LeaderboardTab({
           {live && !periodEnabled && (
             <span>Os pontos da rodada mudam enquanto os jogos estão ao vivo.</span>
           )}
-          {showArrowsNote && !inPeriodView && (
+          {showArrowsNote && !periodEnabled && (
             <span>{`As setas comparam com a posição antes da rodada ${displayRound}.`}</span>
           )}
           {onOpenRules && (
