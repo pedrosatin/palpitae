@@ -21,6 +21,12 @@ function watch(page: Page, origin: string): Problems {
     problems.console.push(msg.text())
   })
   page.on('pageerror', (error) => problems.console.push(error.message))
+  page.on('requestfailed', (request) => {
+    const url = new URL(request.url())
+    if (url.origin !== origin && url.origin !== apiOrigin) return
+    if (url.pathname.startsWith('/cdn-cgi/rum')) return
+    problems.responses.push(`${request.failure()?.errorText ?? 'falha'} ${request.url()}`)
+  })
   page.on('response', (response) => {
     const url = new URL(response.url())
     if (url.origin !== origin && url.origin !== apiOrigin) return
