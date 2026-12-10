@@ -263,9 +263,8 @@ export async function renderRoundPicksShareCardBlob(
   data: RoundPicksShareCardData,
 ): Promise<Blob | null> {
   const crests = await loadCrests(data)
-  try {
-    return await renderCardBlob((ctx) => drawRoundPicksShareCard(ctx, data, crests))
-  } catch {
-    return renderCardBlob((ctx) => drawRoundPicksShareCard(ctx, data))
-  }
+  const withCrests = await renderCardBlob((ctx) =>
+    drawRoundPicksShareCard(ctx, data, crests),
+  ).catch(() => null)
+  return withCrests ?? renderCardBlob((ctx) => drawRoundPicksShareCard(ctx, data))
 }

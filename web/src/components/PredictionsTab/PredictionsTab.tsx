@@ -292,7 +292,7 @@ export default function PredictionsTab({
       <Collapse
         appear
         open={
-          confirmedSeqs.size > 0 &&
+          roundMatches.some((match) => confirmedSeqs.has(match.id)) &&
           saveState.done &&
           roundMatches.some((match) => predictions.has(match.id))
         }
