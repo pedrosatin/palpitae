@@ -190,6 +190,8 @@ export const EVENT_ALLOWED_PARAMS: Record<string, readonly string[]> = {
   click_leaderboard_rodada_anterior: ['round'],
   click_leaderboard_proxima_rodada: ['round'],
   click_leaderboard_periodo: ['period'],
+  click_leaderboard_compartilhar_periodo: ['period'],
+  share_period_ranking: ['method', 'period'],
   change_leaderboard_rodada: ['round'],
   click_leaderboard_ver_completo: ['open'],
   click_matchcard_resultado: ['match_id', 'outcome'],

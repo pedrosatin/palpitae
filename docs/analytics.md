@@ -308,6 +308,10 @@ Recorte do ranking do grupo (LeaderboardTab, aba Ranking e coluna do desktop):
 | Evento | Disparo | Params |
 |---|---|---|
 | `click_leaderboard_periodo` | troca do recorte: toque em Temporada/Turno/Mês (`temporada`/`turno`/`mes`), escolha do turno (`turno-1`/`turno-2`) ou do mês (`YYYY-MM`) | `{ period }` |
+| `click_leaderboard_compartilhar_periodo` | botão "Compartilhar ranking" no recorte Turno ou Mês (só quando o recorte tem ponto) | `{ period }` (`mes`/`turno-1`/`turno-2`) |
+| `share_period_ranking` | card do recorte compartilhado: menu nativo concluído, PNG baixado com o texto e o link copiados, ou só baixado | `{ method, period }` (`native`/`copy_link`/`download`; `mes`/`turno-1`/`turno-2`) |
+
+O card do recorte (`PeriodShare`) mostra posição, primeiro nome, pontos e exatos de quem está no recorte, até 10 linhas e a linha "Você" quando quem compartilha fica fora delas; e-mail mascarado vira "Palpiteiro". O rodapé leva o link do grupo (convite para o dono, pedido de entrada para os outros). O mês não leva o ano no evento para não fragmentar a métrica.
 
 ## Allow-list de parâmetros por evento
 
@@ -335,6 +339,8 @@ Para aceitar um parâmetro novo em produção, adicione a chave correspondente e
 | `click_leaderboard_proxima_rodada` | `round` |
 | `change_leaderboard_rodada` | `round` |
 | `click_leaderboard_periodo` | `period` |
+| `click_leaderboard_compartilhar_periodo` | `period` |
+| `share_period_ranking` | `method`, `period` |
 | `click_leaderboard_ver_completo` | `open` |
 | `click_matchcard_resultado` | `match_id`, `outcome` |
 | `click_prediction_penalty_winner` | `match_id`, `winner` |

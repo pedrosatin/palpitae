@@ -568,3 +568,45 @@
   transform: scale(var(--scale-press));
   color: var(--color-text-primary);
 }
+
+.periodShare {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.periodSharePlaceholder {
+  visibility: hidden;
+}
+
+.shareCollapse {
+  align-self: stretch;
+}
+
+.shareNotice,
+.shareError {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-xs);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.shareNotice {
+  color: var(--color-text-secondary);
+}
+
+.shareError {
+  color: var(--color-danger);
+}
+
+.shareLink {
+  color: var(--color-accent);
+  word-break: break-all;
+}
+
+@media (pointer: coarse) {
+  .shareLink {
+    display: inline-block;
+    min-height: 44px;
+  }
+}

@@ -998,4 +998,54 @@ describe('LeaderboardTab recortes de turno e mês', () => {
     expect(await screen.findByText('Ana')).toBeInTheDocument()
     expect(screen.queryByText(/Não foi possível carregar/)).not.toBeInTheDocument()
   })
+  it('compartilhar ranking aparece só no recorte com ponto e registra o período', async () => {
+    mockFetch(noRound, periodBody)
+    renderWithQuery(
+      <LeaderboardTab
+        groupId="g1"
+        currentUserId="u1"
+        competitionType="league"
+        groupName="Os Craques"
+        shareLink="https://palpitae.com.br/grupo/abc"
+      />,
+    )
+    await waitFor(() => screen.getByText('Ana'))
+    expect(screen.queryByRole('button', { name: 'Compartilhar ranking' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Mês' }))
+    const share = await screen.findByRole('button', { name: 'Compartilhar ranking' })
+    await userEvent.click(share)
+
+    expect(mockTrackEvent).toHaveBeenCalledWith('click_leaderboard_compartilhar_periodo', {
+      period: 'mes',
+    })
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível gerar a imagem neste navegador.',
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Turno' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Compartilhar ranking' }))
+    expect(mockTrackEvent).toHaveBeenCalledWith('click_leaderboard_compartilhar_periodo', {
+      period: 'turno-2',
+    })
+  })
+
+  it('recorte zerado não oferece o card', async () => {
+    mockFetch(noRound, {
+      ...periodBody,
+      standings: {
+        ...periodBody.standings,
+        '2026-11': [
+          { user_id: 'u1', points: 0, exact_hits: 0 },
+          { user_id: 'u2', points: 0, exact_hits: 0 },
+        ],
+      },
+    })
+    renderWithQuery(<LeaderboardTab groupId="g1" currentUserId="u1" competitionType="league" />)
+    await waitFor(() => screen.getByText('Ana'))
+    await userEvent.click(screen.getByRole('button', { name: 'Mês' }))
+
+    expect(await screen.findByText('Nenhum jogo deste recorte foi pontuado ainda.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Compartilhar ranking' })).not.toBeInTheDocument()
+  })
 })
