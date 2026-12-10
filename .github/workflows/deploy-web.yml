@@ -162,7 +162,7 @@ jobs:
       # na CSP, por isso o carimbo pode vir depois do csp:verify.
       - name: Stamp version
         run: |
-          test "$(grep -c '</head>' dist/index.html)" = 1
+          test "$(grep -oF '</head>' dist/index.html | wc -l)" -eq 1
           sed -i "s#</head>#<meta name=\"palpitae-version\" content=\"$GITHUB_SHA\"></head>#" dist/index.html
           grep -qF "content=\"$GITHUB_SHA\"" dist/index.html
 
