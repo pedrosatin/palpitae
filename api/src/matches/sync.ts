@@ -557,19 +557,36 @@ function mapMatchUpsertRow(
 
 function resolveFootballDataResult(m: ApiMatch): MatchResultFields {
   const { canonicalHome, canonicalAway } = resolveCanonicalScore(m.score)
-  if (!FINAL_STATUSES.has(m.status) || canonicalHome === null || canonicalAway === null) {
-    return NO_RESULT
+  if (FINAL_STATUSES.has(m.status) && canonicalHome !== null && canonicalAway !== null) {
+    const isShootout = m.score.duration === 'PENALTY_SHOOTOUT'
+    return {
+      status: 'finished',
+      homeScore: canonicalHome,
+      awayScore: canonicalAway,
+      duration: m.score.duration ?? null,
+      penaltyWinner: resolvePenaltyWinner(m.score),
+      homePenaltyGoals: isShootout ? (m.score.penalties?.home ?? null) : null,
+      awayPenaltyGoals: isShootout ? (m.score.penalties?.away ?? null) : null,
+    }
   }
-  const isShootout = m.score.duration === 'PENALTY_SHOOTOUT'
-  return {
-    status: 'finished',
-    homeScore: canonicalHome,
-    awayScore: canonicalAway,
-    duration: m.score.duration ?? null,
-    penaltyWinner: resolvePenaltyWinner(m.score),
-    homePenaltyGoals: isShootout ? (m.score.penalties?.home ?? null) : null,
-    awayPenaltyGoals: isShootout ? (m.score.penalties?.away ?? null) : null,
+  if (
+    !isPostponed(m.status) &&
+    STARTED_STATUSES.has(m.status) &&
+    !FINAL_STATUSES.has(m.status) &&
+    canonicalHome !== null &&
+    canonicalAway !== null
+  ) {
+    return {
+      status: 'live',
+      homeScore: canonicalHome,
+      awayScore: canonicalAway,
+      duration: m.score.duration ?? null,
+      penaltyWinner: null,
+      homePenaltyGoals: null,
+      awayPenaltyGoals: null,
+    }
   }
+  return NO_RESULT
 }
 
 async function upsertMatches(
