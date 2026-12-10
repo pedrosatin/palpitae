@@ -353,6 +353,62 @@ for (const colorScheme of ['light', 'dark'] as const) {
   })
 }
 
+type DraftMotion = {
+  flashes: string[]
+  tokenTiming: boolean[]
+  keyframes: string[]
+  firstFrameOpacity: number[]
+  inPane: boolean[]
+  behavior: string
+}
+
+const DRAFT_MOTION_SPY = () => {
+  const animate = Element.prototype.animate
+  const scrollTo = Element.prototype.scrollTo as (options?: ScrollToOptions) => void
+  const log: DraftMotion = {
+    flashes: [],
+    tokenTiming: [],
+    keyframes: [],
+    firstFrameOpacity: [],
+    inPane: [],
+    behavior: '',
+  }
+  Object.assign(window, { draftMotion: log })
+  new MutationObserver((records) => {
+    for (const { target } of records) {
+      if (target instanceof HTMLElement && target.hasAttribute('data-draft-moved')) {
+        log.firstFrameOpacity.push(Number.parseFloat(getComputedStyle(target).opacity))
+      }
+    }
+  }).observe(document, {
+    attributes: true,
+    attributeFilter: ['data-draft-moved'],
+    subtree: true,
+  })
+  Element.prototype.animate = function (keyframes, options) {
+    if (this.hasAttribute('data-draft-moved')) {
+      log.flashes.push(this.getAttribute('data-draft-row')!)
+      const tokens = getComputedStyle(this)
+      log.tokenTiming.push(
+        typeof options === 'object' &&
+          options.duration === Number.parseFloat(tokens.getPropertyValue('--duration-collapse')) &&
+          options.easing === tokens.getPropertyValue('--ease-out').trim(),
+      )
+      log.keyframes.push((keyframes as Keyframe[]).map((frame) => String(frame.opacity)).join('>'))
+      const pane = this.closest('[aria-label="Tabela simulada"]')!.getBoundingClientRect()
+      const bounds = this.getBoundingClientRect()
+      log.inPane.push(bounds.top >= pane.top - 1 && bounds.bottom <= pane.bottom + 1)
+    }
+    return animate.call(this, keyframes, options)
+  }
+  Element.prototype.scrollTo = function (options?: ScrollToOptions | number) {
+    if (this.getAttribute('aria-label') === 'Tabela simulada' && typeof options === 'object') {
+      log.behavior = options.behavior ?? ''
+    }
+    ;(scrollTo as (this: Element, options?: ScrollToOptions | number) => void).call(this, options)
+  }
+}
+
 test.describe('resumo dos movimentos no Simular', () => {
   test.use({ hasTouch: true, isMobile: true })
 
@@ -408,40 +464,8 @@ test.describe('resumo dos movimentos no Simular', () => {
     }, testInfo) => {
       await page.setViewportSize({ width, height: 780 })
       await page.emulateMedia({ colorScheme, reducedMotion })
-      await page.addInitScript(() => {
-        const animate = Element.prototype.animate
-        const scrollIntoView = Element.prototype.scrollIntoView
-        const log = { flashes: [] as string[], tokenTiming: [] as boolean[], behavior: '' }
-        Object.assign(window, { draftMotion: log })
-        Element.prototype.animate = function (keyframes, options) {
-          if (this.hasAttribute('data-draft-moved')) {
-            log.flashes.push(this.getAttribute('data-draft-row')!)
-            const tokens = getComputedStyle(this)
-            log.tokenTiming.push(
-              typeof options === 'object' &&
-                options.duration ===
-                  Number.parseFloat(tokens.getPropertyValue('--duration-modal-in')) &&
-                options.easing === tokens.getPropertyValue('--ease-out').trim(),
-            )
-          }
-          return animate.call(this, keyframes, options)
-        }
-        Element.prototype.scrollIntoView = function (options) {
-          if (this.hasAttribute('data-draft-row') && typeof options === 'object') {
-            log.behavior = options.behavior ?? ''
-          }
-          scrollIntoView.call(this, options)
-        }
-      })
-      const motion = () =>
-        page.evaluate(
-          () =>
-            Reflect.get(window, 'draftMotion') as {
-              flashes: string[]
-              tokenTiming: boolean[]
-              behavior: string
-            },
-        )
+      await page.addInitScript(DRAFT_MOTION_SPY)
+      const motion = () => page.evaluate(() => Reflect.get(window, 'draftMotion') as DraftMotion)
       await openSignedIn(page, { path: `${groupPath}?tab=standings` })
       await page.getByRole('button', { name: 'Simular', exact: true }).tap()
       const panel = page.getByRole('region', { name: panelLabel })
@@ -495,6 +519,8 @@ test.describe('resumo dos movimentos no Simular', () => {
           .poll(async () => (await motion()).flashes.toSorted())
           .toEqual(changed.toSorted())
         expect((await motion()).tokenTiming).toEqual(changed.map(() => true))
+        expect((await motion()).keyframes.every((frames) => frames === '0.6>1')).toBe(true)
+        expect((await motion()).firstFrameOpacity.every((opacity) => opacity < 0.9)).toBe(true)
       }
 
       const jump = summary.getByRole('button').last()
@@ -503,6 +529,9 @@ test.describe('resumo dos movimentos no Simular', () => {
       await expect(row).toHaveCount(1)
       const tableScroll = () => tablePane.evaluate((node) => node.scrollTop)
       const startingScroll = await tableScroll()
+      const pageScroll = () => page.evaluate(() => window.scrollY)
+      const startingPageScroll = await pageScroll()
+      const flashesBeforeJump = (await motion()).flashes.length
       await jump.tap()
       await expect.poll(tableScroll).toBeGreaterThan(startingScroll)
       await expect
@@ -515,7 +544,16 @@ test.describe('resumo dos movimentos no Simular', () => {
           )
         })
         .toBe(true)
+      expect(await pageScroll()).toBe(startingPageScroll)
       expect((await motion()).behavior).toBe(reducedMotion === 'reduce' ? 'instant' : 'smooth')
+      if (reducedMotion === 'reduce') {
+        expect((await motion()).flashes).toEqual([])
+      } else {
+        const destination = await row.getAttribute('data-draft-row')
+        await expect
+          .poll(async () => (await motion()).flashes.slice(flashesBeforeJump))
+          .toEqual([destination])
+      }
       if (width === 320) {
         const capture = testInfo.outputPath(`resumo-320-${colorScheme}.png`)
         await page.screenshot({ path: capture, animations: 'disabled' })
@@ -545,6 +583,162 @@ test.describe('resumo dos movimentos no Simular', () => {
       expect((await motion()).flashes).toEqual(priorFlashes)
     })
   }
+  test('rajada de toques a menos de 400 ms muda posições sem novo fade; presets e isolado sinalizam', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 780 })
+    await page.addInitScript(() => {
+      Math.random = () => 0.6
+    })
+    await page.addInitScript(DRAFT_MOTION_SPY)
+    await page.clock.install()
+    const motion = () => page.evaluate(() => Reflect.get(window, 'draftMotion') as DraftMotion)
+    await openSignedIn(page, { path: `${groupPath}?tab=standings` })
+    await page.getByRole('button', { name: 'Simular', exact: true }).tap()
+    const panel = page.getByRole('region', { name: panelLabel })
+    await expect(panel).toBeVisible()
+    await page.clock.pauseAt(Date.now() + 60_000)
+    const movedRows = page
+      .getByRole('region', { name: 'Tabela simulada' })
+      .locator('[data-draft-moved]')
+    const flashes = async () => (await motion()).flashes.length
+
+    const firstFrames = async (from: number) => (await motion()).firstFrameOpacity.slice(from)
+    let sampled = (await motion()).firstFrameOpacity.length
+    await panel.getByRole('button', { name: 'Limpar', exact: true }).tap()
+    await expect(movedRows.first()).toBeAttached()
+    expect(await flashes()).toBeGreaterThan(3)
+    const cleared = await firstFrames(sampled)
+    expect(cleared.length).toBeGreaterThan(3)
+    expect(cleared.every((opacity) => opacity < 0.9)).toBe(true)
+
+    const plus = panel.getByRole('button', { name: /Mais um gol/ }).first()
+    await page.clock.runFor(500)
+    let count = await flashes()
+    await plus.tap()
+    await expect(movedRows.first()).toBeAttached()
+    expect(await flashes()).toBeGreaterThan(count)
+
+    for (const [index, gap] of [100, 100, 399].entries()) {
+      await page.clock.runFor(gap)
+      count = await flashes()
+      await panel
+        .getByRole('button', { name: /Mais um gol/ })
+        .nth(index + 1)
+        .tap()
+      await expect(movedRows.first()).toBeAttached()
+      expect(await flashes(), `toque após ${gap} ms`).toBe(count)
+    }
+
+    await page.clock.runFor(401)
+    count = await flashes()
+    sampled = (await motion()).firstFrameOpacity.length
+    await plus.tap()
+    await expect(movedRows.first()).toBeAttached()
+    expect(await flashes()).toBeGreaterThan(count)
+    const isolated = await firstFrames(sampled)
+    expect(isolated.length).toBeGreaterThan(0)
+    expect(isolated.every((opacity) => opacity < 0.9)).toBe(true)
+
+    for (const preset of ['Sortear', 'Galera', 'Limpar'] as const) {
+      await page.clock.runFor(10)
+      count = await flashes()
+      await panel.getByRole('button', { name: preset, exact: true }).tap()
+      await expect.poll(flashes, { message: preset }).toBeGreaterThan(count)
+    }
+    const timing = await motion()
+    expect(timing.tokenTiming.every(Boolean)).toBe(true)
+    expect(timing.keyframes.every((frames) => frames === '0.6>1')).toBe(true)
+  })
+
+  test('Enter no stepper e no resumo não gera fade e rola sem animação', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 780 })
+    await page.addInitScript(DRAFT_MOTION_SPY)
+    const motion = () => page.evaluate(() => Reflect.get(window, 'draftMotion') as DraftMotion)
+    await openSignedIn(page, { path: `${groupPath}?tab=standings` })
+    await page.getByRole('button', { name: 'Simular', exact: true }).click()
+    const panel = page.getByRole('region', { name: panelLabel })
+    await panel.getByRole('button', { name: 'Limpar', exact: true }).click()
+    await expect.poll(async () => (await motion()).flashes.length).toBeGreaterThan(0)
+    const afterClear = (await motion()).flashes.length
+    await page.waitForTimeout(500)
+
+    const plus = panel.getByRole('button', { name: /Mais um gol/ }).first()
+    await plus.focus()
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Enter')
+    await expect(
+      page.getByRole('region', { name: 'Tabela simulada' }).locator('[data-draft-moved]').first(),
+    ).toBeAttached()
+    await page.waitForTimeout(300)
+    expect((await motion()).flashes.length).toBe(afterClear)
+
+    const chip = panel.getByRole('group', { name: 'Mudanças na tabela' }).getByRole('button').last()
+    await chip.focus()
+    await page.keyboard.press('Enter')
+    await expect.poll(async () => (await motion()).behavior).toBe('instant')
+    await page.waitForTimeout(300)
+    expect((await motion()).flashes.length).toBe(afterClear)
+  })
+
+  test('sem scrollend, a marca chega só depois da rolagem terminar', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 780 })
+    await page.addInitScript(() => {
+      for (const target of [window, Window.prototype, HTMLElement.prototype, Element.prototype]) {
+        Reflect.deleteProperty(target, 'onscrollend')
+      }
+    })
+    await page.addInitScript(DRAFT_MOTION_SPY)
+    const motion = () => page.evaluate(() => Reflect.get(window, 'draftMotion') as DraftMotion)
+    await openSignedIn(page, { path: `${groupPath}?tab=standings` })
+    await page.getByRole('button', { name: 'Simular', exact: true }).click()
+    expect(await page.evaluate(() => 'onscrollend' in document.body)).toBe(false)
+    const panel = page.getByRole('region', { name: panelLabel })
+    const tablePane = page.getByRole('region', { name: 'Tabela simulada' })
+    await panel.getByRole('button', { name: 'Limpar', exact: true }).click()
+    await expect.poll(async () => (await motion()).flashes.length).toBeGreaterThan(0)
+    const before = (await motion()).flashes.length
+    const chip = panel.getByRole('group', { name: 'Mudanças na tabela' }).getByRole('button').last()
+    const team = await chip.locator('span').first().innerText()
+    const row = tablePane.getByRole('row').filter({
+      has: page.getByRole('cell', { name: team, exact: true }),
+    })
+    await tablePane.evaluate((node) => node.scrollTo({ top: 0, behavior: 'instant' }))
+    const visibleBefore = await row.evaluate((node) => {
+      const pane = node.closest('[aria-label="Tabela simulada"]')!.getBoundingClientRect()
+      const bounds = node.getBoundingClientRect()
+      return bounds.top >= pane.top && bounds.bottom <= pane.bottom
+    })
+    expect(visibleBefore).toBe(false)
+    await chip.click()
+    await expect.poll(async () => (await motion()).flashes.length).toBe(before + 1)
+    expect((await motion()).inPane.at(-1)).toBe(true)
+    expect(await tablePane.evaluate((node) => node.scrollTop)).toBeGreaterThan(0)
+  })
+
+  test('toque no resumo já com a linha no centro marca a chegada sem rolar', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 780 })
+    await page.addInitScript(DRAFT_MOTION_SPY)
+    const motion = () => page.evaluate(() => Reflect.get(window, 'draftMotion') as DraftMotion)
+    await openSignedIn(page, { path: `${groupPath}?tab=standings` })
+    await page.getByRole('button', { name: 'Simular', exact: true }).tap()
+    const panel = page.getByRole('region', { name: panelLabel })
+    const tablePane = page.getByRole('region', { name: 'Tabela simulada' })
+    await panel.getByRole('button', { name: 'Limpar', exact: true }).tap()
+    const jump = panel
+      .getByRole('group', { name: 'Mudanças na tabela' })
+      .getByRole('button')
+      .first()
+    await expect(jump).toBeVisible()
+    await jump.tap()
+    const scrollTop = () => tablePane.evaluate((node) => node.scrollTop)
+    await expect.poll(async () => (await motion()).flashes.length).toBeGreaterThan(0)
+    await page.waitForTimeout(800)
+    const settled = await scrollTop()
+    const marks = (await motion()).flashes.length
+    await jump.tap()
+    await expect.poll(async () => (await motion()).flashes.length).toBe(marks + 1)
+    expect(await scrollTop()).toBe(settled)
+  })
 })
 
 async function copySimulation(page: Page): Promise<string> {
@@ -637,7 +831,9 @@ test('primeira troca de modo mantém a área da tabela com palpites atrasados', 
 
   const before = await tableTop()
   await page.getByRole('button', { name: 'Meus palpites' }).click()
-  await expect(page.getByRole('status').filter({ hasText: 'Carregando seus palpites' })).toBeVisible()
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Carregando seus palpites' }),
+  ).toBeVisible()
   await expect(page.getByRole('table').first()).toBeVisible()
   expect(Math.abs((await tableTop()) - before)).toBeLessThanOrEqual(120)
   await expect(page.getByRole('status').filter({ hasText: 'Simulação' })).toBeVisible({
@@ -648,12 +844,14 @@ test('primeira troca de modo mantém a área da tabela com palpites atrasados', 
 test('competição encerrada no link mostra tabela final sem Sortear', async ({ page }) => {
   await openSignedIn(page, { path: '/' })
   const { demoData } = await import('./support/demoData.ts')
-  const matches = demoData().rounds.flat().map((match) => ({
-    ...match,
-    status: 'finished' as const,
-    home_score: match.home_score ?? 1,
-    away_score: match.away_score ?? 0,
-  }))
+  const matches = demoData()
+    .rounds.flat()
+    .map((match) => ({
+      ...match,
+      status: 'finished' as const,
+      home_score: match.home_score ?? 1,
+      away_score: match.away_score ?? 0,
+    }))
   await page.route('**/api/matches**', async (route) => {
     if (!new URL(route.request().url()).pathname.endsWith('/matches')) {
       await route.fallback()
