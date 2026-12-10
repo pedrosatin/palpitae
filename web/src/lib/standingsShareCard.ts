@@ -16,6 +16,9 @@ const TABLE_HEADER_HEIGHT = 86
 const ROW_HEIGHT = 44
 const FOOTER_HEIGHT = 98
 const COLUMNS = [470, 520, 570, 620, 670, 730, 790, 850, 910]
+const NAME_LEFT = PAD + 50
+const NAME_MAX_WIDTH = 300
+const COLUMN_GAP = 16
 const HEADINGS = ['P', 'J', 'V', 'E', 'D', 'GP', 'GC', 'SG', '±']
 const ZONE_TOKEN: Record<StandingsZone['kind'], string> = {
   title: '--color-standings-title',
@@ -27,6 +30,16 @@ function tableLabel(group: string): string {
   if (isLeagueTable(group)) return 'Classificação'
   if (isGeneralRanking(group)) return 'Ranking geral'
   return `Grupo ${group}`
+}
+
+export function columnEdges(widths: number[], zoneWidth: number): number[] {
+  let limit = SHARE_CARD_WIDTH - PAD - (zoneWidth > 0 ? zoneWidth + COLUMN_GAP : 0)
+  const edges = [...COLUMNS]
+  for (let i = COLUMNS.length - 1; i >= 0; i--) {
+    edges[i] = Math.min(COLUMNS[i], limit)
+    limit = edges[i] - widths[i] - COLUMN_GAP
+  }
+  return edges
 }
 
 function drawHeader(
@@ -60,37 +73,56 @@ function drawTable(
   const zones = standingsZones(data.competitionType, data.competitionCode, group)
   const deltas = positionDeltas(data.current.get(group) ?? [], teams)
   const text = token('--color-text-primary')
+  const rows = teams.map((team, i) => {
+    const delta = deltas.get(team.team_id) ?? 0
+    return {
+      team,
+      zone: standingsZoneAt(zones, i + 1),
+      values: [
+        team.p,
+        team.j,
+        team.v,
+        team.e,
+        team.d,
+        team.gf,
+        team.ga,
+        team.sg,
+        delta > 0 ? `+${delta}` : delta,
+      ].map(String),
+    }
+  })
+
+  ctx.font = `700 28px ${FONT}`
+  const widths = HEADINGS.map((label) => ctx.measureText(label).width)
+  ctx.font = `600 26px ${FONT}`
+  let zoneWidth = 0
+  for (const { values, zone } of rows) {
+    values.forEach((value, col) => {
+      widths[col] = Math.max(widths[col], ctx.measureText(value).width)
+    })
+    if (zone) zoneWidth = Math.max(zoneWidth, ctx.measureText(zone.label).width)
+  }
+  const edges = columnEdges(widths, zoneWidth)
+  const nameWidth = Math.min(NAME_MAX_WIDTH, edges[0] - widths[0] - COLUMN_GAP - NAME_LEFT)
+
   ctx.fillStyle = token('--color-text-secondary')
   ctx.font = `700 28px ${FONT}`
   ctx.textAlign = 'left'
   ctx.fillText(tableLabel(group), PAD, top + 36)
   ctx.textAlign = 'right'
-  HEADINGS.forEach((label, i) => ctx.fillText(label, COLUMNS[i], top + 72))
+  HEADINGS.forEach((label, i) => ctx.fillText(label, edges[i], top + 72))
 
-  teams.forEach((team, i) => {
+  rows.forEach(({ team, zone, values }, i) => {
     const y = top + TABLE_HEADER_HEIGHT + i * ROW_HEIGHT
-    const zone = standingsZoneAt(zones, i + 1)
     ctx.strokeStyle = token('--color-border')
     hline(ctx, PAD, y, SHARE_CARD_WIDTH - PAD)
     ctx.font = `600 26px ${FONT}`
     ctx.textAlign = 'left'
     ctx.fillStyle = text
     ctx.fillText(String(i + 1), PAD, y + 32)
-    ctx.fillText(truncate(ctx, team.team_name, 300), PAD + 50, y + 32)
+    ctx.fillText(truncate(ctx, team.team_name, nameWidth), NAME_LEFT, y + 32)
     ctx.textAlign = 'right'
-    const delta = deltas.get(team.team_id) ?? 0
-    const values = [
-      team.p,
-      team.j,
-      team.v,
-      team.e,
-      team.d,
-      team.gf,
-      team.ga,
-      team.sg,
-      delta > 0 ? `+${delta}` : delta,
-    ]
-    values.forEach((value, col) => ctx.fillText(String(value), COLUMNS[col], y + 32))
+    values.forEach((value, col) => ctx.fillText(value, edges[col], y + 32))
     if (zone) {
       ctx.fillStyle = token(ZONE_TOKEN[zone.kind])
       ctx.fillText(zone.label, SHARE_CARD_WIDTH - PAD, y + 32)

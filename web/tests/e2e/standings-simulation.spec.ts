@@ -757,8 +757,50 @@ async function copySimulation(page: Page): Promise<string> {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.getByRole('button', { name: 'Compartilhar', exact: true }).click()
   await page.getByRole('button', { name: 'Copiar link', exact: true }).click()
-  await expect(page.getByText('Link copiado.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Link copiado', exact: true })).toBeVisible()
   return page.evaluate(() => navigator.clipboard.readText())
+}
+
+for (const width of [360, 1440]) {
+  test(`compartilhar não move o simulador depois de aberto a ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width > 1000 ? 900 : 780 })
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+    await openSignedIn(page, { path: `${groupPath}?tab=standings` })
+    await page.getByRole('button', { name: 'Simular', exact: true }).click()
+    const box = page.getByRole('region', { name: 'Tabela simulada' })
+    const top = async () => (await box.boundingBox())!.y
+    const toggle = page.getByRole('button', { name: 'Compartilhar', exact: true })
+    const copy = page.getByRole('button', { name: /^(Copiar link|Link copiado)$/ })
+    const png = page.getByRole('button', { name: /^(Compartilhar PNG|Gerando imagem\.\.\.)$/ })
+
+    await toggle.click()
+    await expect(copy).toBeVisible()
+    await page.waitForTimeout(450)
+    const opened = await top()
+    const widths = async () => [(await copy.boundingBox())!.width, (await png.boundingBox())!.width]
+    const idle = await widths()
+
+    await copy.click()
+    await expect(copy).toHaveText('Link copiado')
+    expect(Math.abs((await widths())[0] - idle[0])).toBeLessThan(0.5)
+    expect(await top()).toBe(opened)
+    await page.waitForTimeout(2200)
+    await expect(copy).toHaveText('Copiar link')
+    expect(await top()).toBe(opened)
+
+    await png.click()
+    expect(Math.abs((await widths())[1] - idle[1])).toBeLessThan(0.5)
+    await expect(page.getByText('Imagem baixada.')).toBeVisible()
+    expect(await top()).toBe(opened)
+
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = () => Promise.reject(new Error('negado'))
+    })
+    await copy.click()
+    await expect(page.getByRole('textbox', { name: 'Link da simulação' })).toBeVisible()
+    await page.waitForTimeout(850)
+    expect(await top()).toBe(opened)
+  })
 }
 
 test('link abre a mesma tabela num contexto limpo, inclusive fora do grupo', async ({
