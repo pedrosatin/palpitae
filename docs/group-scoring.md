@@ -1,9 +1,9 @@
 # Configuração de pontuação e visibilidade por grupo
 
 Cada grupo define na criação como os palpites são pontuados e quem enxerga os
-palpites alheios. O dono pode editar o nome e os pontos de classificado em
-`PATCH /groups/:id`. Placar exato, vencedor, pênaltis e visibilidade continuam
-definidos na criação. Grupos antigos herdam os defaults das migrations.
+palpites alheios. O dono pode editar o nome, os pontos de classificado e o jogo
+em dobro em `PATCH /groups/:id`. Placar exato, vencedor, pênaltis e visibilidade
+continuam definidos na criação. Grupos antigos herdam os defaults das migrations.
 
 ## Campos (tabela `groups`)
 
@@ -14,6 +14,7 @@ definidos na criação. Grupos antigos herdam os defaults das migrations.
 | `points_penalty` | INTEGER 0–10 | 1 | Bônus por acertar o vencedor dos pênaltis (`migration 0010`) |
 | `points_classified` | INTEGER 0 a 10 | 0 | Bônus por acertar quem avança no jogo decisivo (`migration 0023`); editável pelo dono |
 | `predictions_visibility` | `'hidden'` \| `'public'` | `'hidden'` | Visibilidade dos palpites alheios |
+| `double_match_enabled` | `0` \| `1` | `1` | Jogo em dobro ligado (`migration 0060`, ADR-034); o dono desliga na criação ou edita depois |
 
 ## Invariantes (validadas na API **e** no front)
 

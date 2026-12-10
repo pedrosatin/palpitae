@@ -170,6 +170,8 @@ Eventos da config de pontuação/visibilidade no grupo (CreateGroupModal + Match
 | `click_create_group_preset_selecionado` | seleção de preset de pontuação | `{ preset }` (`classic`/`exact_only`/`winner_only`/`custom`) |
 | `click_create_group_visibilidade_publica` | seleção de visibilidade "Sempre visível" | — |
 | `click_create_group_visibilidade_oculta` | seleção de visibilidade "Oculto até o jogo começar" | — |
+| `click_create_group_jogo_em_dobro` | toque no toggle "Jogo em dobro" do formulário de criação | `{ enabled }` (`true` ligado, `false` desligado) |
+| `click_configurar_grupo_jogo_em_dobro` | toque no toggle "Jogo em dobro" nas configurações do grupo (admin) | `{ enabled }` (`true` ligado, `false` desligado) |
 | `click_create_group_ajuda_pontuacao` | toque no (i) ao lado de Placar exato/Vencedor | `{ campo }` (`exact`/`winner`) |
 | `click_matchcard_resultado` | clique em Casa/Empate/Fora (grupos `points_exact = 0`) | `{ match_id, outcome }` (`home`/`draw`/`away`) |
 | `click_prediction_penalty_winner` | seleção do vencedor dos pênaltis num palpite de empate (jogo `decides_on_penalties`) | `{ match_id, winner }` (`home`/`away`) |
@@ -324,6 +326,9 @@ Para aceitar um parâmetro novo em produção, adicione a chave correspondente e
 | `click_leaderboard_ver_completo` | `open` |
 | `click_matchcard_resultado` | `match_id`, `outcome` |
 | `click_prediction_penalty_winner` | `match_id`, `winner` |
+| `click_matchcard_jogo_em_dobro` | `match_id`, `action` |
+| `click_create_group_jogo_em_dobro` | `enabled` |
+| `click_configurar_grupo_jogo_em_dobro` | `enabled` |
 | `change_predictions_rodada` | `round` |
 | `click_predictions_rodada_adiada` | `round` |
 | `click_predictions_rodada_anterior` | `round` |

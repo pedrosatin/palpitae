@@ -422,6 +422,7 @@ describe('useCreateGroupForm', () => {
           points_penalty: 1,
           points_classified: 0,
           predictions_visibility: 'hidden',
+          double_match_enabled: true,
         }),
       }),
     )

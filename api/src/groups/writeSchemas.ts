@@ -9,10 +9,12 @@ export const CREATE_EXACT_GE_WINNER_MSG =
   'Pontos por placar exato deve ser maior ou igual a pontos por vencedor'
 export const CREATE_SUM_ZERO_MSG = 'Pelo menos um tipo de pontuação deve ser maior que zero'
 export const CREATE_VISIBILITY_MSG = 'Visibilidade inválida'
+export const CREATE_DOUBLE_FLAG_MSG = 'double_match_enabled deve ser boolean'
 export const JOIN_REQUIRED_MSG = 'Código de convite é obrigatório'
-export const PATCH_EMPTY_MSG = 'Informe nome, pontos de classificado ou pedidos pelo link'
+export const PATCH_EMPTY_MSG = 'Informe nome, pontos de classificado, pedidos pelo link ou jogo em dobro'
 export const PATCH_POINTS_MSG = 'Pontos de classificado devem ser um inteiro entre 0 e 10'
 export const PATCH_JOIN_FLAG_MSG = 'join_requests_enabled deve ser boolean'
+export const PATCH_DOUBLE_FLAG_MSG = 'double_match_enabled deve ser boolean'
 
 type Issue = StandardSchemaV1.Issue
 
@@ -50,6 +52,7 @@ export const createGroupSchema = v.pipe(
     points_penalty: v.nullish(pointSchema),
     points_classified: v.nullish(pointSchema),
     predictions_visibility: v.nullish(v.unknown()),
+    double_match_enabled: v.nullish(v.boolean()),
   }),
   v.transform((body) => ({
     ...body,
@@ -58,6 +61,7 @@ export const createGroupSchema = v.pipe(
     points_penalty: body.points_penalty ?? 1,
     points_classified: body.points_classified ?? 0,
     predictions_visibility: body.predictions_visibility ?? 'hidden',
+    double_match_enabled: body.double_match_enabled ?? true,
   })),
   v.check(
     (body) => !(body.points_exact > 0 && body.points_exact < body.points_winner),
@@ -79,8 +83,8 @@ export type CreateGroupBody = v.InferOutput<typeof createGroupSchema>
 
 /**
  * Mensagem de 400 do POST /groups. Responde a primeira falha nesta ordem:
- * obrigatórios, regra do nome, pontuação 0-10, exato≥vencedor, soma zero e
- * visibilidade.
+ * obrigatórios, regra do nome, pontuação 0-10, exato≥vencedor, soma zero,
+ * visibilidade e flag de jogo em dobro.
  */
 export function mapCreateGroupError(_data: unknown, issues: readonly Issue[]): string {
   for (const issue of issues) {
@@ -111,6 +115,9 @@ export function mapCreateGroupError(_data: unknown, issues: readonly Issue[]): s
   for (const issue of issues) {
     if (issue.message === CREATE_VISIBILITY_MSG) return CREATE_VISIBILITY_MSG
   }
+  for (const issue of issues) {
+    if (pathKey(issue) === 'double_match_enabled') return CREATE_DOUBLE_FLAG_MSG
+  }
   return CREATE_REQUIRED_MSG
 }
 
@@ -136,12 +143,14 @@ export const patchGroupSchema = v.pipe(
     name: v.optional(v.unknown()),
     points_classified: v.optional(pointSchema),
     join_requests_enabled: v.optional(v.boolean()),
+    double_match_enabled: v.optional(v.boolean()),
   }),
   v.check(
     (body) =>
       body.name !== undefined ||
       body.points_classified !== undefined ||
-      body.join_requests_enabled !== undefined,
+      body.join_requests_enabled !== undefined ||
+      body.double_match_enabled !== undefined,
     PATCH_EMPTY_MSG,
   ),
 )
@@ -150,7 +159,7 @@ export type PatchGroupBody = v.InferOutput<typeof patchGroupSchema>
 
 /**
  * Responde a primeira falha nesta ordem: `points_classified`,
- * `join_requests_enabled` e corpo sem campo editável.
+ * `join_requests_enabled`, `double_match_enabled` e corpo sem campo editável.
  */
 export function mapPatchGroupError(_data: unknown, issues: readonly Issue[]): string {
   for (const issue of issues) {
@@ -158,6 +167,9 @@ export function mapPatchGroupError(_data: unknown, issues: readonly Issue[]): st
   }
   for (const issue of issues) {
     if (pathKey(issue) === 'join_requests_enabled') return PATCH_JOIN_FLAG_MSG
+  }
+  for (const issue of issues) {
+    if (pathKey(issue) === 'double_match_enabled') return PATCH_DOUBLE_FLAG_MSG
   }
   return PATCH_EMPTY_MSG
 }

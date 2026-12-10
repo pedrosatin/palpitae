@@ -156,6 +156,7 @@ export function demoData() {
     points_penalty: 1,
     points_classified: 0,
     predictions_visibility: 'hidden',
+    double_match_enabled: true,
     member_count: members.length,
     user_position: 1,
     user_points: 57,

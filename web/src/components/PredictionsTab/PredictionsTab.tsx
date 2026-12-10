@@ -33,6 +33,7 @@ interface PredictionsTabProps {
   publicId?: string | null
   isOwner?: boolean
   memberCount?: number
+  doubleMatchEnabled?: boolean
 }
 
 function groupedRoundMatches(ms: Match[]): [string | null, Match[]][] {
@@ -57,6 +58,7 @@ export default function PredictionsTab({
   publicId,
   isOwner = false,
   memberCount,
+  doubleMatchEnabled = true,
 }: PredictionsTabProps) {
   const {
     now,
@@ -120,7 +122,7 @@ export default function PredictionsTab({
     onInitialRoundApplied,
     pointsExact,
   )
-  const doubleMatch = useDoubleMatch(groupId, roundMatches, now)
+  const doubleMatch = useDoubleMatch(groupId, roundMatches, now, doubleMatchEnabled)
   const leftoverRound = previousLeftoverRound(
     roundKeys,
     safeIndex,

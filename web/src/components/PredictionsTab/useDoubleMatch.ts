@@ -15,9 +15,14 @@ import type { Match } from '../MatchCard/types'
 
 type Change = { match: Match; remove: boolean }
 
-export function useDoubleMatch(groupId: string, roundMatches: Match[], now: number) {
+export function useDoubleMatch(
+  groupId: string,
+  roundMatches: Match[],
+  now: number,
+  enabled = true,
+) {
   const queryClient = useQueryClient()
-  const query = useQuery(doubleMatchesQueryOptions(groupId))
+  const query = useQuery(doubleMatchesQueryOptions(groupId, enabled))
   const [error, setError] = useState<{ round: string; message: string } | null>(null)
   const mutation = useMutation({
     mutationFn: ({ match, remove }: Change) => saveDoubleMatch(groupId, match.id, remove),
@@ -63,7 +68,9 @@ export function useDoubleMatch(groupId: string, roundMatches: Match[], now: numb
   }
 
   const cardState = (match: Match): DoubleMatchCardState | undefined =>
-    query.isSuccess && pick?.match_id === match.id ? { locked: roundLocked } : undefined
+    enabled && query.isSuccess && pick?.match_id === match.id
+      ? { locked: roundLocked }
+      : undefined
 
-  return { ready: query.isSuccess, roundState, cardState }
+  return { ready: enabled && query.isSuccess, roundState, cardState }
 }

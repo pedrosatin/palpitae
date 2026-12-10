@@ -278,6 +278,24 @@ describe('refreshLiveRoundSnapshots', () => {
     }
     expect(scored.standings[0]).toMatchObject({ user_id: 'ana', round_points: 9 })
   })
+
+  it('dobro desligado no grupo não dobra a parcial, mesmo com escolha na tabela', async () => {
+    const { sqlite, db } = setup()
+    sqlite.exec(`
+      INSERT INTO double_matches (group_id, user_id, round, match_id, updated_at)
+        VALUES ('g1', 'ana', '5', 'm-live', '2026-03-01T15:00:00Z');
+      UPDATE groups SET double_match_enabled = 0 WHERE id = 'g1';
+    `)
+
+    await refreshLiveRoundSnapshots(db, '2026-03-01T15:30:00Z')
+    const row = sqlite
+      .prepare('SELECT payload FROM live_round_snapshots WHERE group_id = ?')
+      .get('g1') as { payload: string }
+    const payload = JSON.parse(row.payload) as {
+      standings: { user_id: string; round_points: number }[]
+    }
+    expect(payload.standings[0]).toMatchObject({ user_id: 'ana', round_points: 6 })
+  })
 })
 
 describe('GET /groups/:id/live-partial', () => {

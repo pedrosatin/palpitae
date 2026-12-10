@@ -80,6 +80,7 @@ export default function GroupTabContent({
                 publicId={group.public_id}
                 isOwner={isAdmin}
                 memberCount={group.member_count}
+                doubleMatchEnabled={group.double_match_enabled !== false}
               />
             )}
           </div>

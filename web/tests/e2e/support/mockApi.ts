@@ -464,6 +464,25 @@ function demoRoutes(data: DemoData) {
       seasonInvites = seasonInvites.filter((row) => row.id !== DEMO.seasonInviteId)
       return { json: { ok: true } }
     }
+    const settingsPatch = path.match(/^\/groups\/([^/]+)$/)
+    if (method === 'PATCH' && settingsPatch) {
+      const group = groups.find(({ id }) => id === settingsPatch[1])
+      if (!group) return { status: 404, json: { error: 'Grupo não encontrado' } }
+      const body: Partial<Pick<GroupDetail, 'name' | 'double_match_enabled'>> =
+        request.postDataJSON()
+      Object.assign(group, body)
+      return {
+        json: {
+          group: {
+            id: group.id,
+            ...(body.name !== undefined ? { name: group.name } : {}),
+            ...(body.double_match_enabled !== undefined
+              ? { double_match_enabled: group.double_match_enabled }
+              : {}),
+          },
+        },
+      }
+    }
     if (path === '/predictions/double') {
       if (method === 'PUT') {
         const body: { group_id: string; match_id: string } = request.postDataJSON()
@@ -537,6 +556,7 @@ function demoRoutes(data: DemoData) {
           | 'points_penalty'
           | 'points_classified'
           | 'predictions_visibility'
+          | 'double_match_enabled'
         > = request.postDataJSON()
         const id = crypto.randomUUID()
         const invite_code = `BOLA${String(groups.length + 1).padStart(4, '0')}`

@@ -540,6 +540,34 @@ describe('CreateGroupModal – scoring config', () => {
     expect(body.points_exact).toBe(3)
     expect(body.points_winner).toBe(1)
     expect(body.predictions_visibility).toBe('hidden')
+    expect(body.double_match_enabled).toBe(true)
+  })
+
+  it('sends double_match_enabled false when the admin disables the toggle', async () => {
+    mockFetchCompetitions()
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        group: { id: 'g1', name: 'X', invite_code: 'INV' },
+      }),
+    } as Response)
+
+    renderWithQuery(<CreateGroupModal {...defaultProps} />)
+    await waitFor(() => screen.getByLabelText('Nome do grupo'))
+    await userEvent.type(screen.getByLabelText('Nome do grupo'), 'Grupo')
+
+    const toggle = screen.getByRole('checkbox', { name: /Cada pessoa escolhe um jogo da rodada/ })
+    expect(toggle).toBeChecked()
+    await userEvent.click(toggle)
+    expect(mockTrackEvent).toHaveBeenCalledWith('click_create_group_jogo_em_dobro', {
+      enabled: false,
+    })
+
+    await userEvent.click(screen.getByRole('button', { name: /criar/i }))
+
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2))
+    const body = JSON.parse((fetchSpy.mock.calls[1][1] as RequestInit).body as string)
+    expect(body.double_match_enabled).toBe(false)
   })
 
   it('toggles the scoring help text on tap (works without hover) and tracks it', async () => {

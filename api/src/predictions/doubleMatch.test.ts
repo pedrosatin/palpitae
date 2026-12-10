@@ -6,6 +6,7 @@ import { createSqliteD1 } from '../testing/sqliteD1'
 import type { AppContext } from '../types'
 import {
   DOUBLE_MATCH_CURRENT_LOCKED_MSG,
+  DOUBLE_MATCH_DISABLED_MSG,
   DOUBLE_MATCH_LOCKED_MSG,
   DOUBLE_MATCH_NOT_FOUND_MSG,
   DOUBLE_MATCH_REQUIRED_MSG,
@@ -177,26 +178,30 @@ describe('jogo em dobro: validações', () => {
   })
 })
 
-describe('jogo em dobro: pontuação', () => {
-  function points(sqlite: ReturnType<typeof setup>['sqlite'], userId: string, matchId: string) {
-    return sqlite
-      .prepare(
-        `SELECT points_awarded, penalty_points, classified_points, multiplier
-         FROM predictions WHERE user_id = ? AND match_id = ?`,
-      )
-      .get(userId, matchId)
-  }
-  function leaderboard(sqlite: ReturnType<typeof setup>['sqlite']) {
-    return sqlite
-      .prepare('SELECT user_id, total_points, exact_hits FROM leaderboard ORDER BY user_id')
-      .all()
-  }
-  function predict(sqlite: ReturnType<typeof setup>['sqlite'], rows: string) {
-    sqlite.exec(`INSERT INTO predictions
-      (id,user_id,group_id,match_id,predicted_home_score,predicted_away_score,predicted_penalty_winner)
-      VALUES ${rows}`)
-  }
+type Sqlite = ReturnType<typeof setup>['sqlite']
 
+function points(sqlite: Sqlite, userId: string, matchId: string) {
+  return sqlite
+    .prepare(
+      `SELECT points_awarded, penalty_points, classified_points, multiplier
+       FROM predictions WHERE user_id = ? AND match_id = ?`,
+    )
+    .get(userId, matchId)
+}
+
+function leaderboard(sqlite: Sqlite) {
+  return sqlite
+    .prepare('SELECT user_id, total_points, exact_hits FROM leaderboard ORDER BY user_id')
+    .all()
+}
+
+function predict(sqlite: Sqlite, rows: string) {
+  sqlite.exec(`INSERT INTO predictions
+    (id,user_id,group_id,match_id,predicted_home_score,predicted_away_score,predicted_penalty_winner)
+    VALUES ${rows}`)
+}
+
+describe('jogo em dobro: pontuação', () => {
   it('dobra o placar exato e o vencedor só do jogo escolhido', async () => {
     const { db, sqlite, choose } = setup()
     predict(
@@ -269,5 +274,83 @@ describe('jogo em dobro: pontuação', () => {
     const res = await request('a', 'GET', '?group_id=g')
     const body = (await res.json()) as { predictions: { match_id: string; multiplier: number }[] }
     expect(body.predictions).toEqual([expect.objectContaining({ match_id: 'm1', multiplier: 2 })])
+  })
+})
+
+describe('jogo em dobro: desligado no grupo', () => {
+  function disable(sqlite: Sqlite) {
+    sqlite.exec(`UPDATE groups SET double_match_enabled = 0 WHERE id = 'g'`)
+  }
+
+  it('escolha, listagem e remoção recusam com erro claro', async () => {
+    const { request, choose, sqlite } = setup()
+    disable(sqlite)
+    const put = await choose('m1')
+    expect(put.status).toBe(422)
+    expect(await put.json()).toEqual({ error: DOUBLE_MATCH_DISABLED_MSG })
+    const get = await request('a', 'GET', '/double?group_id=g')
+    expect(get.status).toBe(422)
+    expect(await get.json()).toEqual({ error: DOUBLE_MATCH_DISABLED_MSG })
+    const del = await request('a', 'DELETE', '/double?group_id=g&match_id=m1')
+    expect(del.status).toBe(422)
+    expect(await del.json()).toEqual({ error: DOUBLE_MATCH_DISABLED_MSG })
+  })
+
+  it('desligar entre a checagem e a gravação recusa com 422 de desligado', async () => {
+    const { request, choose, sqlite } = setup()
+    sqlite.exec(`CREATE TRIGGER flip_disabled
+      BEFORE INSERT ON double_matches
+      BEGIN
+        UPDATE groups SET double_match_enabled = 0 WHERE id = 'g';
+        SELECT RAISE(IGNORE);
+      END`)
+    const put = await choose('m1')
+    expect(put.status).toBe(422)
+    expect(await put.json()).toEqual({ error: DOUBLE_MATCH_DISABLED_MSG })
+    expect(
+      (await request('a', 'GET', '/double?group_id=g')).status,
+    ).toBe(422)
+  })
+
+  it('quem não é membro continua recebendo 403 antes do flag', async () => {
+    const { choose, sqlite } = setup()
+    disable(sqlite)
+    const res = await choose('m1', 'x')
+    expect(res.status).toBe(403)
+  })
+
+  it('a pontuação grava multiplier = 1 mesmo com escolha na tabela', async () => {
+    const { db, sqlite, choose } = setup()
+    predict(sqlite, `('p1','a','g','m1',2,1,NULL)`)
+    await choose('m1')
+    disable(sqlite)
+    sqlite.exec(
+      `UPDATE matches SET status = 'finished', home_score = 2, away_score = 1 WHERE id = 'm1'`,
+    )
+
+    await scoreUnprocessedMatches('c', db)
+
+    expect(points(sqlite, 'a', 'm1')).toMatchObject({ points_awarded: 3, multiplier: 1 })
+    expect(leaderboard(sqlite)).toEqual([{ user_id: 'a', total_points: 3, exact_hits: 1 }])
+  })
+
+  it('a repontuação por correção de placar limpa o dobro antigo do grupo', async () => {
+    const { db, sqlite, choose } = setup()
+    predict(sqlite, `('p1','a','g','m1',2,1,NULL)`)
+    await choose('m1')
+    sqlite.exec(
+      `UPDATE matches SET status = 'finished', home_score = 2, away_score = 1 WHERE id = 'm1'`,
+    )
+    await scoreUnprocessedMatches('c', db)
+    expect(points(sqlite, 'a', 'm1')).toMatchObject({ multiplier: 2 })
+
+    disable(sqlite)
+    sqlite.exec(
+      `UPDATE matches SET home_score = 3, away_score = 1, scored_at = NULL WHERE id = 'm1'`,
+    )
+    await scoreUnprocessedMatches('c', db)
+
+    expect(points(sqlite, 'a', 'm1')).toMatchObject({ points_awarded: 1, multiplier: 1 })
+    expect(leaderboard(sqlite)).toEqual([{ user_id: 'a', total_points: 1, exact_hits: 0 }])
   })
 })

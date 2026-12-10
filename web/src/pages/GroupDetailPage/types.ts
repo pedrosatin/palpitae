@@ -30,6 +30,7 @@ export interface GroupDetail {
   points_classified?: number
   points_winner: number
   predictions_visibility: string
+  double_match_enabled?: boolean
   member_count: number
   user_position: number | null
   user_points: number

@@ -5,6 +5,7 @@ import Select from '../Select'
 import styles from './CreateGroupModal.module.css'
 import shared from '../modal-shared.module.css'
 import CreateGroupSuccessView from './components/CreateGroupSuccessView'
+import DoubleMatchField from './components/DoubleMatchField'
 import ScoringRulesField from './components/ScoringRulesField'
 import VisibilityField from './components/VisibilityField'
 import { useCreateGroupForm } from './hooks/useCreateGroupForm'
@@ -53,6 +54,8 @@ export default function CreateGroupModal({
     setPointsPenalty,
     predictionsVisibility,
     setPredictionsVisibility,
+    doubleMatchEnabled,
+    setDoubleMatchEnabled,
     submitting,
     error,
     created,
@@ -197,6 +200,11 @@ export default function CreateGroupModal({
             <VisibilityField
               predictionsVisibility={predictionsVisibility}
               setPredictionsVisibility={setPredictionsVisibility}
+            />
+
+            <DoubleMatchField
+              doubleMatchEnabled={doubleMatchEnabled}
+              setDoubleMatchEnabled={setDoubleMatchEnabled}
             />
 
             <div className={shared.actions}>
