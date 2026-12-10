@@ -21,7 +21,12 @@ export function fetchCompetitionMatches(
       new URLSearchParams({ competition_id: competitionId, round_order: '1' }),
     ),
   ).then((r) => {
-    if (!r.ok) throw new Error('Erro ao carregar jogos')
+    if (!r.ok) {
+      if (r.status === 403 || r.status === 404) {
+        throw new Error('Você não tem acesso a esta competição.')
+      }
+      throw new Error('Erro ao carregar jogos')
+    }
     return r.json() as Promise<CompetitionMatchesResponse>
   })
 }

@@ -22,8 +22,6 @@
   cursor: pointer;
   transition:
     background-color var(--duration-color) var(--ease-color),
-    border-color var(--duration-color) var(--ease-color),
-    color var(--duration-color) var(--ease-color),
     transform var(--duration-press) var(--ease-out);
   white-space: nowrap;
 }
@@ -51,20 +49,6 @@
   white-space: normal;
 }
 
-.quietBtn {
-  background-color: transparent;
-  border-color: var(--color-border);
-  color: var(--color-text-secondary);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .quietBtn:hover {
-    background-color: transparent;
-    border-color: var(--color-accent);
-    color: var(--color-accent);
-  }
-}
-
 .iconBtn {
   display: inline-flex;
   align-items: center;
@@ -72,34 +56,30 @@
   width: 2.25rem;
   height: 2.25rem;
   border-radius: var(--radius-md);
-  border: 1px solid var(--color-border);
-  background-color: var(--color-surface-elevated);
-  color: var(--color-text-secondary);
+  border: 1px solid transparent;
   cursor: pointer;
   transition:
     background-color var(--duration-color) var(--ease-color),
-    border-color var(--duration-color) var(--ease-color),
-    color var(--duration-color) var(--ease-color),
     transform var(--duration-press) var(--ease-out);
 }
 
+.secondaryBtn,
+.iconBtn {
+  background-color: var(--color-button-fill);
+  color: var(--color-text-primary);
+}
+
 @media (hover: hover) and (pointer: fine) {
+  .secondaryBtn:hover,
   .iconBtn:hover {
-    border-color: var(--color-accent);
-    color: var(--color-accent);
+    background-color: var(--color-surface-elevated);
   }
 }
 
-.quietBtn:active:not(:disabled) {
-  background-color: transparent;
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-}
-
+.secondaryBtn:active:not(:disabled),
 .iconBtn:active:not(:disabled) {
   transform: scale(var(--scale-press));
-  border-color: var(--color-accent);
-  color: var(--color-accent);
+  background-color: var(--color-surface-elevated);
 }
 
 .icon {

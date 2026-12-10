@@ -341,3 +341,56 @@ test('cabeçalho do grupo a 320 px: nome em uma linha, posição e pontos antes 
   })
   expect(numbersFit).toBe(true)
 })
+
+for (const width of [320, 360]) {
+  test(`Simular com dados extremos a ${width} px: ▲12 e ▼14 sem overflow, time ≥ 96 px, cabeçalho estável e resumo exato`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 780 })
+    await openSignedIn(page, { path: `${group}?tab=standings`, dataset: 'worst-case' })
+    await page.getByRole('button', { name: 'Simular', exact: true }).tap()
+    const tablePane = page.getByRole('region', { name: 'Tabela simulada' })
+    const panel = page.getByRole('region', { name: 'Placares da rodada' })
+    await expect(tablePane.getByRole('cell', { name: WORST_TEAMS[0].value[0] }).first()).toBeVisible()
+
+    const overflow = await tablePane.locator('tbody td:first-child').evaluateAll((tds) =>
+      tds.slice(0, 2).map((td, index) => {
+        const delta = td.querySelector<HTMLElement>('[class*="delta"]')!
+        delta.textContent = index === 0 ? '▲12' : '▼14'
+        return td.scrollWidth - td.clientWidth
+      }),
+    )
+    expect(overflow).toEqual([0, 0])
+    expect(
+      (await tablePane.locator('tbody td:nth-child(3)').first().boundingBox())!.width,
+    ).toBeGreaterThanOrEqual(96)
+
+    await panel.getByRole('button', { name: 'Limpar', exact: true }).tap()
+    const movedCount = await tablePane.locator('tbody tr[data-draft-moved]').count()
+    expect(movedCount).toBeGreaterThan(3)
+    const summary = panel.getByRole('group', { name: 'Mudanças na tabela' })
+    const summaryWide =
+      (await summary.evaluate((node) => node.getBoundingClientRect().width)) >= 28 * 16
+    const visibleMoves = summaryWide ? 3 : 1
+    await expect(summary.getByRole('button')).toHaveCount(visibleMoves)
+    await expect(
+      summary.getByText(`+${movedCount - visibleMoves}`, { exact: true }),
+    ).toBeVisible()
+
+    const nextRound = panel.getByRole('button', { name: 'Próxima rodada' })
+    const nextX = (await nextRound.boundingBox())!.x
+    await panel.getByRole('button', { name: 'Ver tabela' }).tap()
+    expect((await nextRound.boundingBox())!.x).toBe(nextX)
+
+    const headerLines = await panel
+      .locator('[class*="round"] strong, [class*="round"] small')
+      .evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const lh = parseFloat(getComputedStyle(node).lineHeight)
+          return node.getBoundingClientRect().height / lh
+        }),
+      )
+    expect(headerLines.every((lines) => lines < 1.5)).toBe(true)
+    await expectNoSideScroll(page)
+  })
+}

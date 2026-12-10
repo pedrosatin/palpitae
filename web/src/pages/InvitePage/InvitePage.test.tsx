@@ -279,12 +279,15 @@ describe('InvitePage com a API indisponível', () => {
     expect(sessionStorage.getItem('palpitae:convite-aceito')).toBeNull()
   })
 
-  it('mostra só o carregamento enquanto a API não responde', () => {
+  it('reserva a ficha e mantém o botão e o retorno enquanto a API não responde', () => {
     vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}))
 
     renderPage()
 
-    expect(screen.getByText('Carregando convite...')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: CTA })).not.toBeInTheDocument()
+    const placeholder = screen.getByRole('status', { name: 'Carregando grupo' })
+    expect(placeholder.querySelectorAll('[class*="detailRow"]')).toHaveLength(3)
+    expect(screen.getByRole('button', { name: CTA })).toBeInTheDocument()
+    expect(screen.getByText('Conhecer o Palpitae')).toBeInTheDocument()
+    expect(screen.queryByText('Depois do login, você já entra no grupo.')).not.toBeInTheDocument()
   })
 })

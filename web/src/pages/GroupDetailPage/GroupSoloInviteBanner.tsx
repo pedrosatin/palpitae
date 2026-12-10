@@ -23,7 +23,11 @@ export default function GroupSoloInviteBanner({
   useEffect(() => () => clearTimeout(resetTimer.current), [])
 
   async function copyLink() {
-    await navigator.clipboard.writeText(inviteLink)
+    try {
+      await navigator.clipboard.writeText(inviteLink)
+    } catch {
+      return
+    }
     trackEvent('click_group_solo_banner_copiar_link')
     trackShareInvite('copy_link', 'group_solo_banner')
     setCopied(true)

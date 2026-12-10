@@ -41,11 +41,30 @@ describe('competitionMatches', () => {
     it('throws an error when response is not ok', async () => {
       vi.mocked(apiFetch).mockResolvedValueOnce({
         ok: false,
+        status: 500,
       } as Response)
 
       await expect(fetchCompetitionMatches('comp-2')).rejects.toThrow('Erro ao carregar jogos')
       expect(apiFetch).toHaveBeenCalledWith(
         `${config.apiUrl}/matches?competition_id=comp-2&round_order=1`,
+      )
+    })
+
+    it('distinguishes 403 and 404 from temporary failures', async () => {
+      vi.mocked(apiFetch).mockResolvedValueOnce({
+        ok: false,
+        status: 403,
+      } as Response)
+      await expect(fetchCompetitionMatches('comp-403')).rejects.toThrow(
+        'Você não tem acesso a esta competição.',
+      )
+
+      vi.mocked(apiFetch).mockResolvedValueOnce({
+        ok: false,
+        status: 404,
+      } as Response)
+      await expect(fetchCompetitionMatches('comp-404')).rejects.toThrow(
+        'Você não tem acesso a esta competição.',
       )
     })
   })

@@ -27,6 +27,15 @@
   font-weight: var(--font-weight-bold);
   text-align: left;
   cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: color var(--duration-color) var(--ease-color);
+}
+
+.groupHeader:not(.groupHeaderStatic):active {
+  color: var(--color-accent);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -219,6 +228,51 @@
   text-align: center;
 }
 
+.sharePlaceholder {
+  display: flex;
+  align-items: center;
+  min-height: calc(var(--space-1) * 2 + var(--font-size-xs) * var(--line-height-tight));
+  margin-block-end: var(--space-2);
+}
+
+@media (pointer: coarse) {
+  .sharePlaceholder {
+    min-height: 44px;
+  }
+}
+
+.sharedShell {
+  display: grid;
+  place-items: center;
+  height: clamp(25rem, 82dvh, 43rem);
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.sharedShell .loading {
+  padding: var(--space-4);
+}
+
+.simBannerPending {
+  min-height: calc(
+    var(--space-2) * 2 + var(--font-size-xs) * var(--line-height-tight) + var(--space-2) + var(--font-size-xs) * 1.4
+  );
+}
+
+.finishedNote {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-warning-bg);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
 .colForm {
   width: 6.5rem;
   text-align: right;
@@ -300,7 +354,7 @@
   }
 
   .colPos {
-    width: 1.5rem;
+    width: 1.875rem;
   }
 
   .num {
@@ -324,25 +378,27 @@
 .simOption {
   min-height: 44px;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
-  background-color: var(--color-surface);
-  color: var(--color-text-secondary);
+  background-color: var(--color-button-fill);
+  color: var(--color-text-primary);
   font-family: var(--font-family-base);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
   cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
   transition:
     transform var(--duration-press) var(--ease-out),
-    border-color var(--duration-color) var(--ease-color),
-    color var(--duration-color) var(--ease-color),
-    background-color var(--duration-color) var(--ease-color);
+    background-color var(--duration-color) var(--ease-color),
+    color var(--duration-color) var(--ease-color);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .simOption:hover {
-    border-color: var(--color-accent);
+  .simOption:not([aria-pressed='true']):hover {
+    background-color: var(--color-surface-elevated);
   }
 }
 
@@ -355,10 +411,9 @@
   transform: scale(var(--scale-press));
 }
 
-.simOptionActive {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-  background-color: var(--color-mine);
+.simOption[aria-pressed='true'] {
+  color: var(--color-on-band-accent);
+  background-color: var(--color-band-accent);
 }
 
 .simBanner {
@@ -408,24 +463,26 @@
   justify-content: center;
   min-height: 44px;
   padding: 0 var(--space-3);
-  border: 1px solid var(--color-warning-border);
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
-  background-color: var(--color-surface);
-  color: var(--color-accent);
+  background-color: var(--color-button-fill);
+  color: var(--color-text-primary);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
   white-space: nowrap;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
   transition:
     transform var(--duration-press) var(--ease-out),
-    border-color var(--duration-color) var(--ease-color),
     background-color var(--duration-color) var(--ease-color);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .simLink:hover {
     text-decoration: none;
-    border-color: var(--color-accent);
+    background-color: var(--color-surface-elevated);
   }
 }
 
@@ -435,6 +492,7 @@
 }
 
 .simLink:active {
+  background-color: var(--color-surface-elevated);
   transform: scale(var(--scale-press));
 }
 
@@ -472,6 +530,9 @@
   font-family: inherit;
   border: 0;
   cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
   transition:
     transform var(--duration-press) var(--ease-out),
@@ -490,8 +551,9 @@
   outline-offset: 2px;
 }
 
-.simAction:active {
+.simAction:active:not(:disabled) {
   transform: scale(var(--scale-press));
+  background-color: var(--color-action-hover);
 }
 
 .delta {
@@ -547,7 +609,7 @@
   }
 
   .colPos {
-    width: 1.5rem;
+    width: 1.875rem;
   }
 
   .num {

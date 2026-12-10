@@ -1,6 +1,11 @@
 import { preseasonScheduleText } from '../../lib/preseason'
 import { Link, useParams } from 'react-router-dom'
-import { DetailRow, ParticipantCount, PublicEntry } from '../../components/PublicEntry/PublicEntry'
+import {
+  DetailRow,
+  DetailsPlaceholder,
+  ParticipantCount,
+  PublicEntry,
+} from '../../components/PublicEntry/PublicEntry'
 import PublicGoogleLogin from '../../components/PublicEntry/PublicGoogleLogin'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { markInviteAccepted, normalizeInviteCode } from '../../lib/invite'
@@ -42,7 +47,7 @@ function InviteContent({ code }: { code: string | null }) {
 
   return (
     <PublicEntry>
-      {state.status === 'loading' && <p className={styles.notice}>Carregando convite...</p>}
+      {state.status === 'loading' && <DetailsPlaceholder rows={3} />}
 
       {state.status === 'unavailable' && (
         <div className={styles.heading}>
@@ -55,25 +60,29 @@ function InviteContent({ code }: { code: string | null }) {
 
       {state.status === 'ready' && <InviteDetails preview={state.preview} />}
 
-      {state.status !== 'loading' && (
-        <>
-          <p className={styles.free}>Grátis, entre amigos, sem apostas.</p>
-          <PublicGoogleLogin
-            label="Entrar com Google e participar"
-            redirect={`?convite=${encodeURIComponent(code)}`}
-            onBeforeRedirect={state.status === 'ready' ? () => markInviteAccepted(code) : undefined}
-          >
-            {state.status === 'ready' && (
-              <p className={styles.notice}>Depois do login, você já entra no grupo.</p>
-            )}
-          </PublicGoogleLogin>
-        </>
-      )}
+      <InviteActions code={code} ready={state.status === 'ready'} />
 
       <Link to="/" className={styles.landingLink}>
         Conhecer o Palpitae
       </Link>
     </PublicEntry>
+  )
+}
+
+function InviteActions({ code, ready }: { code: string; ready: boolean }) {
+  return (
+    <>
+      <p className={styles.free}>Grátis, entre amigos, sem apostas.</p>
+      <PublicGoogleLogin
+        label="Entrar com Google e participar"
+        redirect={`?convite=${encodeURIComponent(code)}`}
+        onBeforeRedirect={ready ? () => markInviteAccepted(code) : undefined}
+      >
+        <p className={styles.notice} aria-hidden={!ready}>
+          {ready ? 'Depois do login, você já entra no grupo.' : '\u00a0'}
+        </p>
+      </PublicGoogleLogin>
+    </>
   )
 }
 
@@ -87,7 +96,7 @@ function InviteDetails({ preview }: { preview: InvitePreview }) {
             ? `${preview.adminName} te chamou para o bolão`
             : 'Você recebeu um convite para o bolão'}
         </p>
-        <h1 className={styles.title}>{preview.groupName}</h1>
+        <h1 className={`${styles.title} ${styles.titleAsync}`}>{preview.groupName}</h1>
       </div>
       <dl className={styles.details}>
         {preview.competitionName && (

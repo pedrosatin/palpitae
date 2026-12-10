@@ -49,6 +49,11 @@ describe('mudanças do último ajuste na tabela', () => {
       overflow: '+1',
       overflowLabel: 'mais 1 time',
     })
+    expect(draftMoveSummary(moves, 1)).toEqual({
+      visible: moves.slice(0, 1),
+      overflow: '+7',
+      overflowLabel: 'mais 7 times',
+    })
     expect(draftPositionMoves(after, after, 'league', 'BSA')).toEqual([])
     expect(draftMoveSummary(moves.slice(0, 2))).toEqual({
       visible: moves.slice(0, 2),
