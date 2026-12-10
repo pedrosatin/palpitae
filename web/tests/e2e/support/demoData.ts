@@ -13,6 +13,8 @@ export const DEMO = {
   ownerGroupId: '00000000-0000-4000-8000-000000000001',
   memberGroupId: '00000000-0000-4000-8000-000000000002',
   finishedGroupId: '00000000-0000-4000-8000-000000000003',
+  nextSeasonGroupId: '00000000-0000-4000-8000-000000000007',
+  seasonInviteId: 'season-invite-1',
   inviteCode: 'BOLA2026',
 } as const
 
@@ -176,9 +178,16 @@ export function demoData() {
       ...group,
       id: DEMO.finishedGroupId,
       name: 'Bolão da Temporada Passada',
-      competition_id: 'brasileirao-2025',
+      competition_id: 'brasileirao-2026',
+      competition_name: 'Brasileirão Série A',
       competition_status: 'finished',
       user_position: 2,
+      next_season: {
+        competition_id: 'brasileirao-2027',
+        competition_name: 'Brasileirão Série A',
+        season: '2027',
+        successor_group_id: null,
+      },
     },
   ]
   const inviteGroup: GroupDetail = {
@@ -236,6 +245,15 @@ export function demoData() {
     podium: podium as PodiumEntry[] | null,
     openPickers: ['demo-rafa', 'demo-bia'],
     unlistedGroupIds: [] as string[],
+    pendingSeasonInvites: [] as {
+      id: string
+      group_id: string
+      group_name: string
+      competition_id: string
+      competition_name: string
+      season: string
+      source_group_name: string
+    }[],
     at,
   }
 }

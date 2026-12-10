@@ -27,6 +27,7 @@ import { type User, TAB_LABELS, isGroupId, parseGroupDetail } from './types'
 import GroupTabs from './GroupTabs'
 import GroupTabContent from './GroupTabContent'
 import GroupSoloInviteBanner from './GroupSoloInviteBanner'
+import ContinueSeasonBanner from './ContinueSeasonBanner'
 import {
   GROUP_LOAD_ERROR,
   GROUP_NOT_FOUND,
@@ -34,6 +35,7 @@ import {
   useGroupTabs,
   useGroupActions,
 } from './hooks'
+import { continueGroupSeason } from '../../lib/seasonInvites'
 import { trackEvent } from '../../analytics/ga'
 
 interface GroupDetailPageProps {
@@ -225,6 +227,30 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
     setRenameOpen(true)
   }
 
+  async function handleContinueSeasonFromMenu() {
+    if (!group?.next_season) return
+    if (group.next_season.successor_group_id) {
+      trackEvent('click_group_open_next_season')
+      navigate(`/grupos/${group.next_season.successor_group_id}`)
+      return
+    }
+    trackEvent('click_group_continue_season')
+    try {
+      const result = await continueGroupSeason(groupId)
+      setGroup((prev) =>
+        prev?.next_season
+          ? {
+              ...prev,
+              next_season: { ...prev.next_season, successor_group_id: result.group.id },
+            }
+          : prev,
+      )
+      navigate(`/grupos/${result.group.id}`)
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Não foi possível continuar o grupo')
+    }
+  }
+
   async function handlePointsClassifiedChanged() {
     const response = await apiFetch(buildApiUrl(`/groups/${encodeURIComponent(groupId)}`))
     const refreshed = response.ok ? parseGroupDetail(await response.json()) : null
@@ -322,6 +348,25 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
         </Collapse>
 
         <GroupTestingNotice group={group} />
+        {isAdmin && group.next_season && (
+          <ContinueSeasonBanner
+            groupId={groupId}
+            nextSeason={group.next_season}
+            onContinued={(successorGroupId) =>
+              setGroup((prev) =>
+                prev?.next_season
+                  ? {
+                      ...prev,
+                      next_season: {
+                        ...prev.next_season,
+                        successor_group_id: successorGroupId,
+                      },
+                    }
+                  : prev,
+              )
+            }
+          />
+        )}
         {isAdmin && !isFinished && group.member_count === 1 && inviteCode && (
           <GroupSoloInviteBanner groupName={group.name} inviteCode={inviteCode} />
         )}
@@ -378,6 +423,14 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
                 onOpenInvite={inviteCode || publicId ? openInvite : undefined}
                 onOpenRename={openRename}
                 onOpenRules={() => setRulesOpen(true)}
+                onContinueSeason={
+                  group.next_season ? () => void handleContinueSeasonFromMenu() : undefined
+                }
+                continueSeasonLabel={
+                  group.next_season?.successor_group_id
+                    ? `Abrir grupo ${group.next_season.season}`
+                    : 'Continuar na próxima temporada'
+                }
                 onDeleteGroup={deleteGroup}
                 deleting={deleting}
                 onLeaveGroup={leaveGroup}

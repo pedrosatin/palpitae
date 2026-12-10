@@ -42,6 +42,10 @@ import { notBannedSql, rankingOrderSql, userPositionSql } from './ranking'
 import { tryInsertGroupMember } from './joinMember'
 import { generatePublicId } from './joinRequests'
 import { registerJoinRequestRoutes } from './joinRequestRoutes'
+import {
+  nextSeasonForOwnerGroup,
+  registerSeasonContinuationRoutes,
+} from './seasonContinuationRoutes'
 
 const router = new Hono<AppContext>()
 
@@ -640,6 +644,7 @@ router.post(
 )
 
 registerJoinRequestRoutes(router)
+registerSeasonContinuationRoutes(router)
 
 /**
  * GET /groups/:id
@@ -719,6 +724,18 @@ router.get('/:id', requireAuth, async (c) => {
   }
 
   const isAdmin = group.admin_id === userId
+  const next_season = isAdmin
+    ? await nextSeasonForOwnerGroup(
+        db,
+        {
+          id: group.id,
+          competition_id: group.competition_id,
+          owner_user_id: group.admin_id,
+        },
+        userId,
+        hasPilotAccess(c.get('userIdentity'), c.env),
+      )
+    : null
 
   return c.json({
     group: {
@@ -747,6 +764,7 @@ router.get('/:id', requireAuth, async (c) => {
       user_points: group.user_points,
       exact_hits: group.exact_hits,
       user_position: group.user_position,
+      ...(next_season ? { next_season } : {}),
     },
   })
 })

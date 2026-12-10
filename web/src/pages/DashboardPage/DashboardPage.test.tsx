@@ -16,6 +16,7 @@ import { markInviteAccepted, rememberInviteDocument } from '../../lib/invite'
 import DashboardPage from './DashboardPage'
 
 vi.mock('../../analytics/ga', () => ({ trackEvent: vi.fn() }))
+vi.mock('./SeasonInvitesPanel', () => ({ default: () => null }))
 const mockTrackEvent = vi.mocked(ga.trackEvent)
 
 const user = {
