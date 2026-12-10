@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { markLoginStarted } from '../../analytics/funnel'
 import { trackEvent } from '../../analytics/ga'
 import { getSignupOrigin } from '../../analytics/signupOrigin'
@@ -25,11 +25,6 @@ export default function GoogleLoginButton({
 }: GoogleLoginButtonProps) {
   const [busy, setBusy] = useState(false)
   const canQuickPasskey = quickPasskey && Boolean(completeSignIn)
-
-  useEffect(() => {
-    if (!canQuickPasskey) return
-    prefetchImmediateLoginOptions()
-  }, [canQuickPasskey])
 
   function goToGoogle() {
     trackEvent('click_login_google')
@@ -76,6 +71,9 @@ export default function GoogleLoginButton({
       type="button"
       className={styles.button}
       onClick={() => void handleClick()}
+      onPointerEnter={() => {
+        if (canQuickPasskey) prefetchImmediateLoginOptions()
+      }}
       onPointerDown={() => {
         if (canQuickPasskey) prefetchImmediateLoginOptions()
       }}

@@ -13,11 +13,13 @@ vi.mock('../../lib/passkeys', () => ({
 
 const mockTrackEvent = vi.mocked(ga.trackEvent)
 const mockTryImmediate = vi.mocked(passkeys.tryImmediatePasskeyLogin)
+const mockPrefetch = vi.mocked(passkeys.prefetchImmediateLoginOptions)
 
 describe('GoogleLoginButton quick passkey', () => {
   beforeEach(() => {
     mockTrackEvent.mockClear()
     mockTryImmediate.mockReset()
+    mockPrefetch.mockClear()
     sessionStorage.clear()
     Object.defineProperty(window, 'location', {
       writable: true,
@@ -51,5 +53,13 @@ describe('GoogleLoginButton quick passkey', () => {
     expect(sessionStorage.getItem('palpitae:login-pendente')).toBe('passkey')
     expect(mockTrackEvent).toHaveBeenCalledWith('passkey_quick_signin', { result: 'success' })
     expect(mockTrackEvent).not.toHaveBeenCalledWith('click_login_google')
+  })
+
+  it('só pré-busca as opções quando a pessoa aponta para o botão, nunca ao montar', async () => {
+    render(<GoogleLoginButton quickPasskey completeSignIn={vi.fn()} />)
+    expect(mockPrefetch).not.toHaveBeenCalled()
+
+    await userEvent.hover(screen.getByRole('button', { name: 'Entrar com Google' }))
+    expect(mockPrefetch).toHaveBeenCalled()
   })
 })

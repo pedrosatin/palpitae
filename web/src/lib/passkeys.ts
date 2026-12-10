@@ -82,10 +82,9 @@ async function ensureImmediateLoginOptions(): Promise<PublicKeyCredentialRequest
   if (loginOptionsInflight) return loginOptionsInflight
 
   loginOptionsInflight = (async () => {
-    const capsPromise = supportsImmediateGet()
-    const optionsPromise = fetchLoginOptions()
-    const [supported, options] = await Promise.all([capsPromise, optionsPromise])
-    if (!supported || !options) {
+    if (!(await supportsImmediateGet())) return null
+    const options = await fetchLoginOptions()
+    if (!options) {
       discardLoginOptions()
       return null
     }
@@ -252,18 +251,12 @@ export async function tryImmediatePasskeyLogin(): Promise<'ok' | 'fallback'> {
     const { res } = await postJson('/auth/passkeys/login/verify', assertion)
     if (res.status === 401) {
       void signalUnknownCredential(assertion.id)
-      prefetchImmediateLoginOptions()
       return 'fallback'
     }
-    if (!res.ok) {
-      prefetchImmediateLoginOptions()
-      return 'fallback'
-    }
-    prefetchImmediateLoginOptions()
+    if (!res.ok) return 'fallback'
     return 'ok'
   } catch {
     discardLoginOptions()
-    prefetchImmediateLoginOptions()
     return 'fallback'
   }
 }
