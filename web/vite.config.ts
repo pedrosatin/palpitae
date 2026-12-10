@@ -14,7 +14,7 @@ const config: UserConfig = {
   test: {
     environment: 'jsdom',
     globals: true,
-    exclude: [...configDefaults.exclude, 'tests/e2e/**'],
+    exclude: [...configDefaults.exclude, 'tests/e2e/**', 'tests/prod/**'],
     setupFiles: ['./src/test-setup.ts'],
     execArgv: ['--no-experimental-webstorage'],
     forceRerunTriggers: [
