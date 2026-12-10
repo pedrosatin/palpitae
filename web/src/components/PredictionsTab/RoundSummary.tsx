@@ -10,6 +10,8 @@ import {
 import { unlikelyExactHighlightText } from '../../lib/unlikelyExact'
 import { groupShareLink } from '../../lib/groupLink'
 import {
+  doubledExact,
+  doubledExactText,
   exactScorersText,
   highlightText,
   lanternText,
@@ -43,6 +45,7 @@ interface RoundSummaryProps {
   inviteCode?: string | null
   publicId?: string | null
   isOwner?: boolean
+  doubleMatchEnabled?: boolean
 }
 
 function asExactMilestones(values: number[] | undefined): ExactMilestone[] {
@@ -155,6 +158,7 @@ export default function RoundSummary({
   inviteCode,
   publicId,
   isOwner = false,
+  doubleMatchEnabled = true,
 }: RoundSummaryProps) {
   const scope = roundScope(roundMatches)
   const finishedKey = scope ? scope.finished.map((m) => m.id).join(',') : ''
@@ -179,7 +183,9 @@ export default function RoundSummary({
     )
   }
 
-  const own = tallyRound(scope.finished, [...predictions.values()], pointsExact)
+  const ownPicks = [...predictions.values()]
+  const own = tallyRound(scope.finished, ownPicks, pointsExact)
+  const doubled = doubleMatchEnabled ? doubledExact(scope.finished, ownPicks, pointsExact) : null
   const standings = groupData
     ? rankRound(
         scope.finished,
@@ -244,6 +250,7 @@ export default function RoundSummary({
             {unlikelyHighlight && <p className={styles.unlikely}>{unlikelyHighlight}.</p>}
           </>
         )}
+        {doubled && <p className={styles.milestone}>{doubledExactText(doubled)}.</p>}
         {notice && <p className={styles.notice}>{notice}.</p>}
         {pending ? (
           <ShareActionsPlaceholder />
@@ -259,6 +266,7 @@ export default function RoundSummary({
             crossed={crossed}
             exactHits={exactHits}
             unlikelyExact={unlikelyExact}
+            doubled={doubled}
             shareLink={shareLink}
           />
         )}

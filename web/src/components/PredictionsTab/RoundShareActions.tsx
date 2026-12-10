@@ -8,7 +8,7 @@ import {
   milestoneShareText,
   renderMilestoneShareCardBlob,
 } from '../../lib/milestoneShareCard'
-import type { RoundStanding, RoundTally } from '../../lib/roundSummary'
+import type { DoubledExact, RoundStanding, RoundTally } from '../../lib/roundSummary'
 import {
   buildRoundShareCardData,
   renderRoundShareCardBlob,
@@ -37,6 +37,7 @@ interface RoundShareActionsProps {
   crossed: ExactMilestone[]
   exactHits: number
   unlikelyExact: boolean
+  doubled: DoubledExact | null
   shareLink: string | null
 }
 
@@ -54,8 +55,9 @@ async function shareRoundImage(input: {
   own: RoundTally
   standings: RoundStanding[]
   self: RoundStanding
+  doubled: DoubledExact | null
 }): Promise<boolean> {
-  trackEvent('click_resumo_rodada_compartilhar')
+  trackEvent('click_resumo_rodada_compartilhar', { doubled_exact: input.doubled ? 1 : 0 })
   try {
     const data = buildRoundShareCardData({
       groupName: input.groupName ?? 'Palpitae',
@@ -64,6 +66,7 @@ async function shareRoundImage(input: {
       standings: input.standings,
       self: { ...input.own, position: input.self.position },
       postponed: input.postponed,
+      doubled: input.doubled,
       origin: window.location.origin,
     })
     const blob = await renderRoundShareCardBlob(data)
@@ -182,6 +185,7 @@ export function RoundShareActions({
   crossed,
   exactHits,
   unlikelyExact,
+  doubled,
   shareLink,
 }: RoundShareActionsProps) {
   const [sharing, setSharing] = useState(false)
@@ -207,6 +211,7 @@ export function RoundShareActions({
       own,
       standings,
       self,
+      doubled,
     })
     if (!ok) setShareError(true)
     setSharing(false)

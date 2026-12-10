@@ -611,7 +611,7 @@ const datasets = {
 const nodeEnv = (globalThis as { process?: { env?: Record<string, string | undefined> } })
   .process?.env
 
-const DEFAULT_BASE_URL = nodeEnv?.E2E_BASE_URL || 'http://localhost:5173'
+export const DEFAULT_BASE_URL = nodeEnv?.E2E_BASE_URL || 'http://localhost:5173'
 
 type Dataset = keyof typeof datasets
 
