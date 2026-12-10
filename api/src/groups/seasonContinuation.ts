@@ -321,7 +321,8 @@ export async function continueGroupToNextSeason(
         .prepare(
           `INSERT INTO group_season_invites
              (id, source_group_id, target_group_id, user_id, status)
-           VALUES (?, ?, ?, ?, 'pending')`,
+           VALUES (?, ?, ?, ?, 'pending')
+           ON CONFLICT (target_group_id, user_id) WHERE status = 'pending' DO NOTHING`,
         )
         .bind(crypto.randomUUID(), source.id, successor.id, member.user_id),
     )

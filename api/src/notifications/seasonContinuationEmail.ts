@@ -92,16 +92,22 @@ export function buildSeasonContinuationHtml({
   return { html, text }
 }
 
+const RETRY_SECONDS = 23 * 60 * 60
+const LEASE_SECONDS = 30 * 60
+
 export async function sendSeasonContinuationEmails(
   env: SeasonContinuationEnv,
   competition: { id: string; name: string; season: string },
   userIds: string[],
+  instantMs = Date.now(),
 ): Promise<void> {
   const apiKey = env.RESEND_API_KEY
   if (!apiKey || userIds.length === 0) return
 
   const db = env.DB
-  const now = Math.floor(Date.now() / 1000)
+  const now = Math.floor(instantMs / 1000)
+  const leaseCutoff = now - LEASE_SECONDS
+  const retryCutoff = now - RETRY_SECONDS
   const home = (env.FRONTEND_URL || 'https://palpitae.com.br').replace(/\/+$/, '')
   const api = env.BASE_URL?.replace(/\/+$/, '')
   const uniqueUserIds = [...new Set(userIds)]
@@ -114,10 +120,12 @@ export async function sendSeasonContinuationEmails(
          SELECT ?, u.id, ?, ?
          FROM users u
          WHERE u.id = ? AND u.email_unsubscribed_at IS NULL
-         ON CONFLICT (competition_id, user_id) DO NOTHING
+         ON CONFLICT (competition_id, user_id) DO UPDATE
+           SET last_attempt_at = excluded.last_attempt_at
+         WHERE sent_at IS NULL AND first_attempt_at > ? AND last_attempt_at <= ?
          RETURNING (SELECT email FROM users WHERE id = user_id) AS email`,
       )
-      .bind(competition.id, now, now, userId)
+      .bind(competition.id, now, now, userId, retryCutoff, leaseCutoff)
       .first<{ email: string }>()
 
     if (!claim) continue

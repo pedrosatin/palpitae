@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import worker from '../index'
 import { signJwt } from '../auth/jwt'
 import { createSqliteD1 } from '../testing/sqliteD1'
+import { sendSeasonContinuationEmails } from '../notifications/seasonContinuationEmail'
 import type { Env } from '../types'
 
 const JWT_SECRET = 'test-season-continuation'
@@ -306,6 +307,82 @@ describe('continuar grupo na próxima temporada', () => {
       )
       .get() as { n: number }
     expect(pending.n).toBe(2)
+  })
+
+  it('re-claima o envio quando o e-mail falha e a lease vence', async () => {
+    const { sqlite, db, request, fetchMock, waitUntil, writeDataPoint } = await fixture()
+    fetchMock.mockImplementationOnce(async () => new Response('boom', { status: 500 }))
+    const t0 = Date.now()
+
+    await request('/groups/group-2026/continue-season', 'owner', 'POST')
+    await Promise.all(waitUntil.mock.calls.map(([p]) => p))
+
+    const emailEnv = {
+      DB: db,
+      JWT_SECRET,
+      BASE_URL: 'https://api.palpitae.com.br',
+      FRONTEND_URL: 'https://palpitae.com.br',
+      RESEND_API_KEY: 're_test',
+      AE: { writeDataPoint },
+    } as unknown as Env
+    await sendSeasonContinuationEmails(
+      emailEnv,
+      { id: 'comp-2027', name: 'Brasileirão Série A', season: '2027' },
+      ['member'],
+      t0 + 31 * 60 * 1000,
+    )
+
+    const emailCalls = fetchMock.mock.calls as unknown as Array<
+      [unknown, { body?: string } | undefined]
+    >
+    const memberEmails = emailCalls.filter(([, init]) => {
+      if (!init?.body) return false
+      return (JSON.parse(init.body) as { to: string }).to === 'member@example.com'
+    })
+    expect(memberEmails.length).toBe(2)
+
+    const sent = sqlite
+      .prepare(`SELECT sent_at FROM email_season_continuation_sends WHERE user_id = 'member'`)
+      .get() as { sent_at: string | null }
+    expect(sent.sent_at).not.toBeNull()
+  })
+
+  it('abandona o reenvio depois da janela de 23 horas', async () => {
+    const { sqlite, db, request, fetchMock, waitUntil, writeDataPoint } = await fixture()
+    fetchMock.mockImplementationOnce(async () => new Response('boom', { status: 500 }))
+    const t0 = Date.now()
+
+    await request('/groups/group-2026/continue-season', 'owner', 'POST')
+    await Promise.all(waitUntil.mock.calls.map(([p]) => p))
+
+    const emailEnv = {
+      DB: db,
+      JWT_SECRET,
+      BASE_URL: 'https://api.palpitae.com.br',
+      FRONTEND_URL: 'https://palpitae.com.br',
+      RESEND_API_KEY: 're_test',
+      AE: { writeDataPoint },
+    } as unknown as Env
+    await sendSeasonContinuationEmails(
+      emailEnv,
+      { id: 'comp-2027', name: 'Brasileirão Série A', season: '2027' },
+      ['member'],
+      t0 + 25 * 60 * 60 * 1000,
+    )
+
+    const emailCalls = fetchMock.mock.calls as unknown as Array<
+      [unknown, { body?: string } | undefined]
+    >
+    const memberEmails = emailCalls.filter(([, init]) => {
+      if (!init?.body) return false
+      return (JSON.parse(init.body) as { to: string }).to === 'member@example.com'
+    })
+    expect(memberEmails.length).toBe(1)
+
+    const sent = sqlite
+      .prepare(`SELECT sent_at FROM email_season_continuation_sends WHERE user_id = 'member'`)
+      .get() as { sent_at: string | null }
+    expect(sent.sent_at).toBeNull()
   })
 
   it('respeita descadastro e não envia e-mail', async () => {

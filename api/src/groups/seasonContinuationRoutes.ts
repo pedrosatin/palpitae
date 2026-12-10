@@ -2,6 +2,7 @@ import type { Hono } from 'hono'
 import { hasPilotAccess } from '../auth/permissions'
 import { requireAuth } from '../auth/middleware'
 import { hashUserId, logEvent } from '../observability'
+import { readRecentSignupFlag } from '../observability/inviteFunnel'
 import type { AppContext } from '../types'
 import { isPilotGroupBlocked } from './membership'
 import { tryInsertGroupMember } from './joinMember'
@@ -124,7 +125,7 @@ export function registerSeasonContinuationRoutes(router: GroupsApp) {
         invite.target_group_id,
         await hashUserId(userId),
         'continuar_temporada',
-        '0',
+        await readRecentSignupFlag(db, userId),
       ],
     })
     logEvent(c.env.AE, 'season_invite_accepted', {
@@ -176,9 +177,20 @@ export function registerSeasonContinuationRoutes(router: GroupsApp) {
     const result = await continueGroupToNextSeason(db, groupId, userId, canSeePilot)
     if (!result.ok) return c.json({ error: result.error }, result.status)
 
-    if (result.inviteUserIds.length) {
+    let emailUserIds = result.inviteUserIds
+    if (!emailUserIds.length) {
+      const { results: pending } = await db
+        .prepare(
+          `SELECT DISTINCT user_id FROM group_season_invites
+           WHERE target_group_id = ? AND status = 'pending'`,
+        )
+        .bind(result.group.id)
+        .all<{ user_id: string }>()
+      emailUserIds = pending.map((p) => p.user_id)
+    }
+    if (emailUserIds.length) {
       c.executionCtx.waitUntil(
-        sendSeasonContinuationEmails(c.env, result.next, result.inviteUserIds),
+        sendSeasonContinuationEmails(c.env, result.next, emailUserIds),
       )
     }
 
