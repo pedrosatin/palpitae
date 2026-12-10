@@ -26,6 +26,7 @@ import {
 import { notBannedSql } from '../groups/ranking'
 import { guardedUpsertParams, prepareGuardedUpsert } from './guardedUpsert'
 import { handleImportPost, importJsonValidator } from './importHttp'
+import { doubleMatchRouter } from './doubleMatch'
 import { fetchImportSources } from './importPredictions'
 import { fetchOpenPickers, indexOpenPickers } from './openPickers'
 import { type Leg1ScorePair, resolvePenaltyPick } from './penaltyPick'
@@ -328,6 +329,7 @@ router.get('/', requireAuth, async (c) => {
       p.points_awarded,
       p.penalty_points,
       p.classified_points,
+      p.multiplier,
       p.created_at,
       p.updated_at,
       ${TIE_ROW_COLUMNS},
@@ -444,6 +446,7 @@ router.get('/user', requireAuth, async (c) => {
            p.points_awarded,
            p.penalty_points,
            p.classified_points,
+           p.multiplier,
            m.status AS match_status,
            m.start_time AS match_start_time,
            m.home_score,
@@ -632,6 +635,7 @@ router.get('/group', requireAuth, async (c) => {
          pr.points_awarded,
          pr.penalty_points,
          pr.classified_points,
+         pr.multiplier,
          ${TIE_ROW_COLUMNS},
          CASE WHEN ${lockedSql()} THEN 1 ELSE 0 END AS locked
        FROM predictions pr
@@ -1074,5 +1078,6 @@ router.put(
 )
 router.post('/import', requireAuth, importJsonValidator, handleImportPost)
 router.post('/replicate', requireAuth, replicateJsonValidator, handleReplicatePost)
+router.route('/double', doubleMatchRouter)
 
 export { router as predictionsRouter }

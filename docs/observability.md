@@ -178,7 +178,7 @@ arquivada no R2 sem mudança no call site). Layout posicional do data point:
   e `radar_sync_error` — emitidos só quando a coleta do radar roda com um Analytics
   Engine ligado; no GitHub Actions (caso normal, ver ADR-014) o binding não existe,
   `logEvent` vira no-op e o registro fica no log do workflow.
-- Negócio: `prediction_saved` (single/bulk/import/replicate), `group_created`, `group_joined`,
+- Negócio: `prediction_saved` (single/bulk/import/replicate), `double_match_chosen` (jogo em dobro escolhido ou trocado), `group_created`, `group_joined`,
   `invite_opened`, `group_renamed`, `group_invite_rotated`, `group_deleted`, `member_removed`, `login_success`, `login_failure`,
   `logout_all`, `oauth_error`, `matches_cache` (hit/miss), `account_created` (conta nova, com a
   origem do cadastro).
@@ -215,6 +215,7 @@ sentido com ela. Ao adicionar/alterar um evento, atualize aqui.
 | `result_overdue_alert` | `outcome` (`sent`/`suppressed`/`clear`/`skipped_budget`/`misconfig`/`send_failed`/`send_uncertain`/`count_failed`/`cooldown_reserve_failed`/`cooldown_release_failed`) | detalhe opcional (`admin_email`/`resend_api_key`/`http_N`/`send_error`) | — | Em `sent`/`suppressed`/`send_failed`/`send_uncertain`: `double1`=jogos atrasados, `double2`=minutos desde o kickoff do mais antigo. Em `skipped_budget`: `double1`=saldo restante, `double2`=chamadas necessárias (4). Em `clear`: zeros. Roda no fim do poller quando `RESULT_OVERDUE_ALERT` está ligado; e-mail ao `ADMIN_EMAIL` via Resend, com cooldown em `ops_alert_state` (padrão 6 h, `RESULT_OVERDUE_ALERT_COOLDOWN_HOURS`). Limiar = `RESULT_OVERDUE_HOURS` (padrão 3). Sem o flag, sem e-mail |
 | `competition_unconfigured` | `provider` (`football-data`) | `code` da competição no provedor (ex.: `CLI`) | `external_id` da competição no provedor | `season` em blob5; sem doubles |
 | `prediction_saved` | `group_id` | `round` (vazio em bulk/import/replicate — múltiplas rodadas) | `user_hash` | `kind` (`single`/`bulk`/`import`/`replicate`) em blob5; `competition_id` (UUID) em blob6, ausente em eventos anteriores ao deploy do enriquecimento; `double1`=count (nº de palpites salvos) |
+| `double_match_chosen` | `group_id` | `round` | `user_hash` | `action` (`choose` na primeira escolha da rodada, `swap` na troca) em blob5; `double1`=1. Só escrita que gravou; reenviar o mesmo jogo e remover a escolha não registram |
 | `group_created` | `group_id` | `competition_id` | `user_hash` | `predictions_visibility` (`hidden`/`public`) em blob5; `double1`=points_exact, `double2`=points_winner, `double3`=points_penalty |
 | `group_joined` | `group_id` | `user_hash` | `method` (`convite_link`/`convite_antigo`/`codigo`; vazio se o cliente não informou) | `recent_signup` em blob5 (`1` = conta criada há menos de 1 h, `0` = mais antiga, vazio se não foi possível ler); os dois campos estão ausentes em eventos anteriores ao deploy da medição |
 | `invite_opened` | `corr_hash` (hash anônimo do cookie de 24 h; vazio em eventos anteriores à correlação OAuth) | `auth_flag` (`ja_autenticado` quando a abertura já tinha sessão; vazio caso contrário) | — | — (ver "Funil de convite" e "Funil convite → OAuth") |

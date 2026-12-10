@@ -206,7 +206,7 @@ test('rodada sem palpite diz "Nenhum palpite novo" e não anima ao montar', asyn
   const mounted = await labelBox(page)
   await page.getByRole('button', { name: 'Próxima rodada' }).tap()
 
-  await expect(page.getByRole('combobox')).toHaveValue('20')
+  await expect(page.locator('#predictions-round-select')).toHaveValue('20')
   await expect(saveButton(page)).toHaveText('Nenhum palpite novo')
   await expect(saveButton(page)).toBeDisabled()
   await expect(saveButton(page).locator('svg')).toHaveCount(0)

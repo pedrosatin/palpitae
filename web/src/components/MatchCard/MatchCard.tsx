@@ -2,6 +2,7 @@ import { formatMatchTime } from '../../lib/matchTime'
 import { isResultOverdue } from '../../lib/resultOverdue'
 import { pickPoints, pointsLabel } from '../../lib/roundSummary'
 import TieInfo from './TieInfo'
+import type { DoubleMatchCardState } from '../../lib/doubleMatch'
 import CheckIcon from '../CheckIcon'
 import InfoHint from '../InfoHint/InfoHint'
 import PenaltyBadge, { BallIcon } from '../PenaltyBadge'
@@ -21,6 +22,7 @@ import {
 interface MatchCardProps extends UseMatchCardProps {
   leg1Match?: Match
   leg2Match?: Match
+  doubleMatch?: DoubleMatchCardState
 }
 
 const STATUS_CLASS: Record<PredictionStatus, string> = {
@@ -83,20 +85,36 @@ export default function MatchCard(props: MatchCardProps) {
 
   const statusText =
     error && status === 'saved' ? null : <StatusText status={status} justSaved={justSaved} />
-  const groupLabel = `${match.home_team_name} contra ${match.away_team_name}, ${stateLabel(locked, isFinished, status, resultPending)}`
+  const doubled = props.doubleMatch !== undefined
+  const groupLabel = `${match.home_team_name} contra ${match.away_team_name}, ${stateLabel(locked, isFinished, status, resultPending)}${doubled ? ', jogo em dobro' : ''}`
 
   return (
-    <div role="group" aria-label={groupLabel} aria-busy={saving} className={styles.card}>
+    <div
+      role="group"
+      aria-label={groupLabel}
+      aria-busy={saving}
+      className={`${styles.card} ${doubled ? styles.cardDoubled : ''}`}
+    >
       <MatchTeams
         match={match}
         when={
-          <MatchWhen
-            match={match}
-            locked={locked}
-            isFinished={isFinished}
-            isPostponed={isPostponed}
-            resultPending={resultPending}
-          />
+          <span className={styles.whenCell}>
+            {props.doubleMatch && (
+              <span
+                className={styles.doubleMark}
+                title={props.doubleMatch.locked ? 'Jogo em dobro, travado' : 'Jogo em dobro'}
+              >
+                ×2
+              </span>
+            )}
+            <MatchWhen
+              match={match}
+              locked={locked}
+              isFinished={isFinished}
+              isPostponed={isPostponed}
+              resultPending={resultPending}
+            />
+          </span>
         }
       />
       {match.decides_on_penalties && (
@@ -368,6 +386,7 @@ function LockedPredictionView({
           {(prediction.penalty_points ?? 0) > 0 && (
             <span className={styles.penaltyBonus}> (+{prediction.penalty_points} pênalti)</span>
           )}
+          {prediction.multiplier === 2 && <span className={styles.penaltyBonus}> (×2 em dobro)</span>}
         </span>
       )}
     </div>

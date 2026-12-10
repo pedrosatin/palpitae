@@ -37,6 +37,7 @@ export interface Prediction {
   classified_points?: number
   predicted_classified?: 'home' | 'away' | null
   penalty_points?: number
+  multiplier?: number
   locked: boolean | 1 | 0
   updated_at: string
 }

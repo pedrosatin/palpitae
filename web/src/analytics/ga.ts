@@ -193,6 +193,7 @@ export const EVENT_ALLOWED_PARAMS: Record<string, readonly string[]> = {
   click_leaderboard_ver_completo: ['open'],
   click_matchcard_resultado: ['match_id', 'outcome'],
   click_prediction_penalty_winner: ['match_id', 'winner'],
+  click_matchcard_jogo_em_dobro: ['match_id', 'action'],
   change_predictions_rodada: ['round'],
   click_predictions_rodada_adiada: ['round'],
   click_predictions_rodada_anterior: ['round'],
