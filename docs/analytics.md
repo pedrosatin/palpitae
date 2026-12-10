@@ -173,6 +173,7 @@ Eventos da config de pontuação/visibilidade no grupo (CreateGroupModal + Match
 | `click_create_group_ajuda_pontuacao` | toque no (i) ao lado de Placar exato/Vencedor | `{ campo }` (`exact`/`winner`) |
 | `click_matchcard_resultado` | clique em Casa/Empate/Fora (grupos `points_exact = 0`) | `{ match_id, outcome }` (`home`/`draw`/`away`) |
 | `click_prediction_penalty_winner` | seleção do vencedor dos pênaltis num palpite de empate (jogo `decides_on_penalties`) | `{ match_id, winner }` (`home`/`away`) |
+| `click_matchcard_jogo_em_dobro` | troca de opção no seletor "Jogo em dobro" no fim da rodada, na aba Palpitar | `{ match_id, action }` (`escolher` na primeira escolha da rodada, `trocar` quando já havia outro jogo, `remover` ao escolher "Nenhum"; em `remover`, `match_id` é o jogo que deixou de valer o dobro) |
 
 > Steppers de placar e a troca de palpite empate→decisivo (que limpa o pick de pênalti)
 > seguem **não** rastreados — só o clique intencional no vencedor do pênalti gera evento.
@@ -288,6 +289,12 @@ Rodada com jogo adiado ou remarcado (PredictionsTab — ver ADR-013 e ADR-019):
 |---|---|---|
 | `click_predictions_rodada_adiada` | clique em "Ver rodada" no aviso de rodada com jogo adiado ou remarcado (pula para a rodada onde o palpite segue aberto) | `{ round }` |
 
+Recorte do ranking do grupo (LeaderboardTab, aba Ranking e coluna do desktop):
+
+| Evento | Disparo | Params |
+|---|---|---|
+| `click_leaderboard_periodo` | troca do recorte: toque em Temporada/Turno/Mês (`temporada`/`turno`/`mes`), escolha do turno (`turno-1`/`turno-2`) ou do mês (`YYYY-MM`) | `{ period }` |
+
 ## Allow-list de parâmetros por evento
 
 `trackEvent` em `web/src/analytics/ga.ts` filtra os parâmetros antes de chamar `gtag`. Apenas as chaves declaradas para cada evento em `EVENT_ALLOWED_PARAMS` seguem para o GA4. Chaves fora da lista e parâmetros enviados para eventos sem entrada na tabela são descartados. Quando nenhuma chave permitida sobra após o filtro, o evento sai sem objeto de parâmetros.
@@ -313,6 +320,7 @@ Para aceitar um parâmetro novo em produção, adicione a chave correspondente e
 | `click_leaderboard_rodada_anterior` | `round` |
 | `click_leaderboard_proxima_rodada` | `round` |
 | `change_leaderboard_rodada` | `round` |
+| `click_leaderboard_periodo` | `period` |
 | `click_leaderboard_ver_completo` | `open` |
 | `click_matchcard_resultado` | `match_id`, `outcome` |
 | `click_prediction_penalty_winner` | `match_id`, `winner` |

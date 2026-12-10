@@ -124,6 +124,7 @@ export default function GroupTabContent({
           <LeaderboardTab
             groupId={groupId}
             currentUserId={userId}
+            competitionType={group.competition_type}
             tiebreakNote={tiebreakSummary(group.points_exact, group.points_winner)}
             onOpenRules={onOpenRules}
           />

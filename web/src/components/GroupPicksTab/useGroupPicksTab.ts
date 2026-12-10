@@ -25,6 +25,7 @@ export interface MemberPrediction {
   predicted_penalty_winner: 'home' | 'away' | null
   points_awarded: number
   classified_points?: number
+  multiplier?: number
   predicted_classified?: 'home' | 'away' | null
   penalty_points: number
   locked: 0 | 1

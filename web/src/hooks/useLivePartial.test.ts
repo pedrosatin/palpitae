@@ -1,0 +1,73 @@
+import { waitFor } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { apiFetch } from '../lib/api'
+import { renderHookWithQuery } from '../test-utils'
+import { LIVE_PARTIAL_POLL_MS, useLivePartial } from './useLivePartial'
+
+vi.mock('../lib/api', () => ({
+  apiFetch: vi.fn(),
+}))
+
+const mockApiFetch = vi.mocked(apiFetch)
+
+function mockResponse(body: unknown, ok = true) {
+  return { ok, json: async () => body } as Response
+}
+
+describe('useLivePartial', () => {
+  beforeEach(() => {
+    mockApiFetch.mockReset()
+  })
+
+  it('carrega a parcial ao vivo do grupo', async () => {
+    const body = {
+      status: 'live',
+      round: '5',
+      updated_at: '2026-03-01T15:30:00Z',
+      standings: [{ user_id: 'u1', position: 1, round_points: 6, round_exact: 2 }],
+    }
+    mockApiFetch.mockResolvedValueOnce(mockResponse(body))
+
+    const { result } = renderHookWithQuery(() => useLivePartial('g1'))
+    expect(result.current.loading).toBe(true)
+    await waitFor(() => expect(result.current.loading).toBe(false))
+
+    expect(result.current.partial).toEqual(body)
+    expect(mockApiFetch).toHaveBeenCalledWith(
+      expect.stringContaining('/groups/g1/live-partial'),
+      expect.anything(),
+    )
+  })
+
+  it('trata none e erro como sem parcial', async () => {
+    mockApiFetch.mockResolvedValueOnce(mockResponse({ status: 'none' }))
+    const none = renderHookWithQuery(() => useLivePartial('g1'))
+    await waitFor(() => expect(none.result.current.loading).toBe(false))
+    expect(none.result.current.partial).toEqual({ status: 'none' })
+
+    mockApiFetch.mockResolvedValueOnce(mockResponse({ error: 'x' }, false))
+    const failed = renderHookWithQuery(() => useLivePartial('g2'))
+    await waitFor(() => expect(failed.result.current.loading).toBe(false))
+    expect(failed.result.current.partial).toEqual({ status: 'none' })
+  })
+
+  it('agenda polling só enquanto a parcial está ao vivo', async () => {
+    mockApiFetch.mockResolvedValue(
+      mockResponse({
+        status: 'live',
+        round: '5',
+        updated_at: '2026-03-01T15:30:00Z',
+        standings: [],
+      }),
+    )
+    const { result, queryClient } = renderHookWithQuery(() => useLivePartial('g1'))
+    await waitFor(() => expect(result.current.partial.status).toBe('live'))
+
+    const query = queryClient.getQueryCache().find({ queryKey: ['groups', 'live-partial', 'g1'] })
+    const options = query?.options as { refetchInterval?: unknown } | undefined
+    const interval = options?.refetchInterval
+    const resolved =
+      typeof interval === 'function' ? interval(query as never) : interval
+    expect(resolved).toBe(LIVE_PARTIAL_POLL_MS)
+  })
+})

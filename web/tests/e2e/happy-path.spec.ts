@@ -106,6 +106,9 @@ test.describe('Happy Path - Palpitae', { tag: '@smoke' }, () => {
     await page.route('**/api/groups/*/round-standings', (route) =>
       route.fulfill({ headers: corsHeaders, json: { round: null, standings: [] } }),
     )
+    await page.route('**/api/groups/*/live-partial', (route) =>
+      route.fulfill({ headers: corsHeaders, json: { status: 'none' } }),
+    )
 
     await page.route('**/api/competitions**', async (route) => {
       await route.fulfill({

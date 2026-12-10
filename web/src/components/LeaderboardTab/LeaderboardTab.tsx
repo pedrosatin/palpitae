@@ -2,9 +2,19 @@ import { formatPoints } from '../../lib/formatPoints'
 import { useCallback, useMemo, useState } from 'react'
 import { trackEvent } from '../../analytics/ga'
 import { useGroupMembers } from '../../hooks/useGroupMembers'
+import { usePeriodStandings } from '../../hooks/usePeriodStandings'
+import { useLivePartial } from '../../hooks/useLivePartial'
 import { useRoundStandings, type RoundStanding } from '../../hooks/useRoundStandings'
+import {
+  defaultTurnoId,
+  formatMonthLabel,
+  formatTurnoLabel,
+  periodScopeText,
+  type PeriodKind,
+} from '../../lib/periodStandings'
 import Avatar from '../Avatar'
 import ErrorState from '../ErrorState'
+import Select from '../Select'
 import { memberHighlights } from './memberHighlights'
 import PredictionsModal from './PredictionsModal'
 import styles from './LeaderboardTab.module.css'
@@ -16,6 +26,7 @@ interface LeaderboardTabProps {
   groupId: string
   currentUserId: string
   tiebreakNote?: string
+  competitionType?: 'league' | 'cup' | null
   onOpenRules?: () => void
   compact?: boolean
   defaultExpanded?: boolean
@@ -60,7 +71,13 @@ function PositionChange({ change }: { change: number | null | undefined }) {
   )
 }
 
-function RankingHead({ round }: { round: string | null | undefined }) {
+function RankingHead({
+  round,
+  provisional = false,
+}: {
+  round: string | null | undefined
+  provisional?: boolean
+}) {
   return (
     <thead>
       <tr>
@@ -73,8 +90,12 @@ function RankingHead({ round }: { round: string | null | undefined }) {
           <th className={styles.thRound}>
             {round !== undefined && (
               <>
-                <span aria-hidden="true">{`R${round}`}</span>
-                <span className="sr-only">{`Pontos na rodada ${round}`}</span>
+                <span aria-hidden="true">{provisional ? `R${round}*` : `R${round}`}</span>
+                <span className="sr-only">
+                  {provisional
+                    ? `Pontos provisórios na rodada ${round}`
+                    : `Pontos na rodada ${round}`}
+                </span>
               </>
             )}
           </th>
@@ -90,6 +111,12 @@ function RankingHead({ round }: { round: string | null | undefined }) {
       </tr>
     </thead>
   )
+}
+
+function formatPartialUpdatedAt(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 }
 
 function CompactPlaceholder({ rows, hasMore }: { rows: number; hasMore: boolean }) {
@@ -127,10 +154,200 @@ function CompactPlaceholder({ rows, hasMore }: { rows: number; hasMore: boolean 
   )
 }
 
+const CUP_WITHOUT_TURNO_NOTE =
+  'Sem turno: esta competição não tem rodadas corridas.'
+const LEAGUE_WITHOUT_TURNO_TEXT =
+  'O turno aparece quando a tabela da competição tiver rodadas numeradas.'
+const NO_MONTHS_TEXT = 'Pontos por mês aparecem depois que os primeiros jogos forem pontuados.'
+const NO_SCORED_PERIOD_TEXT = 'Nenhum jogo deste recorte foi pontuado ainda.'
+const PERIOD_ERROR_TEXT = 'Não foi possível carregar este recorte. Tente de novo mais tarde.'
+
+interface PeriodNavProps {
+  competitionType: 'league' | 'cup' | null
+  showTurno: boolean
+  viewKind: PeriodKind
+  periods: ReturnType<typeof usePeriodStandings>['data']
+  activeTurno: 'turno-1' | 'turno-2' | null
+  activeMonth: string | null
+  onKind: (kind: PeriodKind) => void
+  onTurno: (turnoId: 'turno-1' | 'turno-2') => void
+  onMonth: (monthId: string) => void
+}
+
+function PeriodNav({
+  competitionType,
+  showTurno,
+  viewKind,
+  periods,
+  activeTurno,
+  activeMonth,
+  onKind,
+  onTurno,
+  onMonth,
+}: PeriodNavProps) {
+  const kinds: { kind: PeriodKind; label: string }[] = [
+    { kind: 'temporada', label: 'Temporada' },
+    { kind: 'mes', label: 'Mês' },
+  ]
+  if (showTurno) kinds.splice(1, 0, { kind: 'turno', label: 'Turno' })
+
+  const scope = activeTurno !== null ? periodScopeText(activeTurno, periods?.turno ?? null) : null
+
+  return (
+    <div className={styles.periodNav}>
+      <div role="group" aria-label="Recorte do ranking" className={styles.periodToggle}>
+        {kinds.map((option) => (
+          <button
+            key={option.kind}
+            type="button"
+            className={styles.periodOption}
+            aria-pressed={viewKind === option.kind}
+            onClick={() => onKind(option.kind)}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+      {competitionType === 'cup' && viewKind === 'mes' && (
+        <p className={styles.periodNote}>{CUP_WITHOUT_TURNO_NOTE}</p>
+      )}
+      {viewKind === 'turno' && periods?.turno && activeTurno && (
+        <div role="group" aria-label="Qual turno" className={styles.periodToggle}>
+          {(['turno-1', 'turno-2'] as const).map((turnoId) => (
+            <button
+              key={turnoId}
+              type="button"
+              className={styles.periodOption}
+              aria-pressed={activeTurno === turnoId}
+              onClick={() => onTurno(turnoId)}
+            >
+              {formatTurnoLabel(turnoId)}
+            </button>
+          ))}
+        </div>
+      )}
+      {viewKind === 'mes' && periods && periods.months.length > 0 && activeMonth && (
+        <Select
+          className={styles.periodSelect}
+          aria-label="Mês do recorte"
+          value={activeMonth}
+          onChange={(event) => onMonth(event.target.value)}
+        >
+          {periods.months.map((month) => (
+            <option key={month} value={month}>
+              {formatMonthLabel(month)}
+            </option>
+          ))}
+        </Select>
+      )}
+      {scope && <p className={styles.periodScope}>{scope}</p>}
+    </div>
+  )
+}
+
+interface PeriodBodyProps {
+  standings: Record<string, { user_id: string; points: number; exact_hits: number }[]>
+  period: string
+  members: Member[]
+  currentUserId: string
+  compact: boolean
+  expanded: boolean
+  onOpenMember: (member: Member) => void
+}
+
+function PeriodBody({
+  standings,
+  period,
+  members,
+  currentUserId,
+  compact,
+  expanded,
+  onOpenMember,
+}: PeriodBodyProps) {
+  const rows = standings[period] ?? []
+  const memberByUser = useMemo(
+    () => new Map(members.map((member) => [member.user_id, member])),
+    [members],
+  )
+  if (rows.length > 0 && rows.every((row) => row.points === 0)) {
+    return (
+      <div className={styles.empty}>
+        <p>{NO_SCORED_PERIOD_TEXT}</p>
+      </div>
+    )
+  }
+  const truncated = compact && !expanded && rows.length > COMPACT_ROWS
+  const visibleRows = truncated ? rows.slice(0, COMPACT_ROWS) : rows
+  const numberedRows = visibleRows.filter((row) => memberByUser.has(row.user_id))
+  return (
+    <div className={styles.root}>
+      <table className={styles.table}>
+        <RankingHead round={null} />
+        <tbody>
+          {numberedRows.map((row, index) => {
+            const member = memberByUser.get(row.user_id)
+            if (!member) return []
+            const isSelf = member.user_id === currentUserId
+            const ownerBadge = memberHighlights({
+              isOwner: member.role === 'owner',
+              isKing: false,
+              streak: 0,
+              exactHits: 0,
+              unlikelyExact: false,
+            })[0]
+            return [
+              <tr
+                key={row.user_id}
+                className={isSelf ? styles.rowSelf : styles.row}
+                onClick={() => onOpenMember(member)}
+                title={`Ver palpites de ${member.display_name}`}
+              >
+                <td className={styles.tdPos}>{index + 1}</td>
+                <td className={styles.tdName}>
+                  <div className={styles.nameCell}>
+                    <Avatar
+                      name={member.display_name}
+                      src={member.avatar_url}
+                      className={styles.avatar}
+                    />
+                    <div className={styles.nameBody}>
+                      <button
+                        type="button"
+                        className={styles.nameLine}
+                        aria-label={`Ver palpites de ${member.display_name}${isSelf ? ' (você)' : ''}`}
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          onOpenMember(member)
+                        }}
+                      >
+                        <span className={styles.displayName}>{member.display_name}</span>
+                        {isSelf && <span className={styles.youTag}>(você)</span>}
+                      </button>
+                      {ownerBadge && (
+                        <span className={styles.sub} title={ownerBadge.title}>
+                          <span aria-hidden="true">{ownerBadge.label}</span>
+                          <span className="sr-only">{ownerBadge.title}</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </td>
+                <td className={styles.tdPts}>{formatPoints(row.points)}</td>
+                <td className={styles.tdExact}>{row.exact_hits}</td>
+              </tr>,
+            ]
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 export default function LeaderboardTab({
   groupId,
   currentUserId,
   tiebreakNote,
+  competitionType = null,
   onOpenRules,
   compact = false,
   defaultExpanded = false,
@@ -138,27 +355,74 @@ export default function LeaderboardTab({
 }: LeaderboardTabProps) {
   const { members, loading, error } = useGroupMembers(groupId)
   const { round, standings, loading: roundLoading } = useRoundStandings(groupId)
+  const { partial, loading: partialLoading } = useLivePartial(groupId)
   const [selectedMember, setSelectedMember] = useState<Member | null>(null)
   const [shown, setShown] = useState<{ member: Member; key: number } | null>(null)
   const [expanded, setExpanded] = useState(defaultExpanded)
+  const [viewKind, setViewKind] = useState<PeriodKind>('temporada')
+  const [turnoChoice, setTurnoChoice] = useState<'turno-1' | 'turno-2' | null>(null)
+  const [monthChoice, setMonthChoice] = useState<string | null>(null)
 
+  const periodEnabled = viewKind !== 'temporada'
+  const {
+    data: periods,
+    loading: periodLoading,
+    error: periodError,
+  } = usePeriodStandings(groupId, periodEnabled)
+
+  const showTurno = competitionType === 'league'
+
+  const activeTurno =
+    viewKind === 'turno' && periods
+      ? (turnoChoice ?? defaultTurnoId(periods.standings))
+      : null
+  const activeMonth =
+    viewKind === 'mes' && periods
+      ? (monthChoice && periods.months.includes(monthChoice) ? monthChoice : periods.months[0] ?? null)
+      : null
+
+  const live = partial.status === 'live'
+  const displayRound = live ? partial.round : round
   const standingByUser = useMemo(
     () => new Map(standings.map((standing) => [standing.user_id, standing])),
     [standings],
   )
-  const kings = useMemo(() => roundKings(standings), [standings])
-  const showArrowsNote = round !== null && standings.some((s) => Boolean(s.position_change))
+  const partialByUser = useMemo(
+    () =>
+      live
+        ? new Map(partial.standings.map((standing) => [standing.user_id, standing]))
+        : new Map<string, never>(),
+    [live, partial],
+  )
+  const liveStandingsAsRound = useMemo((): RoundStanding[] => {
+    if (!live) return []
+    return partial.standings.map((standing) => ({
+      user_id: standing.user_id,
+      round_points: standing.round_points,
+      position_change: null,
+      streak: 0,
+    }))
+  }, [live, partial])
+  const kings = useMemo(
+    () => roundKings(live ? liveStandingsAsRound : standings),
+    [live, liveStandingsAsRound, standings],
+  )
+  const showArrowsNote =
+    !live && displayRound !== null && standings.some((s) => Boolean(s.position_change))
+  const inPeriodView = activeTurno !== null || activeMonth !== null
 
   const highlightsOf = useCallback(
     (member: Member) =>
       memberHighlights({
         isOwner: member.role === 'owner',
         isKing: kings.has(member.user_id),
-        streak: standingByUser.get(member.user_id)?.streak ?? 0,
+        streak: live ? 0 : (standingByUser.get(member.user_id)?.streak ?? 0),
         exactHits: member.exact_hits,
-        unlikelyExact: standingByUser.get(member.user_id)?.unlikely_exact === true,
+        unlikelyExact: live
+          ? false
+          : standingByUser.get(member.user_id)?.unlikely_exact === true,
       }),
-    [kings, standingByUser],
+    [kings, live, standingByUser],
   )
 
   const openMemberModal = useCallback((member: Member) => {
@@ -171,95 +435,207 @@ export default function LeaderboardTab({
     setSelectedMember(null)
   }, [])
 
+  const changeKind = useCallback((kind: PeriodKind) => {
+    trackEvent('click_leaderboard_periodo', { period: kind })
+    setViewKind(kind)
+  }, [])
+
+  const chooseTurno = useCallback((turnoId: 'turno-1' | 'turno-2') => {
+    trackEvent('click_leaderboard_periodo', { period: turnoId })
+    setTurnoChoice(turnoId)
+  }, [])
+
+  const chooseMonth = useCallback((monthId: string) => {
+    trackEvent('click_leaderboard_periodo', { period: monthId })
+    setMonthChoice(monthId)
+  }, [])
+
   if (error) {
     return <ErrorState message={error} />
   }
 
-  if (loading || roundLoading) {
+  const periodNav = (
+    <PeriodNav
+      competitionType={competitionType}
+      showTurno={showTurno}
+      viewKind={viewKind}
+      periods={periods}
+      activeTurno={activeTurno}
+      activeMonth={activeMonth}
+      onKind={changeKind}
+      onTurno={chooseTurno}
+      onMonth={chooseMonth}
+    />
+  )
+
+  if (loading || roundLoading || partialLoading) {
     if (compact && expectedRows !== undefined) {
       const hasMore = expectedRows > COMPACT_ROWS
       const rows = hasMore && !expanded ? COMPACT_ROWS : expectedRows
-      return <CompactPlaceholder rows={rows} hasMore={hasMore} />
+      return (
+        <>
+          {periodNav}
+          <CompactPlaceholder rows={rows} hasMore={hasMore} />
+        </>
+      )
     }
-    return <p className={styles.loading}>Carregando classificação...</p>
+    return (
+      <>
+        {periodNav}
+        <p className={styles.loading}>Carregando classificação...</p>
+      </>
+    )
   }
 
   if (members.length === 0) {
     return (
-      <div className={styles.empty}>
-        <p>Nenhum membro encontrado.</p>
-      </div>
+      <>
+        {periodNav}
+        <div className={styles.empty}>
+          <p>Nenhum membro encontrado.</p>
+        </div>
+      </>
     )
   }
 
-  const truncated = compact && !expanded && members.length > COMPACT_ROWS
-  const visibleMembers = truncated ? members.slice(0, COMPACT_ROWS) : members
+  const orderedMembers = periodEnabled
+    ? members
+    : live
+      ? [...members].sort((a, b) => {
+          const aPos = partialByUser.get(a.user_id)?.position ?? Number.MAX_SAFE_INTEGER
+          const bPos = partialByUser.get(b.user_id)?.position ?? Number.MAX_SAFE_INTEGER
+          return aPos - bPos
+        })
+      : members
+  const truncated = compact && !expanded && orderedMembers.length > COMPACT_ROWS
+  const visibleMembers = truncated ? orderedMembers.slice(0, COMPACT_ROWS) : orderedMembers
+  const updatedLabel = live && !periodEnabled ? formatPartialUpdatedAt(partial.updated_at) : ''
+  const periodPeriod = activeTurno ?? activeMonth
+  const periodRows =
+    inPeriodView && periods && periodPeriod ? periods.standings[periodPeriod] ?? [] : []
+  const listedCount = periodEnabled ? periodRows.length : members.length
+
+  const periodEmpty =
+    viewKind === 'turno' && periods && periods.turno === null
+      ? LEAGUE_WITHOUT_TURNO_TEXT
+      : viewKind === 'mes' && periods && periods.months.length === 0
+        ? NO_MONTHS_TEXT
+        : null
 
   return (
     <>
-      <div className={styles.root}>
-        <table className={styles.table}>
-          <RankingHead round={round} />
-          <tbody>
-            {visibleMembers.map((member, index) => {
-              const isSelf = member.user_id === currentUserId
-              const highlights = highlightsOf(member)
-              const top = highlights[0]
-              return (
-                <tr
-                  key={member.user_id}
-                  className={isSelf ? styles.rowSelf : styles.row}
-                  onClick={() => openMemberModal(member)}
-                  title={`Ver palpites de ${member.display_name}`}
-                >
-                  <td className={styles.tdPos}>
-                    {index + 1}
-                    <PositionChange change={standingByUser.get(member.user_id)?.position_change} />
-                  </td>
-                  <td className={styles.tdName}>
-                    <div className={styles.nameCell}>
-                      <Avatar
-                        name={member.display_name}
-                        src={member.avatar_url}
-                        className={styles.avatar}
-                      />
-                      <div className={styles.nameBody}>
-                        <button
-                          type="button"
-                          className={styles.nameLine}
-                          aria-label={`Ver palpites de ${member.display_name}${isSelf ? ' (você)' : ''}`}
-                          onClick={(event) => {
-                            event.stopPropagation()
-                            openMemberModal(member)
-                          }}
-                        >
-                          <span className={styles.displayName}>{member.display_name}</span>
-                          {isSelf && <span className={styles.youTag}>(você)</span>}
-                        </button>
-                        {top && (
-                          <span className={styles.sub} title={top.title}>
-                            <span aria-hidden="true">{top.label}</span>
-                            <span className="sr-only">{top.title}</span>
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </td>
-                  {round !== null && (
-                    <td className={styles.tdRound}>
-                      <RoundPoints standing={standingByUser.get(member.user_id)} />
-                    </td>
-                  )}
-                  <td className={styles.tdPts}>{formatPoints(member.total_points)}</td>
-                  <td className={styles.tdExact}>{member.exact_hits}</td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
+      {periodNav}
 
-      {compact && members.length > COMPACT_ROWS && (
+      {live && !periodEnabled && (
+        <p className={styles.partialBanner}>
+          <span className="sr-only" role="status">
+            Parcial provisória do ranking disponível.
+          </span>
+          Parcial provisória
+          {updatedLabel ? ` · atualizada às ${updatedLabel}` : ''}
+        </p>
+      )}
+
+      {periodEmpty && <p className={styles.periodEmpty}>{periodEmpty}</p>}
+      {periodEnabled && periodError && <p className={styles.periodEmpty}>{PERIOD_ERROR_TEXT}</p>}
+      {periodEnabled && periodLoading && <p className={styles.loading}>Carregando recorte...</p>}
+
+      {inPeriodView && periods && periodPeriod && !periodEmpty && !periodError ? (
+        <PeriodBody
+          standings={periods.standings}
+          period={periodPeriod}
+          members={members}
+          currentUserId={currentUserId}
+          compact={compact}
+          expanded={expanded}
+          onOpenMember={openMemberModal}
+        />
+      ) : (
+        !periodEnabled && (
+          <div className={styles.root}>
+            <table className={styles.table}>
+              <RankingHead round={displayRound} provisional={live} />
+              <tbody>
+                {visibleMembers.map((member, index) => {
+                  const isSelf = member.user_id === currentUserId
+                  const highlights = highlightsOf(member)
+                  const top = highlights[0]
+                  const roundStanding = live
+                    ? (() => {
+                        const entry = partialByUser.get(member.user_id)
+                        return entry
+                          ? {
+                              user_id: entry.user_id,
+                              round_points: entry.round_points,
+                              position_change: null,
+                              streak: 0,
+                            }
+                          : undefined
+                      })()
+                    : standingByUser.get(member.user_id)
+                  return (
+                    <tr
+                      key={member.user_id}
+                      className={isSelf ? styles.rowSelf : styles.row}
+                      onClick={() => openMemberModal(member)}
+                      title={`Ver palpites de ${member.display_name}`}
+                    >
+                      <td className={styles.tdPos}>
+                        {live
+                          ? (partialByUser.get(member.user_id)?.position ?? index + 1)
+                          : index + 1}
+                        {!live && (
+                          <PositionChange
+                            change={standingByUser.get(member.user_id)?.position_change}
+                          />
+                        )}
+                      </td>
+                      <td className={styles.tdName}>
+                        <div className={styles.nameCell}>
+                          <Avatar
+                            name={member.display_name}
+                            src={member.avatar_url}
+                            className={styles.avatar}
+                          />
+                          <div className={styles.nameBody}>
+                            <button
+                              type="button"
+                              className={styles.nameLine}
+                              aria-label={`Ver palpites de ${member.display_name}${isSelf ? ' (você)' : ''}`}
+                              onClick={(event) => {
+                                event.stopPropagation()
+                                openMemberModal(member)
+                              }}
+                            >
+                              <span className={styles.displayName}>{member.display_name}</span>
+                              {isSelf && <span className={styles.youTag}>(você)</span>}
+                            </button>
+                            {top && (
+                              <span className={styles.sub} title={top.title}>
+                                <span aria-hidden="true">{top.label}</span>
+                                <span className="sr-only">{top.title}</span>
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      {displayRound !== null && (
+                        <td className={styles.tdRound}>
+                          <RoundPoints standing={roundStanding} />
+                        </td>
+                      )}
+                      <td className={styles.tdPts}>{formatPoints(member.total_points)}</td>
+                      <td className={styles.tdExact}>{member.exact_hits}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )
+      )}
+
+      {compact && listedCount > COMPACT_ROWS && (
         <button
           type="button"
           className={styles.moreButton}
@@ -273,12 +649,15 @@ export default function LeaderboardTab({
         </button>
       )}
 
-      {(compact || tiebreakNote || onOpenRules || showArrowsNote) && (
+      {(compact || tiebreakNote || onOpenRules || showArrowsNote || (live && !periodEnabled)) && (
         <p className={styles.rulesNote}>
           {tiebreakNote && <span>{tiebreakNote}</span>}
-          {compact && !showArrowsNote && <span aria-hidden="true">&nbsp;</span>}
-          {showArrowsNote && (
-            <span>{`As setas comparam com a posição antes da rodada ${round}.`}</span>
+          {compact && !showArrowsNote && !live && <span aria-hidden="true">&nbsp;</span>}
+          {live && !periodEnabled && (
+            <span>Os pontos da rodada mudam enquanto os jogos estão ao vivo.</span>
+          )}
+          {showArrowsNote && !inPeriodView && (
+            <span>{`As setas comparam com a posição antes da rodada ${displayRound}.`}</span>
           )}
           {onOpenRules && (
             <button
@@ -307,8 +686,8 @@ export default function LeaderboardTab({
               setShown((current) => (current?.key === shown.key ? null : current))
             }
           }}
-          streak={standingByUser.get(shown.member.user_id)?.streak}
-          referenceRound={round}
+          streak={live ? 0 : standingByUser.get(shown.member.user_id)?.streak}
+          referenceRound={displayRound}
           highlights={highlightsOf(shown.member).map((highlight) => highlight.label)}
         />
       )}

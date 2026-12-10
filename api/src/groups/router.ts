@@ -37,6 +37,8 @@ import { fetchDeadlineMatches, groupsListBinds, groupsListSql, type DeadlineMatc
 import { fetchLiveMatchesByCompetition } from './liveMatches'
 import { competitionStatusSql } from './competitionStatus'
 import { toTestingNoticeFlag } from '../competitions/testingNotice'
+import { getPeriodStandings } from './periodStandings'
+import { readLivePartial } from './liveRoundSnapshots'
 import { getRoundStandings } from './roundStandings'
 import { notBannedSql, rankingOrderSql, userPositionSql } from './ranking'
 import { tryInsertGroupMember } from './joinMember'
@@ -992,6 +994,18 @@ router.get('/:id/round-standings', requireAuth, async (c) => {
   const gate = await requireGroupMembership(c)
   if ('error' in gate) return gate.error
   return c.json(await getRoundStandings(gate.db, gate.groupId))
+})
+
+router.get('/:id/period-standings', requireAuth, async (c) => {
+  const gate = await requireGroupMembership(c)
+  if ('error' in gate) return gate.error
+  return c.json(await getPeriodStandings(gate.db, gate.groupId))
+})
+
+router.get('/:id/live-partial', requireAuth, async (c) => {
+  const gate = await requireGroupMembership(c)
+  if ('error' in gate) return gate.error
+  return c.json(await readLivePartial(gate.db, gate.groupId))
 })
 
 /**

@@ -150,9 +150,25 @@ function predictionsState(data: DemoData) {
 }
 
 function demoRoutes(data: DemoData) {
-  const { groups, user, competition, current, previous, inviteGroup, requests, standings, at } =
-    data
+  const {
+    groups,
+    user,
+    competition,
+    current,
+    previous,
+    inviteGroup,
+    requests,
+    standings,
+    periodStandings,
+    at,
+  } = data
   const listed = (group: GroupDetail) => !data.unlistedGroupIds.includes(group.id)
+  const doubles = new Map<string, Map<string, string>>()
+  const doublePicks = (groupId: string) => {
+    const picks = doubles.get(groupId) ?? new Map<string, string>()
+    doubles.set(groupId, picks)
+    return picks
+  }
   const groupMembers = new Map(
     groups.map((group) => [
       group.id,
@@ -337,6 +353,13 @@ function demoRoutes(data: DemoData) {
       '/matches': () => matchList(params.get('competition_id')),
       '/predictions': () => state.own(groupId, params.get('match_id')),
       '/predictions/group': () => groupPicks(groupId),
+      '/predictions/double': () => ({
+        double_matches: [...doublePicks(groupId)].map(([round, match_id]) => ({
+          round,
+          match_id,
+          locked: false,
+        })),
+      }),
       '/predictions/user': () => state.memberPredictions(groupId, params.get('user_id') ?? ''),
       '/notifications/preferences': () => preferences,
       '/groups/season-invites': () => ({ invites: seasonInvites }),
@@ -355,6 +378,8 @@ function demoRoutes(data: DemoData) {
         round: standings.length > 0 ? (previous[0]?.round ?? null) : null,
         standings,
       })
+      routes[`${root}/period-standings`] = () => periodStandings
+      routes[`${root}/live-partial`] = () => ({ status: 'none' })
       if (group.join_requests_enabled) routes[`${root}/join-requests`] = () => ({ requests })
     }
     return routes[path]
@@ -438,6 +463,21 @@ function demoRoutes(data: DemoData) {
     if (method === 'POST' && path === `/groups/season-invites/${DEMO.seasonInviteId}/ignore`) {
       seasonInvites = seasonInvites.filter((row) => row.id !== DEMO.seasonInviteId)
       return { json: { ok: true } }
+    }
+    if (path === '/predictions/double') {
+      if (method === 'PUT') {
+        const body: { group_id: string; match_id: string } = request.postDataJSON()
+        const match = state.allMatches.find((m) => m.id === body.match_id)
+        if (!match) return { status: 404, json: { error: 'Jogo não encontrado nesta competição' } }
+        doublePicks(body.group_id).set(match.round, match.id)
+        return { json: { ok: true, round: match.round, match_id: match.id } }
+      }
+      if (method === 'DELETE') {
+        const params = new URL(request.url()).searchParams
+        const picks = doublePicks(params.get('group_id') ?? '')
+        for (const [round, id] of picks) if (id === params.get('match_id')) picks.delete(round)
+        return { json: { ok: true } }
+      }
     }
     switch (`${method} ${path}`) {
       case 'PUT /predictions': {
@@ -548,6 +588,11 @@ const datasets = {
   one: oneData,
 } satisfies Record<string, () => DemoData>
 
+const nodeEnv = (globalThis as { process?: { env?: Record<string, string | undefined> } })
+  .process?.env
+
+const DEFAULT_BASE_URL = nodeEnv?.E2E_BASE_URL || 'http://localhost:5173'
+
 type Dataset = keyof typeof datasets
 
 /** Instala uma API simulada com estado isolado por página. */
@@ -594,7 +639,7 @@ export async function mockApi(
 /** Abre uma rota logada pelo Vite, com a API simulada na mesma origem. */
 export async function openSignedIn(
   page: Page,
-  { baseUrl = process.env.E2E_BASE_URL, path = '/', ...options }: OpenOptions = {},
+  { baseUrl = DEFAULT_BASE_URL, path = '/', ...options }: OpenOptions = {},
 ) {
   await mockApi(page, options)
   await page.goto(baseUrl ? new URL(path, baseUrl).href : path)
