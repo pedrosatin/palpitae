@@ -16,7 +16,7 @@ import { emptyData, oneData, worstCaseData } from './extremeData.ts'
 
 export { DEMO }
 
-type MockOptions = { dataset?: Dataset; latencyMs?: number }
+type MockOptions = { dataset?: Dataset; latencyMs?: number; withSeasonInvite?: boolean }
 type OpenOptions = MockOptions & { baseUrl?: string; path?: string }
 type Scores = Pick<
   Prediction,
@@ -253,6 +253,39 @@ function demoRoutes(data: DemoData) {
     }
   }
 
+  let seasonInvites: {
+    id: string
+    group_id: string
+    group_name: string
+    competition_id: string
+    competition_name: string
+    season: string
+    source_group_name: string
+  }[] = data.pendingSeasonInvites ? [...data.pendingSeasonInvites] : []
+
+  function ensureNextSeasonGroup() {
+    if (groups.some((group) => group.id === DEMO.nextSeasonGroupId)) return
+    const source = groups.find((group) => group.id === DEMO.finishedGroupId) ?? groups[0]
+    groups.push({
+      ...source,
+      id: DEMO.nextSeasonGroupId,
+      name: source.name,
+      competition_id: 'brasileirao-2027',
+      competition_name: 'Brasileirão Série A',
+      competition_status: 'upcoming',
+      preseason: { schedule_expected_on: null },
+      is_admin: false,
+      invite_code: null,
+      public_id: 'demo-next-season',
+      member_count: 1,
+      user_position: null,
+      user_points: 0,
+      exact_hits: 0,
+      next_season: undefined,
+    })
+    groupMembers.set(DEMO.nextSeasonGroupId, [data.members[0]])
+  }
+
   function read(path: string, params: URLSearchParams): Read | undefined {
     const groupId = params.get('group_id') ?? ''
     const routes: Record<string, Read> = {
@@ -264,6 +297,7 @@ function demoRoutes(data: DemoData) {
       '/predictions/group': () => groupPicks(groupId),
       '/predictions/user': () => state.memberPredictions(groupId, params.get('user_id') ?? ''),
       '/notifications/preferences': () => preferences,
+      '/groups/season-invites': () => ({ invites: seasonInvites }),
     }
     for (const group of groups) {
       const root = `/groups/${group.id}`
@@ -285,6 +319,84 @@ function demoRoutes(data: DemoData) {
   }
 
   function write(path: string, method: string, request: Request): WriteResult | undefined {
+    if (method === 'POST' && path === `/groups/${DEMO.finishedGroupId}/continue-season`) {
+      const existing = groups.find((group) => group.id === DEMO.nextSeasonGroupId)
+      if (existing) {
+        return {
+          json: {
+            group: {
+              id: existing.id,
+              name: existing.name,
+              competition_id: existing.competition_id,
+              invite_code: existing.invite_code,
+              public_id: existing.public_id,
+            },
+            created: false,
+            invites_created: 0,
+          },
+        }
+      }
+      const source = groups.find((group) => group.id === DEMO.finishedGroupId)!
+      const created = {
+        ...source,
+        id: DEMO.nextSeasonGroupId,
+        competition_id: 'brasileirao-2027',
+        competition_name: 'Brasileirão Série A',
+        competition_status: 'upcoming' as const,
+        preseason: { schedule_expected_on: null },
+        invite_code: 'NOVA2027',
+        public_id: 'demo-next-season',
+        member_count: 1,
+        user_position: null,
+        user_points: 0,
+        exact_hits: 0,
+        next_season: undefined,
+      }
+      groups.push(created)
+      groupMembers.set(DEMO.nextSeasonGroupId, [data.members[0]])
+      source.next_season = {
+        competition_id: 'brasileirao-2027',
+        competition_name: 'Brasileirão Série A',
+        season: '2027',
+        successor_group_id: DEMO.nextSeasonGroupId,
+      }
+      seasonInvites = [
+        {
+          id: DEMO.seasonInviteId,
+          group_id: DEMO.nextSeasonGroupId,
+          group_name: created.name,
+          competition_id: 'brasileirao-2027',
+          competition_name: 'Brasileirão Série A',
+          season: '2027',
+          source_group_name: source.name,
+        },
+      ]
+      return {
+        status: 201,
+        json: {
+          group: {
+            id: created.id,
+            name: created.name,
+            competition_id: created.competition_id,
+            invite_code: created.invite_code,
+            public_id: created.public_id,
+          },
+          created: true,
+          invites_created: 1,
+        },
+      }
+    }
+    if (method === 'POST' && path === `/groups/season-invites/${DEMO.seasonInviteId}/accept`) {
+      const invite = seasonInvites.find((row) => row.id === DEMO.seasonInviteId)
+      if (!invite) return { status: 404, json: { error: 'Convite não encontrado' } }
+      seasonInvites = seasonInvites.filter((row) => row.id !== DEMO.seasonInviteId)
+      ensureNextSeasonGroup()
+      return { json: { group: { id: invite.group_id, name: invite.group_name } } }
+    }
+    if (method === 'POST' && path === `/groups/season-invites/${DEMO.seasonInviteId}/ignore`) {
+      seasonInvites = seasonInvites.filter((row) => row.id !== DEMO.seasonInviteId)
+      return { json: { ok: true } }
+    }
     switch (`${method} ${path}`) {
       case 'PUT /predictions': {
         const body: Scores & { group_id: string } = request.postDataJSON()
@@ -397,8 +509,26 @@ const datasets = {
 type Dataset = keyof typeof datasets
 
 /** Instala uma API simulada com estado isolado por página. */
-export async function mockApi(page: Page, { dataset = 'demo', latencyMs = 300 }: MockOptions = {}) {
-  const api = demoRoutes(datasets[dataset]())
+export async function mockApi(
+  page: Page,
+  { dataset = 'demo', latencyMs = 300, withSeasonInvite = false }: MockOptions = {},
+) {
+  const data = datasets[dataset]()
+  if (withSeasonInvite) {
+    const source = data.groups.find((group) => group.id === DEMO.finishedGroupId) ?? data.groups[0]
+    data.pendingSeasonInvites = [
+      {
+        id: DEMO.seasonInviteId,
+        group_id: DEMO.nextSeasonGroupId,
+        group_name: source.name,
+        competition_id: 'brasileirao-2027',
+        competition_name: 'Brasileirão Série A',
+        season: '2027',
+        source_group_name: source.name,
+      },
+    ]
+  }
+  const api = demoRoutes(data)
   await page.route('**/api/**', async (route) => {
     const request = route.request()
     const method = request.method()

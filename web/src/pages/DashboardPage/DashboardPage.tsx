@@ -18,6 +18,7 @@ import type { User } from '../../types'
 import { useDashboardGroups } from './hooks/useDashboardGroups'
 import { useStatusClock } from './hooks/useStatusClock'
 import NextDeadlineBanner from './NextDeadlineBanner'
+import SeasonInvitesPanel from './SeasonInvitesPanel'
 import styles from './DashboardPage.module.css'
 
 interface DashboardPageProps {
@@ -124,6 +125,7 @@ function GroupsList({ groups, nowMs }: { groups: GroupWithStats[]; nowMs: number
 
   return (
     <>
+      <SeasonInvitesPanel />
       {banner && <NextDeadlineBanner banner={banner} nowMs={nowMs} />}
       <div
         className={styles.sections}
@@ -186,6 +188,7 @@ function DashboardContent({
   if (groups.length === 0) {
     return (
       <div className={styles.content}>
+        <SeasonInvitesPanel />
         <EmptyState
           canCreateGroup={canCreateGroup}
           onCreateGroup={onCreateGroup}
