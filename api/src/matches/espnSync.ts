@@ -527,7 +527,14 @@ function mapEspnEventToRow(
 
   const homeParsed = parseNonNegativeInt(ev.home.score)
   const awayParsed = parseNonNegativeInt(ev.away.score)
+  const postponed = ESPN_POSTPONED_STATUSES.has(ev.statusName) ? 1 : 0
   const isFinished = ev.final && homeParsed !== null && awayParsed !== null
+  const isLive =
+    !isFinished &&
+    postponed === 0 &&
+    ev.state === 'in' &&
+    homeParsed !== null &&
+    awayParsed !== null
 
   const result = isFinished
     ? {
@@ -536,7 +543,17 @@ function mapEspnEventToRow(
         awayScore: awayParsed,
         ...resolveFinishedOutcome(ev),
       }
-    : NO_RESULT
+    : isLive
+      ? {
+          status: 'live' as const,
+          homeScore: homeParsed,
+          awayScore: awayParsed,
+          duration: null,
+          penaltyWinner: null,
+          homePenaltyGoals: null,
+          awayPenaltyGoals: null,
+        }
+      : NO_RESULT
 
   return {
     externalId: ev.id,
@@ -548,7 +565,7 @@ function mapEspnEventToRow(
     round: ev.round,
     groupName: ev.groupName,
     leg: ev.leg,
-    postponed: ESPN_POSTPONED_STATUSES.has(ev.statusName) ? 1 : 0,
+    postponed,
     lockedAt: resolveEspnLockedAt(ev, now),
   }
 }

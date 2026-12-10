@@ -37,6 +37,7 @@ export type EventType =
   | 'competition_status_error'
   | 'match_scoring_error'
   | 'match_unscored'
+  | 'live_round_snapshot_error'
   | 'result_overdue_alert'
   | 'radar_sync_run'
   | 'radar_sync_error'

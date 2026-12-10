@@ -326,6 +326,7 @@ function demoRoutes(data: DemoData) {
         round: standings.length > 0 ? (previous[0]?.round ?? null) : null,
         standings,
       })
+      routes[`${root}/live-partial`] = () => ({ status: 'none' })
       if (group.join_requests_enabled) routes[`${root}/join-requests`] = () => ({ requests })
     }
     return routes[path]

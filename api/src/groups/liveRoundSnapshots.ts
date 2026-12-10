@@ -1,0 +1,326 @@
+import type { D1Database, D1PreparedStatement } from '@cloudflare/workers-types'
+import { calculatePoints } from '../matches/scoring'
+import { CallBudgetExhaustedError, callsLeft, type CallBudget } from '../matches/callBudget'
+import { notBannedSql } from './ranking'
+
+export const LIVE_SNAPSHOT_MIN_CALLS = 2
+export const LIVE_SNAPSHOT_MAX_CALLS = 10
+
+export interface LiveSnapshotOutcome {
+  upserted: number
+  deleted: number
+  skipped: boolean
+}
+
+export interface LivePartialStanding {
+  user_id: string
+  position: number
+  round_points: number
+  round_exact: number
+}
+
+export interface LivePartialPayload {
+  round: string
+  standings: LivePartialStanding[]
+}
+
+export type LivePartialResponse =
+  | { status: 'live'; round: string; updated_at: string; standings: LivePartialStanding[] }
+  | { status: 'none' }
+
+interface LiveRoundTarget {
+  competition_id: string
+  round: string
+}
+
+interface GroupTarget {
+  group_id: string
+  competition_id: string
+  round: string
+}
+
+interface MatchScoreRow {
+  id: string
+  status: string
+  home_score: number | null
+  away_score: number | null
+  scored_at: string | null
+}
+
+interface PredictionRow {
+  user_id: string
+  match_id: string
+  predicted_home_score: number
+  predicted_away_score: number
+  points_awarded: number | null
+  penalty_points: number | null
+  classified_points: number | null
+  points_exact: number
+  points_winner: number
+}
+
+interface MemberRow {
+  user_id: string
+  joined_at: string
+}
+
+const NUMBERED_ROUND_SQL = `m.round GLOB '[0-9]*' AND m.round NOT GLOB '*[^0-9]*'`
+
+const LIVE_ROUNDS_SQL = `SELECT DISTINCT competition_id, round
+  FROM matches m
+  WHERE m.status = 'live'
+    AND m.postponed = 0
+    AND ${NUMBERED_ROUND_SQL}`
+
+const GROUPS_FOR_LIVE_SQL = `SELECT g.id AS group_id, g.competition_id, ? AS round
+  FROM groups g
+  WHERE g.deleted_at IS NULL
+    AND g.competition_id = ?`
+
+const ROUND_MATCHES_SQL = `SELECT id, status, home_score, away_score, scored_at
+  FROM matches
+  WHERE competition_id = ?
+    AND round = ?
+    AND postponed = 0`
+
+const ROUND_PREDICTIONS_SQL = `SELECT
+    p.user_id,
+    p.match_id,
+    p.predicted_home_score,
+    p.predicted_away_score,
+    p.points_awarded,
+    p.penalty_points,
+    p.classified_points,
+    g.points_exact,
+    g.points_winner
+  FROM predictions p
+  JOIN groups g ON g.id = p.group_id
+  JOIN matches m ON m.id = p.match_id AND m.competition_id = g.competition_id
+  WHERE p.group_id = ?
+    AND m.round = ?
+    AND m.postponed = 0`
+
+const MEMBERS_SQL = `SELECT gm.user_id, gm.joined_at
+  FROM group_members gm
+  INNER JOIN users u ON u.id = gm.user_id
+  WHERE gm.group_id = ? AND ${notBannedSql('gm')}`
+
+const UPSERT_SQL = `INSERT INTO live_round_snapshots (group_id, competition_id, round, updated_at, payload)
+  VALUES (?, ?, ?, ?, ?)
+  ON CONFLICT (group_id) DO UPDATE SET
+    competition_id = excluded.competition_id,
+    round = excluded.round,
+    updated_at = excluded.updated_at,
+    payload = excluded.payload`
+
+const READ_SQL = `SELECT round, updated_at, payload
+  FROM live_round_snapshots
+  WHERE group_id = ?`
+
+function compareBinary(a: string, b: string): number {
+  if (a === b) return 0
+  return a < b ? -1 : 1
+}
+
+function pointsForPrediction(match: MatchScoreRow, prediction: PredictionRow): number {
+  if (
+    match.status === 'finished' &&
+    match.scored_at !== null &&
+    prediction.points_awarded !== null
+  ) {
+    return (
+      (prediction.points_awarded ?? 0) +
+      (prediction.penalty_points ?? 0) +
+      (prediction.classified_points ?? 0)
+    )
+  }
+  if (match.home_score === null || match.away_score === null) return 0
+  if (match.status !== 'live' && match.status !== 'finished') return 0
+  return calculatePoints({
+    actualHome: match.home_score,
+    actualAway: match.away_score,
+    predictedHome: prediction.predicted_home_score,
+    predictedAway: prediction.predicted_away_score,
+    pointsExact: prediction.points_exact,
+    pointsWinner: prediction.points_winner,
+  })
+}
+
+function isExactHit(
+  match: MatchScoreRow,
+  prediction: PredictionRow,
+  points: number,
+): boolean {
+  if (match.home_score === null || match.away_score === null) return false
+  if (prediction.points_exact <= prediction.points_winner) return false
+  if (match.status === 'finished' && match.scored_at !== null) {
+    return prediction.points_awarded === prediction.points_exact
+  }
+  return (
+    points === prediction.points_exact &&
+    prediction.predicted_home_score === match.home_score &&
+    prediction.predicted_away_score === match.away_score
+  )
+}
+
+export function computeLivePartialStandings(
+  members: MemberRow[],
+  matches: MatchScoreRow[],
+  predictions: PredictionRow[],
+): LivePartialStanding[] {
+  const matchById = new Map(matches.map((match) => [match.id, match]))
+  const totals = new Map<string, { points: number; exact: number; joined_at: string }>()
+  for (const member of members) {
+    totals.set(member.user_id, { points: 0, exact: 0, joined_at: member.joined_at })
+  }
+  for (const prediction of predictions) {
+    const match = matchById.get(prediction.match_id)
+    const total = totals.get(prediction.user_id)
+    if (!match || !total) continue
+    const points = pointsForPrediction(match, prediction)
+    total.points += points
+    if (isExactHit(match, prediction, points)) total.exact += 1
+  }
+
+  return [...totals.entries()]
+    .map(([user_id, total]) => ({
+      user_id,
+      round_points: total.points,
+      round_exact: total.exact,
+      joined_at: total.joined_at,
+    }))
+    .sort(
+      (a, b) =>
+        b.round_points - a.round_points ||
+        b.round_exact - a.round_exact ||
+        compareBinary(a.joined_at, b.joined_at) ||
+        compareBinary(a.user_id, b.user_id),
+    )
+    .map((row, index) => ({
+      user_id: row.user_id,
+      position: index + 1,
+      round_points: row.round_points,
+      round_exact: row.round_exact,
+    }))
+}
+
+async function fetchLiveRounds(db: D1Database): Promise<LiveRoundTarget[]> {
+  const { results } = await db.prepare(LIVE_ROUNDS_SQL).all<LiveRoundTarget>()
+  return results ?? []
+}
+
+function gate(budget: CallBudget | undefined, needed: number): void {
+  if (budget && callsLeft(budget) < needed) throw new CallBudgetExhaustedError()
+}
+
+async function fetchGroupsForRound(
+  db: D1Database,
+  competitionId: string,
+  round: string,
+): Promise<GroupTarget[]> {
+  const { results } = await db
+    .prepare(GROUPS_FOR_LIVE_SQL)
+    .bind(round, competitionId)
+    .all<GroupTarget>()
+  return results ?? []
+}
+
+const SNAPSHOT_PRUNE_SQL = `SELECT s.group_id,
+    (SELECT COUNT(*) FROM matches m
+      WHERE m.competition_id = s.competition_id AND m.round = s.round
+        AND m.postponed = 0 AND (m.status != 'finished' OR m.scored_at IS NULL)) AS unscored
+  FROM live_round_snapshots s`
+
+async function pruneSnapshots(db: D1Database, budget?: CallBudget): Promise<number> {
+  gate(budget, 1)
+  const { results } = await db
+    .prepare(SNAPSHOT_PRUNE_SQL)
+    .all<{ group_id: string; unscored: number }>()
+  const stale = (results ?? []).filter((row) => (row.unscored ?? 0) === 0)
+  if (stale.length === 0) return 0
+  gate(budget, 1)
+  await db.batch(
+    stale.map((row) =>
+      db.prepare(`DELETE FROM live_round_snapshots WHERE group_id = ?`).bind(row.group_id),
+    ),
+  )
+  return stale.length
+}
+
+export async function refreshLiveRoundSnapshots(
+  db: D1Database,
+  nowIso = new Date().toISOString(),
+  budget?: CallBudget,
+): Promise<LiveSnapshotOutcome> {
+  try {
+    gate(budget, LIVE_SNAPSHOT_MIN_CALLS)
+    const liveRounds = await fetchLiveRounds(db)
+    const targets: GroupTarget[] = []
+    if (liveRounds.length > 0) {
+      gate(budget, liveRounds.length)
+      for (const target of liveRounds) {
+        targets.push(...(await fetchGroupsForRound(db, target.competition_id, target.round)))
+      }
+    }
+    let upserted = 0
+    if (targets.length > 0) {
+      gate(budget, 2)
+      const reads: D1PreparedStatement[] = targets.flatMap((group) => [
+        db.prepare(MEMBERS_SQL).bind(group.group_id),
+        db.prepare(ROUND_MATCHES_SQL).bind(group.competition_id, group.round),
+        db.prepare(ROUND_PREDICTIONS_SQL).bind(group.group_id, group.round),
+      ])
+      const readResults = await db.batch(reads)
+      const upserts = targets.map((group, index) => {
+        const members = (readResults[index * 3]?.results ?? []) as MemberRow[]
+        const matches = (readResults[index * 3 + 1]?.results ?? []) as MatchScoreRow[]
+        const predictions = (readResults[index * 3 + 2]?.results ?? []) as PredictionRow[]
+        const payload: LivePartialPayload = {
+          round: group.round,
+          standings: computeLivePartialStandings(members, matches, predictions),
+        }
+        return db
+          .prepare(UPSERT_SQL)
+          .bind(group.group_id, group.competition_id, group.round, nowIso, JSON.stringify(payload))
+      })
+      await db.batch(upserts)
+      upserted = targets.length
+    }
+    const deleted = await pruneSnapshots(db, budget)
+    return { upserted, deleted, skipped: false }
+  } catch (error) {
+    if (error instanceof CallBudgetExhaustedError) {
+      return { upserted: 0, deleted: 0, skipped: true }
+    }
+    throw error
+  }
+}
+
+export async function readLivePartial(
+  db: D1Database,
+  groupId: string,
+): Promise<LivePartialResponse> {
+  const row = await db
+    .prepare(READ_SQL)
+    .bind(groupId)
+    .first<{ round: string; updated_at: string; payload: string }>()
+  if (!row) return { status: 'none' }
+
+  let payload: LivePartialPayload
+  try {
+    payload = JSON.parse(row.payload) as LivePartialPayload
+  } catch {
+    return { status: 'none' }
+  }
+  if (!payload || payload.round !== row.round || !Array.isArray(payload.standings)) {
+    return { status: 'none' }
+  }
+
+  return {
+    status: 'live',
+    round: row.round,
+    updated_at: row.updated_at,
+    standings: payload.standings,
+  }
+}
+

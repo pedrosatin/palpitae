@@ -208,8 +208,8 @@ A game between two teams within a competition.
 | `away_team_id`   | TEXT FK | References `teams.id`                            |
 | `start_time`     | TEXT    | `YYYY-MM-DDTHH:MM:SSZ`, no milliseconds (migration 0043 trigger) — **the prediction lock boundary** |
 | `status`         | TEXT    | `scheduled` \| `live` \| `finished`              |
-| `home_score`     | INTEGER | `NULL` until finished (partial scores are not stored) |
-| `away_score`     | INTEGER | `NULL` until finished (partial scores are not stored) |
+| `home_score`     | INTEGER | `NULL` until the match is `live` or `finished` (live partial scores are stored for the round snapshot) |
+| `away_score`     | INTEGER | `NULL` until the match is `live` or `finished` (live partial scores are stored for the round snapshot) |
 | `phase`          | TEXT    | `group` \| `round_of_16` \| `quarter_final` etc. |
 | `round`          | TEXT    | e.g., `'5'`, `'LAST_16'`; never null (migration 0043 trigger) |
 | `postponed`      | INTEGER | `1` while the provider reports the match as postponed, suspended or cancelled (migration 0013) |
@@ -224,12 +224,13 @@ Triggers `matches_format_insert` and `matches_format_update` (migration 0043, no
 
 #### Ciclo da partida
 
-Os dois provedores usam `MATCH_UPSERT_SQL`, definido em `api/src/matches/sync.ts` e importado por `espnSync.ts`. Um `CANCELLED` depois do kickoff preserva a trava por horário da linha anterior, mesmo sem confirmação de início. O sync grava jogos em andamento como `scheduled` com `locked_at`; os leitores também aceitam o status legado `live`.
+Os dois provedores usam `MATCH_UPSERT_SQL`, definido em `api/src/matches/sync.ts` e importado por `espnSync.ts`. Um `CANCELLED` depois do kickoff preserva a trava por horário da linha anterior, mesmo sem confirmação de início. O sync grava jogo em andamento com placar como `live` (parcial para o snapshot da rodada) e sem placar como `scheduled` com `locked_at`.
 
 | Estado | `status` | `postponed` | `locked_at` | Placar | `scored_at` |
 | --- | --- | --- | --- | --- | --- |
 | Agendado | `scheduled` | 0 | nulo | nulo | nulo |
-| Em andamento, ou encerrado sem placar no provedor | `scheduled` | 0 | preenchido quando o sync viu o início; senão o horário trava | nulo | nulo |
+| Em andamento com placar do provedor | `live` | 0 | preenchido quando o sync viu o início; senão o horário trava | parcial | nulo |
+| Em andamento sem placar, ou encerrado sem placar no provedor | `scheduled` | 0 | preenchido quando o sync viu o início; senão o horário trava | nulo | nulo |
 | Adiado ou cancelado visto antes do horário | `scheduled` | 1 | nulo | nulo | nulo |
 | Adiado ou cancelado visto depois do horário | `scheduled` | 1 | preenchido | nulo | nulo |
 | Suspenso ou abandonado depois do início | `scheduled` | 1 | preenchido | nulo | nulo |
@@ -237,7 +238,7 @@ Os dois provedores usam `MATCH_UPSERT_SQL`, definido em `api/src/matches/sync.ts
 
 Transições:
 
-- Agendado → em andamento → encerrado. Resultado final exige status final do provedor e os dois placares. Placar parcial, o 0-0 que a football-data manda em adiado e cancelado e um `FINISHED` sem placar não são gravados.
+- Agendado → em andamento (`live` com placar, ou `scheduled` travado sem placar) → encerrado. Resultado final exige status final do provedor e os dois placares. O 0-0 que a football-data manda em adiado e cancelado e um `FINISHED` sem placar não são gravados.
 - Adiado, cancelado ou suspenso → agendado: o provedor tira o status com a data nova, `postponed` volta a 0 e `start_time` passa a valer. Enquanto `postponed = 1`, `start_time` guarda o último horário conhecido (ADR-013).
 - Encerrado → encerrado com outro placar, pênaltis, times ou fase: correção; `scored_at` volta a nulo e a pontuação refaz os pontos.
 - Encerrado → qualquer estado não final: recusado pelo upsert. Uma resposta atrasada, inclusive um final sem placar, não desfaz o resultado.
@@ -529,6 +530,18 @@ CREATE TABLE IF NOT EXISTS leaderboard (
 );
 
 CREATE INDEX IF NOT EXISTS idx_leaderboard_group ON leaderboard(group_id);
+
+-- Live round partial (materialized by the poller/drain; O(1) read)
+CREATE TABLE IF NOT EXISTS live_round_snapshots (
+  group_id TEXT PRIMARY KEY REFERENCES groups(id) ON DELETE CASCADE,
+  competition_id TEXT NOT NULL REFERENCES competitions(id),
+  round TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  payload TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_live_round_snapshots_comp_round
+  ON live_round_snapshots(competition_id, round);
 
 -- Exact milestones (5, 15, 30 placares exatos por membro e grupo)
 -- `round` nulo = backfill na primeira leitura do grupo (sem destaque).

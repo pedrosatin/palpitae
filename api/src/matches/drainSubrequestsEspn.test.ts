@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import type { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { LIVE_SNAPSHOT_MIN_CALLS } from '../groups/liveRoundSnapshots'
 import { POLLER_AND_DRAIN_CRON } from '../crons'
 import worker from '../index'
 import template from '../providers/__fixtures__/espn-conmebol-sudamericana-scoreboard.json'
@@ -207,10 +208,12 @@ const count = (sqlite: DatabaseSync, where: string): number =>
 const done = (sqlite: DatabaseSync, provider: string) =>
   count(sqlite, `provider = '${provider}' AND status = 'done'`)
 
-/** O tick respeitou os 50 da plataforma e os 45 do dreno, sem a limpeza (46 com ela). */
+/** O tick respeitou os 50 da plataforma e os 45 do dreno, sem a limpeza nem a parcial. */
 function expectWithinBudget(limited: LimitedD1) {
   expect(limited.calls()).toBeLessThanOrEqual(D1_CALLS_PER_INVOCATION)
-  expect(limited.calls()).toBeLessThanOrEqual(DRAIN_CALL_BUDGET + CLEANUP_CALLS)
+  expect(limited.calls() - LIVE_SNAPSHOT_MIN_CALLS).toBeLessThanOrEqual(
+    DRAIN_CALL_BUDGET + CLEANUP_CALLS,
+  )
 }
 
 /** Nenhum item preso e nenhuma tentativa gasta pelo que o saldo devolveu. */
@@ -233,7 +236,9 @@ describe('dois drenos no mesmo tick sob 50 subrequests', () => {
     expect(done(h.sqlite, 'espn')).toBe(2)
     // A limpeza (1), a sondagem (1), a football-data (reclamar, 1 item de 7 do sync e 3 da
     // pontuação e o estado: 12) e a ESPN (reclamar, 2 itens de 9 e o estado: 20).
-    expect(h.limited.calls()).toBe(CLEANUP_CALLS + PROBE_CALLS + 12 + 20)
+    expect(h.limited.calls()).toBe(
+      CLEANUP_CALLS + PROBE_CALLS + 12 + 20 + LIVE_SNAPSHOT_MIN_CALLS,
+    )
     // O saldo não comporta os 32: o resto espera, intacto, o tick seguinte.
     expect(count(h.sqlite, `status = 'pending'`)).toBeGreaterThan(0)
     expect(h.fetches.fd).toBe(done(h.sqlite, 'football-data'))
@@ -284,7 +289,7 @@ describe('dois drenos no mesmo tick sob 50 subrequests', () => {
     // Sem a sondagem seriam 2 itens (a fatia de 22); com ela, os 4 que os 44 comportam.
     expect(done(h.sqlite, 'espn')).toBe(4)
     // A limpeza (1), a sondagem (1) e a ESPN: reclamar, 4 itens de 9 e o estado (38).
-    expect(h.limited.calls()).toBe(CLEANUP_CALLS + PROBE_CALLS + 38)
+    expect(h.limited.calls()).toBe(CLEANUP_CALLS + PROBE_CALLS + 38 + LIVE_SNAPSHOT_MIN_CALLS)
   })
 
   it('só a football-data com trabalho: a ESPN ociosa nem roda e a football-data fica com os 44', async () => {
@@ -300,7 +305,9 @@ describe('dois drenos no mesmo tick sob 50 subrequests', () => {
     expect(done(h.sqlite, 'football-data')).toBe(3)
     expect(h.fetches).toEqual({ fd: 3, espn: 0 })
     // A limpeza, a sondagem, reclamar, 3 itens (36 com a pontuação) e o estado.
-    expect(h.limited.calls()).toBe(CLEANUP_CALLS + PROBE_CALLS + 1 + 36 + 1)
+    expect(h.limited.calls()).toBe(
+      CLEANUP_CALLS + PROBE_CALLS + 1 + 36 + 1 + LIVE_SNAPSHOT_MIN_CALLS,
+    )
   })
 
   it('orçamento do minuto cheio nos dois provedores: encerra na primeira vaga recusada de cada um, sem item preso', async () => {
@@ -412,7 +419,7 @@ describe('dois drenos no mesmo tick sob 50 subrequests', () => {
     expect(spent('espn')).toBeGreaterThan(0)
     expect(spent('football-data') + spent('espn')).toBeLessThanOrEqual(DRAIN_CALL_BUDGET)
     expect(spent('football-data') + spent('espn')).toBe(
-      h.limited.calls() - CLEANUP_CALLS - PROBE_CALLS,
+      h.limited.calls() - CLEANUP_CALLS - PROBE_CALLS - LIVE_SNAPSHOT_MIN_CALLS,
     )
   })
 })

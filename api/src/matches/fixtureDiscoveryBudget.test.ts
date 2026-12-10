@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import type { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { LIVE_SNAPSHOT_MIN_CALLS } from '../groups/liveRoundSnapshots'
 import { FIXTURE_DISCOVERY_CRON, POLLER_AND_DRAIN_CRON } from '../crons'
 import worker from '../index'
 import template from '../providers/__fixtures__/espn-conmebol-sudamericana-scoreboard.json'
@@ -345,7 +346,7 @@ describe('descoberta da ESPN no limite de 50 subrequests', () => {
     // A base gasta 43 chamadas, mas ainda não produz pendências por data.
     expect(failures).toEqual([])
     expect(h.limited.calls()).toBeLessThanOrEqual(D1_CALLS_PER_INVOCATION)
-    expect(h.limited.calls() - CLEANUP_CALLS).toBeLessThanOrEqual(45)
+    expect(h.limited.calls() - CLEANUP_CALLS - LIVE_SNAPSHOT_MIN_CALLS).toBeLessThanOrEqual(45)
     // A 1ª competição cabe inteira (9 datas de 3 chamadas, a gravação, a pontuação, o status e a
     // leitura do acesso), e a limpeza soma 1, totalizando 42 chamadas.
     expect(h.limited.calls()).toBe(42)
@@ -376,7 +377,7 @@ describe('descoberta da ESPN no limite de 50 subrequests', () => {
 
     expect(failures).toEqual([])
     expect(h.limited.calls()).toBeLessThanOrEqual(D1_CALLS_PER_INVOCATION)
-    expect(h.limited.calls() - CLEANUP_CALLS).toBeLessThanOrEqual(45)
+    expect(h.limited.calls() - CLEANUP_CALLS - LIVE_SNAPSHOT_MIN_CALLS).toBeLessThanOrEqual(45)
     // 1 competição inteira coube; as outras 3 (27 datas) estão na fila.
     expect(workCount(h.sqlite, `kind = 'discovery' AND status = 'pending' AND attempts = 0`)).toBe(
       27,
@@ -408,7 +409,7 @@ describe('descoberta da ESPN no limite de 50 subrequests', () => {
 
     // 9 datas × 3 chamadas, a gravação, a pontuação, o status, a leitura da competição e a limpeza:
     // mais a leitura do acesso e a limpeza. A coordenação muda o custo, sem adiar jogos.
-    expect(h.limited.calls()).toBeLessThanOrEqual(46)
+    expect(h.limited.calls()).toBeLessThanOrEqual(46 + LIVE_SNAPSHOT_MIN_CALLS)
     expect(h.fetches.espn).toBe(9)
     expect(workCount(h.sqlite, `1 = 1`)).toBe(0)
     expect(h.events('football_api_error')).toEqual([])
@@ -424,7 +425,7 @@ describe('descoberta da ESPN no limite de 50 subrequests', () => {
 
     expect(failures).toEqual([])
     expect(h.limited.calls()).toBeLessThanOrEqual(D1_CALLS_PER_INVOCATION)
-    expect(h.limited.calls() - CLEANUP_CALLS).toBeLessThanOrEqual(45)
+    expect(h.limited.calls() - CLEANUP_CALLS - LIVE_SNAPSHOT_MIN_CALLS).toBeLessThanOrEqual(45)
     // A football-data (17 cada) entra primeiro: 2 competições cabem, e a ESPN (42) não cabe depois
     // delas. A fila fica com 2 itens da football-data (`round` vazio) e as 18 datas da ESPN.
     expect(h.fetches).toEqual({ espn: 0, fd: 2 })
@@ -492,7 +493,7 @@ describe('regressões da descoberta adiada', () => {
   it('9 football-data: conclui o calendário no dreno sem tentar a chamada 51', async () => {
     const h = await setupWorld({ espn: 0, fd: 9 })
     expect(await runDiscovery(h)).toEqual([])
-    expect(h.limited.calls()).toBeLessThanOrEqual(46)
+    expect(h.limited.calls()).toBeLessThanOrEqual(46 + LIVE_SNAPSHOT_MIN_CALLS)
     expect(openWork(h.sqlite)).toBeGreaterThan(0)
     await drainUntilSettled(h)
     expect(snapshot(h.sqlite)).toEqual(await controlSnapshot({ espn: 0, fd: 9 }))
@@ -506,7 +507,7 @@ describe('regressões da descoberta adiada', () => {
         ? new Response('{}', { status: 429, headers: { 'Retry-After': '60' } })
         : null
     expect(await runDiscovery(h)).toEqual([])
-    expect(h.limited.calls()).toBeLessThanOrEqual(46)
+    expect(h.limited.calls()).toBeLessThanOrEqual(46 + LIVE_SNAPSHOT_MIN_CALLS)
     expect(workCount(h.sqlite, "kind = 'discovery' AND attempts = 0")).toBe(18)
     h.behavior.espn = null
     await drainUntilSettled(h)
@@ -566,7 +567,7 @@ it('runbook recupera a data failed depois de sair do horizonte, de 7 para 8 jogo
     .run(recoveryAt)
   for (const tick of DRAIN_TICKS.slice(0, 8)) {
     expect(await runCron(h, POLLER_AND_DRAIN_CRON, tick + 10 * DAY)).toEqual([])
-    expect(h.limited.calls()).toBeLessThanOrEqual(46)
+    expect(h.limited.calls()).toBeLessThanOrEqual(46 + LIVE_SNAPSHOT_MIN_CALLS)
     if (openWork(h.sqlite) === 0) break
   }
   expect(openWork(h.sqlite)).toBe(0)
@@ -637,7 +638,7 @@ describe('mistura de produção de 19/11/2026', () => {
         }
         expect(await runCron(h, POLLER_AND_DRAIN_CRON, at)).toEqual([])
         calls.push(h.limited.calls())
-        expect(h.limited.calls()).toBeLessThanOrEqual(46)
+        expect(h.limited.calls()).toBeLessThanOrEqual(46 + LIVE_SNAPSHOT_MIN_CALLS)
         ticks++
         const count = matchCount(h.sqlite)
         if (count > previous) lastNewAt = at
@@ -647,7 +648,7 @@ describe('mistura de produção de 19/11/2026', () => {
       expect(openWork(h.sqlite)).toBe(0)
       expect(workCount(h.sqlite, "status != 'done' OR attempts > 0")).toBe(0)
       expect(matchCount(h.sqlite)).toBe(46)
-      expect(Math.max(...calls)).toBeLessThanOrEqual(35)
+      expect(Math.max(...calls)).toBeLessThanOrEqual(35 + LIVE_SNAPSHOT_MIN_CALLS)
       expect(ticks).toBe(concurrent ? 22 : 21)
       expect(new Date(publicAt).toISOString()).toBe(
         concurrent ? '2026-11-19T07:10:00.000Z' : '2026-11-19T07:05:00.000Z',

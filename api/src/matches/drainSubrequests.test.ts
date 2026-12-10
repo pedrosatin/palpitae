@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import type { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { LIVE_SNAPSHOT_MIN_CALLS } from '../groups/liveRoundSnapshots'
 import { POLLER_AND_DRAIN_CRON } from '../crons'
 import worker from '../index'
 import { D1_CALLS_PER_INVOCATION, limitD1Calls, type LimitedD1 } from '../testing/d1CallLimit'
@@ -175,10 +176,16 @@ function count(sqlite: DatabaseSync, where: string): number {
   ).n
 }
 
-/** O tick respeitou os 50 da plataforma e os 45 do dreno, sem contar a limpeza. */
+/** O tick respeitou os 50 da plataforma e os 45 do dreno, sem limpeza nem parcial. */
 function expectWithinBudget(limited: LimitedD1) {
   expect(limited.calls()).toBeLessThanOrEqual(D1_CALLS_PER_INVOCATION)
-  expect(limited.calls() - CLEANUP_CALLS).toBeLessThanOrEqual(DRAIN_CALL_BUDGET)
+  expect(
+    limited.calls() - CLEANUP_CALLS - LIVE_SNAPSHOT_MIN_CALLS,
+  ).toBeLessThanOrEqual(DRAIN_CALL_BUDGET)
+}
+
+function drainCalls(limited: LimitedD1): number {
+  return limited.calls() - CLEANUP_CALLS - PROBE_CALLS - LIVE_SNAPSHOT_MIN_CALLS
 }
 
 function fillMinuteWindow(sqlite: DatabaseSync) {
@@ -199,7 +206,7 @@ describe('dreno da football-data com 50 subrequests por invocação', () => {
     expectWithinBudget(h.limited)
     // Sem a recusa em cadeia: reclamar, no máximo 4 reservas recusadas (os itens em voo) e
     // gravar o estado, em vez de 1 + 16 × 2 + 1 com a limpeza.
-    expect(h.limited.calls() - CLEANUP_CALLS - PROBE_CALLS).toBeLessThanOrEqual(1 + 4 + 1)
+    expect(drainCalls(h.limited)).toBeLessThanOrEqual(1 + 4 + 1)
     expect(h.state.fetches).toBe(0)
     // Nenhum item preso em `running` até o lease vencer, e nenhuma tentativa gasta.
     expect(count(h.sqlite, `status = 'running'`)).toBe(0)
@@ -301,7 +308,7 @@ describe('dreno da football-data com 50 subrequests por invocação', () => {
     expect([requeued, failed]).toEqual([0, 0])
     expect(claimed).toBe(done + released)
     expect(callsUsed).toBeLessThanOrEqual(DRAIN_CALL_BUDGET)
-    expect(callsUsed).toBe(h.limited.calls() - CLEANUP_CALLS - PROBE_CALLS)
+    expect(callsUsed).toBe(drainCalls(h.limited))
   })
 
   it('dois drenos no mesmo tick dividem os 45: o da football-data fica com a fatia dele', async () => {
@@ -337,7 +344,7 @@ describe('dreno da football-data com 50 subrequests por invocação', () => {
     ])
 
     expect(used).toBeLessThanOrEqual(DRAIN_CALL_BUDGET)
-    expect(h.limited.calls()).toBeLessThanOrEqual(DRAIN_CALL_BUDGET)
+    expect(h.limited.calls() - LIVE_SNAPSHOT_MIN_CALLS).toBeLessThanOrEqual(DRAIN_CALL_BUDGET)
     expect(count(h.sqlite, `status = 'running'`)).toBe(0)
     expect(count(h.sqlite, `attempts > 0`)).toBe(0)
     // A fatia de 23 comporta 1 item de 12 (sync e pontuação); os outros 15 seguem pendentes.
@@ -361,7 +368,7 @@ describe('falha do D1 na gravação do estado, dentro do saldo de 50', () => {
     expect(count(h.sqlite, `attempts > 0`)).toBe(0)
     // Os 40 do tick normal (3 itens com o sync e a pontuação, com a sondagem do coordenador) e a
     // nova tentativa do batch.
-    expect(h.limited.calls()).toBe(41)
+    expect(h.limited.calls()).toBe(41 + LIVE_SNAPSHOT_MIN_CALLS)
   })
 
   it('batch de estado que falha sempre: os itens voltam a pending sem tentativa e o tick seguinte os refaz', async () => {
@@ -374,7 +381,7 @@ describe('falha do D1 na gravação do estado, dentro do saldo de 50', () => {
 
     expectWithinBudget(h.limited)
     // Tentativa, nova tentativa e liberação cabem na reserva: 40 (com a sondagem) + 1 + 1.
-    expect(h.limited.calls()).toBe(42)
+    expect(h.limited.calls()).toBe(42 + LIVE_SNAPSHOT_MIN_CALLS)
     expect(count(h.sqlite, `status = 'running'`)).toBe(0)
     expect(count(h.sqlite, `status = 'pending' AND attempts = 0`)).toBe(ITEMS)
     const runs = h.writeDataPoint.mock.calls
@@ -461,7 +468,7 @@ describe('429 da football-data dentro do dreno', () => {
     expect(await runDrainTick(h, DRAIN_MINUTE + TICK_MS)).toEqual([])
     expectWithinBudget(h.limited)
     expect(h.state.fetches).toBe(fetchesBefore)
-    expect(h.limited.calls() - CLEANUP_CALLS - PROBE_CALLS).toBeLessThanOrEqual(1 + 4 + 1)
+    expect(drainCalls(h.limited)).toBeLessThanOrEqual(1 + 4 + 1)
 
     // Passado o reset, a fila termina por inteiro, sem tentativa gasta.
     clearFootballDataPause()
