@@ -68,7 +68,9 @@ export function useDoubleMatch(
   }
 
   const cardState = (match: Match): DoubleMatchCardState | undefined =>
-    query.isSuccess && pick?.match_id === match.id ? { locked: roundLocked } : undefined
+    enabled && query.isSuccess && pick?.match_id === match.id
+      ? { locked: roundLocked }
+      : undefined
 
-  return { ready: query.isSuccess, roundState, cardState }
+  return { ready: enabled && query.isSuccess, roundState, cardState }
 }

@@ -29,7 +29,7 @@ function setupApi(
   { predictions = [] as Prediction[], writeStatus = 200, writeError = '' } = {},
 ) {
   const writes: Call[] = []
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = new URL(input.toString(), 'http://x')
     const method = init?.method ?? 'GET'
     if (url.pathname.endsWith('/matches')) return json({ matches, default_round: '1' })
@@ -46,7 +46,7 @@ function setupApi(
     if (url.pathname.endsWith('/groups')) return json({ groups: [] })
     throw new Error(`Unexpected fetch: ${url.pathname}`)
   })
-  return { writes }
+  return { writes, fetchSpy }
 }
 
 function renderTab(props: { doubleMatchEnabled?: boolean } = {}) {
@@ -199,5 +199,21 @@ describe('PredictionsTab: jogo em dobro', () => {
     expect(screen.queryByText(/Um jogo da rodada vale o dobro dos pontos/)).toBeNull()
     expect(isDoubled('Flamengo')).toBe(false)
     expect(screen.queryByTitle('Jogo em dobro')).toBeNull()
+  })
+
+  it('com cache quente do dobro ligado, desligar esconde o seletor sem nova busca', async () => {
+    const { fetchSpy } = setupApi([m1, m2], [{ round: '1', match_id: 'm1', locked: false }])
+    const first = render(<PredictionsTab groupId="g1" competitionId="c1" userId="u1" />)
+
+    await waitFor(() => expect(isDoubled('Flamengo')).toBe(true))
+    const fetchesUntilNow = fetchSpy.mock.calls.length
+
+    first.rerender(<PredictionsTab groupId="g1" competitionId="c1" userId="u1" doubleMatchEnabled={false} />)
+
+    expect(game('Flamengo')).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Jogo em dobro da rodada' })).toBeNull()
+    expect(isDoubled('Flamengo')).toBe(false)
+    expect(screen.queryByTitle('Jogo em dobro')).toBeNull()
+    expect(fetchSpy.mock.calls.length).toBe(fetchesUntilNow)
   })
 })

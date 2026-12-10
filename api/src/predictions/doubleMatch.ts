@@ -129,6 +129,7 @@ router.put(
         `INSERT INTO double_matches (group_id, user_id, round, match_id, updated_at)
          SELECT ?, ?, m.round, m.id, ?
          FROM matches m
+         JOIN groups g ON g.id = ? AND g.double_match_enabled = 1
          WHERE m.id = ? AND m.round = ? AND NOT ${lockedSql('m', SQL_NOW)}
          ON CONFLICT (group_id, user_id, round) DO UPDATE SET
            match_id = excluded.match_id,
@@ -136,9 +137,17 @@ router.put(
          WHERE NOT EXISTS (SELECT 1 FROM matches cur
            WHERE cur.id = double_matches.match_id AND ${lockedSql('cur', SQL_NOW)})`,
       )
-      .bind(group_id, userId, now, match_id, match.round)
+      .bind(group_id, userId, now, group_id, match_id, match.round)
       .run()
-    if (written.meta.changes === 0) return c.json({ error: DOUBLE_MATCH_LOCKED_MSG }, 422)
+    if (written.meta.changes === 0) {
+      const config = await db
+        .prepare('SELECT double_match_enabled FROM groups WHERE id = ?')
+        .first<{ double_match_enabled: number }>()
+      if (config?.double_match_enabled !== 1) {
+        return c.json({ error: DOUBLE_MATCH_DISABLED_MSG }, 422)
+      }
+      return c.json({ error: DOUBLE_MATCH_LOCKED_MSG }, 422)
+    }
 
     logEvent(c.env.AE, 'double_match_chosen', {
       blobs: [group_id, match.round, await hashUserId(userId), current ? 'swap' : 'choose'],

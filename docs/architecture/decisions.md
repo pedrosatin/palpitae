@@ -2156,6 +2156,7 @@ Para aplicar o dobro:
 - A troca depois do início não existe, então o multiplicador gravado não fica velho: a repontuação por correção de placar relê a mesma escolha.
 - A rodada da escolha é o `round` do jogo no momento da escolha. Se o provedor renomear a rodada depois, a escolha continua valendo para o jogo dela.
 - O `multiplier` só aparece depois da pontuação. A parcial ao vivo (épica cartola-2027-fase1, ticket 01) não reusa `scorePrediction`: ela soma `calculatePoints` com um `EXISTS` próprio em `double_matches` para o jogo ao vivo e o `predictions.multiplier` para o jogo já pontuado, integrado no stack em `liveRoundSnapshots.ts`.
+- Desligar o flag no grupo não recalcula na hora: o leaderboard materializado e a parcial de jogo já pontuado seguem com o dobro gravado até a próxima passada de pontuação (a repontuação por correção de placar zera o `multiplier` porque a SQL do multiplicador exige o flag). Atraso operacional aceito na review de 10/12; se o produto um dia exigir efeito imediato, o `PATCH` de desligar precisa zerar os multipliers e refazer o leaderboard.
 
 ### Atualização (2026-12-10): dobro configurável pelo admin, opt-out na criação
 

@@ -296,6 +296,22 @@ describe('jogo em dobro: desligado no grupo', () => {
     expect(await del.json()).toEqual({ error: DOUBLE_MATCH_DISABLED_MSG })
   })
 
+  it('desligar entre a checagem e a gravação recusa com 422 de desligado', async () => {
+    const { request, choose, sqlite } = setup()
+    sqlite.exec(`CREATE TRIGGER flip_disabled
+      BEFORE INSERT ON double_matches
+      BEGIN
+        UPDATE groups SET double_match_enabled = 0 WHERE id = 'g';
+        SELECT RAISE(IGNORE);
+      END`)
+    const put = await choose('m1')
+    expect(put.status).toBe(422)
+    expect(await put.json()).toEqual({ error: DOUBLE_MATCH_DISABLED_MSG })
+    expect(
+      (await request('a', 'GET', '/double?group_id=g')).status,
+    ).toBe(422)
+  })
+
   it('quem não é membro continua recebendo 403 antes do flag', async () => {
     const { choose, sqlite } = setup()
     disable(sqlite)
