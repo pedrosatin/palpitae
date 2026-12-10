@@ -1,5 +1,6 @@
 import type { D1Database, D1PreparedStatement } from '@cloudflare/workers-types'
 import { calculatePoints } from '../matches/scoring'
+import { MULTIPLIER_SQL } from '../matches/scoring'
 import { CallBudgetExhaustedError, callsLeft, type CallBudget } from '../matches/callBudget'
 import { notBannedSql } from './ranking'
 
@@ -55,6 +56,8 @@ interface PredictionRow {
   points_awarded: number | null
   penalty_points: number | null
   classified_points: number | null
+  multiplier: number
+  live_multiplier: number
   points_exact: number
   points_winner: number
 }
@@ -91,6 +94,8 @@ const ROUND_PREDICTIONS_SQL = `SELECT
     p.points_awarded,
     p.penalty_points,
     p.classified_points,
+    p.multiplier,
+    (${MULTIPLIER_SQL}) AS live_multiplier,
     g.points_exact,
     g.points_winner
   FROM predictions p
@@ -123,15 +128,18 @@ function compareBinary(a: string, b: string): number {
 }
 
 function pointsForPrediction(match: MatchScoreRow, prediction: PredictionRow): number {
-  if (
+  const scored =
     match.status === 'finished' &&
     match.scored_at !== null &&
     prediction.points_awarded !== null
-  ) {
+  const multiplier = scored
+    ? prediction.multiplier || 1
+    : prediction.live_multiplier || 1
+  if (scored) {
     return (
-      (prediction.points_awarded ?? 0) +
-      (prediction.penalty_points ?? 0) +
-      (prediction.classified_points ?? 0)
+      ((prediction.points_awarded ?? 0) +
+        (prediction.penalty_points ?? 0) +
+        (prediction.classified_points ?? 0)) * multiplier
     )
   }
   if (match.home_score === null || match.away_score === null) return 0
@@ -143,7 +151,7 @@ function pointsForPrediction(match: MatchScoreRow, prediction: PredictionRow): n
     predictedAway: prediction.predicted_away_score,
     pointsExact: prediction.points_exact,
     pointsWinner: prediction.points_winner,
-  })
+  }) * multiplier
 }
 
 function isExactHit(

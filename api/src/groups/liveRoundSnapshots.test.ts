@@ -99,6 +99,8 @@ describe('computeLivePartialStandings', () => {
           match_id: 'fin',
           predicted_home_score: 2,
           predicted_away_score: 1,
+          multiplier: 1,
+          live_multiplier: 1,
           points_awarded: 3,
           penalty_points: 0,
           classified_points: 0,
@@ -110,6 +112,8 @@ describe('computeLivePartialStandings', () => {
           match_id: 'live',
           predicted_home_score: 1,
           predicted_away_score: 0,
+          multiplier: 1,
+          live_multiplier: 1,
           points_awarded: null,
           penalty_points: null,
           classified_points: null,
@@ -121,6 +125,8 @@ describe('computeLivePartialStandings', () => {
           match_id: 'fin',
           predicted_home_score: 0,
           predicted_away_score: 0,
+          multiplier: 1,
+          live_multiplier: 1,
           points_awarded: 0,
           penalty_points: 0,
           classified_points: 0,
@@ -132,6 +138,8 @@ describe('computeLivePartialStandings', () => {
           match_id: 'live',
           predicted_home_score: 2,
           predicted_away_score: 0,
+          multiplier: 1,
+          live_multiplier: 1,
           points_awarded: null,
           penalty_points: null,
           classified_points: null,
@@ -238,6 +246,37 @@ describe('refreshLiveRoundSnapshots', () => {
     expect(
       sqlite.prepare('SELECT COUNT(*) AS n FROM live_round_snapshots').get(),
     ).toEqual({ n: 0 })
+  })
+
+  it('dobro dobra a parcial do jogo ao vivo e do jogo já pontuado', async () => {
+    const { sqlite, db } = setup()
+    sqlite.exec(
+      `INSERT INTO double_matches (group_id, user_id, round, match_id, updated_at)
+       VALUES ('g1', 'ana', '5', 'm-live', '2026-03-01T15:00:00Z')`,
+    )
+
+    await refreshLiveRoundSnapshots(db, '2026-03-01T15:30:00Z')
+    const row = sqlite
+      .prepare('SELECT payload FROM live_round_snapshots WHERE group_id = ?')
+      .get('g1') as { payload: string }
+    const payload = JSON.parse(row.payload) as {
+      standings: { user_id: string; round_points: number }[]
+    }
+    expect(payload.standings[0]).toMatchObject({ user_id: 'ana', round_points: 9 })
+
+    sqlite.exec(`
+      UPDATE predictions SET multiplier = 2, points_awarded = 3 WHERE id = 'p-ana-live';
+      UPDATE matches SET status = 'finished', home_score = 1, away_score = 0,
+        scored_at = '2026-03-01T17:00:00Z' WHERE id = 'm-live';
+    `)
+    await refreshLiveRoundSnapshots(db, '2026-03-01T17:05:00Z')
+    const scoredRow = sqlite
+      .prepare('SELECT payload FROM live_round_snapshots WHERE group_id = ?')
+      .get('g1') as { payload: string }
+    const scored = JSON.parse(scoredRow.payload) as {
+      standings: { user_id: string; round_points: number }[]
+    }
+    expect(scored.standings[0]).toMatchObject({ user_id: 'ana', round_points: 9 })
   })
 })
 

@@ -2155,4 +2155,4 @@ Para aplicar o dobro:
 
 - A troca depois do início não existe, então o multiplicador gravado não fica velho: a repontuação por correção de placar relê a mesma escolha.
 - A rodada da escolha é o `round` do jogo no momento da escolha. Se o provedor renomear a rodada depois, a escolha continua valendo para o jogo dela.
-- O `multiplier` só aparece depois da pontuação. A parcial ao vivo, ao reusar `scorePrediction`, recebe o multiplicador da mesma leitura.
+- O `multiplier` só aparece depois da pontuação. A parcial ao vivo (épica cartola-2027-fase1, ticket 01) não reusa `scorePrediction`: ela soma `calculatePoints` com um `EXISTS` próprio em `double_matches` para o jogo ao vivo e o `predictions.multiplier` para o jogo já pontuado, integrado no stack em `liveRoundSnapshots.ts`.

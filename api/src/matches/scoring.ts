@@ -160,7 +160,7 @@ export const PREDICTION_POINTS_SQL =
 
 export const DOUBLE_MATCH_MULTIPLIER = 2
 
-const MULTIPLIER_SQL = `CASE WHEN EXISTS (SELECT 1 FROM double_matches d
+export const MULTIPLIER_SQL = `CASE WHEN EXISTS (SELECT 1 FROM double_matches d
     WHERE d.group_id = p.group_id AND d.user_id = p.user_id AND d.match_id = p.match_id)
   THEN ${DOUBLE_MATCH_MULTIPLIER} ELSE 1 END`
 
