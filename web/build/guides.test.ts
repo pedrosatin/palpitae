@@ -213,7 +213,8 @@ describe('guia do Brasileirão 2027', () => {
       'href="/entrar?from=guia_o-que-e-bolao-de-futebol"',
     ])
     expect(renderIndex()).not.toContain('competicao')
-    for (const g of guides.filter((g) => g.slug !== guide.slug)) {
+    const withCompetition = new Set(['bolao-do-brasileirao', 'leve-sua-liga'])
+    for (const g of guides.filter((g) => !withCompetition.has(g.slug))) {
       expect(renderGuide(g), g.slug).not.toContain('competicao')
     }
   })
@@ -266,6 +267,70 @@ describe('guia do Brasileirão 2027', () => {
     const buttons = [...other.querySelectorAll('a.btn')]
     expect(buttons).toHaveLength(1)
     expect(buttons[0].textContent).toBe('Criar meu bolão grátis')
+  })
+})
+
+describe('guia leve sua liga', () => {
+  const guide = guides.find((g) => g.slug === 'leve-sua-liga')!
+  const doc = new DOMParser().parseFromString(renderGuide(guide), 'text/html')
+  const pageText = doc.body.textContent ?? ''
+  const html = renderGuide(guide)
+
+  it('mantém URL, título e h1 sem a marca Cartola', () => {
+    expect(guide.slug).toBe('leve-sua-liga')
+    expect(doc.title).toMatch(/Leve sua liga de amigos para o Palpitaê/)
+    expect(doc.querySelector('h1')!.textContent).toBe('Leve sua liga de amigos para o Palpitaê')
+    expect(doc.querySelector('link[rel="canonical"]')!.getAttribute('href')).toBe(
+      'https://palpitae.com.br/guias/leve-sua-liga/',
+    )
+    expect(doc.title.toLowerCase()).not.toContain('cartola')
+    expect(doc.querySelector('h1')!.textContent!.toLowerCase()).not.toContain('cartola')
+  })
+
+  it('cita o Cartola só no texto explicativo e no FAQ', () => {
+    expect(pageText).toContain('O Cartola acabou, e agora?')
+    expect(pageText).toMatch(/temporada 2026 é a última/)
+    expect(pageText).toMatch(/bolão de placar exato/)
+    expect(pageText).toMatch(/não tem escalação de jogadores/)
+    expect(pageText.toLowerCase()).not.toMatch(/\bapostar\b/)
+    expect(pageText.toLowerCase()).not.toContain('odds')
+    expect(pageText.toLowerCase()).not.toContain('banca')
+  })
+
+  it('leva as CTAs ao login com origem do guia e competições distintas', () => {
+    const from = 'guia_leve-sua-liga'
+    const header = doc.querySelector('a.navcta')!.getAttribute('href')
+    expect(header).toBe(
+      `/entrar?from=${from}_header&competicao=campeonato-brasileiro-serie-a-2027`,
+    )
+    expect(captureGuideOrigin(header!.split('?')[1])).toBe(`${from}_header`)
+
+    const buttons = [...doc.querySelectorAll('a.btn')]
+    expect(buttons.map((a) => a.textContent)).toEqual([
+      'Reservar Brasileirão 2027',
+      'Jogar a Copa do Brasil agora',
+      'Jogar a Premier League agora',
+      'Reservar Brasileirão 2027',
+      'Jogar a Copa do Brasil agora',
+      'Jogar a Premier League agora',
+    ])
+    expect(buttons.map((a) => a.getAttribute('href'))).toEqual([
+      `/entrar?from=${from}&competicao=campeonato-brasileiro-serie-a-2027`,
+      `/entrar?from=${from}&competicao=copa-do-brasil-2026`,
+      `/entrar?from=${from}&competicao=premier-league-2026`,
+      `/entrar?from=${from}&competicao=campeonato-brasileiro-serie-a-2027`,
+      `/entrar?from=${from}&competicao=copa-do-brasil-2026`,
+      `/entrar?from=${from}&competicao=premier-league-2026`,
+    ])
+    expect(captureGuideOrigin(buttons[0]!.getAttribute('href')!.split('?')[1])).toBe(from)
+    expect(html).toContain(`from=${from}&amp;competicao=campeonato-brasileiro-serie-a-2027`)
+  })
+
+  it('aparece no índice e no sitemap', () => {
+    expect(renderIndex()).toContain('href="/guias/leve-sua-liga/"')
+    expect(sitemapUrls().some((u) => u.loc === 'https://palpitae.com.br/guias/leve-sua-liga/')).toBe(
+      true,
+    )
   })
 })
 

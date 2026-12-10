@@ -17,6 +17,7 @@ export const GUIDE_SLUGS: ReadonlySet<string> = new Set([
   'como-organizar-um-bolao',
   'regras-e-pontuacao-de-bolao',
   'bolao-do-brasileirao',
+  'leve-sua-liga',
   'bolao-copa-do-mundo',
   'bolao-de-empresa',
   'bolao-online-gratis',
