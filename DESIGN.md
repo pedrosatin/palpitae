@@ -10,6 +10,9 @@ Regras de motion, toque, cor e dados extremos do app web (`web/`). Cada regra tr
 - **Nada anima em ação de teclado nem de alta frequência: troca de aba, troca de rodada, ranking, valor do placar ao tocar "+" e "−", números do resumo da rodada e contador de progresso.**
   Why: o número do placar "é lido e corrigido em toques seguidos".
   <!-- 2026-12-01: DECISOES.md, regras comuns: "nada animado em ação de teclado ou de alta frequência"; palpitae 6: "Ranking, troca de aba e troca de rodada continuam sem animação"; spec, Out of Scope: "O número é lido e corrigido em toques seguidos" e "Alta frequência" -->
+- **No Simular, a linha que mudou de posição só leva sinal em ajuste isolado (mais de 400 ms desde o anterior) e nos presets Galera, Sortear e Limpar: fade de `opacity` 0,6→1 em `--duration-collapse` com `--ease-out` (`StandingsDraft.tsx:146-154`). Toques em sequência, teclado (`event.detail === 0`) e movimento reduzido não sinalizam. O toque no resumo rola até a linha e a marca na chegada, depois do `scrollend`; sem `scrollend`, espera a rolagem parar (`StandingsDraft.tsx:196-225`).** Check: e2e `standings-simulation.spec.ts` › "rajada de toques a menos de 400 ms muda posições sem novo fade; presets e isolado sinalizam", "Enter no stepper e no resumo não gera fade e rola sem animação" e "sem scrollend, a marca chega só depois da rolagem terminar" e o caso de movimento reduzido `toque no resumo leva ao time a 320 px no tema dark (reduce)`.
+  Why: o piscar em todo toque de "+" e "−" era sinal de alta frequência, e a marca antes da linha chegar apontava para o lugar errado.
+  <!-- 2026-12-10: design polish, fatia 01 (#890); decisão do operador de 09/12 por Q&A: "fade in parcial só no ajuste isolado (0,6→1 em `--duration-collapse`, `--ease-out`; sem sinal em toques com <400 ms de intervalo; presets com sinal; marca na linha de destino do resumo)" -->
 - **Cada elemento anima em até 300 ms, modal incluído.**
   Why: da skill `animate`, adotada pelo operador para esta rodada: "A 180ms dropdown feels more responsive than a 400ms one."
   <!-- 2026-12-01: DECISOES.md, regras comuns: "UI abaixo de 300 ms, modal e drawer até 300 ms"; porquê da skill animate -->
@@ -73,6 +76,9 @@ Regras de motion, toque, cor e dados extremos do app web (`web/`). Cada regra tr
 - **Alvo de toque de 44 px de altura em `(pointer: coarse)`; com mouse, o tamanho do desktop continua.** Check: e2e `mobile-native.spec.ts` › "Anterior, Próxima, seletor de rodada e menu do grupo com alvo de 44 px".
   Why: "para não errar o toque."
   <!-- 2026-12-01: spec, história 6: "Anterior, Próxima, o seletor de rodada e o menu do grupo tenham alvo de 44 px, para não errar o toque" -->
+- **Exceção: os controles de manipulação contínua do simulador têm 44 px com qualquer ponteiro (`StandingsTab.module.css:378-380,461-465`; `StandingsDraft.module.css:46,53-54,123`).** Check: e2e `standings-simulation.spec.ts` › altura mínima de 44 px no seletor (a 1440 px) e no stepper (a 1024 px).
+  Why: o simulador é toque repetido em "+" e "−"; 44 px no desktop não atrapalha e evita dois tamanhos para o mesmo controle.
+  <!-- 2026-12-10: design polish, decisão estrutural da análise: "documentar a exceção (controles de manipulação contínua)"; #888 registrou a exceção -->
 - **`100dvh` nas raízes do app, `100svh` em Login, Convite e Landing, `100vh` nunca.**
   Why: "Com a barra de endereço visível, o `100vh` antigo passava da área visível e deslocava o cartão de Login e de Convite para baixo do centro."
   <!-- 2026-12-01: DECISOES.md, regras comuns: "`100dvh` no lugar de `100vh`"; PR #833, "O que muda" -->
@@ -82,6 +88,9 @@ Regras de motion, toque, cor e dados extremos do app web (`web/`). Cada regra tr
 - **O `body` não leva recuo lateral de área segura: a barra pinta de borda a borda, e o conteúdo dela e o de cada tela somam `max(token, env(safe-area-inset-*))`.** Check: e2e `mobile-native.spec.ts` › "barras de borda a borda e conteúdo fora do recuo nas telas logadas" e "barra de borda a borda e conteúdo fora do recuo nas telas públicas".
   Why: "A barra preta começa em x = 47 e deixa faixas claras dos dois lados; o primeiro controle fica em x = 94".
   <!-- 2026-12-05: polimento pós-redesign, consistencia.md, achado 10, paisagem de 844×390 com recuo lateral de 47 px -->
+- **Contêiner rolável interno leva `overscroll-behavior: contain`: a rolagem que chega ao fim não vaza para a página (`Modal.module.css:95`, `StandingsDraft.module.css:29,118`, `GroupDetailPage.module.css:522`).** Check: e2e `mobile-native.spec.ts` › "Simular e seletor da Tabela têm higiene de toque e seguram a rolagem interna".
+  Why: a rolagem da tabela e do painel do Simular arrastava a página junto no celular.
+  <!-- 2026-12-10: design polish, laudo break-ui-mobile BU2; #888 (simulador) e #889 (página compartilhada) -->
 - **Modal e menu usam `@base-ui/react`, só Dialog e Menu, estilizados à mão com os tokens. Outro componente do pacote pede ADR nova, e Sonner nunca entra.**
   Why: "Foco preso, rolagem travada e Escape não se fazem bem à mão", e o Base UI "é headless e o estilo continua feito à mão com os tokens, o que preserva a intenção do ADR".
   <!-- 2026-12-01: DECISOES.md, palpitae 1; PR #835, "No código": "só Dialog e Menu, headless, estilizados à mão com os tokens; Sonner fora; outro componente pede ADR nova" -->
@@ -100,6 +109,9 @@ Regras de motion, toque, cor e dados extremos do app web (`web/`). Cada regra tr
 - **Texto que vem de dado (nome de time, de grupo ou de usuário) nunca define a largura do contêiner: o filho de flex ou de grid leva `min-width: 0` e quebra (`overflow-wrap: anywhere`, `hyphens: auto`) ou corta com reticências, e o nome inteiro fica em `title` ou no rótulo para leitor de tela.** Check: e2e `extreme-data.spec.ts` › "pior caso a 320 px: nenhuma tela rola para o lado".
   Why: "a coluna crescia com a palavra mais longa e a aba Palpitar rolava 74 px para o lado a 320 px."
   <!-- 2026-12-01: ticket 05, comentário do coordenador: decisão 4, "nome de time: escudo acima do nome abaixo de 360 px + hyphens:auto"; PR #837, "O que muda" -->
+- **Conteúdo que chega depois (nome do grupo, respostas de compartilhar, ficha pública) não move o que já está visível: a reserva tem as dimensões finais, é estática e sem brilho (`GroupHeader.tsx:290-300`, `StandingsDraft.module.css:395-415`, `StandingsTab.module.css:231-242`, `PublicEntry.module.css:52-54`). Nome e rótulo que mudam reservam o maior texto (`StableLabel`).** Check: e2e `group-header-loading.spec.ts`, `public-entry-loading.spec.ts` e `standings-simulation.spec.ts` › "compartilhar não move o simulador depois de aberto".
+  Why: a ficha do link público descia o CTA 150 px e as respostas do Compartilhar moviam a caixa do simulador 29–65 px, no momento em que a pessoa toca.
+  <!-- 2026-12-10: design polish, laudo layout-shift LS3 e LS4; #886 (fichas públicas), #889 (página compartilhada), #892 (compartilhar do simulador) -->
 - **Iniciais e avatar contam por grafema (`src/lib/graphemes.ts`) e ignoram espaços antes do nome.**
   Why: o corte por code point mostrava só "👨" para uma família e um círculo vazio para "  Sam   Lee ".
   <!-- 2026-12-01: PR #837, "O que muda": "As duas funções de iniciais [...] contam por grafema com `Intl.Segmenter`" e "O avatar ignora espaços antes do nome" -->
@@ -132,9 +144,10 @@ Regras de motion, toque, cor e dados extremos do app web (`web/`). Cada regra tr
 - **Cor só por token de `variables.css`. Hex e funções de cor literal ficam na folha de tokens, inclusive quando usados dentro de `color-mix()`.**
   Why: os dois temas compartilham as mesmas folhas de componente. O teste exige zero cores literais por folha.
   <!-- 2026-12-05: redesign Caderneta, ticket 01; limite por folha baixado a zero -->
-- **Botão não tem contorno. `secondary` e `outline` preenchem com `--color-surface-elevated`; `danger` em repouso é texto `--color-danger` sobre o mesmo preenchimento; o vermelho cheio só aparece na confirmação. Recusar e Aceitar dos cookies são iguais entre si.** Check (suíte E2E noturna): e2e `button-variants.spec.ts`.
-  Why: o contorno cinza era sobra do visual antigo, e o perigo tinha duas aparências.
-  <!-- 2026-12-05: polimento pós-redesign, decisão do coordenador: "`secondary`/`outline` viram preenchimento `--color-surface-elevated` sem borda; `danger` em repouso é texto `--color-danger` sobre `--color-surface-elevated`; vermelho preenchido só na confirmação" -->
+- **Botão não tem contorno, nem o seletor segmentado e o atalho do aviso do Simular, nem os de `ShareButtons`; o selecionado do seletor se marca por preenchimento. `secondary`, `outline` e `danger` preenchem com `--color-button-fill` em repouso e com `--color-surface-elevated` em hover e pressão (`Button.module.css:43-79,92-112`; `StandingsTab.module.css:378-390,461-475`); `danger` em repouso é texto `--color-danger`; o vermelho cheio só aparece na confirmação. Recusar e Aceitar dos cookies são iguais entre si.** Check (suíte E2E noturna): e2e `button-variants.spec.ts`.
+  Why: o contorno cinza era sobra do visual antigo, o perigo tinha duas aparências, e o preenchimento de repouso mais claro deixa hover e pressão visíveis.
+  <!-- 2026-12-05: polimento pós-redesign, decisão do coordenador: "`secondary`/`outline` viram preenchimento sem borda; `danger` em repouso é texto `--color-danger`; vermelho preenchido só na confirmação" -->
+  <!-- 2026-12-10: design polish, fatia 06 (#887): seletor e atalho do Simular e `ShareButtons` sem contorno, decisão 3 da análise: "segue a decisão de 05/12 (botão sem contorno)"; #892 alinhou o preenchimento de repouso -->
 - **Controle desabilitado usa `--opacity-disabled`. O botão primário desabilitado, como o da barra de salvar, troca o verde por `--color-surface-elevated` com `--color-text-secondary`, sem opacidade.**
   Why: havia três opacidades (0,35, 0,5 e 0,7) e o verde-limão a 50% ainda parecia acionável.
   <!-- 2026-12-05: polimento pós-redesign, achado 15 da auditoria de consistência -->
