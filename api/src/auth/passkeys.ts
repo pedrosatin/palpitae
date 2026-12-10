@@ -153,7 +153,6 @@ export async function buildRegistrationOptions(
 }
 
 export async function buildLoginOptions(rp: PasskeyRp) {
-  // allowCredentials vazio: exigência do Immediate UI mode no Chrome.
   return generateAuthenticationOptions({
     rpID: rp.rpID,
     allowCredentials: [],

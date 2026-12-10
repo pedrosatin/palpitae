@@ -1,7 +1,3 @@
-/**
- * Autenticador virtual para testes: gera respostas WebAuthn (attestation none,
- * ECDSA P-256) com WebCrypto e CBOR, verificáveis por @simplewebauthn/server.
- */
 import { encodeCBOR } from '@levischuck/tiny-cbor'
 import { isoBase64URL } from '@simplewebauthn/server/helpers'
 import type {
@@ -19,7 +15,6 @@ function concat(...parts: Uint8Array[]): Uint8Array<ArrayBuffer> {
   return out
 }
 
-/** Converte assinatura IEEE P1363 (r||s) para DER, formato esperado pelo WebAuthn. */
 function p1363ToDer(sig: Uint8Array): Uint8Array<ArrayBuffer> {
   const encodeInt = (bytes: Uint8Array) => {
     let i = 0
