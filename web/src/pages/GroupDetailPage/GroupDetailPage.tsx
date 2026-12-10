@@ -26,6 +26,7 @@ import styles from './GroupDetailPage.module.css'
 import { type User, TAB_LABELS, isGroupId, parseGroupDetail } from './types'
 import GroupTabs from './GroupTabs'
 import GroupTabContent from './GroupTabContent'
+import GroupSoloInviteBanner from './GroupSoloInviteBanner'
 import {
   GROUP_LOAD_ERROR,
   GROUP_NOT_FOUND,
@@ -321,6 +322,9 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
         </Collapse>
 
         <GroupTestingNotice group={group} />
+        {isAdmin && !isFinished && group.member_count === 1 && inviteCode && (
+          <GroupSoloInviteBanner groupName={group.name} inviteCode={inviteCode} />
+        )}
         {group.preseason && (
           <section className={styles.preseason} aria-labelledby="preseason-title">
             <h2 id="preseason-title">Pré-temporada</h2>

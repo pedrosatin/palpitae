@@ -192,7 +192,7 @@ Fechamento do modal de sucesso da criação do grupo (`CreateGroupSuccessView`):
 
 | Evento | Disparo | Params |
 |---|---|---|
-| `click_create_group_pronto` | botão "Pronto", última ação do modal | — |
+| `click_create_group_pronto` | botão "Ir para o grupo", última ação do modal (navega para `/grupos/:id`) | — |
 
 Quem já palpitou e lembrete na aba Grupo (`GroupPicksTab`):
 
@@ -201,13 +201,18 @@ Quem já palpitou e lembrete na aba Grupo (`GroupPicksTab`):
 | `click_group_picks_ver_quem_palpitou` | toque na contagem de um jogo aberto, que mostra ou esconde os nomes | `{ open }` |
 | `click_group_picks_lembrete_whatsapp` | botão "Lembrar no WhatsApp" (menu nativo no celular, wa.me no desktop). Fica fora de `share_invite`, porque a mensagem não é convite. | — |
 
-Convite na página do grupo (`GroupInviteSection`, só para o admin). No celular o convite começa
-recolhido numa linha "Convidar membros", exceto quando o dono é o único membro. Nesse caso ele já
-vem aberto, e recolher também gera o evento abaixo:
+Convite na página do grupo. O botão "Convidar" do cabeçalho abre o `GroupInviteDialog` (sempre
+fechado no carregamento). Quando o dono é o único membro, a página também mostra a faixa persistente
+`GroupSoloInviteBanner` no topo do conteúdo (WhatsApp + copiar link), que some ao entrar o 2º membro.
+O diálogo e a faixa não se duplicam: a faixa é o convite visível; o diálogo continua disponível pelo
+menu.
 
 | Evento | Disparo | Params |
 |---|---|---|
-| `click_group_detail_abrir_convite` | toque na linha "Convidar membros" no celular, que abre ou recolhe o código e o link | `{ open }` (`true` ao abrir, `false` ao recolher) |
+| `click_group_detail_abrir_convite` | toque em "Convidar" no cabeçalho, que abre o diálogo de convite | `{ open }` (`true` ao abrir) |
+| `click_group_solo_banner_copiar_link` | "Copiar link" na faixa de grupo solo | — |
+| `click_group_solo_banner_whatsapp` | WhatsApp na faixa de grupo solo | — |
+| `click_first_prediction_solo_whatsapp` | WhatsApp no CTA pós-palpite em grupo solo | — |
 
 Eventos de sucesso do funil de convite (`web/src/analytics/funnel.ts`). Os `click_*` acima
 medem a tentativa; estes medem a ação concluída. `login` e `join_group` são eventos
@@ -216,7 +221,7 @@ recomendados do GA4.
 | Evento | Disparo | Params |
 |---|---|---|
 | `login` | Volta do OAuth com sessão válida. O clique em "Entrar com Google" grava uma marca no `sessionStorage`, e o `/auth/me` a consome. | `{ method }` (`google`) |
-| `share_invite` | convite compartilhado: menu nativo concluído, link ou código copiado, WhatsApp/X aberto com o texto pronto | `{ method, context }` (`native`/`copy_link`/`copy_code`/`whatsapp`/`twitter`; `create_group`/`group_detail`/`group_link`/`exact_milestone`) |
+| `share_invite` | convite compartilhado: menu nativo concluído, link ou código copiado, WhatsApp/X aberto com o texto pronto | `{ method, context }` (`native`/`copy_link`/`copy_code`/`whatsapp`/`twitter`; `create_group`/`group_detail`/`group_link`/`exact_milestone`/`unlikely_exact`/`group_solo_banner`/`first_prediction_solo`) |
 | `join_group` | `POST /groups/join` respondeu 200. Dispara junto com `submit_entrar_grupo`, que continua sendo enviado para não quebrar a série histórica. A conversão do caminho por pedido fica no evento de servidor `group_joined` com `entry_method=request`, não neste evento do navegador. | `{ entry_method }` (`convite_link` quando o código enviado veio de `/convite/<código>`, `convite_antigo` quando veio de um link antigo com `?convite=`, `codigo` quando foi digitado ou colado no modal). O cliente não envia `request`. |
 | `join_request` | Visitante autenticado enviou pedido em `POST /groups/join-requests`. | (sem parâmetros) |
 | `approve_join_request` | Dono aprovou um pedido na aba Membros. Sem dado pessoal. | (sem parâmetros) |

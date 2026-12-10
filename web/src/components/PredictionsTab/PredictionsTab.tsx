@@ -11,6 +11,7 @@ import PredictionsImportBar from './PredictionsImportBar'
 import RoundProgress from './RoundProgress'
 import RoundSummary from './RoundSummary'
 import SaveBar from './SaveBar'
+import SoloInviteAfterSave from './SoloInviteAfterSave'
 import PredictionsFeedback from '../PredictionsFeedback/PredictionsFeedback'
 import { usePredictionsTab } from './usePredictionsTab'
 import { formatDayHeading, matchDayKey } from '../../lib/matchTime'
@@ -29,6 +30,7 @@ interface PredictionsTabProps {
   inviteCode?: string | null
   publicId?: string | null
   isOwner?: boolean
+  memberCount?: number
 }
 
 function groupedRoundMatches(ms: Match[]): [string | null, Match[]][] {
@@ -52,6 +54,7 @@ export default function PredictionsTab({
   inviteCode,
   publicId,
   isOwner = false,
+  memberCount,
 }: PredictionsTabProps) {
   const {
     now,
@@ -275,6 +278,14 @@ export default function PredictionsTab({
       </div>
 
       {hasSavedPredictions && <PredictionsFeedback />}
+
+      {isOwner &&
+        memberCount === 1 &&
+        inviteCode &&
+        confirmedSeqs.size > 0 &&
+        saveState.done && (
+          <SoloInviteAfterSave groupName={groupName} inviteCode={inviteCode} />
+        )}
 
       {showSaveBar && (
         <SaveBar

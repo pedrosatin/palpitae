@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
-import { trackShareInvite } from '../../analytics/funnel'
+import { trackShareInvite, type ShareInviteContext } from '../../analytics/funnel'
 import { trackEvent } from '../../analytics/ga'
 import { buildInviteMessage } from '../../lib/invite'
 import styles from './ShareButtons.module.css'
 
 interface ShareButtonsProps {
   shareLink: string
-  eventContext: string
+  eventContext: ShareInviteContext
   message?: string
   secondary?: boolean
 }
@@ -50,7 +50,7 @@ interface WhatsAppShareButtonProps {
   label: string
   message: string
   shareLink: string
-  eventContext: string
+  eventContext: ShareInviteContext | string
   prominent?: boolean
   onShared?: (method: 'native' | 'whatsapp') => void
 }
