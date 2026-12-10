@@ -352,6 +352,19 @@ describe('SettingsPage', () => {
       expect(await screen.findByText('Passkey sincronizada')).toBeInTheDocument()
     })
 
+    it('pede novo login com Google quando a sessão veio de uma passkey', async () => {
+      mockListPasskeys.mockImplementation(async () => [samplePasskey])
+      mockRegisterPasskey.mockResolvedValue('reauth')
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(mockResponse({ round_reminders: true }))
+
+      renderPage()
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Criar passkey' }))
+      expect(
+        await screen.findByText('Para criar uma passkey, saia e entre de novo com o Google.'),
+      ).toBeInTheDocument()
+    })
+
     it('remove passkey depois da confirmação', async () => {
       mockListPasskeys.mockImplementation(async () => [samplePasskey])
       mockDeletePasskey.mockResolvedValue(undefined)

@@ -59,6 +59,10 @@ export default function PasskeysSection() {
         setActionError('Você já tem o máximo de 10 passkeys. Remova uma para criar outra.')
         return
       }
+      if (result === 'reauth') {
+        setActionError('Para criar uma passkey, saia e entre de novo com o Google.')
+        return
+      }
       setActionError('Não foi possível criar a passkey. Tente de novo.')
     },
     onError: () => {

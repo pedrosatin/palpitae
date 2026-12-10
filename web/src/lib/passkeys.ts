@@ -70,10 +70,11 @@ export async function deletePasskey(id: string): Promise<void> {
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
 }
 
-export async function registerPasskey(): Promise<'ok' | 'limit' | 'invalid'> {
+export async function registerPasskey(): Promise<'ok' | 'limit' | 'reauth' | 'invalid'> {
   const { res: optionsRes, data: options } = await postJson<PublicKeyCredentialCreationOptionsJSON>(
     '/auth/passkeys/register/options',
   )
+  if (optionsRes.status === 403) return 'reauth'
   if (!optionsRes.ok) return 'invalid'
 
   const attestation = await startRegistration({ optionsJSON: options })
