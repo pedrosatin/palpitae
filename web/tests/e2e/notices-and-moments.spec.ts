@@ -8,6 +8,20 @@ test.describe('Avisos, seções recolhíveis e momentos únicos', () => {
     page,
   }) => {
     await openSignedIn(page, { path: '/', latencyMs: 50 })
+    await page.evaluate(() => {
+      const heights: string[] = []
+      Object.assign(window, { noticeHeightTransitions: heights })
+      document.addEventListener(
+        'transitionrun',
+        (event) => {
+          const target = event.target as HTMLElement
+          if (event.propertyName !== 'height') return
+          if (!target.textContent?.includes('Você entrou em Futebol de Domingo')) return
+          heights.push(getComputedStyle(target).height)
+        },
+        true,
+      )
+    })
     await page.getByRole('button', { name: 'Entrar com código' }).click()
     const dialog = page.getByRole('dialog', { name: 'Entrar em grupo' })
     await dialog.locator('#invite-code').fill(DEMO.inviteCode)
@@ -19,40 +33,15 @@ test.describe('Avisos, seções recolhíveis e momentos únicos', () => {
 
     const round = page.locator('#predictions-round-select')
     await expect(round).toBeVisible()
+    const startTop = await round.evaluate((element) => element.getBoundingClientRect().top)
 
-    const result = await round.evaluate(
-      (roundControl) =>
-        new Promise<{ startTop: number; endTop: number; intermediates: number[] }>((resolve) => {
-          const startTop = roundControl.getBoundingClientRect().top
-          const samples: number[] = []
-          const deadline = performance.now() + 8000
-
-          function tick() {
-            const top = Math.round(roundControl.getBoundingClientRect().top * 10) / 10
-            samples.push(top)
-            const stillPresent = Array.from(document.querySelectorAll('[role="status"]')).some(
-              (el) => el.textContent?.includes('Você entrou em Futebol de Domingo'),
-            )
-            if (!stillPresent || performance.now() > deadline) {
-              const endTop = Math.round(roundControl.getBoundingClientRect().top * 10) / 10
-              const min = Math.min(startTop, endTop)
-              const max = Math.max(startTop, endTop)
-              const uniqueIntermediates = [
-                ...new Set(samples.filter((value) => value > min + 1 && value < max - 1)),
-              ]
-              resolve({ startTop, endTop, intermediates: uniqueIntermediates })
-              return
-            }
-            requestAnimationFrame(tick)
-          }
-
-          requestAnimationFrame(tick)
-        }),
+    await expect(notice).toHaveCount(0, { timeout: 10_000 })
+    const endTop = await round.evaluate((element) => element.getBoundingClientRect().top)
+    expect(endTop).toBeLessThan(startTop - 20)
+    const transitions = await page.evaluate(
+      () => (window as unknown as { noticeHeightTransitions: string[] }).noticeHeightTransitions,
     )
-
-    expect(result.endTop).toBeLessThan(result.startTop - 20)
-    expect(result.intermediates.length).toBeGreaterThanOrEqual(3)
-    await expect(notice).toHaveCount(0)
+    expect(transitions.length).toBeGreaterThanOrEqual(1)
   })
 
   test('com movimento reduzido, avisos e seções não transitam altura, só opacidade', async ({

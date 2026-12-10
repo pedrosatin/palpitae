@@ -213,9 +213,14 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
   useEffect(() => {
     if (!joinedGroupName) return
     navigate({ pathname: location.pathname, search: location.search }, { replace: true })
+  }, [joinedGroupName])
+
+  const groupShown = Boolean(group)
+  useEffect(() => {
+    if (!joinedGroupName || !groupShown) return
     const timer = setTimeout(() => setJoinedGroupName(null), JOINED_NOTICE_MS)
     return () => clearTimeout(timer)
-  }, [joinedGroupName])
+  }, [joinedGroupName, groupShown])
 
   function openRename() {
     if (!group) return

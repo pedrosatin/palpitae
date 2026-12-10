@@ -216,6 +216,31 @@
   }
 }
 
+@supports (animation-timeline: scroll()) {
+  @container move-summary (min-width: 28rem) {
+    .moves {
+      mask-image: none;
+      animation: movesFade linear both;
+      animation-timeline: scroll(self inline);
+    }
+  }
+}
+
+@keyframes movesFade {
+  from,
+  99% {
+    mask-image: linear-gradient(
+      to right,
+      var(--color-mask-opaque) calc(100% - var(--space-4)),
+      transparent
+    );
+  }
+
+  to {
+    mask-image: none;
+  }
+}
+
 .panel button.move {
   display: flex;
   flex: 0 0 auto;
