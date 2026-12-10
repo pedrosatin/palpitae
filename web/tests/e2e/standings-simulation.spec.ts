@@ -788,15 +788,26 @@ for (const width of [360, 1440]) {
     await expect(copy).toHaveText('Copiar link')
     expect(await top()).toBe(opened)
 
+    await page.evaluate(() => {
+      const original = HTMLCanvasElement.prototype.toBlob
+      HTMLCanvasElement.prototype.toBlob = function (callback, type, quality) {
+        return original.call(this, (...args) => setTimeout(() => callback(...args), 500), type, quality)
+      }
+    })
     await png.click()
     expect(Math.abs((await widths())[1] - idle[1])).toBeLessThan(0.5)
+    await expect(png).toHaveText('Gerando imagem...')
+    expect(await top()).toBe(opened)
     await expect(page.getByText('Imagem baixada.')).toBeVisible()
     expect(await top()).toBe(opened)
 
     await page.evaluate(() => {
-      navigator.clipboard.writeText = () => Promise.reject(new Error('negado'))
+      navigator.clipboard.writeText = () =>
+        new Promise((_, reject) => setTimeout(() => reject(new Error('negado')), 850))
     })
     await copy.click()
+    await page.waitForTimeout(400)
+    expect(await top()).toBe(opened)
     await expect(page.getByRole('textbox', { name: 'Link da simulação' })).toBeVisible()
     await page.waitForTimeout(850)
     expect(await top()).toBe(opened)

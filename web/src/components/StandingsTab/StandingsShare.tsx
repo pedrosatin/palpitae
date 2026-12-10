@@ -58,7 +58,6 @@ export default function StandingsShare({
   async function shareImage() {
     setManual(false)
     setBusy(true)
-    setCopied(0)
     setMessage('')
     trackEvent('click_standings_compartilhar', { type: 'imagem' })
     try {
@@ -117,6 +116,9 @@ export default function StandingsShare({
             </StableLabel>
           </Button>
         </div>
+        <p className="sr-only" role="status">
+          {copied ? `Link copiado${copied > 1 ? ` (${copied})` : ''}.` : ''}
+        </p>
         <p className={styles.shareMessage} role="status">
           {message}
         </p>

@@ -1450,7 +1450,7 @@ describe('simulação recebida', () => {
     )
     await user.click(screen.getByRole('button', { name: 'Copiar link' }))
     expect(await screen.findByRole('button', { name: 'Link copiado' })).toBeVisible()
-    expect(screen.queryByText('Link copiado.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Link copiado.', { ignore: '.sr-only' })).not.toBeInTheDocument()
     expect(writeText).toHaveBeenCalledTimes(2)
     expect(mockTrackEvent).toHaveBeenCalledWith('click_standings_compartilhar', { type: 'link' })
     expect(vi.mocked(fetch).mock.calls.every(([url]) => !String(url).includes('predictions'))).toBe(
