@@ -7,6 +7,10 @@
   line-height: var(--line-height-tight);
   border: 1px solid transparent;
   cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
   transition:
     background-color var(--duration-color) var(--ease-color),
     color var(--duration-color) var(--ease-color),

@@ -16,6 +16,7 @@ import {
   type ScoreSide,
 } from '../../lib/standingsDraft'
 import { computeStandings, type CompetitionType, type TeamStanding } from '../../lib/standings'
+import StableLabel from '../StableLabel'
 import { draftMoveSummary, draftPositionMoves, type DraftMove } from '../../lib/standingsDraftMoves'
 import { applyCrowdPreset, applyRandomPreset } from '../../lib/standingsDraftPresets'
 import { readStandingsDraft, writeStandingsDraft } from '../../lib/standingsDraftStorage'
@@ -184,6 +185,7 @@ function MoveSummary({
   onJump: (row: string) => void
 }) {
   const { visible, overflow, overflowLabel } = draftMoveSummary(moves ?? [])
+  const narrow = draftMoveSummary(moves ?? [], 1)
   const noMoves = moves?.length === 0
   const changes = noMoves
     ? NO_MOVES
@@ -216,8 +218,14 @@ function MoveSummary({
             </button>
           ))}
         </div>
+        {narrow.overflow && (
+          <span className={styles.overflowNarrow}>
+            <span aria-hidden="true">{narrow.overflow}</span>
+            <span className="sr-only">{narrow.overflowLabel}</span>
+          </span>
+        )}
         {overflow && (
-          <span>
+          <span className={styles.overflowWide}>
             <span aria-hidden="true">{overflow}</span>
             <span className="sr-only">{overflowLabel}</span>
           </span>
@@ -276,7 +284,9 @@ function RoundPanel({
           aria-expanded={expanded}
           onClick={() => setExpanded(!expanded)}
         >
-          {expanded ? 'Ver tabela' : 'Editar placares'}
+          <StableLabel reserve={['Editar placares', 'Ver tabela']}>
+            {expanded ? 'Ver tabela' : 'Editar placares'}
+          </StableLabel>
         </button>
       </div>
       <MoveSummary moves={moves} message={message} announceMoves={announceMoves} onJump={onJump} />

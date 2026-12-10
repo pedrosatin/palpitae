@@ -46,8 +46,8 @@ export function draftPositionMoves(
   )
 }
 
-export function draftMoveSummary(moves: DraftMove[]) {
-  const visible = moves.slice(0, 3)
+export function draftMoveSummary(moves: DraftMove[], limit = 3) {
+  const visible = moves.slice(0, limit)
   const remaining = moves.length - visible.length
   if (remaining === 0) return { visible, overflow: '', overflowLabel: '' }
   return {

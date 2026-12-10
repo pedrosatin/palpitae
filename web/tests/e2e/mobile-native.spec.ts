@@ -108,6 +108,63 @@ test.describe('com toque', () => {
     expect(overscroll).toBe('contain')
   })
 
+  test('Simular e seletor da Tabela têm higiene de toque e seguram a rolagem interna', async ({
+    page,
+  }) => {
+    await openSignedIn(page, { path: `/grupos/${DEMO.ownerGroupId}?tab=standings` })
+    const modes = page.getByRole('group', { name: 'Qual tabela mostrar' })
+    for (const option of await modes.getByRole('button').all()) {
+      await expect(option).toHaveCSS('touch-action', 'manipulation')
+      await expect(option).toHaveCSS('user-select', 'none')
+      expect(await option.evaluate((el) => getComputedStyle(el).webkitUserSelect)).toBe('none')
+    }
+
+    await modes.getByRole('button', { name: 'Meus palpites', exact: true }).tap()
+    const shortcut = page.getByRole('link', { name: 'Palpitar', exact: true }).last()
+    await expect(shortcut).toHaveCSS('touch-action', 'manipulation')
+    await expect(shortcut).toHaveCSS('user-select', 'none')
+    expect(await shortcut.evaluate((el) => getComputedStyle(el).webkitUserSelect)).toBe('none')
+
+    await modes.getByRole('button', { name: 'Simular', exact: true }).tap()
+    const tablePane = page.getByRole('region', { name: 'Tabela simulada' })
+    const panel = page.getByRole('region', { name: 'Placares da rodada' })
+    const round = panel.getByRole('region', { name: 'Rodada 19' })
+    await expect(tablePane).toHaveCSS('overscroll-behavior-y', 'contain')
+    await expect(tablePane).toHaveCSS('overscroll-behavior-x', 'contain')
+    await expect(round).toHaveCSS('overscroll-behavior-y', 'contain')
+    await expect(round).toHaveCSS('overscroll-behavior-x', 'contain')
+    expect(
+      await panel
+        .getByRole('button', { name: 'Sortear', exact: true })
+        .evaluate((el) => getComputedStyle(el.parentElement!).overscrollBehaviorX),
+    ).toBe('contain')
+
+    await panel.getByRole('button', { name: 'Limpar', exact: true }).tap()
+    await page.getByRole('button', { name: 'Compartilhar', exact: true }).tap()
+
+    const controls = [
+      page.getByRole('button', { name: 'Compartilhar', exact: true }),
+      page.getByRole('button', { name: 'Copiar link', exact: true }),
+      page.getByRole('button', { name: 'Compartilhar PNG', exact: true }),
+      panel.getByRole('button', { name: 'Rodada anterior' }),
+      panel.getByRole('button', { name: 'Próxima rodada' }),
+      panel.getByRole('button', { name: 'Ver tabela' }),
+      panel.getByRole('group', { name: 'Mudanças na tabela' }).getByRole('button').first(),
+      panel.getByRole('button', { name: 'Meus palpites', exact: true }),
+      panel.getByRole('button', { name: 'Galera', exact: true }),
+      panel.getByRole('button', { name: 'Sortear', exact: true }),
+      panel.getByRole('button', { name: 'Limpar', exact: true }),
+      panel.getByRole('button', { name: /^Mais um gol/ }).first(),
+      panel.getByRole('button', { name: /^Menos um gol/ }).first(),
+      panel.getByRole('button', { name: 'Voltar tudo aos meus palpites' }),
+    ]
+    for (const control of controls) {
+      await expect(control).toHaveCSS('touch-action', 'manipulation')
+      await expect(control).toHaveCSS('user-select', 'none')
+      expect(await control.evaluate((el) => getComputedStyle(el).webkitUserSelect)).toBe('none')
+    }
+  })
+
   test('Anterior, Próxima, seletor de rodada e menu do grupo com alvo de 44 px', async ({
     page,
   }) => {
