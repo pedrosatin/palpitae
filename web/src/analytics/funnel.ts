@@ -23,11 +23,13 @@ export type ShareInviteContext =
   | 'unlikely_exact'
   | 'group_solo_banner'
   | 'first_prediction_solo'
+  | 'predictions_save_solo'
 
 /**
  * Convite compartilhado. `context` é o mesmo prefixo dos cliques
  * (`create_group`, `group_detail`, `group_link`, `exact_milestone`,
- * `unlikely_exact`, `group_solo_banner`, `first_prediction_solo`).
+ * `unlikely_exact`, `group_solo_banner`, `first_prediction_solo`,
+ * `predictions_save_solo`).
  */
 export function trackShareInvite(method: ShareInviteMethod, context: ShareInviteContext): void {
   trackEvent('share_invite', { method, context })

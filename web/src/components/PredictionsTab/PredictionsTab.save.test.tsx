@@ -104,7 +104,8 @@ function renderTab(
 const game = (home: string) => screen.getByRole('group', { name: new RegExp(`^${home} contra`) })
 const score = (team: string) => screen.getByLabelText(`Placar ${team}`)
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
-const progress = () => screen.getByRole('status')
+const progress = () =>
+  screen.getAllByRole('status').find((el) => /Faltam|Rodada completa/.test(el.textContent ?? ''))
 const drawnChecks = (container: HTMLElement) => container.querySelectorAll('[data-just-saved]')
 const storedScores = () =>
   Object.keys(
@@ -170,25 +171,30 @@ describe('PredictionsTab – botão único de salvar', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['groups', 'list'], refetchType: 'none' })
   })
 
-  it('após salvar em grupo solo do dono, mostra CTA de convite no WhatsApp', async () => {
+  it('após salvar, oferece compartilhar o palpite; no solo do dono, junto do convite', async () => {
     const api = setupApi([m1, m2])
     renderTab({ isOwner: true, memberCount: 1, inviteCode: 'ABCD-EF23', groupName: 'Os Craques' })
     await startBulkSave()
-    expect(screen.queryByText(/Chama a galera no WhatsApp/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Palpite salvo' })).not.toBeInTheDocument()
 
     await api.puts[0].respond(bulkOk(['m1', 'm2']))
 
-    expect(screen.getByText('Palpite salvo! Chama a galera no WhatsApp')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'WhatsApp' })).toBeInTheDocument()
+    const panel = screen.getByRole('region', { name: 'Palpite salvo' })
+    expect(panel).toHaveTextContent('Palpite salvo! Manda o card e chama a galera')
+    expect(within(panel).getByRole('button', { name: 'Compartilhar palpite' })).toBeInTheDocument()
+    expect(within(panel).getByRole('button', { name: 'WhatsApp' })).toBeInTheDocument()
   })
 
-  it('não mostra CTA pós-palpite quando o grupo já tem mais de um membro', async () => {
+  it('em grupo com mais membros, oferece só o card do palpite', async () => {
     const api = setupApi([m1, m2])
     renderTab({ isOwner: true, memberCount: 2, inviteCode: 'ABCD-EF23' })
     await startBulkSave()
     await api.puts[0].respond(bulkOk(['m1', 'm2']))
 
-    expect(screen.queryByText(/Chama a galera no WhatsApp/)).not.toBeInTheDocument()
+    const panel = screen.getByRole('region', { name: 'Palpite salvo' })
+    expect(panel).toHaveTextContent('Manda pro grupo e começa a resenha')
+    expect(within(panel).getByRole('button', { name: 'Compartilhar palpite' })).toBeInTheDocument()
+    expect(within(panel).queryByRole('button', { name: 'WhatsApp' })).not.toBeInTheDocument()
   })
 
   it('montagem e volta à rodada não desenham o check', async () => {

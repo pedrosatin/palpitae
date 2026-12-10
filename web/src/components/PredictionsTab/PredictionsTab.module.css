@@ -4,7 +4,7 @@
   gap: var(--space-2);
 }
 
-.soloInviteAfterSave {
+.afterSave {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -13,16 +13,16 @@
   border: 1px solid color-mix(in srgb, var(--color-accent) 35%, transparent);
   border-radius: var(--radius-lg);
   background-color: color-mix(in srgb, var(--color-accent) 12%, transparent);
-  animation: soloInviteReveal var(--duration-collapse) var(--ease-out);
+  animation: afterSaveReveal var(--duration-collapse) var(--ease-out);
 }
 
-@keyframes soloInviteReveal {
+@keyframes afterSaveReveal {
   from {
     transform: translateY(var(--offset-reveal));
   }
 }
 
-.soloInviteAfterSaveText {
+.afterSaveText {
   margin: 0;
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
@@ -30,8 +30,33 @@
   overflow-wrap: anywhere;
 }
 
+.afterSaveActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.afterSaveNotice {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.afterSaveError {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-danger);
+}
+
+.afterSaveLink {
+  color: var(--color-accent);
+  word-break: break-all;
+}
+
 @media (pointer: coarse) {
-  .soloInviteAfterSave :is(a, button) {
+  .afterSave :is(a, button) {
     min-width: 44px;
     min-height: 44px;
   }

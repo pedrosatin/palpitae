@@ -199,6 +199,8 @@ export const EVENT_ALLOWED_PARAMS: Record<string, readonly string[]> = {
   click_configurar_grupo_jogo_em_dobro: ['enabled'],
   change_predictions_rodada: ['round'],
   click_predictions_rodada_adiada: ['round'],
+  click_predictions_compartilhar_palpite: ['round'],
+  share_round_picks: ['method', 'context'],
   click_predictions_rodada_anterior: ['round'],
   click_predictions_proxima_rodada: ['round'],
   click_predictions_salvar_todos: ['count', 'round'],
