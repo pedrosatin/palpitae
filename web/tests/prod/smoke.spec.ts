@@ -59,13 +59,6 @@ test.beforeEach(async ({ context }) => {
   })
 })
 
-test('a produção serve o commit deste deploy', async ({ request }) => {
-  test.skip(!EXPECTED_VERSION, 'sem EXPECTED_VERSION, fora do deploy')
-  const response = await request.get(`/version.txt?smoke=${Date.now()}`)
-  expect(response.status()).toBe(200)
-  expect((await response.text()).trim()).toBe(EXPECTED_VERSION)
-})
-
 test('a página inicial inicia o app sem erro, sem violação de CSP e com os cabeçalhos de segurança', async ({
   page,
   baseURL,
@@ -78,6 +71,9 @@ test('a página inicial inicia o app sem erro, sem violação de CSP e com os ca
   const csp = response?.headers()['content-security-policy'] ?? ''
   expect(csp).toContain("default-src 'self'")
   expect(response?.headers()['permissions-policy']).toBeTruthy()
+  if (EXPECTED_VERSION) {
+    await expect(page.locator('meta[name="palpitae-version"]')).toHaveAttribute('content', EXPECTED_VERSION)
+  }
 
   const me = await session
   expect(me.status()).toBe(200)

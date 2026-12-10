@@ -156,11 +156,15 @@ jobs:
           npm ci --prefix "$RUNNER_TEMP/wrangler" --no-audit --no-fund
           echo "$RUNNER_TEMP/wrangler/node_modules/.bin" >> "$GITHUB_PATH"
 
-      # O smoke-prod espera este arquivo para saber que a produção já serve este
-      # deploy: um deploy que muda só HTML, cabeçalhos ou Functions mantém o hash
-      # do bundle JS e não serviria como marca.
+      # O smoke-prod procura esta marca no HTML servido para saber que a
+      # produção já serve este deploy. O hash do bundle JS não serve: um deploy
+      # que muda só HTML, cabeçalhos ou Functions o mantém. Uma <meta> não entra
+      # na CSP, por isso o carimbo pode vir depois do csp:verify.
       - name: Stamp version
-        run: printf '%s\n' "$GITHUB_SHA" > dist/version.txt
+        run: |
+          test "$(grep -c '</head>' dist/index.html)" = 1
+          sed -i "s#</head>#<meta name=\"palpitae-version\" content=\"$GITHUB_SHA\"></head>#" dist/index.html
+          grep -qF "content=\"$GITHUB_SHA\"" dist/index.html
 
       - name: Deploy to Cloudflare Pages
         run: wrangler pages deploy dist --project-name=palpitae-web --branch=main
@@ -197,19 +201,20 @@ jobs:
           cache-dependency-path: web/package-lock.json
 
       # Sem isto o smoke poderia passar contra o deploy anterior. A espera cobre
-      # a propagação do Pages logo depois do wrangler; a query muda a chave do
-      # cache de borda a cada tentativa.
+      # a propagação do Pages logo depois do wrangler, e a query muda a chave do
+      # cache de borda a cada tentativa. A spec confere a marca de novo no HTML
+      # de / sem query.
       - name: Wait for this deploy in production
         run: |
           for attempt in $(seq 1 12); do
-            served=$(curl -fsS --max-time 10 -H 'Cache-Control: no-cache' "$PROD_BASE_URL/version.txt?run=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$attempt" || true)
-            if [ "$served" = "$GITHUB_SHA" ]; then
+            if curl -fsS --max-time 10 -H 'Cache-Control: no-cache' "$PROD_BASE_URL/?smoke=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$attempt" \
+              | grep -qF "name=\"palpitae-version\" content=\"$GITHUB_SHA\""; then
               echo "Produção serve $GITHUB_SHA"
               exit 0
             fi
             sleep 10
           done
-          echo "::error::A produção não serve $GITHUB_SHA depois de 2 minutos (serve: ${served:-nada})"
+          echo "::error::A produção não serve $GITHUB_SHA depois de 2 minutos"
           exit 1
 
       - name: Install dependencies
@@ -224,8 +229,15 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-shell-${{ runner.os }}-${{ steps.playwright.outputs.version }}
 
+      # Depois do deploy ninguém está olhando: uma falha passageira do apt não
+      # deve virar alarme falso de produção.
       - name: Install Chromium headless shell
-        run: npx playwright install --with-deps --only-shell chromium
+        run: |
+          for attempt in 1 2 3; do
+            npx playwright install --with-deps --only-shell chromium && exit 0
+            sleep 20
+          done
+          exit 1
 
       # Só leitura: não faz login, não aceita cookies e não envia formulário.
       - name: Run production smoke
