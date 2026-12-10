@@ -125,7 +125,11 @@ const baseGroup = {
 }
 
 function mockGroupFetch(
-  group: typeof baseGroup & { public_id?: string; join_requests_enabled?: boolean } = baseGroup,
+  group: typeof baseGroup & {
+    public_id?: string
+    join_requests_enabled?: boolean
+    preseason?: { schedule_expected_on: string }
+  } = baseGroup,
   ok = true,
 ) {
   vi.spyOn(globalThis, 'fetch').mockResolvedValue({
@@ -429,19 +433,45 @@ describe('GroupDetailPage – invite section', () => {
     vi.restoreAllMocks()
   })
 
-  it('só mostra o convite no modal, inclusive para o dono sozinho', async () => {
+  it('mostra a faixa de convite no grupo solo e mantém o diálogo sob demanda', async () => {
     mockGroupFetch({ ...baseGroup, is_admin: true, member_count: 1 })
     renderPage()
 
-    const trigger = await screen.findByRole('button', { name: 'Convidar' })
+    const banner = await screen.findByRole('region', { name: 'Convite do bolão' })
+    expect(banner).toHaveTextContent(/ainda só tem você/)
+    expect(within(banner).getByRole('button', { name: 'WhatsApp' })).toBeInTheDocument()
+    expect(within(banner).getByRole('button', { name: 'Copiar link' })).toBeInTheDocument()
     expect(screen.queryByText('INV001')).not.toBeInTheDocument()
+
+    const trigger = screen.getByRole('button', { name: 'Convidar' })
     await userEvent.click(trigger)
     const dialog = await screen.findByRole('dialog', { name: 'Convidar membros' })
     expect(within(dialog).getByText('INV001')).toBeInTheDocument()
-    expect(within(dialog).getByText(/ainda só tem você/)).toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(dialog).not.toBeInTheDocument())
     expect(trigger).toHaveFocus()
+    expect(screen.getByRole('region', { name: 'Convite do bolão' })).toBeInTheDocument()
+  })
+
+  it('esconde a faixa de convite quando o grupo deixa de ser solo', async () => {
+    mockGroupFetch({ ...baseGroup, is_admin: true, member_count: 2 })
+    renderPage()
+
+    await screen.findByTestId('predictions-tab')
+    expect(screen.queryByRole('region', { name: 'Convite do bolão' })).not.toBeInTheDocument()
+  })
+
+  it('mostra a faixa de convite solo também na pré-temporada', async () => {
+    mockGroupFetch({
+      ...baseGroup,
+      is_admin: true,
+      member_count: 1,
+      preseason: { schedule_expected_on: '2027-01-10' },
+    })
+    renderPage()
+
+    expect(await screen.findByRole('region', { name: 'Convite do bolão' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Pré-temporada' })).toBeInTheDocument()
   })
 
   it('hides the invite from non-admin members', async () => {

@@ -39,6 +39,19 @@ describe('funnel events', () => {
     })
   })
 
+  it('trackShareInvite accepts group_solo_banner and first_prediction_solo contexts', () => {
+    trackShareInvite('copy_link', 'group_solo_banner')
+    trackShareInvite('whatsapp', 'first_prediction_solo')
+    expect(mockTrackEvent).toHaveBeenNthCalledWith(1, 'share_invite', {
+      method: 'copy_link',
+      context: 'group_solo_banner',
+    })
+    expect(mockTrackEvent).toHaveBeenNthCalledWith(2, 'share_invite', {
+      method: 'whatsapp',
+      context: 'first_prediction_solo',
+    })
+  })
+
   it('trackJoinGroup sends join_group with the entry method and no group id', () => {
     trackJoinGroup('convite_link')
     expect(mockTrackEvent).toHaveBeenCalledWith('join_group', {

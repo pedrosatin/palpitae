@@ -134,7 +134,7 @@ describe('DashboardPage', () => {
     },
   )
 
-  it('shows the success screen after creation and closes on "Pronto"', async () => {
+  it('shows the success screen after creation and goes to the group on "Ir para o grupo"', async () => {
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(mockGroupsResponse([]))
@@ -157,10 +157,41 @@ describe('DashboardPage', () => {
         }),
       )
       .mockResolvedValueOnce(mockGroupsResponse([]))
+      .mockResolvedValue(
+        mockResponse({
+          group: {
+            id: 'g1',
+            name: 'Os Craques',
+            competition_id: 'c1',
+            competition_name: 'Copa 2026',
+            competition_status: 'upcoming',
+            is_admin: true,
+            invite_code: 'INV123',
+            created_at: '2026-01-01T00:00:00Z',
+            member_count: 1,
+            user_position: 1,
+            user_points: 0,
+            exact_hits: 0,
+            points_exact: 3,
+            points_winner: 1,
+            points_penalty: 1,
+            points_classified: 0,
+            predictions_visibility: 'hidden',
+          },
+        }),
+      )
+
+    function GroupRoute() {
+      const location = useLocation()
+      return <p>{`grupo ${location.pathname}`}</p>
+    }
 
     render(
-      <MemoryRouter>
-        <DashboardPage user={user} onLogout={vi.fn()} />
+      <MemoryRouter initialEntries={['/']}>
+        <Routes>
+          <Route path="/" element={<DashboardPage user={user} onLogout={vi.fn()} />} />
+          <Route path="/grupos/:groupId" element={<GroupRoute />} />
+        </Routes>
       </MemoryRouter>,
     )
 
@@ -184,9 +215,9 @@ describe('DashboardPage', () => {
     expect(screen.getByText('INV123')).toBeInTheDocument()
     expect(fetchSpy).toHaveBeenCalledTimes(4)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Pronto' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Ir para o grupo' }))
     await waitFor(() => {
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(screen.getByText('grupo /grupos/g1')).toBeInTheDocument()
     })
   })
 })

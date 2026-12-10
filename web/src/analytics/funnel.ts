@@ -15,12 +15,21 @@ import { getGuideOrigin } from './guideOrigin'
 
 export type ShareInviteMethod = 'whatsapp' | 'twitter' | 'copy_link' | 'copy_code' | 'native'
 
+export type ShareInviteContext =
+  | 'create_group'
+  | 'group_detail'
+  | 'group_link'
+  | 'exact_milestone'
+  | 'unlikely_exact'
+  | 'group_solo_banner'
+  | 'first_prediction_solo'
+
 /**
  * Convite compartilhado. `context` é o mesmo prefixo dos cliques
  * (`create_group`, `group_detail`, `group_link`, `exact_milestone`,
- * `unlikely_exact`).
+ * `unlikely_exact`, `group_solo_banner`, `first_prediction_solo`).
  */
-export function trackShareInvite(method: ShareInviteMethod, context: string): void {
+export function trackShareInvite(method: ShareInviteMethod, context: ShareInviteContext): void {
   trackEvent('share_invite', { method, context })
 }
 

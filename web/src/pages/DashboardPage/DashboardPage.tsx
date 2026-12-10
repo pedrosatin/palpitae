@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useId, useCallback, useEffect, useState } from 'react'
+import { useId, useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Button from '../../components/Button'
 import Collapse from '../../components/Collapse'
@@ -231,10 +231,17 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
   )
   const [createOpen, setCreateOpen] = useState(competitionFromLink !== undefined)
   const [createCompetitionSlug, setCreateCompetitionSlug] = useState(competitionFromLink)
+  const pendingCreatedGroupIdRef = useRef<string | null>(null)
 
   function closeCreateGroup() {
     setCreateOpen(false)
     setCreateCompetitionSlug(undefined)
+    const createdId = pendingCreatedGroupIdRef.current
+    pendingCreatedGroupIdRef.current = null
+    if (createdId) {
+      void queryClient.invalidateQueries({ queryKey: groupsQueryKey, refetchType: 'none' })
+      navigate(`/grupos/${createdId}`)
+    }
   }
 
   useEffect(() => {
@@ -246,7 +253,8 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
     () => !!normalizedPendingInvite && consumeAcceptedInvite(normalizedPendingInvite),
   )
 
-  function handleGroupCreated() {
+  function handleGroupCreated(created: { id: string }) {
+    pendingCreatedGroupIdRef.current = created.id
     fetchGroups(true)
   }
 

@@ -79,6 +79,7 @@ export default function GroupTabContent({
                 inviteCode={group.invite_code}
                 publicId={group.public_id}
                 isOwner={isAdmin}
+                memberCount={group.member_count}
               />
             )}
           </div>

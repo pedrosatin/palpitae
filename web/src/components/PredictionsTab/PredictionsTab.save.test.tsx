@@ -86,7 +86,16 @@ function setupApi(
   return { puts, replicated }
 }
 
-function renderTab(props: { pointsExact?: number } = {}, queryClient = createTestQueryClient()) {
+function renderTab(
+  props: {
+    pointsExact?: number
+    isOwner?: boolean
+    memberCount?: number
+    inviteCode?: string | null
+    groupName?: string
+  } = {},
+  queryClient = createTestQueryClient(),
+) {
   return render(<PredictionsTab groupId="g1" competitionId="c1" userId="u1" {...props} />, {
     queryClient,
   })
@@ -159,6 +168,27 @@ describe('PredictionsTab – botão único de salvar', () => {
     expect(score('Corinthians')).toHaveValue(1)
     await waitFor(() => expect(localStorage.getItem(KEY)).toBeNull())
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['groups', 'list'], refetchType: 'none' })
+  })
+
+  it('após salvar em grupo solo do dono, mostra CTA de convite no WhatsApp', async () => {
+    const api = setupApi([m1, m2])
+    renderTab({ isOwner: true, memberCount: 1, inviteCode: 'ABCD-EF23', groupName: 'Os Craques' })
+    await startBulkSave()
+    expect(screen.queryByText(/Chama a galera no WhatsApp/)).not.toBeInTheDocument()
+
+    await api.puts[0].respond(bulkOk(['m1', 'm2']))
+
+    expect(screen.getByText('Palpite salvo! Chama a galera no WhatsApp')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'WhatsApp' })).toBeInTheDocument()
+  })
+
+  it('não mostra CTA pós-palpite quando o grupo já tem mais de um membro', async () => {
+    const api = setupApi([m1, m2])
+    renderTab({ isOwner: true, memberCount: 2, inviteCode: 'ABCD-EF23' })
+    await startBulkSave()
+    await api.puts[0].respond(bulkOk(['m1', 'm2']))
+
+    expect(screen.queryByText(/Chama a galera no WhatsApp/)).not.toBeInTheDocument()
   })
 
   it('montagem e volta à rodada não desenham o check', async () => {

@@ -225,11 +225,10 @@ test.describe('Happy Path - Palpitae', { tag: '@smoke' }, () => {
 
     await expect(page.locator('h3').filter({ hasText: 'Grupo criado!' })).toBeVisible()
 
-    await page.click('button:has-text("Pronto")')
+    await page.click('button:has-text("Ir para o grupo")')
 
-    await expect(page.locator('h2').filter({ hasText: 'Seus grupos' })).toBeVisible()
-
-    await page.getByRole('link', { name: /Os Craques do Bairro/ }).click()
+    await expect(page).toHaveURL(new RegExp(`/grupos/${GROUP_ID}`))
+    await expect(page.getByRole('region', { name: 'Convite do bolão' })).toBeVisible()
 
     await page.click('a:has-text("Palpitar")')
 
