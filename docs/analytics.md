@@ -278,6 +278,12 @@ Rodada com jogo adiado ou remarcado (PredictionsTab — ver ADR-013 e ADR-019):
 |---|---|---|
 | `click_predictions_rodada_adiada` | clique em "Ver rodada" no aviso de rodada com jogo adiado ou remarcado (pula para a rodada onde o palpite segue aberto) | `{ round }` |
 
+Recorte do ranking do grupo (LeaderboardTab, aba Ranking e coluna do desktop):
+
+| Evento | Disparo | Params |
+|---|---|---|
+| `click_leaderboard_periodo` | troca do recorte: toque em Temporada/Turno/Mês (`temporada`/`turno`/`mes`), escolha do turno (`turno-1`/`turno-2`) ou do mês (`YYYY-MM`) | `{ period }` |
+
 ## Allow-list de parâmetros por evento
 
 `trackEvent` em `web/src/analytics/ga.ts` filtra os parâmetros antes de chamar `gtag`. Apenas as chaves declaradas para cada evento em `EVENT_ALLOWED_PARAMS` seguem para o GA4. Chaves fora da lista e parâmetros enviados para eventos sem entrada na tabela são descartados. Quando nenhuma chave permitida sobra após o filtro, o evento sai sem objeto de parâmetros.
@@ -303,6 +309,7 @@ Para aceitar um parâmetro novo em produção, adicione a chave correspondente e
 | `click_leaderboard_rodada_anterior` | `round` |
 | `click_leaderboard_proxima_rodada` | `round` |
 | `change_leaderboard_rodada` | `round` |
+| `click_leaderboard_periodo` | `period` |
 | `click_leaderboard_ver_completo` | `open` |
 | `click_matchcard_resultado` | `match_id`, `outcome` |
 | `click_prediction_penalty_winner` | `match_id`, `winner` |

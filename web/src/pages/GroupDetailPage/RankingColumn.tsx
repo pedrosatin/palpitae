@@ -34,6 +34,7 @@ export default function RankingColumn({
           <LeaderboardTab
             groupId={groupId}
             currentUserId={userId}
+            competitionType={group.competition_type}
             compact
             defaultExpanded={expanded}
             expectedRows={group.member_count}
