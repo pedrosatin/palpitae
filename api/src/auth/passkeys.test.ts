@@ -1,0 +1,373 @@
+/// <reference types="node" />
+import type { DatabaseSync } from 'node:sqlite'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import worker from '../index'
+import { createSqliteD1 } from '../testing/sqliteD1'
+import { createSoftAuthenticator } from '../testing/webauthnSoftAuth'
+import type { Env } from '../types'
+import { signJwt, verifyJwt } from './jwt'
+import { MAX_PASSKEYS_PER_USER } from './passkeys'
+
+const SECRET = 'test-secret-passkeys'
+const API = 'https://api.palpitae.com.br'
+const FRONT = 'https://palpitae.com.br'
+const RP_ID = 'palpitae.com.br'
+
+const handles: DatabaseSync[] = []
+afterEach(() => {
+  for (const sqlite of handles.splice(0)) sqlite.close()
+})
+
+async function fixture(seedExtra?: (sqlite: DatabaseSync) => void) {
+  const { sqlite, db } = createSqliteD1()
+  handles.push(sqlite)
+  sqlite.exec(`
+    INSERT INTO users (id, email, provider, provider_id) VALUES
+      ('user-1', 'one@example.com', 'google', 'g1'),
+      ('user-2', 'two@example.com', 'google', 'g2');
+    INSERT INTO profiles (user_id, nickname) VALUES ('user-1', 'One');
+  `)
+  seedExtra?.(sqlite)
+  const writeDataPoint = vi.fn()
+  const env = {
+    DB: db,
+    JWT_SECRET: SECRET,
+    BASE_URL: API,
+    FRONTEND_URL: FRONT,
+    GOOGLE_CLIENT_ID: 'cid',
+    GOOGLE_CLIENT_SECRET: 'csec',
+    FOOTBALL_API_KEY: 'k',
+    RESEND_API_KEY: 'r',
+    AE: { writeDataPoint } as unknown as AnalyticsEngineDataset,
+  } as Env
+  const ctx = {
+    waitUntil() {},
+    passThroughOnException() {},
+    props: {},
+  } as unknown as ExecutionContext
+
+  const session = async (userId: string, email: string) =>
+    signJwt({ sub: userId, email, jti: crypto.randomUUID() }, SECRET, 3600)
+
+  const call = async (
+    path: string,
+    {
+      method = 'GET',
+      token,
+      origin = FRONT,
+      body,
+      cookie,
+    }: {
+      method?: string
+      token?: string
+      origin?: string | null
+      body?: unknown
+      cookie?: string
+    } = {},
+  ) => {
+    const headers = new Headers({ 'CF-Connecting-IP': '192.0.2.1' })
+    if (origin) headers.set('Origin', origin)
+    if (token || cookie) {
+      headers.set(
+        'Cookie',
+        [token ? `session=${token}` : '', cookie ?? ''].filter(Boolean).join('; '),
+      )
+    }
+    if (method !== 'GET' && method !== 'HEAD' && method !== 'DELETE') {
+      headers.set('Content-Type', 'application/json')
+    }
+    if (method === 'DELETE') headers.set('Content-Type', 'application/json')
+    return worker.fetch(
+      new Request(`${API}${path}`, {
+        method,
+        headers,
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }),
+      env,
+      ctx,
+    )
+  }
+
+  const challengeFrom = (res: Response) => {
+    const cookies = res.headers.getSetCookie()
+    const match = cookies
+      .map((value) => /passkey_challenge=([^;]+)/.exec(value)?.[1])
+      .find(Boolean)
+    return match ? decodeURIComponent(match) : undefined
+  }
+
+  return { sqlite, db, env, call, session, challengeFrom, writeDataPoint }
+}
+
+describe('passkeys API', () => {
+  it('cadastra, lista, autentica e atualiza o counter', async () => {
+    const { call, session, challengeFrom, writeDataPoint, sqlite } = await fixture()
+    const token = await session('user-1', 'one@example.com')
+    const authn = await createSoftAuthenticator(RP_ID)
+
+    const optionsRes = await call('/auth/passkeys/register/options', { method: 'POST', token })
+    expect(optionsRes.status).toBe(200)
+    expect(optionsRes.headers.get('Cache-Control')).toBe('no-store')
+    const options = (await optionsRes.json()) as {
+      challenge: string
+      authenticatorSelection: { residentKey: string; userVerification: string }
+      excludeCredentials: unknown[]
+    }
+    expect(options.authenticatorSelection).toMatchObject({
+      residentKey: 'required',
+      userVerification: 'preferred',
+    })
+    expect(options.excludeCredentials).toEqual([])
+    const regChallenge = challengeFrom(optionsRes)
+    expect(regChallenge).toBe(options.challenge)
+
+    const regBody = await authn.register({ challenge: options.challenge, origin: FRONT })
+    const verifyRes = await call('/auth/passkeys/register/verify', {
+      method: 'POST',
+      token,
+      body: regBody,
+      cookie: `passkey_challenge=${regChallenge}`,
+    })
+    expect(verifyRes.status).toBe(200)
+    expect(await verifyRes.json()).toEqual({ ok: true })
+    expect(writeDataPoint).toHaveBeenCalledWith(
+      expect.objectContaining({ blobs: ['passkey_registered', expect.any(String)] }),
+    )
+
+    const listRes = await call('/auth/passkeys', { token })
+    expect(listRes.status).toBe(200)
+    const listed = (await listRes.json()) as {
+      passkeys: { id: string; deviceType: string; backedUp: boolean; transports: string[] }[]
+    }
+    expect(listed.passkeys).toHaveLength(1)
+    expect(listed.passkeys[0]).toMatchObject({
+      id: authn.credentialId,
+      deviceType: 'singleDevice',
+      backedUp: false,
+      transports: ['internal'],
+    })
+    expect(listed.passkeys[0]).not.toHaveProperty('publicKey')
+    expect(listed.passkeys[0]).not.toHaveProperty('public_key')
+
+    const before = sqlite
+      .prepare('SELECT counter FROM passkeys WHERE credential_id = ?')
+      .get(authn.credentialId) as { counter: number }
+    expect(before.counter).toBe(0)
+
+    const loginOptsRes = await call('/auth/passkeys/login/options', { method: 'POST', token: undefined })
+    expect(loginOptsRes.status).toBe(200)
+    const loginOpts = (await loginOptsRes.json()) as {
+      challenge: string
+      allowCredentials: unknown[]
+    }
+    expect(loginOpts.allowCredentials).toEqual([])
+    const loginChallenge = challengeFrom(loginOptsRes)
+
+    const assertion = await authn.assert({
+      challenge: loginOpts.challenge,
+      origin: FRONT,
+      userHandle: 'user-1',
+    })
+    const loginRes = await call('/auth/passkeys/login/verify', {
+      method: 'POST',
+      body: assertion,
+      cookie: `passkey_challenge=${loginChallenge}`,
+    })
+    expect(loginRes.status).toBe(200)
+    expect(await loginRes.json()).toEqual({ ok: true })
+    const sessionCookie = loginRes.headers
+      .getSetCookie()
+      .find((value) => value.startsWith('session='))
+    expect(sessionCookie).toContain('Max-Age=2592000')
+    const sessionToken = sessionCookie?.match(/^session=([^;]+)/)?.[1]
+    expect(await verifyJwt(sessionToken!, SECRET)).toMatchObject({
+      sub: 'user-1',
+      email: 'one@example.com',
+    })
+    expect(writeDataPoint).toHaveBeenCalledWith(
+      expect.objectContaining({
+        blobs: ['login_success', expect.any(String), '', 'passkey'],
+      }),
+    )
+
+    const after = sqlite
+      .prepare('SELECT counter, last_used_at FROM passkeys WHERE credential_id = ?')
+      .get(authn.credentialId) as { counter: number; last_used_at: string }
+    expect(after.counter).toBeGreaterThan(before.counter)
+    expect(after.last_used_at).toBeTruthy()
+  })
+
+  it('recusa Origin ausente nos POSTs de passkey', async () => {
+    const { call, session } = await fixture()
+    const token = await session('user-1', 'one@example.com')
+    for (const path of [
+      '/auth/passkeys/register/options',
+      '/auth/passkeys/login/options',
+    ]) {
+      const res = await call(path, { method: 'POST', token, origin: null })
+      expect(res.status).toBe(403)
+      expect(await res.json()).toEqual({ error: 'Origem não autorizada' })
+    }
+  })
+
+  it('não remove passkey de outro usuário', async () => {
+    const { call, session, challengeFrom } = await fixture()
+    const owner = await session('user-1', 'one@example.com')
+    const other = await session('user-2', 'two@example.com')
+    const authn = await createSoftAuthenticator(RP_ID)
+
+    const optionsRes = await call('/auth/passkeys/register/options', {
+      method: 'POST',
+      token: owner,
+    })
+    const options = (await optionsRes.json()) as { challenge: string }
+    const regBody = await authn.register({ challenge: options.challenge, origin: FRONT })
+    const verifyRes = await call('/auth/passkeys/register/verify', {
+      method: 'POST',
+      token: owner,
+      body: regBody,
+      cookie: `passkey_challenge=${challengeFrom(optionsRes)}`,
+    })
+    expect(verifyRes.status).toBe(200)
+
+    const del = await call(`/auth/passkeys/${authn.credentialId}`, {
+      method: 'DELETE',
+      token: other,
+    })
+    expect(del.status).toBe(404)
+    expect(await del.json()).toEqual({ error: 'passkey_not_found' })
+
+    const list = await call('/auth/passkeys', { token: owner })
+    const body = (await list.json()) as { passkeys: unknown[] }
+    expect(body.passkeys).toHaveLength(1)
+  })
+
+  it('login com conta apagada responde 401', async () => {
+    const { call, session, challengeFrom, sqlite, writeDataPoint } = await fixture()
+    const token = await session('user-1', 'one@example.com')
+    const authn = await createSoftAuthenticator(RP_ID)
+
+    const optionsRes = await call('/auth/passkeys/register/options', { method: 'POST', token })
+    const options = (await optionsRes.json()) as { challenge: string }
+    const regBody = await authn.register({ challenge: options.challenge, origin: FRONT })
+    expect(
+      (
+        await call('/auth/passkeys/register/verify', {
+          method: 'POST',
+          token,
+          body: regBody,
+          cookie: `passkey_challenge=${challengeFrom(optionsRes)}`,
+        })
+      ).status,
+    ).toBe(200)
+
+    sqlite.exec("DELETE FROM users WHERE id = 'user-1'")
+    expect(
+      sqlite.prepare('SELECT COUNT(*) AS n FROM passkeys WHERE credential_id = ?').get(authn.credentialId),
+    ).toEqual({ n: 0 })
+
+    const loginOptsRes = await call('/auth/passkeys/login/options', { method: 'POST' })
+    const loginOpts = (await loginOptsRes.json()) as { challenge: string }
+    const assertion = await authn.assert({
+      challenge: loginOpts.challenge,
+      origin: FRONT,
+      userHandle: 'user-1',
+    })
+    const loginRes = await call('/auth/passkeys/login/verify', {
+      method: 'POST',
+      body: assertion,
+      cookie: `passkey_challenge=${challengeFrom(loginOptsRes)}`,
+    })
+    expect(loginRes.status).toBe(401)
+    expect(await loginRes.json()).toEqual({ error: 'passkey_invalid' })
+    expect(loginRes.headers.getSetCookie().join(';')).not.toContain('session=')
+    expect(writeDataPoint).toHaveBeenCalledWith(
+      expect.objectContaining({
+        blobs: ['login_failure', 'passkey_invalid', ''],
+      }),
+    )
+  })
+
+  it('respeita o teto de 10 passkeys por usuário', async () => {
+    const { call, session, challengeFrom } = await fixture()
+    const token = await session('user-1', 'one@example.com')
+
+    for (let i = 0; i < MAX_PASSKEYS_PER_USER; i++) {
+      const authn = await createSoftAuthenticator(RP_ID)
+      const optionsRes = await call('/auth/passkeys/register/options', { method: 'POST', token })
+      const options = (await optionsRes.json()) as { challenge: string }
+      const regBody = await authn.register({ challenge: options.challenge, origin: FRONT })
+      const verifyRes = await call('/auth/passkeys/register/verify', {
+        method: 'POST',
+        token,
+        body: regBody,
+        cookie: `passkey_challenge=${challengeFrom(optionsRes)}`,
+      })
+      expect(verifyRes.status).toBe(200)
+    }
+
+    const authn = await createSoftAuthenticator(RP_ID)
+    const optionsRes = await call('/auth/passkeys/register/options', { method: 'POST', token })
+    const options = (await optionsRes.json()) as { challenge: string }
+    const regBody = await authn.register({ challenge: options.challenge, origin: FRONT })
+    const verifyRes = await call('/auth/passkeys/register/verify', {
+      method: 'POST',
+      token,
+      body: regBody,
+      cookie: `passkey_challenge=${challengeFrom(optionsRes)}`,
+    })
+    expect(verifyRes.status).toBe(409)
+    expect(await verifyRes.json()).toEqual({ error: 'passkey_limit', max: 10 })
+  })
+
+  it('logout-all não apaga passkeys', async () => {
+    const { call, session, challengeFrom, sqlite } = await fixture()
+    const token = await session('user-1', 'one@example.com')
+    const authn = await createSoftAuthenticator(RP_ID)
+
+    const optionsRes = await call('/auth/passkeys/register/options', { method: 'POST', token })
+    const options = (await optionsRes.json()) as { challenge: string }
+    const regBody = await authn.register({ challenge: options.challenge, origin: FRONT })
+    expect(
+      (
+        await call('/auth/passkeys/register/verify', {
+          method: 'POST',
+          token,
+          body: regBody,
+          cookie: `passkey_challenge=${challengeFrom(optionsRes)}`,
+        })
+      ).status,
+    ).toBe(200)
+
+    expect((await call('/auth/logout-all', { method: 'POST', token })).status).toBe(200)
+    expect(
+      sqlite.prepare('SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?').get('user-1'),
+    ).toEqual({ n: 1 })
+  })
+
+  it('apaga a própria passkey', async () => {
+    const { call, session, challengeFrom } = await fixture()
+    const token = await session('user-1', 'one@example.com')
+    const authn = await createSoftAuthenticator(RP_ID)
+
+    const optionsRes = await call('/auth/passkeys/register/options', { method: 'POST', token })
+    const options = (await optionsRes.json()) as { challenge: string }
+    const regBody = await authn.register({ challenge: options.challenge, origin: FRONT })
+    expect(
+      (
+        await call('/auth/passkeys/register/verify', {
+          method: 'POST',
+          token,
+          body: regBody,
+          cookie: `passkey_challenge=${challengeFrom(optionsRes)}`,
+        })
+      ).status,
+    ).toBe(200)
+
+    const del = await call(`/auth/passkeys/${authn.credentialId}`, { method: 'DELETE', token })
+    expect(del.status).toBe(200)
+    expect(await del.json()).toEqual({ ok: true })
+    const list = await call('/auth/passkeys', { token })
+    expect(((await list.json()) as { passkeys: unknown[] }).passkeys).toHaveLength(0)
+  })
+})
