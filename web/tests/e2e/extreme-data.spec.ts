@@ -370,7 +370,11 @@ for (const width of [320, 360]) {
     expect(movedCount).toBeGreaterThan(3)
     const summary = panel.getByRole('group', { name: 'Mudanças na tabela' })
     const summaryWide =
-      (await summary.evaluate((node) => node.getBoundingClientRect().width)) >= 28 * 16
+      await summary.evaluate(
+        (node) =>
+          node.getBoundingClientRect().width >=
+          28 * parseFloat(getComputedStyle(document.documentElement).fontSize),
+      )
     const visibleMoves = summaryWide ? 3 : 1
     await expect(summary.getByRole('button')).toHaveCount(visibleMoves)
     await expect(
