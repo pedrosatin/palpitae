@@ -2,10 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { makeMatch } from '../components/matchFixtures'
 import type { Match } from '../components/MatchCard/types'
 import {
+  exactScorersText,
   highlightText,
+  lanternText,
   pickPoints,
   postponedNotice,
   rankRound,
+  roundExactScorers,
+  roundLanterns,
   roundLeaders,
   roundScope,
   tallyRound,
@@ -132,16 +136,46 @@ describe('rankRound', () => {
     expect(roundLeaders(standings)).toEqual([])
     expect(highlightText(roundLeaders(standings))).toBeNull()
   })
+
+  it('a lanterna é quem fez menos pontos quando há diferença', () => {
+    const standings = rankRound(finishedMatches, picks, members, 'u3', 3)
+    expect(roundLanterns(standings).map((l) => l.display)).toEqual(['Davi', 'Eva'])
+  })
+
+  it('sem diferença de pontos não há lanterna', () => {
+    const standings = rankRound(finishedMatches, [], members, 'u1', 3)
+    expect(roundLanterns(standings)).toEqual([])
+  })
+
+  it('grupo solo não tem lanterna', () => {
+    const standings = rankRound(
+      finishedMatches,
+      [{ user_id: 'u1', ...pick('a', 1, 0, 3) }],
+      [{ user_id: 'u1', display: 'Ana' }],
+      'u1',
+      3,
+    )
+    expect(roundLanterns(standings)).toEqual([])
+  })
+
+  it('lista quem cravou placar na rodada', () => {
+    const standings = rankRound(finishedMatches, picks, members, 'u3', 3)
+    expect(roundExactScorers(standings).map((s) => [s.display, s.exact])).toEqual([
+      ['Ana', 1],
+      ['Bruno', 1],
+    ])
+  })
 })
 
 describe('highlightText', () => {
   const base = { exact: 0, correct: 0, missed: 0, position: 1 }
-  const row = (display: string, points: number, isYou = false) => ({
+  const row = (display: string, points: number, isYou = false, exact = 0) => ({
     ...base,
     user_id: display,
     display,
     points,
     isYou,
+    exact,
   })
 
   it('um líder leva o título', () => {
@@ -177,6 +211,62 @@ describe('highlightText', () => {
         row('Eva', 9),
       ]),
     ).toBe('Ana, Bruno, Carla e mais 2 dividiram o título de rei da rodada, com 9 pontos')
+  })
+})
+
+describe('lanternText', () => {
+  const row = (display: string, points: number, isYou = false) => ({
+    user_id: display,
+    display,
+    points,
+    position: 4,
+    isYou,
+    exact: 0,
+    correct: 0,
+    missed: 0,
+  })
+
+  it('um lanterna fica sozinho na frase', () => {
+    expect(lanternText([row('Davi', 0)])).toBe(
+      'Davi ficou com a lanterna da rodada, com 0 pontos',
+    )
+  })
+
+  it('empate no fundo e você vem primeiro', () => {
+    expect(lanternText([row('Davi', 0), row('Eva', 0, true)])).toBe(
+      'Você e Davi ficaram com a lanterna da rodada, com 0 pontos',
+    )
+  })
+
+  it('sem lanterna não há frase', () => {
+    expect(lanternText([])).toBeNull()
+  })
+})
+
+describe('exactScorersText', () => {
+  const row = (display: string, exact: number, isYou = false) => ({
+    user_id: display,
+    display,
+    points: exact * 3,
+    position: 1,
+    isYou,
+    exact,
+    correct: 0,
+    missed: 0,
+  })
+
+  it('lista quem cravou e o total de placares', () => {
+    expect(exactScorersText([row('Ana', 2), row('Bruno', 1, true)])).toBe(
+      'Você e Ana cravaram 3 placares exatos',
+    )
+  })
+
+  it('um só crava no singular', () => {
+    expect(exactScorersText([row('Ana', 1)])).toBe('Ana cravou 1 placar exato')
+  })
+
+  it('sem cravada deixa o estado explícito', () => {
+    expect(exactScorersText([])).toBe('Ninguém cravou o placar nesta rodada')
   })
 })
 

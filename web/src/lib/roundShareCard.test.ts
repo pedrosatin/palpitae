@@ -7,23 +7,29 @@ import {
   roundShareText,
 } from './roundShareCard'
 import type { RoundStanding } from './roundSummary'
-import { LIME, SHARE_CARD_HEIGHT, SHARE_CARD_WIDTH } from './shareCardParts'
+import { ASH, LIME, SHARE_CARD_HEIGHT, SHARE_CARD_WIDTH } from './shareCardParts'
 
-function standing(display: string, points: number, position: number, isYou = false): RoundStanding {
-  return { user_id: display, display, points, position, isYou, exact: 1, correct: 2, missed: 0 }
+function standing(
+  display: string,
+  points: number,
+  position: number,
+  isYou = false,
+  exact = 1,
+): RoundStanding {
+  return { user_id: display, display, points, position, isYou, exact, correct: 2, missed: 0 }
 }
 
 const standings = [
-  standing('Ana Souza', 12, 1),
-  standing('Bruno Lima', 9, 2),
-  standing('Carla Dias', 7, 3),
-  standing('ab***@gmail.com', 4, 4, true),
-  standing('Davi Rocha', 1, 5),
+  standing('Ana Souza', 12, 1, false, 2),
+  standing('Bruno Lima', 9, 2, false, 1),
+  standing('Carla Dias', 7, 3, false, 0),
+  standing('ab***@gmail.com', 4, 4, true, 1),
+  standing('Davi Rocha', 1, 5, false, 0),
 ]
 
 const leaderInput = {
-  standings: [standing('Ana Souza', 12, 1, true), standing('Bruno Lima', 9, 2)],
-  self: { points: 12, exact: 1, correct: 2, missed: 0, position: 1 },
+  standings: [standing('Ana Souza', 12, 1, true, 2), standing('Bruno Lima', 9, 2, false, 0)],
+  self: { points: 12, exact: 2, correct: 2, missed: 0, position: 1 },
 }
 
 function build(overrides: Partial<Parameters<typeof buildRoundShareCardData>[0]> = {}) {
@@ -39,33 +45,21 @@ function build(overrides: Partial<Parameters<typeof buildRoundShareCardData>[0]>
 }
 
 describe('buildRoundShareCardData', () => {
-  it('mostra o top 3 só com o primeiro nome e acrescenta a sua linha', () => {
+  it('monta rei, lanterna e quem cravou com primeiro nome', () => {
     const data = build()
-    expect(data.standings.map((s) => [s.position, s.display, s.points])).toEqual([
-      [1, 'Ana', 12],
-      [2, 'Bruno', 9],
-      [3, 'Carla', 7],
-      [4, 'Você', 4],
-    ])
+    expect(data.kingLine).toBe('Ana · 12 pontos')
+    expect(data.lanternLine).toBe('Davi · 1 ponto')
+    expect(data.exactLine).toBe('Você, Ana e Bruno')
     expect(data.total).toBe(5)
     expect(data.domain).toBe('palpitae.com.br')
   })
 
-  it('não repete a sua linha quando você está no top 3', () => {
-    const data = build({
-      standings: [standing('Ana Souza', 12, 1, true), standing('Bruno Lima', 9, 2)],
-      self: { points: 12, exact: 1, correct: 2, missed: 0, position: 1 },
-    })
-    expect(data.standings).toHaveLength(2)
-    expect(data.standings[0].display).toBe('Você')
-  })
-
   it('nunca leva e-mail de membro para a imagem', () => {
     const data = build({
-      standings: [standing('ab***@gmail.com', 12, 1), ...standings.slice(1)],
+      standings: [standing('ab***@gmail.com', 12, 1, false, 1), ...standings.slice(1)],
     })
     expect(JSON.stringify(data)).not.toContain('@')
-    expect(data.standings[0].display).toBe('Palpiteiro')
+    expect(data.kingLine).toContain('Palpiteiro')
   })
 
   it('marca quem compartilha quando está entre os líderes', () => {
@@ -74,7 +68,10 @@ describe('buildRoundShareCardData', () => {
 
   it('marca quem compartilha também no empate', () => {
     const tied = build({
-      standings: [standing('Ana Souza', 12, 1), standing('Bruno Lima', 12, 1, true)],
+      standings: [
+        standing('Ana Souza', 12, 1, false, 1),
+        standing('Bruno Lima', 12, 1, true, 1),
+      ],
       self: { points: 12, exact: 1, correct: 2, missed: 0, position: 1 },
     })
     expect(tied.isRoundLeader).toBe(true)
@@ -84,12 +81,27 @@ describe('buildRoundShareCardData', () => {
     expect(build().isRoundLeader).toBe(false)
   })
 
+  it('marca a lanterna de quem ficou por último', () => {
+    const data = build({
+      standings: [
+        standing('Ana Souza', 12, 1, false, 1),
+        standing('Bruno Lima', 1, 2, true, 0),
+      ],
+      self: { points: 1, exact: 0, correct: 0, missed: 2, position: 2 },
+    })
+    expect(data.isRoundLantern).toBe(true)
+    expect(data.lanternLine).toBe('Você · 1 ponto')
+  })
+
   it('não marca ninguém quando a rodada não teve pontos', () => {
     const data = build({
-      standings: [standing('Ana Souza', 0, 1, true), standing('Bruno Lima', 0, 1)],
+      standings: [standing('Ana Souza', 0, 1, true, 0), standing('Bruno Lima', 0, 1, false, 0)],
       self: { points: 0, exact: 0, correct: 0, missed: 2, position: 1 },
     })
     expect(data.isRoundLeader).toBe(false)
+    expect(data.kingLine).toBeNull()
+    expect(data.lanternLine).toBeNull()
+    expect(data.exactLine).toBe('Ninguém cravou o placar')
   })
 
   it('leva o aviso do jogo adiado', () => {
@@ -116,6 +128,26 @@ describe('textos do cartão', () => {
     expect(roundShareText(build(leaderInput))).toBe(
       'Fiz 12 pontos na rodada 34 do bolão "Realidade do BR" no Palpitae. Fiquei em 1º de 2. Levei o título de rei da rodada. palpitae.com.br',
     )
+  })
+
+  it('o texto da lanterna e da rodada sem cravada ficam explícitos', () => {
+    const lantern = build({
+      standings: [
+        standing('Ana Souza', 12, 1, false, 1),
+        standing('Bruno Lima', 1, 2, true, 0),
+      ],
+      self: { points: 1, exact: 0, correct: 0, missed: 2, position: 2 },
+    })
+    expect(roundShareText(lantern)).toContain('Fiquei com a lanterna.')
+
+    const emptyExact = build({
+      standings: [
+        standing('Ana Souza', 5, 1, false, 0),
+        standing('Bruno Lima', 1, 2, true, 0),
+      ],
+      self: { points: 1, exact: 0, correct: 1, missed: 0, position: 2 },
+    })
+    expect(roundShareText(emptyExact)).toContain('Ninguém cravou o placar.')
   })
 })
 
@@ -145,7 +177,7 @@ describe('drawRoundShareCard', () => {
     drawRoundShareCard(ctx, data)
     expect(draws.map((d) => d.text)).toEqual(expect.arrayContaining([sequence, `com ${rule}`]))
     const ruleDraw = draws.find((d) => d.text === `com ${rule}`)
-    expect(ruleDraw?.y).toBeLessThan(940)
+    expect(ruleDraw?.y).toBeLessThan(840)
     expect(roundShareText(data)).toContain(label)
   })
 
@@ -170,7 +202,36 @@ describe('drawRoundShareCard', () => {
     const { ctx, draws } = recordingContext()
     drawRoundShareCard(ctx, build())
 
-    expect(draws.map((d) => d.text).join('')).not.toContain('REI DA RODADA')
+    const band = draws.filter((d) => d.y > 158 + 40 && d.y < 280 - 34)
+    expect(band.map((d) => d.text).join('')).not.toContain('REI DA RODADA')
+  })
+
+  it('desenha rei, lanterna e cravadas na zoação', () => {
+    const { ctx, draws } = recordingContext()
+    drawRoundShareCard(ctx, build())
+    const texts = draws.map((d) => d.text)
+    expect(texts).toContain('REI DA RODADA')
+    expect(texts).toContain('Ana · 12 pontos')
+    expect(texts).toContain('LANTERNA')
+    expect(texts).toContain('Davi · 1 ponto')
+    expect(texts).toContain('CRAVARAM O PLACAR')
+    expect(texts).toContain('Você, Ana e Bruno')
+  })
+
+  it('desenha o estado vazio quando ninguém cravou', () => {
+    const { ctx, draws } = recordingContext()
+    drawRoundShareCard(
+      ctx,
+      build({
+        standings: [
+          standing('Ana Souza', 5, 1, false, 0),
+          standing('Bruno Lima', 1, 2, true, 0),
+        ],
+        self: { points: 1, exact: 0, correct: 1, missed: 0, position: 2 },
+      }),
+    )
+    expect(draws.map((d) => d.text)).toContain('Ninguém cravou o placar')
+    expect(draws.find((d) => d.text === 'CRAVARAM O PLACAR')?.color).toBe(ASH)
   })
 
   it('desenha em 1080×1350 e escreve os pontos, sem e-mail', () => {

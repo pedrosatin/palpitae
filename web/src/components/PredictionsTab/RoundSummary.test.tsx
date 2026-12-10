@@ -173,7 +173,23 @@ describe('RoundSummary', () => {
     expect(
       screen.getByText('Bruno levou o título de rei da rodada, com 5 pontos.'),
     ).toBeInTheDocument()
+    expect(
+      screen.getByText('Carla ficou com a lanterna da rodada, com 0 pontos.'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Você e Bruno cravaram 2 placares exatos.')).toBeInTheDocument()
     expect(screen.queryByText(/ainda vale pontos/)).not.toBeInTheDocument()
+  })
+
+  it('mostra o estado sem cravada e omite lanterna quando todos empatam', async () => {
+    mockGroupApi([
+      groupPick('me', 'a', 1, 0, 1),
+      groupPick('u2', 'a', 1, 0, 1),
+      groupPick('u3', 'a', 1, 0, 1),
+    ])
+    renderSummary([done('a', 2, 1)], [own('a', 1, 0, 1)])
+    expect(await screen.findByText(/1º de 3/)).toBeInTheDocument()
+    expect(screen.queryByText(/lanterna/)).not.toBeInTheDocument()
+    expect(screen.getByText('Ninguém cravou o placar nesta rodada.')).toBeInTheDocument()
   })
 
   it('reserva o lugar da colocação e do compartilhar enquanto o grupo carrega', async () => {

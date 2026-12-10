@@ -1,12 +1,13 @@
 /**
  * Cartão de compartilhamento da rodada. Mesmo estilo do cartão de fim de campeonato
- * (ver shareCard.ts), com os pontos do jogador como herói e o top 3 da rodada abaixo.
- * Retrato 1080×1350, desenhado num <canvas> no cliente, sem dependência nova.
+ * (ver shareCard.ts), com os pontos do jogador como herói e a zoação do grupo abaixo
+ * (rei, lanterna e quem cravou). Retrato 1080×1350, desenhado num <canvas> no cliente.
  *
  * O cartão é público. Mostra só o primeiro nome dos outros membros, e um nome que
  * seja e-mail mascarado vira "Palpiteiro". Nenhum e-mail sai na imagem.
  */
 import { formatPoints } from './formatPoints'
+import { joinNames } from './groupReminder'
 import { firstName } from './shareCard'
 import {
   ASH,
@@ -24,14 +25,14 @@ import {
   renderCardBlob,
   stripScheme,
   truncate,
-  withSelfRow,
-  type ShareRow,
 } from './shareCardParts'
 import {
   pointsLabel,
   STREAK_BADGE_MIN,
   streakLabel,
   postponedNotice,
+  roundExactScorers,
+  roundLanterns,
   roundLeaders,
   type RoundStanding,
   type RoundTally,
@@ -46,18 +47,44 @@ export interface RoundShareCardData {
   total: number
   exact: number
   correct: number
-  standings: ShareRow[]
+  kingLine: string | null
+  lanternLine: string | null
+  exactLine: string
   isRoundLeader: boolean
+  isRoundLantern: boolean
   notice: string | null
   domain: string
 }
 
-const TOP = 3
+const ZOAR_NAMES = 3
 
 /** Nome seguro para a imagem. E-mail mascarado da API ("ab***@dominio") não sai. */
 export function cardName(display: string): string {
   if (display.includes('@')) return 'Palpiteiro'
   return firstName(display)
+}
+
+function cardNames(rows: RoundStanding[]): string {
+  const ordered = [...rows.filter((r) => r.isYou), ...rows.filter((r) => !r.isYou)]
+  return joinNames(
+    ordered.map((r) => (r.isYou ? 'Você' : cardName(r.display))),
+    ZOAR_NAMES,
+  )
+}
+
+function kingCardLine(leaders: RoundStanding[]): string | null {
+  if (leaders.length === 0) return null
+  return `${cardNames(leaders)} · ${pointsLabel(leaders[0].points)}`
+}
+
+function lanternCardLine(lanterns: RoundStanding[]): string | null {
+  if (lanterns.length === 0) return null
+  return `${cardNames(lanterns)} · ${pointsLabel(lanterns[0].points)}`
+}
+
+function exactCardLine(scorers: RoundStanding[]): string {
+  if (scorers.length === 0) return 'Ninguém cravou o placar'
+  return cardNames(scorers)
 }
 
 /** Traduz a classificação da rodada no dado do cartão. Puro, sem canvas. */
@@ -71,12 +98,9 @@ export function buildRoundShareCardData(input: {
   origin: string
 }): RoundShareCardData {
   const { standings, self } = input
-  const entries: ShareRow[] = standings.slice(0, TOP).map((s) => ({
-    position: s.position,
-    display: s.isYou ? 'Você' : cardName(s.display),
-    points: s.points,
-    isYou: s.isYou,
-  }))
+  const leaders = roundLeaders(standings)
+  const lanterns = roundLanterns(standings)
+  const scorers = roundExactScorers(standings)
   return {
     groupName: input.groupName,
     streak: input.streak,
@@ -86,8 +110,11 @@ export function buildRoundShareCardData(input: {
     total: standings.length,
     exact: self.exact,
     correct: self.correct,
-    standings: withSelfRow(entries, self),
-    isRoundLeader: roundLeaders(standings).some((s) => s.isYou),
+    kingLine: kingCardLine(leaders),
+    lanternLine: lanternCardLine(lanterns),
+    exactLine: exactCardLine(scorers),
+    isRoundLeader: leaders.some((s) => s.isYou),
+    isRoundLantern: lanterns.some((s) => s.isYou),
     notice: postponedNotice(input.postponed),
     domain: stripScheme(input.origin),
   }
@@ -107,7 +134,14 @@ export function roundShareText(data: RoundShareCardData): string {
       ? ` ${streakLabel(data.streak)}.`
       : ''
   const title = data.isRoundLeader ? ' Levei o título de rei da rodada.' : ''
-  return `Fiz ${pointsLabel(data.points)} na ${data.roundLabel.toLowerCase()} do bolão "${data.groupName}" no Palpitae. Fiquei em ${data.position}º de ${data.total}.${title}${sequence} ${data.domain}`
+  const lantern = data.isRoundLantern ? ' Fiquei com a lanterna.' : ''
+  const exacts =
+    data.exact > 0
+      ? ''
+      : data.exactLine === 'Ninguém cravou o placar'
+        ? ' Ninguém cravou o placar.'
+        : ''
+  return `Fiz ${pointsLabel(data.points)} na ${data.roundLabel.toLowerCase()} do bolão "${data.groupName}" no Palpitae. Fiquei em ${data.position}º de ${data.total}.${title}${lantern}${exacts}${sequence} ${data.domain}`
 }
 
 export function roundShareFileName(roundLabel: string): string {
@@ -118,6 +152,24 @@ export function roundShareFileName(roundLabel: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
   return `palpitae-${slug || 'rodada'}.png`
+}
+
+function drawZoarBlock(
+  ctx: CanvasRenderingContext2D,
+  label: string,
+  value: string,
+  y: number,
+  accent: boolean,
+): number {
+  const W = SHARE_CARD_WIDTH
+  ctx.textAlign = 'left'
+  ctx.fillStyle = accent ? LIME : ASH
+  ctx.font = `700 26px ${FONT}`
+  ctx.fillText(label, PAD, y)
+  ctx.fillStyle = BONE
+  ctx.font = `600 36px ${FONT}`
+  ctx.fillText(truncate(ctx, value, W - PAD * 2), PAD, y + 44)
+  return y + 96
 }
 
 /** Pinta o cartão inteiro no contexto. Coordenadas absolutas em 1080×1350. */
@@ -135,6 +187,10 @@ export function drawRoundShareCard(ctx: CanvasRenderingContext2D, data: RoundSha
     ctx.fillStyle = LIME
     ctx.font = `800 40px ${FONT}`
     ctx.fillText('REI DA RODADA', W / 2, 226)
+  } else if (data.isRoundLantern) {
+    ctx.fillStyle = ASH
+    ctx.font = `800 40px ${FONT}`
+    ctx.fillText('LANTERNA DA RODADA', W / 2, 226)
   }
 
   ctx.fillStyle = ASH
@@ -142,59 +198,57 @@ export function drawRoundShareCard(ctx: CanvasRenderingContext2D, data: RoundSha
   ctx.fillText(data.roundLabel.toUpperCase(), W / 2, 280)
 
   const showStreak = data.streak !== undefined && data.streak >= STREAK_BADGE_MIN
-  const heroY = showStreak ? 464 : 500
+  const heroY = showStreak ? 440 : 470
   ctx.textBaseline = 'middle'
   ctx.fillStyle = LIME
-  ctx.font = `800 360px ${FONT}`
+  ctx.font = `800 300px ${FONT}`
   ctx.fillText(formatPoints(data.points), W / 2, heroY)
   ctx.strokeStyle = LIME
   ctx.lineWidth = 6
-  hline(ctx, W / 2 - 110, heroY + (showStreak ? 198 : 206), W / 2 + 110)
+  hline(ctx, W / 2 - 110, heroY + (showStreak ? 168 : 176), W / 2 + 110)
 
   ctx.textBaseline = 'alphabetic'
   ctx.fillStyle = ASH
-  ctx.font = `500 40px ${FONT}`
+  ctx.font = `500 36px ${FONT}`
   ctx.fillText(
     data.points === 1 ? 'ponto na rodada' : 'pontos na rodada',
     W / 2,
-    heroY + (showStreak ? 264 : 280),
+    heroY + (showStreak ? 226 : 240),
   )
   ctx.fillStyle = BONE
-  ctx.font = `600 40px ${FONT}`
-  ctx.fillText(`${data.position}º de ${data.total} na rodada`, W / 2, heroY + (showStreak ? 320 : 340))
+  ctx.font = `600 36px ${FONT}`
+  ctx.fillText(`${data.position}º de ${data.total} na rodada`, W / 2, heroY + (showStreak ? 276 : 294))
   ctx.fillStyle = ASH
-  ctx.font = `500 34px ${FONT}`
-  ctx.fillText(statsLine(data), W / 2, heroY + (showStreak ? 370 : 392))
+  ctx.font = `500 30px ${FONT}`
+  ctx.fillText(statsLine(data), W / 2, heroY + (showStreak ? 322 : 342))
 
   if (showStreak && data.streak !== undefined) {
-    ctx.font = `500 26px ${FONT}`
+    ctx.font = `500 24px ${FONT}`
     const [sequence, rule] = streakLabel(data.streak).split(' com ')
-    ctx.fillText(sequence, W / 2, 882)
-    ctx.fillText(`com ${rule}`, W / 2, 916)
+    ctx.fillText(sequence, W / 2, 780)
+    ctx.fillText(`com ${rule}`, W / 2, 810)
   }
 
+  const dividerY = showStreak ? 850 : 820
   ctx.strokeStyle = BORDER
   ctx.lineWidth = 2
-  hline(ctx, PAD, 960, W - PAD)
+  hline(ctx, PAD, dividerY, W - PAD)
 
-  const rows = data.standings.slice(0, 4)
-  const rowH = rows.length > 3 ? 60 : 76
-  const startY = rows.length > 3 ? 1012 : 1020
-  ctx.textBaseline = 'middle'
-  for (let i = 0; i < rows.length; i++) {
-    const row = rows[i]
-    const y = startY + i * rowH
-    ctx.textAlign = 'left'
-    ctx.font = `700 34px ${FONT}`
-    ctx.fillStyle = row.isYou || row.position === 1 ? LIME : ASH
-    ctx.fillText(`${row.position}`, PAD + 8, y)
-    ctx.fillStyle = row.isYou ? LIME : BONE
-    ctx.font = `${row.isYou ? 700 : 500} 38px ${FONT}`
-    ctx.fillText(truncate(ctx, row.display, 560), PAD + 90, y)
-    ctx.textAlign = 'right'
-    ctx.font = `700 38px ${FONT}`
-    ctx.fillText(formatPoints(row.points), W - PAD, y)
+  ctx.textBaseline = 'alphabetic'
+  let y = dividerY + 56
+  if (data.kingLine) {
+    y = drawZoarBlock(ctx, 'REI DA RODADA', data.kingLine, y, true)
   }
+  if (data.lanternLine) {
+    y = drawZoarBlock(ctx, 'LANTERNA', data.lanternLine, y, false)
+  }
+  drawZoarBlock(
+    ctx,
+    'CRAVARAM O PLACAR',
+    data.exactLine,
+    y,
+    data.exactLine !== 'Ninguém cravou o placar',
+  )
 
   drawFooter(ctx, data.notice ?? 'dispute o topo da classificação', data.domain)
 }

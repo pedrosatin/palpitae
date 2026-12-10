@@ -142,6 +142,28 @@ export function roundLeaders(standings: RoundStanding[]): RoundStanding[] {
   return standings.filter((s) => s.points === top.points)
 }
 
+/**
+ * Quem ficou por último na rodada. Vazio em grupo solo, quando todos empatam ou
+ * quando ninguém pontuou (aí também não há rei).
+ */
+export function roundLanterns(standings: RoundStanding[]): RoundStanding[] {
+  if (standings.length < 2) return []
+  const top = standings[0]
+  const last = standings[standings.length - 1]
+  if (!top || !last || top.points <= 0 || top.points === last.points) return []
+  return standings.filter((s) => s.points === last.points)
+}
+
+/** Quem cravou ao menos um placar na rodada, do maior número de exatos para o menor. */
+export function roundExactScorers(standings: RoundStanding[]): RoundStanding[] {
+  return standings
+    .filter((s) => s.exact > 0)
+    .sort(
+      (a, b) =>
+        b.exact - a.exact || a.display.localeCompare(b.display, 'pt-BR'),
+    )
+}
+
 export const STREAK_BADGE_MIN = 3
 
 export function streakLabel(streak: number): string {
@@ -151,10 +173,19 @@ export function streakLabel(streak: number): string {
 export const STREAK_HELP =
   'A sequência conta rodadas encerradas com palpites em pelo menos 80% dos jogos exigidos, arredondado para cima: 8 de 10 ou 4 de 5. Abaixo disso, quebra. Rodadas abertas ou sem jogos exigidos não contam nem quebram. Não dá pontos extras.'
 
-const LEADER_NAMES = 3
+const ZOAR_NAMES = 3
 
 export function pointsLabel(n: number): string {
   return `${formatPoints(n)} ${n === 1 ? 'ponto' : 'pontos'}`
+}
+
+function youFirstNames(rows: RoundStanding[]): string[] {
+  const ordered = [...rows.filter((r) => r.isYou), ...rows.filter((r) => !r.isYou)]
+  return ordered.map((r) => (r.isYou ? 'você' : r.display))
+}
+
+function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
 /**
@@ -163,12 +194,36 @@ export function pointsLabel(n: number): string {
  */
 export function highlightText(leaders: RoundStanding[]): string | null {
   if (leaders.length === 0) return null
-  const ordered = [...leaders.filter((l) => l.isYou), ...leaders.filter((l) => !l.isYou)]
-  const names = ordered.map((l) => (l.isYou ? 'você' : l.display))
-  const subject = joinNames(names, LEADER_NAMES)
+  const subject = joinNames(youFirstNames(leaders), ZOAR_NAMES)
   const verb = leaders.length === 1 ? 'levou' : 'dividiram'
-  const text = `${subject} ${verb} o título de rei da rodada, com ${pointsLabel(leaders[0].points)}`
-  return text.charAt(0).toUpperCase() + text.slice(1)
+  return capitalize(
+    `${subject} ${verb} o título de rei da rodada, com ${pointsLabel(leaders[0].points)}`,
+  )
+}
+
+/**
+ * Frase da lanterna. Empate no fundo lista até 3 nomes. Quem vê vem primeiro.
+ */
+export function lanternText(lanterns: RoundStanding[]): string | null {
+  if (lanterns.length === 0) return null
+  const subject = joinNames(youFirstNames(lanterns), ZOAR_NAMES)
+  const verb = lanterns.length === 1 ? 'ficou' : 'ficaram'
+  return capitalize(
+    `${subject} ${verb} com a lanterna da rodada, com ${pointsLabel(lanterns[0].points)}`,
+  )
+}
+
+/**
+ * Frase de quem cravou placar. Sem cravada, devolve o estado vazio explícito.
+ * Quem vê vem primeiro.
+ */
+export function exactScorersText(scorers: RoundStanding[]): string {
+  if (scorers.length === 0) return 'Ninguém cravou o placar nesta rodada'
+  const subject = joinNames(youFirstNames(scorers), ZOAR_NAMES)
+  const total = scorers.reduce((sum, s) => sum + s.exact, 0)
+  const exactLabel = `${formatPoints(total)} ${total === 1 ? 'placar exato' : 'placares exatos'}`
+  const verb = scorers.length === 1 ? 'cravou' : 'cravaram'
+  return capitalize(`${subject} ${verb} ${exactLabel}`)
 }
 
 /** Aviso do jogo adiado, como `1 jogo adiado ainda vale pontos`. */
