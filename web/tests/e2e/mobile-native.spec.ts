@@ -166,6 +166,18 @@ test.describe('com toque', () => {
     )
   })
 
+  test('simulacao compartilhada: voltar abaixo do entalhe com alvo de 44 px', async ({ page }) => {
+    await emulateNotch(page, { top: 47, bottom: 34 })
+    await openSignedIn(page, {
+      path: `/simulacao/brasileirao-2026#r=20&s=1.ztntfp.&g=${DEMO.ownerGroupId}&c=BSA&t=league`,
+    })
+    const back = page.getByRole('link', { name: '← Meus grupos' })
+    await expect(back).toBeVisible()
+    expect((await box(back)).top).toBeGreaterThanOrEqual(47)
+    expect((await box(back)).height).toBeGreaterThanOrEqual(44)
+    await expect(back).toHaveCSS('touch-action', 'manipulation')
+  })
+
   test('cabeçalho e barra de salvar fora do entalhe e do indicador de início', async ({ page }) => {
     await emulateNotch(page, { top: 47, bottom: 34 })
     await openSignedIn(page, { path: predictions })
@@ -221,6 +233,16 @@ test.describe('em paisagem com entalhe', () => {
 
   test.beforeEach(async ({ page }) => {
     await emulateNotch(page, { top: 0, bottom: 21, left: side, right: side })
+  })
+
+  test('simulacao compartilhada em paisagem fica fora do recuo lateral', async ({ page }) => {
+    await openSignedIn(page, {
+      path: `/simulacao/brasileirao-2026#r=20&s=1.ztntfp.&g=${DEMO.ownerGroupId}&c=BSA&t=league`,
+    })
+    const back = page.getByRole('link', { name: '← Meus grupos' })
+    await expect(back).toBeVisible()
+    expect((await horizontal(back)).left).toBeGreaterThanOrEqual(side)
+    expect((await box(back)).height).toBeGreaterThanOrEqual(44)
   })
 
   test('barras de borda a borda e conteúdo fora do recuo nas telas logadas', async ({ page }) => {

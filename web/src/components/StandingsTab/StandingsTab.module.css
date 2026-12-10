@@ -219,6 +219,51 @@
   text-align: center;
 }
 
+.sharePlaceholder {
+  display: flex;
+  align-items: center;
+  min-height: calc(var(--space-1) * 2 + var(--font-size-xs) * var(--line-height-tight));
+  margin-block-end: var(--space-2);
+}
+
+@media (pointer: coarse) {
+  .sharePlaceholder {
+    min-height: 44px;
+  }
+}
+
+.sharedShell {
+  display: grid;
+  place-items: center;
+  height: clamp(25rem, 82dvh, 43rem);
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.sharedShell .loading {
+  padding: var(--space-4);
+}
+
+.simBannerPending {
+  min-height: calc(
+    var(--space-2) * 2 + var(--font-size-xs) * 1.25 + var(--space-2) + var(--font-size-xs) * 1.4
+  );
+}
+
+.finishedNote {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-warning-bg);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
 .colForm {
   width: 6.5rem;
   text-align: right;

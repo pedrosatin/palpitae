@@ -1265,7 +1265,7 @@ describe('StandingsTab — tabela com meus palpites', () => {
     expect(panel.getAllByRole('listitem').at(-1)).toBe(game)
   })
 
-  it('esconde a classificação atual enquanto carrega os palpites da simulação', async () => {
+  it('mantém a classificação atual enquanto carrega os palpites da simulação', async () => {
     const user = userEvent.setup()
     const matches = [
       leagueMatch('m1', ['pal', 'Palmeiras'], ['fla', 'Flamengo'], [1, 0]),
@@ -1289,7 +1289,8 @@ describe('StandingsTab — tabela com meus palpites', () => {
     await user.click(screen.getByRole('button', { name: 'Meus palpites' }))
 
     expect(screen.getByText('Carregando seus palpites...')).toBeInTheDocument()
-    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.getByRole('status').textContent).toMatch(/Atual/)
+    expect(screen.getByRole('table')).toBeInTheDocument()
   })
 
   it('mostra estado vazio com atalho para Palpitar quando a pessoa não tem palpites nos jogos que faltam', async () => {
@@ -1451,6 +1452,52 @@ describe('simulação recebida', () => {
     expect(await screen.findByText('Link copiado.')).toBeVisible()
     expect(writeText).toHaveBeenCalledTimes(2)
     expect(mockTrackEvent).toHaveBeenCalledWith('click_standings_compartilhar', { type: 'link' })
-    expect(vi.mocked(fetch).mock.calls.every(([url]) => !String(url).includes('predictions'))).toBe(true)
+    expect(vi.mocked(fetch).mock.calls.every(([url]) => !String(url).includes('predictions'))).toBe(
+      true,
+    )
+  })
+
+  it('mostra a tabela final quando a competição já terminou', async () => {
+    mockFetch([
+      makeMatch({
+        status: 'finished',
+        home_score: 2,
+        away_score: 1,
+        home_team_name: 'Brasil',
+        away_team_name: 'Argentina',
+      }),
+    ])
+    render(
+      <StandingsTab competitionId="cup" sharedDraft={readStandingsDraftShare('#s=1.ztntfp.')} />,
+    )
+
+    expect(
+      await screen.findByText('Este campeonato já terminou; não há jogos abertos para simular.'),
+    ).toBeVisible()
+    expect(screen.getByText('Brasil')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Sortear' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Limpar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Tabela simulada' })).not.toBeInTheDocument()
+  })
+
+  it('reserva a caixa do simulador enquanto carrega o link compartilhado', () => {
+    vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}))
+    const { container } = render(
+      <StandingsTab competitionId="cup" sharedDraft={readStandingsDraftShare('#s=1.ztntfp.')} />,
+    )
+    expect(screen.getByText(/Carregando classificação/i)).toBeInTheDocument()
+    expect(container.querySelector('[class*="sharedShell"]')).toBeTruthy()
+  })
+
+  it('mostra mensagem própria quando o acesso à competição é recusado', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: false,
+      status: 403,
+      json: async () => ({}),
+    } as Response)
+    render(<StandingsTab competitionId="cup" sharedDraft={readStandingsDraftShare('#s=1.ztntfp.')} />)
+    expect(
+      await screen.findByText('Você não tem acesso a esta competição ou o link expirou.'),
+    ).toBeVisible()
   })
 })
