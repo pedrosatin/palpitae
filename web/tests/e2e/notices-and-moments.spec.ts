@@ -15,7 +15,7 @@ test.describe('Avisos, seções recolhíveis e momentos únicos', () => {
         'transitionrun',
         (event) => {
           const target = event.target as HTMLElement
-          if (event.propertyName !== 'height') return
+          if (event.propertyName !== 'height' || target.style.height !== '0px') return
           if (!target.textContent?.includes('Você entrou em Futebol de Domingo')) return
           heights.push(getComputedStyle(target).height)
         },

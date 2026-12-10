@@ -215,7 +215,7 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
     navigate({ pathname: location.pathname, search: location.search }, { replace: true })
   }, [joinedGroupName])
 
-  const groupShown = Boolean(group)
+  const groupShown = Boolean(group) && !loading && !error
   useEffect(() => {
     if (!joinedGroupName || !groupShown) return
     const timer = setTimeout(() => setJoinedGroupName(null), JOINED_NOTICE_MS)
