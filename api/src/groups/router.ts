@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import type { Context } from 'hono'
+import { preseasonFields, preseasonPendingSql } from '../competitions/preseason'
 import { hasFeatureAccess, hasPilotAccess } from '../auth/permissions'
 import { validateJson } from '../http/validateJson'
 import { requireAuth } from '../auth/middleware'
@@ -664,6 +665,10 @@ router.get('/:id', requireAuth, async (c) => {
          c.type AS competition_type,
          c.external_id AS competition_code,
          c.testing_notice AS competition_testing_notice,
+         ${preseasonPendingSql} AS preseason_pending,
+         c.schedule_expected_on,
+         c.preseason = 1 AND NOT EXISTS (SELECT 1 FROM leaderboard b WHERE b.group_id = g.id)
+           AS ranking_pending,
          ${competitionStatusSql('g', 'c')} AS competition_status,
          g.owner_user_id AS admin_id,
          g.invite_code,
@@ -694,6 +699,9 @@ router.get('/:id', requireAuth, async (c) => {
         public_id: string | null
         join_requests_enabled: number
         competition_testing_notice: number | null
+        preseason_pending: number | null
+        schedule_expected_on: string | null
+        ranking_pending: number | null
         points_exact: number
         points_winner: number
         points_penalty: number
@@ -721,6 +729,8 @@ router.get('/:id', requireAuth, async (c) => {
       competition_type: group.competition_type ?? null,
       competition_code: group.competition_code ?? null,
       competition_testing_notice: toTestingNoticeFlag(group.competition_testing_notice),
+      ...preseasonFields(group),
+      ...(group.ranking_pending ? { ranking_pending: true } : {}),
       competition_status: group.competition_status ?? null,
       is_admin: isAdmin,
       invite_code: isAdmin ? group.invite_code : null,

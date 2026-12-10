@@ -67,6 +67,9 @@ export type EventType =
   | 'cron_pause_return_misconfig'
   | 'email_unsubscribed'
   | 'email_resubscribed'
+  | 'cron_schedule_release'
+  | 'email_schedule_release_sent'
+  | 'email_schedule_release_failed'
 
 export type EventDims = {
   blobs?: (string | null | undefined)[]

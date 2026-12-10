@@ -23,6 +23,9 @@ export const syncBodySchema = v.object(
     competition: v.custom<string>((x) => Boolean(x), SYNC_REQUIRED_MSG),
     season: v.pipe(v.unknown(), required, v.number(SYNC_SEASON_MSG)),
     matchday: v.optional(v.unknown()),
+    preseason: v.optional(v.object({
+      schedule_expected_on: v.optional(v.nullable(v.pipe(v.string(), v.regex(/^\d{4}-\d{2}-\d{2}$/)))),
+    }, 'preseason deve ser um objeto com schedule_expected_on opcional')),
     dates: v.optional(
       v.array(
         v.pipe(v.string(SYNC_DATES_MSG), v.regex(/^\d{8}$/, SYNC_DATES_MSG)),
@@ -49,6 +52,12 @@ export function mapSyncBodyError(_data: unknown, issues: readonly Issue[]): stri
   }
   for (const issue of issues) {
     if (issue.message === SYNC_DATES_MSG) return SYNC_DATES_MSG
+  }
+  if (issues.some((issue) => {
+    const segment = issue.path?.[0]
+    return segment === 'preseason' || (typeof segment === 'object' && segment.key === 'preseason')
+  })) {
+    return 'preseason deve ser um objeto com schedule_expected_on no formato YYYY-MM-DD ou nulo'
   }
   return SYNC_REQUIRED_MSG
 }

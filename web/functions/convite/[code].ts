@@ -8,6 +8,7 @@ import {
   readRequestCookie,
   resolveInviteFunnelCookie,
 } from '../_inviteFunnelCorr'
+import { parsePreseason, type Preseason } from '../../src/lib/preseason'
 import { withSecurityHeaders } from '../_securityHeaders'
 import { CLIENT_IP_HEADER, INVITE_OPEN_HEADER, PROXY_SECRET_HEADER } from '../api/[[path]]'
 
@@ -73,6 +74,7 @@ interface CfRequestInit extends RequestInit {
 export interface InvitePreview {
   groupName: string
   competitionName: string | null
+  preseason?: Preseason
   memberCount: number
   adminName: string | null
   pointsExact: number | null
@@ -138,6 +140,7 @@ export async function fetchInvitePreview(
         group_name?: unknown
         competition_name?: unknown
         member_count?: unknown
+        preseason?: unknown
         admin_name?: unknown
         points_exact?: unknown
         points_winner?: unknown
@@ -146,12 +149,14 @@ export async function fetchInvitePreview(
     const invite = body.invite
     if (!invite || typeof invite.group_name !== 'string' || !invite.group_name.trim()) return null
     const count = Number(invite.member_count)
+    const preseason = parsePreseason(invite.preseason)
     return {
       groupName: invite.group_name.trim(),
       competitionName:
         typeof invite.competition_name === 'string' && invite.competition_name.trim()
           ? invite.competition_name.trim()
           : null,
+      ...(preseason ? { preseason } : {}),
       memberCount: Number.isFinite(count) && count > 0 ? Math.floor(count) : 0,
       adminName:
         typeof invite.admin_name === 'string' && invite.admin_name.trim()
@@ -199,6 +204,7 @@ export function serializeInviteEmbed(code: string, preview: InvitePreview): stri
         group_name: preview.groupName,
         competition_name: preview.competitionName,
         member_count: preview.memberCount,
+        ...(preview.preseason ? { preseason: preview.preseason } : {}),
         admin_name: preview.adminName,
         points_exact: preview.pointsExact,
         points_winner: preview.pointsWinner,

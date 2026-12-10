@@ -403,6 +403,14 @@ O sinal de fim depende do provedor, porque os jogos gravados podem não cobrir o
 
 A tela usa a mesma regra sem os 7 dias de confirmação e sem a contagem de descartes. Nesses dias a competição já aparece encerrada e a descoberta continua buscando o calendário: é a janela de correções de placar e da volta de uma final que ainda não estava no horizonte da ESPN. Depois disso a competição sai da descoberta. O poller não olha o status da competição e continua cobrindo os jogos gravados; `POST /matches/sync` segue como saída manual.
 
+### Pré-temporada do Brasileirão Série A
+
+Com a migração 0056 aplicada, o administrador pode cadastrar uma temporada pública e sem partidas pelo `POST /matches/sync`. Use `{"competition":"BSA","season":2027,"preseason":{}}` quando a previsão de publicação for desconhecida. Dentro de `preseason`, `schedule_expected_on` aceita uma data `YYYY-MM-DD` ou `null` para apagar uma previsão anterior. A data é informativa.
+
+A descoberta busca a temporada pela identidade da football-data e confere o ano de cada jogo antes de gravar. O D1 registra a publicação junto com o primeiro jogo da rodada 1 que tem confronto definido e está fora da lista de adiados. Esse registro abre os palpites e indica quais membros já estavam nos grupos.
+
+O trigger `15 * * * *` mantém a descoberta às 06:15 UTC. Nos outros horários, ele envia os avisos da tabela em lotes de até 20 destinatários, respeitando o descadastro dos lembretes. Cada pessoa tem uma reserva por competição no D1 e uma chave estável no Resend, mesmo que participe de vários grupos. Com entrega incerta, o cron só tenta novamente nas primeiras 23 horas da reserva, dentro da validade da chave. Quando esgotam os destinatários elegíveis, a competição sai da fila.
+
 ---
 
 ## ADR-006: Frontend Stack — Vite + React (Static Site)

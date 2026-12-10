@@ -64,6 +64,7 @@ export function useGroupDetail(groupId: string | undefined) {
   const query = useQuery({
     ...groupDetailQueryOptions(groupId ?? ''),
     enabled: Boolean(groupId),
+    refetchInterval: (query) => query.state.data?.preseason ? 60_000 : false,
   })
 
   const setGroup = useCallback(

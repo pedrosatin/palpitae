@@ -87,6 +87,8 @@ describe('GET /public/invites/:code', () => {
     expect(aliases).toEqual([
       'group_name',
       'competition_name',
+      'preseason_pending',
+      'schedule_expected_on',
       'member_count',
       'admin_name',
       'points_exact',

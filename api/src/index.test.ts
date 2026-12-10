@@ -23,6 +23,7 @@ vi.mock('./notifications/pauseReturnReminder', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./notifications/pauseReturnReminder')>()),
   sendPauseReturnReminders: vi.fn(async () => ({ fetchUsed: 0 })),
 }))
+vi.mock('./notifications/scheduleRelease', () => ({ sendScheduleReleaseEmails: vi.fn(async () => {}) }))
 vi.mock('./observability/export', () => ({
   exportRecentDays: vi.fn(async () => {}),
 }))
@@ -62,6 +63,7 @@ import { footballDataDrain } from './matches/fdWork'
 import { discoverFixtures } from './matches/fixtureDiscovery'
 import { pollActiveMatches } from './matches/poller'
 import { sendPauseReturnReminders } from './notifications/pauseReturnReminder'
+import { sendScheduleReleaseEmails } from './notifications/scheduleRelease'
 import { sendRoundReminders } from './notifications/roundReminder'
 import { exportRecentDays } from './observability/export'
 import { checkQuotaUsage } from './observability/quotaUsage'
@@ -311,22 +313,30 @@ describe('scheduled handler routing', () => {
   it('só o cron do export mede as cotas', async () => {
     await run(POLLER_AND_DRAIN_CRON)
     await run('0 10 * * *')
-    await run('15 6 * * *')
+    await run(FIXTURE_DISCOVERY_CRON, Date.UTC(2026, 9, 12, 6, 15))
 
     expect(checkQuotaUsage).not.toHaveBeenCalled()
   })
 
   it('routes the fixture-discovery cron to discoverFixtures only', async () => {
-    await run('15 6 * * *', 1792022400000)
+    await run(FIXTURE_DISCOVERY_CRON, Date.UTC(2026, 9, 12, 6, 15))
 
     expect(discoverFixtures).toHaveBeenCalledTimes(1)
     // O saldo de 45 subrequests da invocação é o do ramo, com a limpeza do `scheduled` por fora.
-    expect(discoverFixtures).toHaveBeenCalledWith(env.DB, 'fk', env.AE, 1792022400000, {
+    expect(discoverFixtures).toHaveBeenCalledWith(env.DB, 'fk', env.AE, Date.UTC(2026, 9, 12, 6, 15), {
       callBudget: 45,
     })
     expect(pollActiveMatches).not.toHaveBeenCalled()
     expect(sendRoundReminders).not.toHaveBeenCalled()
     expect(exportRecentDays).not.toHaveBeenCalled()
+  })
+
+  it('envia os avisos de tabela no mesmo trigger nas demais horas', async () => {
+    const at = Date.UTC(2026, 9, 12, 7, 15)
+    await run(FIXTURE_DISCOVERY_CRON, at)
+
+    expect(sendScheduleReleaseEmails).toHaveBeenCalledWith(env, at)
+    expect(discoverFixtures).not.toHaveBeenCalled()
   })
 
   const atMinute = (minute: number) => Date.UTC(2026, 9, 12, 14, minute, 0)

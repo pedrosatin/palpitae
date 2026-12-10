@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import * as ga from '../../analytics/ga'
 import GroupDetailPage from './GroupDetailPage'
+import { groupDetailQueryKey } from './hooks'
 
 vi.mock('../../analytics/ga', () => ({ trackEvent: vi.fn() }))
 const mockTrackEvent = vi.mocked(ga.trackEvent)
@@ -876,4 +877,35 @@ describe('GroupDetailPage – coluna do ranking no desktop', () => {
     expect(screen.getByTestId('predictions-tab')).toBeInTheDocument()
     expect(screen.getAllByTestId('leaderboard-tab')).toHaveLength(1)
   })
+})
+
+it('mostra os membros e o ranking vazio até a primeira rodada abrir', async () => {
+  const waiting = {
+    ...baseGroup,
+    preseason: { schedule_expected_on: '2027-01-10' },
+    competition_type: 'league' as const,
+  }
+  const open = { ...baseGroup, ranking_pending: true }
+  mockGroupFetchSequence({ body: { group: waiting } }, { body: { group: open } })
+  const { queryClient } = renderPage()
+
+  expect(await screen.findByRole('heading', { name: 'Pré-temporada' })).toBeInTheDocument()
+  expect(screen.getByText(/10 de janeiro/)).toBeInTheDocument()
+  expect(screen.getByTestId('members-tab')).toBeInTheDocument()
+  expect(screen.queryByTestId('predictions-tab')).not.toBeInTheDocument()
+
+  await userEvent.setup().click(screen.getByRole('link', { name: 'Ranking' }))
+  expect(screen.getByText('O ranking começa depois que os primeiros palpites forem pontuados.')).toBeInTheDocument()
+  expect(screen.queryByTestId('leaderboard-tab')).not.toBeInTheDocument()
+
+  await userEvent.setup().click(screen.getByRole('link', { name: 'Tabela' }))
+  expect(screen.getAllByText(/tabela saia em 10 de janeiro/).length).toBeGreaterThan(1)
+  expect(screen.queryByTestId('standings-tab')).not.toBeInTheDocument()
+
+  await act(async () => {
+    await queryClient.invalidateQueries({ queryKey: groupDetailQueryKey(baseGroup.id) })
+  })
+  await userEvent.setup().click(screen.getByRole('link', { name: 'Palpitar' }))
+  expect(await screen.findByTestId('predictions-tab')).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Pré-temporada' })).not.toBeInTheDocument()
 })

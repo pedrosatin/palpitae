@@ -10,6 +10,7 @@ interface RankingColumnProps {
   groupId: string
   userId: string
   expanded: boolean
+  emptyRanking?: React.ReactNode
   onOpenRules?: () => void
 }
 
@@ -20,6 +21,7 @@ export default function RankingColumn({
   userId,
   expanded,
   onOpenRules,
+  emptyRanking,
 }: RankingColumnProps) {
   const rules = buildGroupRules(group)
   return (
@@ -28,13 +30,15 @@ export default function RankingColumn({
         Ranking
       </h2>
       <ErrorBoundary resetKey={groupId} fallback={(reset) => <TabError onRetry={reset} />}>
-        <LeaderboardTab
-          groupId={groupId}
-          currentUserId={userId}
-          compact
-          defaultExpanded={expanded}
-          expectedRows={group.member_count}
-        />
+        {emptyRanking ?? (
+          <LeaderboardTab
+            groupId={groupId}
+            currentUserId={userId}
+            compact
+            defaultExpanded={expanded}
+            expectedRows={group.member_count}
+          />
+        )}
       </ErrorBoundary>
       <h2 className={`${styles.rankingTitle} ${styles.rulesHeading}`}>Como pontua</h2>
       <p className={styles.rulesSummary}>

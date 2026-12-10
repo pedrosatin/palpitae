@@ -18,6 +18,7 @@ import ErrorState from '../../components/ErrorState'
 import ErrorBoundary, { TabError } from '../../components/ErrorBoundary'
 import { apiFetch } from '../../lib/api'
 import { buildApiUrl } from '../../config'
+import { preseasonScheduleText } from '../../lib/preseason'
 import { groupsQueryKey } from '../../lib/groupsList'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
@@ -320,6 +321,12 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
         </Collapse>
 
         <GroupTestingNotice group={group} />
+        {group.preseason && (
+          <section className={styles.preseason} aria-labelledby="preseason-title">
+            <h2 id="preseason-title">Pré-temporada</h2>
+            <p>{preseasonScheduleText(group.preseason)} Os palpites abrem quando a primeira rodada estiver disponível.</p>
+          </section>
+        )}
 
         <ErrorBoundary
           resetKey={`${groupId}:${activeTab}`}

@@ -480,7 +480,7 @@ describe('descoberta: falha ao enfileirar o que não coube', () => {
 
     // A descoberta seguinte replaneja a competição que ficou de fora, com a fila de volta.
     broken.on = false
-    const retry = DISCOVERY_AT + 3 * 3_600_000
+    const retry = DISCOVERY_AT + 3 * 60_000
     expect(await runDiscovery(h, retry)).toEqual([])
     await drainUntilSettled(h, retry)
     expect(openWork(h.sqlite)).toBe(0)
