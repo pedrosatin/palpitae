@@ -333,7 +333,10 @@
   font-weight: var(--font-weight-semibold);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: transform var(--duration-press) var(--ease-out);
+  transition:
+    transform var(--duration-press) var(--ease-out),
+    background-color var(--duration-color) var(--ease-color),
+    color var(--duration-color) var(--ease-color);
 }
 
 @media (hover: hover) and (pointer: fine) {

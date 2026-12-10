@@ -173,7 +173,6 @@
   font-size: var(--font-size-xl);
   font-weight: var(--font-weight-bold);
   color: var(--color-accent);
-  letter-spacing: 0.1em;
   flex: 1;
   text-align: center;
 }
