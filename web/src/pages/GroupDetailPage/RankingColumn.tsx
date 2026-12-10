@@ -12,6 +12,7 @@ interface RankingColumnProps {
   expanded: boolean
   emptyRanking?: React.ReactNode
   onOpenRules?: () => void
+  shareLink?: string | null
 }
 
 /** Coluna do desktop: ranking sempre visível ao lado dos jogos, com o resumo da pontuação. */
@@ -22,6 +23,7 @@ export default function RankingColumn({
   expanded,
   onOpenRules,
   emptyRanking,
+  shareLink = null,
 }: RankingColumnProps) {
   const rules = buildGroupRules(group)
   return (
@@ -38,6 +40,8 @@ export default function RankingColumn({
             compact
             defaultExpanded={expanded}
             expectedRows={group.member_count}
+            groupName={group.name}
+            shareLink={shareLink}
           />
         )}
       </ErrorBoundary>

@@ -1,5 +1,5 @@
 import { formatPoints } from '../../lib/formatPoints'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { trackEvent } from '../../analytics/ga'
 import { useGroupMembers } from '../../hooks/useGroupMembers'
 import { usePeriodStandings } from '../../hooks/usePeriodStandings'
@@ -13,9 +13,11 @@ import {
   type PeriodKind,
 } from '../../lib/periodStandings'
 import Avatar from '../Avatar'
+import Button from '../Button'
 import Collapse from '../Collapse'
 import ErrorState from '../ErrorState'
 import Select from '../Select'
+import PeriodShare from './components/PeriodShare'
 import { memberHighlights } from './memberHighlights'
 import PredictionsModal from './PredictionsModal'
 import styles from './LeaderboardTab.module.css'
@@ -32,6 +34,8 @@ interface LeaderboardTabProps {
   compact?: boolean
   defaultExpanded?: boolean
   expectedRows?: number
+  groupName?: string
+  shareLink?: string | null
 }
 
 function roundKings(standings: RoundStanding[]): Set<string> {
@@ -181,6 +185,7 @@ interface PeriodNavProps {
   onKind: (kind: PeriodKind) => void
   onTurno: (turnoId: 'turno-1' | 'turno-2') => void
   onMonth: (monthId: string) => void
+  share?: ReactNode
 }
 
 function PeriodNav({
@@ -195,6 +200,7 @@ function PeriodNav({
   onKind,
   onTurno,
   onMonth,
+  share,
 }: PeriodNavProps) {
   const kinds: { kind: PeriodKind; label: string }[] = [
     { kind: 'temporada', label: 'Temporada' },
@@ -262,6 +268,7 @@ function PeriodNav({
           &nbsp;
         </p>
       )}
+      {share}
     </div>
   )
 }
@@ -373,6 +380,8 @@ export default function LeaderboardTab({
   compact = false,
   defaultExpanded = false,
   expectedRows,
+  groupName,
+  shareLink = null,
 }: LeaderboardTabProps) {
   const { members, loading, error } = useGroupMembers(groupId)
   const { round, standings, loading: roundLoading } = useRoundStandings(groupId)
@@ -476,8 +485,30 @@ export default function LeaderboardTab({
     return <ErrorState message={error} />
   }
 
+  const sharePeriod = activeTurno ?? activeMonth
+  const share =
+    periodEnabled && periodLoading ? (
+      <div className={`${styles.periodShare} ${styles.periodSharePlaceholder}`} aria-hidden="true">
+        <Button variant="outline" size="sm" disabled tabIndex={-1}>
+          Compartilhar ranking
+        </Button>
+      </div>
+    ) : periods && sharePeriod && !periodError && !loading ? (
+      <PeriodShare
+        key={sharePeriod}
+        groupName={groupName}
+        period={sharePeriod}
+        turno={periods.turno}
+        standings={periods.standings[sharePeriod] ?? []}
+        members={members}
+        currentUserId={currentUserId}
+        shareLink={shareLink}
+      />
+    ) : null
+
   const periodNav = (
     <PeriodNav
+      share={share}
       competitionType={competitionType}
       showTurno={showTurno}
       viewKind={viewKind}

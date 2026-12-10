@@ -6,6 +6,7 @@ import GroupPicksTab from '../../components/GroupPicksTab'
 import LeaderboardTab from '../../components/LeaderboardTab'
 import MembersTab from '../../components/MembersTab'
 import RankingColumn from './RankingColumn'
+import { groupShareLink } from '../../lib/groupLink'
 import { tiebreakSummary } from '../../lib/groupRules'
 import { preseasonScheduleText } from '../../lib/preseason'
 import styles from './GroupDetailPage.module.css'
@@ -61,6 +62,12 @@ export default function GroupTabContent({
     </p>
   ) : null
 
+  const shareLink = groupShareLink({
+    isOwner: isAdmin,
+    inviteCode: group.invite_code,
+    publicId: group.public_id,
+  })
+
   return (
     <div className={styles.tabContent}>
       {activeTab === 'predictions' && (
@@ -92,6 +99,7 @@ export default function GroupTabContent({
               expanded={expandRanking}
               emptyRanking={pendingRanking}
               onOpenRules={onOpenRules}
+              shareLink={shareLink}
             />
           )}
         </div>
@@ -128,6 +136,8 @@ export default function GroupTabContent({
             competitionType={group.competition_type}
             tiebreakNote={tiebreakSummary(group.points_exact, group.points_winner)}
             onOpenRules={onOpenRules}
+            groupName={group.name}
+            shareLink={shareLink}
           />
         ))}
       {activeTab === 'members' && isAdmin && (
