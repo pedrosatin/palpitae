@@ -43,6 +43,7 @@ export type EventType =
   | 'request_perf'
   | 'security_storage_error'
   | 'prediction_saved'
+  | 'double_match_chosen'
   | 'group_created'
   | 'group_joined'
   | 'join_request'
