@@ -791,6 +791,47 @@ describe('LeaderboardTab recortes de turno e mês', () => {
     expect(fetchUrls().some((u) => u.includes('/period-standings'))).toBe(false)
   })
 
+  it('enquanto o recorte carrega, mostra o seletor de turno e o esqueleto com uma linha por membro', async () => {
+    mockFetch(noRound, periodBody)
+    const loaded = vi.mocked(globalThis.fetch).getMockImplementation()
+    vi.mocked(globalThis.fetch).mockImplementation((url, init) =>
+      url.toString().includes('/period-standings')
+        ? new Promise<Response>(() => {})
+        : (loaded as typeof fetch)(url, init),
+    )
+    const { container } = renderWithQuery(
+      <LeaderboardTab groupId="g1" currentUserId="u1" competitionType="league" />,
+    )
+    await waitFor(() => screen.getByText('Ana'))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Turno' }))
+
+    const turnos = screen.getByRole('group', { name: 'Qual turno' })
+    expect(within(turnos).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      '1º turno',
+      '2º turno',
+    ])
+    expect(screen.getByText('Carregando recorte...')).toBeInTheDocument()
+    expect(screen.queryByText('Ana')).not.toBeInTheDocument()
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(members.length)
+  })
+
+  it('enquanto o recorte do mês carrega, o seletor de mês fica no lugar, desabilitado', async () => {
+    mockFetch(noRound, periodBody)
+    const loaded = vi.mocked(globalThis.fetch).getMockImplementation()
+    vi.mocked(globalThis.fetch).mockImplementation((url, init) =>
+      url.toString().includes('/period-standings')
+        ? new Promise<Response>(() => {})
+        : (loaded as typeof fetch)(url, init),
+    )
+    renderWithQuery(<LeaderboardTab groupId="g1" currentUserId="u1" competitionType="league" />)
+    await waitFor(() => screen.getByText('Ana'))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Mês' }))
+
+    expect(screen.getByRole('combobox', { name: 'Mês do recorte' })).toBeDisabled()
+  })
+
   it('troca para o turno com ponto, mostra as rodadas do recorte e esconde a coluna da rodada', async () => {
     mockFetch(noRound, periodBody)
     renderWithQuery(

@@ -142,6 +142,7 @@
 }
 
 .nameLine {
+  touch-action: manipulation;
   display: flex;
   min-width: 0;
   max-width: 100%;
@@ -230,6 +231,7 @@
 }
 
 .moreButton {
+  touch-action: manipulation;
   display: block;
   align-self: flex-start;
   min-height: 44px;
@@ -548,6 +550,7 @@
 }
 
 .rulesLink {
+  touch-action: manipulation;
   min-height: 44px;
   padding: 0;
   background: none;
