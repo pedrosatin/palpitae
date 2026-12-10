@@ -217,6 +217,47 @@ function demoRoutes(data: DemoData) {
       user_id,
       display: display_name,
     }))
+    const finishedRoundPicks: MemberPrediction[] = previous.flatMap((match, index) => {
+      const home = match.home_score ?? 0
+      const away = match.away_score ?? 0
+      const rafaExact = index < 3
+      const marinaExact = index === 0
+      return [
+        {
+          match_id: match.id,
+          user_id: user.id,
+          user_display: user.nickname ?? user.email,
+          predicted_home_score: marinaExact ? home : home + 1,
+          predicted_away_score: marinaExact ? away : away,
+          predicted_penalty_winner: null,
+          points_awarded: marinaExact ? 3 : 0,
+          penalty_points: 0,
+          locked: 1 as const,
+        },
+        {
+          match_id: match.id,
+          user_id: 'demo-rafa',
+          user_display: members.find(({ user_id: id }) => id === 'demo-rafa')?.display ?? 'Rafa',
+          predicted_home_score: rafaExact ? home : home + 1,
+          predicted_away_score: rafaExact ? away : away,
+          predicted_penalty_winner: null,
+          points_awarded: rafaExact ? 3 : 0,
+          penalty_points: 0,
+          locked: 1 as const,
+        },
+        {
+          match_id: match.id,
+          user_id: 'demo-bia',
+          user_display: members.find(({ user_id: id }) => id === 'demo-bia')?.display ?? 'Bia',
+          predicted_home_score: home + 2,
+          predicted_away_score: away + 1,
+          predicted_penalty_winner: null,
+          points_awarded: 0,
+          penalty_points: 0,
+          locked: 1 as const,
+        },
+      ]
+    })
     const predictions: MemberPrediction[] = [
       ...[...state.picks(groupId).values()].map(
         (pick): MemberPrediction => ({
@@ -228,6 +269,7 @@ function demoRoutes(data: DemoData) {
           locked: 0,
         }),
       ),
+      ...finishedRoundPicks,
       ...(current[8]
         ? [
             {
@@ -552,10 +594,10 @@ export async function mockApi(
 /** Abre uma rota logada pelo Vite, com a API simulada na mesma origem. */
 export async function openSignedIn(
   page: Page,
-  { baseUrl = 'http://localhost:5173', path = '/', ...options }: OpenOptions = {},
+  { baseUrl = process.env.E2E_BASE_URL, path = '/', ...options }: OpenOptions = {},
 ) {
   await mockApi(page, options)
-  await page.goto(new URL(path, baseUrl).href)
+  await page.goto(baseUrl ? new URL(path, baseUrl).href : path)
 }
 
 /** Força :active em um seletor CSS no Chromium, inclusive na emulação de toque. */

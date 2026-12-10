@@ -11,13 +11,17 @@ import { unlikelyExactHighlightText } from '../../lib/unlikelyExact'
 import { buildGroupLink } from '../../lib/groupLink'
 import { buildInviteLink } from '../../lib/invite'
 import {
+  exactScorersText,
   highlightText,
+  lanternText,
   STREAK_BADGE_MIN,
   streakLabel,
   STREAK_HELP,
   pointsLabel,
   postponedNotice,
   rankRound,
+  roundExactScorers,
+  roundLanterns,
   roundLeaders,
   roundScope,
   tallyRound,
@@ -189,6 +193,8 @@ export default function RoundSummary({
     : null
   const self = standings?.find((s) => s.isYou)
   const highlight = standings ? highlightText(roundLeaders(standings)) : null
+  const lantern = standings ? lanternText(roundLanterns(standings)) : null
+  const exacts = standings ? exactScorersText(roundExactScorers(standings)) : null
   const notice = postponedNotice(scope.postponed)
   const { crossed, exactHits, unlikelyExact } = selfExactCrossing({
     selfUserId: groupData?.selfUserId,
@@ -233,6 +239,8 @@ export default function RoundSummary({
             </p>
           )}
           {highlight && <p className={styles.line}>{highlight}.</p>}
+          {lantern && <p className={styles.line}>{lantern}.</p>}
+          {exacts && <p className={styles.line}>{exacts}.</p>}
           {milestoneHighlight && <p className={styles.milestone}>{milestoneHighlight}.</p>}
           {unlikelyHighlight && <p className={styles.unlikely}>{unlikelyHighlight}.</p>}
         </>

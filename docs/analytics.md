@@ -272,6 +272,16 @@ Compartilhar resultado de campeonato encerrado (GroupCard + ShareGroupModal):
 | `click_share_baixar` | clique em "Baixar imagem" no modal | — |
 | `click_share_copiar_link` | clique em "Copiar link" no modal | — |
 
+Resumo da rodada encerrada (`RoundShareActions` na aba Palpitar). O PNG leva rei, lanterna e
+quem cravou; o menu nativo no celular inclui o WhatsApp, no mesmo caminho de arquivo dos
+simuladores.
+
+| Evento | Disparo | Params |
+|---|---|---|
+| `click_resumo_rodada_compartilhar` | botão "Compartilhar rodada" (gera o PNG da zoação) | — |
+| `click_resumo_marco_compartilhar` | botão "Compartilhar marco" (PNG do marco de placares exatos) | — |
+| `click_resumo_improvavel_compartilhar` | botão "Compartilhar placar improvável" | — |
+
 Rodada com jogo adiado ou remarcado (PredictionsTab — ver ADR-013 e ADR-019):
 
 | Evento | Disparo | Params |
