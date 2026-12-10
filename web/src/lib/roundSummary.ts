@@ -91,6 +91,38 @@ export function tallyRound(finished: Match[], picks: RoundPick[], pointsExact: n
   return tally
 }
 
+const DOUBLE_MULTIPLIER = 2
+
+export interface DoubledExact {
+  match: Match
+  points: number
+}
+
+export function doubledExact(
+  finished: Match[],
+  picks: RoundPick[],
+  pointsExact: number,
+): DoubledExact | null {
+  if (pointsExact <= 0) return null
+  const byMatch = new Map(picks.map((p) => [p.match_id, p]))
+  for (const match of finished) {
+    const pick = byMatch.get(match.id)
+    if (!pick || pick.multiplier !== DOUBLE_MULTIPLIER) continue
+    if (
+      pick.predicted_home_score === match.home_score &&
+      pick.predicted_away_score === match.away_score
+    ) {
+      return { match, points: pickPoints(pick) }
+    }
+  }
+  return null
+}
+
+export function doubledExactText(hit: DoubledExact): string {
+  const { match } = hit
+  return `Você cravou o jogo em dobro: ${match.home_team_name} ${match.home_score} x ${match.away_score} ${match.away_team_name}, ${pointsLabel(hit.points)}`
+}
+
 export interface RoundStanding extends RoundTally {
   user_id: string
   display: string

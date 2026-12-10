@@ -202,6 +202,7 @@ export const EVENT_ALLOWED_PARAMS: Record<string, readonly string[]> = {
   change_predictions_rodada: ['round'],
   click_predictions_rodada_adiada: ['round'],
   click_predictions_compartilhar_palpite: ['round'],
+  click_resumo_rodada_compartilhar: ['doubled_exact'],
   share_round_picks: ['method', 'context'],
   click_predictions_rodada_anterior: ['round'],
   click_predictions_proxima_rodada: ['round'],

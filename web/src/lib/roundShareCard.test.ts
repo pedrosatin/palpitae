@@ -6,7 +6,8 @@ import {
   roundShareFileName,
   roundShareText,
 } from './roundShareCard'
-import type { RoundStanding } from './roundSummary'
+import type { DoubledExact, RoundStanding } from './roundSummary'
+import { makeMatch } from '../components/matchFixtures'
 import { ASH, LIME, SHARE_CARD_HEIGHT, SHARE_CARD_WIDTH } from './shareCardParts'
 
 function standing(
@@ -243,5 +244,49 @@ describe('drawRoundShareCard', () => {
     expect(texts).toContain('4')
     expect(texts).toContain('1 jogo adiado ainda vale pontos')
     expect(texts.join('')).not.toContain('@')
+  })
+})
+
+describe('jogo em dobro cravado', () => {
+  const doubled: DoubledExact = {
+    match: makeMatch({
+      id: 'm1',
+      status: 'finished',
+      home_score: 2,
+      away_score: 1,
+      home_team_short_name: 'FLA',
+      away_team_short_name: 'PAL',
+    }),
+    points: 6,
+  }
+
+  it('leva o jogo e os pontos para o cartão e o texto', () => {
+    const data = build({ doubled })
+    expect(data.doubledExactLine).toBe('FLA 2 x 1 PAL · 6 pontos')
+    expect(roundShareText(data)).toContain('Cravei o jogo em dobro.')
+  })
+
+  it('sem dobro cravado, nada muda no cartão nem no texto', () => {
+    for (const data of [build(), build({ doubled: null })]) {
+      expect(data.doubledExactLine).toBeNull()
+      expect(roundShareText(data)).not.toContain('dobro')
+      const { ctx, draws } = recordingContext()
+      drawRoundShareCard(ctx, data)
+      expect(draws.map((d) => d.text).join(' ')).not.toContain('DOBRO')
+    }
+  })
+
+  it('desenha o bloco em lime antes das cravadas, acima do rodapé mesmo com a sequência', () => {
+    const { ctx, draws } = recordingContext()
+    drawRoundShareCard(ctx, build({ doubled, streak: 5, postponed: 1 }))
+    const label = draws.find((d) => d.text === 'JOGO EM DOBRO CRAVADO')
+    const value = draws.find((d) => d.text === 'FLA 2 x 1 PAL · 6 pontos')
+    const exact = draws.find((d) => d.text === 'CRAVARAM O PLACAR')
+    const exactValue = draws.find((d) => d.text === 'Você, Ana e Bruno')
+    const footer = draws.find((d) => d.text === '1 jogo adiado ainda vale pontos')
+    expect(label?.color).toBe(LIME)
+    expect(value).toBeDefined()
+    expect(label!.y).toBeLessThan(exact!.y)
+    expect(exactValue!.y).toBeLessThan(footer!.y - 30)
   })
 })

@@ -34,6 +34,7 @@ import {
   roundExactScorers,
   roundLanterns,
   roundLeaders,
+  type DoubledExact,
   type RoundStanding,
   type RoundTally,
 } from './roundSummary'
@@ -50,6 +51,7 @@ export interface RoundShareCardData {
   kingLine: string | null
   lanternLine: string | null
   exactLine: string
+  doubledExactLine: string | null
   isRoundLeader: boolean
   isRoundLantern: boolean
   notice: string | null
@@ -57,6 +59,8 @@ export interface RoundShareCardData {
 }
 
 const ZOAR_NAMES = 3
+const ZOAR_STEP = 96
+const ZOAR_STEP_TIGHT = 86
 
 /** Nome seguro para a imagem. E-mail mascarado da API ("ab***@dominio") não sai. */
 export function cardName(display: string): string {
@@ -82,6 +86,11 @@ function lanternCardLine(lanterns: RoundStanding[]): string | null {
   return `${cardNames(lanterns)} · ${pointsLabel(lanterns[0].points)}`
 }
 
+function doubledExactCardLine(hit: DoubledExact): string {
+  const { match } = hit
+  return `${match.home_team_short_name} ${match.home_score} x ${match.away_score} ${match.away_team_short_name} · ${pointsLabel(hit.points)}`
+}
+
 function exactCardLine(scorers: RoundStanding[]): string {
   if (scorers.length === 0) return 'Ninguém cravou o placar'
   return cardNames(scorers)
@@ -95,6 +104,7 @@ export function buildRoundShareCardData(input: {
   standings: RoundStanding[]
   self: RoundTally & { position: number }
   postponed: number
+  doubled?: DoubledExact | null
   origin: string
 }): RoundShareCardData {
   const { standings, self } = input
@@ -113,6 +123,7 @@ export function buildRoundShareCardData(input: {
     kingLine: kingCardLine(leaders),
     lanternLine: lanternCardLine(lanterns),
     exactLine: exactCardLine(scorers),
+    doubledExactLine: input.doubled ? doubledExactCardLine(input.doubled) : null,
     isRoundLeader: leaders.some((s) => s.isYou),
     isRoundLantern: lanterns.some((s) => s.isYou),
     notice: postponedNotice(input.postponed),
@@ -135,13 +146,14 @@ export function roundShareText(data: RoundShareCardData): string {
       : ''
   const title = data.isRoundLeader ? ' Levei o título de rei da rodada.' : ''
   const lantern = data.isRoundLantern ? ' Fiquei com a lanterna.' : ''
+  const doubled = data.doubledExactLine ? ' Cravei o jogo em dobro.' : ''
   const exacts =
     data.exact > 0
       ? ''
       : data.exactLine === 'Ninguém cravou o placar'
         ? ' Ninguém cravou o placar.'
         : ''
-  return `Fiz ${pointsLabel(data.points)} na ${data.roundLabel.toLowerCase()} do bolão "${data.groupName}" no Palpitae. Fiquei em ${data.position}º de ${data.total}.${title}${lantern}${exacts}${sequence} ${data.domain}`
+  return `Fiz ${pointsLabel(data.points)} na ${data.roundLabel.toLowerCase()} do bolão "${data.groupName}" no Palpitae. Fiquei em ${data.position}º de ${data.total}.${title}${lantern}${doubled}${exacts}${sequence} ${data.domain}`
 }
 
 export function roundShareFileName(roundLabel: string): string {
@@ -160,6 +172,7 @@ function drawZoarBlock(
   value: string,
   y: number,
   accent: boolean,
+  step: number,
 ): number {
   const W = SHARE_CARD_WIDTH
   ctx.textAlign = 'left'
@@ -169,7 +182,7 @@ function drawZoarBlock(
   ctx.fillStyle = BONE
   ctx.font = `600 36px ${FONT}`
   ctx.fillText(truncate(ctx, value, W - PAD * 2), PAD, y + 44)
-  return y + 96
+  return y + step
 }
 
 /** Pinta o cartão inteiro no contexto. Coordenadas absolutas em 1080×1350. */
@@ -235,12 +248,18 @@ export function drawRoundShareCard(ctx: CanvasRenderingContext2D, data: RoundSha
   hline(ctx, PAD, dividerY, W - PAD)
 
   ctx.textBaseline = 'alphabetic'
+  const blocks =
+    [data.kingLine, data.lanternLine, data.doubledExactLine].filter(Boolean).length + 1
+  const step = blocks > 3 ? ZOAR_STEP_TIGHT : ZOAR_STEP
   let y = dividerY + 56
   if (data.kingLine) {
-    y = drawZoarBlock(ctx, 'REI DA RODADA', data.kingLine, y, true)
+    y = drawZoarBlock(ctx, 'REI DA RODADA', data.kingLine, y, true, step)
   }
   if (data.lanternLine) {
-    y = drawZoarBlock(ctx, 'LANTERNA', data.lanternLine, y, false)
+    y = drawZoarBlock(ctx, 'LANTERNA', data.lanternLine, y, false, step)
+  }
+  if (data.doubledExactLine) {
+    y = drawZoarBlock(ctx, 'JOGO EM DOBRO CRAVADO', data.doubledExactLine, y, true, step)
   }
   drawZoarBlock(
     ctx,
@@ -248,6 +267,7 @@ export function drawRoundShareCard(ctx: CanvasRenderingContext2D, data: RoundSha
     data.exactLine,
     y,
     data.exactLine !== 'Ninguém cravou o placar',
+    step,
   )
 
   drawFooter(ctx, data.notice ?? 'dispute o topo da classificação', data.domain)

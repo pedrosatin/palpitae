@@ -243,6 +243,7 @@ export default function PredictionsTab({
         inviteCode={inviteCode}
         publicId={publicId}
         isOwner={isOwner}
+        doubleMatchEnabled={doubleMatchEnabled}
       />
 
       {leftoverElsewhere && (

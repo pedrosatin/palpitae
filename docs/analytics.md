@@ -281,7 +281,7 @@ simuladores.
 
 | Evento | Disparo | Params |
 |---|---|---|
-| `click_resumo_rodada_compartilhar` | botão "Compartilhar rodada" (gera o PNG da zoação) | — |
+| `click_resumo_rodada_compartilhar` | botão "Compartilhar rodada" (gera o PNG da zoação) | `doubled_exact` (1 quando quem compartilha cravou o jogo em dobro da rodada, 0 sem) |
 | `click_resumo_marco_compartilhar` | botão "Compartilhar marco" (PNG do marco de placares exatos) | — |
 | `click_resumo_improvavel_compartilhar` | botão "Compartilhar placar improvável" | — |
 

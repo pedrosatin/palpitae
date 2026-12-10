@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { makeMatch } from '../components/matchFixtures'
 import type { Match } from '../components/MatchCard/types'
 import {
+  doubledExact,
+  doubledExactText,
   exactScorersText,
   highlightText,
   lanternText,
@@ -275,5 +277,43 @@ describe('postponedNotice', () => {
     expect(postponedNotice(0)).toBeNull()
     expect(postponedNotice(1)).toBe('1 jogo adiado ainda vale pontos')
     expect(postponedNotice(2)).toBe('2 jogos adiados ainda valem pontos')
+  })
+})
+
+describe('doubledExact', () => {
+  const matches = [
+    finished('m1', 2, 1, { home_team_name: 'Flamengo', away_team_name: 'Palmeiras' }),
+    finished('m2', 0, 0),
+  ]
+
+  it('acha o jogo em dobro cravado e soma os pontos com o ×2', () => {
+    const hit = doubledExact(
+      matches,
+      [{ ...pick('m1', 2, 1, 3), multiplier: 2 }, pick('m2', 0, 0, 3)],
+      3,
+    )
+    expect(hit?.match.id).toBe('m1')
+    expect(hit?.points).toBe(6)
+    expect(doubledExactText(hit!)).toBe(
+      'Você cravou o jogo em dobro: Flamengo 2 x 1 Palmeiras, 6 pontos',
+    )
+  })
+
+  it('não comemora o dobro que só acertou o resultado', () => {
+    expect(doubledExact(matches, [{ ...pick('m1', 1, 0, 1), multiplier: 2 }], 3)).toBeNull()
+  })
+
+  it('não comemora o placar cravado fora do jogo em dobro', () => {
+    expect(doubledExact(matches, [pick('m1', 2, 1, 3), pick('m2', 0, 0, 3)], 3)).toBeNull()
+  })
+
+  it('grupo só de resultado não tem cravada', () => {
+    expect(doubledExact(matches, [{ ...pick('m1', 2, 1, 1), multiplier: 2 }], 0)).toBeNull()
+  })
+
+  it('jogo em dobro ainda sem resultado fica de fora', () => {
+    expect(
+      doubledExact([finished('m3', 1, 1)], [{ ...pick('m1', 2, 1, 3), multiplier: 2 }], 3),
+    ).toBeNull()
   })
 })

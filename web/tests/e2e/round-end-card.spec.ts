@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { DEMO, openSignedIn } from './support/mockApi.ts'
+import { DEFAULT_BASE_URL, DEMO, mockApi, openSignedIn } from './support/mockApi.ts'
 
 const path = `/grupos/${DEMO.ownerGroupId}?tab=predictions`
 
@@ -21,6 +21,47 @@ test('card de fim de rodada a 320 px: rei, lanterna, cravadas e compartilhar', a
   const scrollWidth = await summary.evaluate((el) => el.scrollWidth)
   const clientWidth = await summary.evaluate((el) => el.clientWidth)
   expect(scrollWidth).toBeLessThanOrEqual(clientWidth + 1)
+
+  const pageScroll = await page.evaluate(() => document.documentElement.scrollWidth)
+  expect(pageScroll).toBeLessThanOrEqual(321)
+})
+
+test('dobro cravado a 320 px: a frase entra no resumo sem estourar a largura', async ({
+  page,
+}) => {
+  await mockApi(page)
+  await page.route('**/api/predictions?*', async (route) => {
+    const url = new URL(route.request().url())
+    if (url.pathname !== '/api/predictions') return route.fallback()
+    await route.fulfill({
+      json: {
+        predictions: [
+          {
+            id: 'dobro-18-1',
+            match_id: 'demo-18-1',
+            predicted_home_score: 0,
+            predicted_away_score: 1,
+            predicted_penalty_winner: null,
+            points_awarded: 3,
+            penalty_points: 0,
+            multiplier: 2,
+            locked: 1,
+            updated_at: new Date().toISOString(),
+          },
+        ],
+        import_completed: true,
+        import_sources: {},
+      },
+    })
+  })
+  await page.goto(new URL(path, DEFAULT_BASE_URL).href)
+  await page.getByRole('button', { name: 'Rodada anterior' }).tap()
+
+  const summary = page.getByRole('region', { name: 'Resumo da rodada' })
+  await expect(
+    summary.getByText(/Você cravou o jogo em dobro: .+ 0 x 1 .+, 6 pontos\./),
+  ).toBeVisible()
+  await expect(summary.getByRole('button', { name: 'Compartilhar rodada' })).toBeVisible()
 
   const pageScroll = await page.evaluate(() => document.documentElement.scrollWidth)
   expect(pageScroll).toBeLessThanOrEqual(321)
