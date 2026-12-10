@@ -46,11 +46,17 @@ async function shareOnWhatsApp(
   return 'whatsapp'
 }
 
+/**
+ * Contexto de clique que o botão reporta. Pode não ser um convite — a divisão
+ * clique/convite está no comentário de `WhatsAppShareButton`.
+ */
+export type ShareClickContext = string
+
 interface WhatsAppShareButtonProps {
   label: string
   message: string
   shareLink: string
-  eventContext: ShareInviteContext | string
+  eventContext: ShareClickContext
   prominent?: boolean
   onShared?: (method: 'native' | 'whatsapp') => void
 }
