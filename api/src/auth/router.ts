@@ -19,11 +19,15 @@ import { requireAuth, resolveSession } from './middleware'
 import {
   buildLoginOptions,
   buildRegistrationOptions,
+  consumeWebAuthnChallenge,
   deletePasskeyForUser,
   listPasskeysForUser,
   MAX_PASSKEYS_PER_USER,
-  PASSKEY_CHALLENGE_COOKIE,
+  PASSKEY_CHALLENGE_TTL_SECONDS,
+  PASSKEY_LOGIN_COOKIE,
+  PASSKEY_REGISTER_COOKIE,
   passkeyRp,
+  storeWebAuthnChallenge,
   verifyAndStoreRegistration,
   verifyLoginAssertion,
 } from './passkeys'
@@ -170,7 +174,7 @@ async function createSession(
   }
 
   const sessionToken = await signJwt(
-    { sub: user.id, email: user.email, jti: crypto.randomUUID() },
+    { sub: user.id, email: user.email, jti: crypto.randomUUID(), amr: method },
     c.env.JWT_SECRET,
     SESSION_TTL,
   )
@@ -390,7 +394,18 @@ authRouter.post('/logout-all', requireAuth, async (c) => {
   return c.json({ ok: true })
 })
 
+async function rejectPasskeyReauthIfNeeded(c: Context<AppContext>) {
+  const session = await resolveSession(c)
+  if (session && 'payload' in session && session.payload.amr === 'passkey') {
+    return c.json({ error: 'passkey_reauth_required' }, 403)
+  }
+  return null
+}
+
 authRouter.post('/passkeys/register/options', requireFrontendOrigin, requireAuth, async (c) => {
+  const reauth = await rejectPasskeyReauthIfNeeded(c)
+  if (reauth) return reauth
+
   const userId = c.get('userId')
   const email = c.get('userEmail')
   const profile = await c.env.DB.prepare('SELECT nickname FROM profiles WHERE user_id = ?')
@@ -402,11 +417,17 @@ authRouter.post('/passkeys/register/options', requireFrontendOrigin, requireAuth
     { id: userId, email, name: profile?.nickname },
     rp,
   )
+  const challengeId = await storeWebAuthnChallenge(c.env.DB, {
+    purpose: 'register',
+    challenge: options.challenge,
+    userId,
+    ttlSeconds: PASSKEY_CHALLENGE_TTL_SECONDS,
+  })
   setCookie(
     c,
-    PASSKEY_CHALLENGE_COOKIE,
-    options.challenge,
-    cookieOptions(c.env.BASE_URL, OAUTH_CONTEXT_TTL),
+    PASSKEY_REGISTER_COOKIE,
+    challengeId,
+    cookieOptions(c.env.BASE_URL, PASSKEY_CHALLENGE_TTL_SECONDS),
   )
   c.header('Cache-Control', 'no-store')
   return c.json(options)
@@ -418,9 +439,21 @@ authRouter.post(
   requireAuth,
   validateJson(registrationResponseBody, () => 'Resposta de passkey inválida'),
   async (c) => {
+    const reauth = await rejectPasskeyReauthIfNeeded(c)
+    if (reauth) return reauth
+
     const userId = c.get('userId')
-    const challenge = getCookie(c, PASSKEY_CHALLENGE_COOKIE)
-    deleteCookie(c, PASSKEY_CHALLENGE_COOKIE, clearCookieOptions(c.env.BASE_URL))
+    const challengeId = getCookie(c, PASSKEY_REGISTER_COOKIE)
+    deleteCookie(c, PASSKEY_REGISTER_COOKIE, clearCookieOptions(c.env.BASE_URL))
+    if (!challengeId) {
+      return c.json({ error: 'passkey_invalid' }, 401)
+    }
+
+    const challenge = await consumeWebAuthnChallenge(c.env.DB, {
+      id: challengeId,
+      purpose: 'register',
+      userId,
+    })
     if (!challenge) {
       return c.json({ error: 'passkey_invalid' }, 401)
     }
@@ -451,11 +484,16 @@ authRouter.post(
 
 authRouter.post('/passkeys/login/options', requireFrontendOrigin, async (c) => {
   const options = await buildLoginOptions(passkeyRp(c.env.FRONTEND_URL))
+  const challengeId = await storeWebAuthnChallenge(c.env.DB, {
+    purpose: 'login',
+    challenge: options.challenge,
+    ttlSeconds: PASSKEY_CHALLENGE_TTL_SECONDS,
+  })
   setCookie(
     c,
-    PASSKEY_CHALLENGE_COOKIE,
-    options.challenge,
-    cookieOptions(c.env.BASE_URL, OAUTH_CONTEXT_TTL),
+    PASSKEY_LOGIN_COOKIE,
+    challengeId,
+    cookieOptions(c.env.BASE_URL, PASSKEY_CHALLENGE_TTL_SECONDS),
   )
   c.header('Cache-Control', 'no-store')
   return c.json(options)
@@ -466,9 +504,18 @@ authRouter.post(
   requireFrontendOrigin,
   validateJson(authenticationResponseBody, () => 'Resposta de passkey inválida'),
   async (c) => {
-    const challenge = getCookie(c, PASSKEY_CHALLENGE_COOKIE)
-    deleteCookie(c, PASSKEY_CHALLENGE_COOKIE, clearCookieOptions(c.env.BASE_URL))
+    const challengeId = getCookie(c, PASSKEY_LOGIN_COOKIE)
+    deleteCookie(c, PASSKEY_LOGIN_COOKIE, clearCookieOptions(c.env.BASE_URL))
     const inviteCorr = await inviteCorrFromRequest(c)
+    if (!challengeId) {
+      recordLoginFailure(c, 'passkey_invalid', inviteCorr)
+      return c.json({ error: 'passkey_invalid' }, 401)
+    }
+
+    const challenge = await consumeWebAuthnChallenge(c.env.DB, {
+      id: challengeId,
+      purpose: 'login',
+    })
     if (!challenge) {
       recordLoginFailure(c, 'passkey_invalid', inviteCorr)
       return c.json({ error: 'passkey_invalid' }, 401)

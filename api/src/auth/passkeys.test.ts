@@ -6,7 +6,7 @@ import { createSqliteD1 } from '../testing/sqliteD1'
 import { createSoftAuthenticator } from '../testing/webauthnSoftAuth'
 import type { Env } from '../types'
 import { signJwt, verifyJwt } from './jwt'
-import { MAX_PASSKEYS_PER_USER } from './passkeys'
+import { MAX_PASSKEYS_PER_USER, PASSKEY_LOGIN_COOKIE, PASSKEY_REGISTER_COOKIE } from './passkeys'
 
 const SECRET = 'test-secret-passkeys'
 const API = 'https://api.palpitae.com.br'
@@ -46,8 +46,21 @@ async function fixture(seedExtra?: (sqlite: DatabaseSync) => void) {
     props: {},
   } as unknown as ExecutionContext
 
-  const session = async (userId: string, email: string) =>
-    signJwt({ sub: userId, email, jti: crypto.randomUUID() }, SECRET, 3600)
+  const session = async (
+    userId: string,
+    email: string,
+    amr: 'google' | 'google_onetap' | 'passkey' | null = 'google',
+  ) =>
+    signJwt(
+      {
+        sub: userId,
+        email,
+        jti: crypto.randomUUID(),
+        ...(amr ? { amr } : {}),
+      },
+      SECRET,
+      3600,
+    )
 
   const call = async (
     path: string,
@@ -88,20 +101,39 @@ async function fixture(seedExtra?: (sqlite: DatabaseSync) => void) {
     )
   }
 
-  const challengeFrom = (res: Response) => {
+  const challengeCookieFrom = (res: Response, name: string) => {
     const cookies = res.headers.getSetCookie()
     const match = cookies
-      .map((value) => /passkey_challenge=([^;]+)/.exec(value)?.[1])
+      .map((value) => new RegExp(`${name}=([^;]+)`).exec(value)?.[1])
       .find(Boolean)
     return match ? decodeURIComponent(match) : undefined
   }
 
-  return { sqlite, db, env, call, session, challengeFrom, writeDataPoint }
+  const registerPasskey = async (
+    token: string,
+    authn: Awaited<ReturnType<typeof createSoftAuthenticator>>,
+  ) => {
+    const optionsRes = await call('/auth/passkeys/register/options', { method: 'POST', token })
+    expect(optionsRes.status).toBe(200)
+    const options = (await optionsRes.json()) as { challenge: string }
+    const challengeId = challengeCookieFrom(optionsRes, PASSKEY_REGISTER_COOKIE)
+    const regBody = await authn.register({ challenge: options.challenge, origin: FRONT })
+    const verifyRes = await call('/auth/passkeys/register/verify', {
+      method: 'POST',
+      token,
+      body: regBody,
+      cookie: `${PASSKEY_REGISTER_COOKIE}=${challengeId}`,
+    })
+    expect(verifyRes.status).toBe(200)
+    return { options, challengeId, regBody }
+  }
+
+  return { sqlite, db, env, call, session, challengeCookieFrom, writeDataPoint, registerPasskey }
 }
 
 describe('passkeys API', () => {
   it('cadastra, lista, autentica e atualiza o counter', async () => {
-    const { call, session, challengeFrom, writeDataPoint, sqlite } = await fixture()
+    const { call, session, challengeCookieFrom, writeDataPoint, sqlite } = await fixture()
     const token = await session('user-1', 'one@example.com')
     const authn = await createSoftAuthenticator(RP_ID)
 
@@ -115,18 +147,19 @@ describe('passkeys API', () => {
     }
     expect(options.authenticatorSelection).toMatchObject({
       residentKey: 'required',
-      userVerification: 'preferred',
+      userVerification: 'required',
     })
     expect(options.excludeCredentials).toEqual([])
-    const regChallenge = challengeFrom(optionsRes)
-    expect(regChallenge).toBe(options.challenge)
+    const regChallengeId = challengeCookieFrom(optionsRes, PASSKEY_REGISTER_COOKIE)
+    expect(regChallengeId).toBeTruthy()
+    expect(regChallengeId).not.toBe(options.challenge)
 
     const regBody = await authn.register({ challenge: options.challenge, origin: FRONT })
     const verifyRes = await call('/auth/passkeys/register/verify', {
       method: 'POST',
       token,
       body: regBody,
-      cookie: `passkey_challenge=${regChallenge}`,
+      cookie: `${PASSKEY_REGISTER_COOKIE}=${regChallengeId}`,
     })
     expect(verifyRes.status).toBe(200)
     expect(await verifyRes.json()).toEqual({ ok: true })
@@ -159,9 +192,11 @@ describe('passkeys API', () => {
     const loginOpts = (await loginOptsRes.json()) as {
       challenge: string
       allowCredentials: unknown[]
+      userVerification: string
     }
     expect(loginOpts.allowCredentials).toEqual([])
-    const loginChallenge = challengeFrom(loginOptsRes)
+    expect(loginOpts.userVerification).toBe('required')
+    const loginChallengeId = challengeCookieFrom(loginOptsRes, PASSKEY_LOGIN_COOKIE)
 
     const assertion = await authn.assert({
       challenge: loginOpts.challenge,
@@ -171,7 +206,7 @@ describe('passkeys API', () => {
     const loginRes = await call('/auth/passkeys/login/verify', {
       method: 'POST',
       body: assertion,
-      cookie: `passkey_challenge=${loginChallenge}`,
+      cookie: `${PASSKEY_LOGIN_COOKIE}=${loginChallengeId}`,
     })
     expect(loginRes.status).toBe(200)
     expect(await loginRes.json()).toEqual({ ok: true })
@@ -183,6 +218,7 @@ describe('passkeys API', () => {
     expect(await verifyJwt(sessionToken!, SECRET)).toMatchObject({
       sub: 'user-1',
       email: 'one@example.com',
+      amr: 'passkey',
     })
     expect(writeDataPoint).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -211,24 +247,11 @@ describe('passkeys API', () => {
   })
 
   it('não remove passkey de outro usuário', async () => {
-    const { call, session, challengeFrom } = await fixture()
+    const { call, session, registerPasskey } = await fixture()
     const owner = await session('user-1', 'one@example.com')
     const other = await session('user-2', 'two@example.com')
     const authn = await createSoftAuthenticator(RP_ID)
-
-    const optionsRes = await call('/auth/passkeys/register/options', {
-      method: 'POST',
-      token: owner,
-    })
-    const options = (await optionsRes.json()) as { challenge: string }
-    const regBody = await authn.register({ challenge: options.challenge, origin: FRONT })
-    const verifyRes = await call('/auth/passkeys/register/verify', {
-      method: 'POST',
-      token: owner,
-      body: regBody,
-      cookie: `passkey_challenge=${challengeFrom(optionsRes)}`,
-    })
-    expect(verifyRes.status).toBe(200)
+    await registerPasskey(owner, authn)
 
     const del = await call(`/auth/passkeys/${authn.credentialId}`, {
       method: 'DELETE',
@@ -243,23 +266,11 @@ describe('passkeys API', () => {
   })
 
   it('login com conta apagada responde 401', async () => {
-    const { call, session, challengeFrom, sqlite, writeDataPoint } = await fixture()
+    const { call, session, challengeCookieFrom, sqlite, writeDataPoint, registerPasskey } =
+      await fixture()
     const token = await session('user-1', 'one@example.com')
     const authn = await createSoftAuthenticator(RP_ID)
-
-    const optionsRes = await call('/auth/passkeys/register/options', { method: 'POST', token })
-    const options = (await optionsRes.json()) as { challenge: string }
-    const regBody = await authn.register({ challenge: options.challenge, origin: FRONT })
-    expect(
-      (
-        await call('/auth/passkeys/register/verify', {
-          method: 'POST',
-          token,
-          body: regBody,
-          cookie: `passkey_challenge=${challengeFrom(optionsRes)}`,
-        })
-      ).status,
-    ).toBe(200)
+    await registerPasskey(token, authn)
 
     sqlite.exec("DELETE FROM users WHERE id = 'user-1'")
     expect(
@@ -276,7 +287,7 @@ describe('passkeys API', () => {
     const loginRes = await call('/auth/passkeys/login/verify', {
       method: 'POST',
       body: assertion,
-      cookie: `passkey_challenge=${challengeFrom(loginOptsRes)}`,
+      cookie: `${PASSKEY_LOGIN_COOKIE}=${challengeCookieFrom(loginOptsRes, PASSKEY_LOGIN_COOKIE)}`,
     })
     expect(loginRes.status).toBe(401)
     expect(await loginRes.json()).toEqual({ error: 'passkey_invalid' })
@@ -289,7 +300,7 @@ describe('passkeys API', () => {
   })
 
   it('respeita o teto de 10 passkeys por usuário', async () => {
-    const { call, session, challengeFrom } = await fixture()
+    const { call, session, challengeCookieFrom } = await fixture()
     const token = await session('user-1', 'one@example.com')
 
     for (let i = 0; i < MAX_PASSKEYS_PER_USER; i++) {
@@ -301,7 +312,7 @@ describe('passkeys API', () => {
         method: 'POST',
         token,
         body: regBody,
-        cookie: `passkey_challenge=${challengeFrom(optionsRes)}`,
+        cookie: `${PASSKEY_REGISTER_COOKIE}=${challengeCookieFrom(optionsRes, PASSKEY_REGISTER_COOKIE)}`,
       })
       expect(verifyRes.status).toBe(200)
     }
@@ -314,30 +325,17 @@ describe('passkeys API', () => {
       method: 'POST',
       token,
       body: regBody,
-      cookie: `passkey_challenge=${challengeFrom(optionsRes)}`,
+      cookie: `${PASSKEY_REGISTER_COOKIE}=${challengeCookieFrom(optionsRes, PASSKEY_REGISTER_COOKIE)}`,
     })
     expect(verifyRes.status).toBe(409)
     expect(await verifyRes.json()).toEqual({ error: 'passkey_limit', max: 10 })
   })
 
   it('logout-all não apaga passkeys', async () => {
-    const { call, session, challengeFrom, sqlite } = await fixture()
+    const { call, session, sqlite, registerPasskey } = await fixture()
     const token = await session('user-1', 'one@example.com')
     const authn = await createSoftAuthenticator(RP_ID)
-
-    const optionsRes = await call('/auth/passkeys/register/options', { method: 'POST', token })
-    const options = (await optionsRes.json()) as { challenge: string }
-    const regBody = await authn.register({ challenge: options.challenge, origin: FRONT })
-    expect(
-      (
-        await call('/auth/passkeys/register/verify', {
-          method: 'POST',
-          token,
-          body: regBody,
-          cookie: `passkey_challenge=${challengeFrom(optionsRes)}`,
-        })
-      ).status,
-    ).toBe(200)
+    await registerPasskey(token, authn)
 
     expect((await call('/auth/logout-all', { method: 'POST', token })).status).toBe(200)
     expect(
@@ -346,28 +344,300 @@ describe('passkeys API', () => {
   })
 
   it('apaga a própria passkey', async () => {
-    const { call, session, challengeFrom } = await fixture()
+    const { call, session, registerPasskey } = await fixture()
     const token = await session('user-1', 'one@example.com')
     const authn = await createSoftAuthenticator(RP_ID)
-
-    const optionsRes = await call('/auth/passkeys/register/options', { method: 'POST', token })
-    const options = (await optionsRes.json()) as { challenge: string }
-    const regBody = await authn.register({ challenge: options.challenge, origin: FRONT })
-    expect(
-      (
-        await call('/auth/passkeys/register/verify', {
-          method: 'POST',
-          token,
-          body: regBody,
-          cookie: `passkey_challenge=${challengeFrom(optionsRes)}`,
-        })
-      ).status,
-    ).toBe(200)
+    await registerPasskey(token, authn)
 
     const del = await call(`/auth/passkeys/${authn.credentialId}`, { method: 'DELETE', token })
     expect(del.status).toBe(200)
     expect(await del.json()).toEqual({ ok: true })
     const list = await call('/auth/passkeys', { token })
     expect(((await list.json()) as { passkeys: unknown[] }).passkeys).toHaveLength(0)
+  })
+
+  it('reuso do mesmo cookie + resposta dá 401 na segunda vez', async () => {
+    const { call, session, challengeCookieFrom, registerPasskey } = await fixture()
+    const token = await session('user-1', 'one@example.com')
+    const authn = await createSoftAuthenticator(RP_ID)
+    await registerPasskey(token, authn)
+
+    const loginOptsRes = await call('/auth/passkeys/login/options', { method: 'POST' })
+    const loginOpts = (await loginOptsRes.json()) as { challenge: string }
+    const challengeId = challengeCookieFrom(loginOptsRes, PASSKEY_LOGIN_COOKIE)
+    const assertion = await authn.assert({
+      challenge: loginOpts.challenge,
+      origin: FRONT,
+      userHandle: 'user-1',
+      counter: 0,
+    })
+
+    const first = await call('/auth/passkeys/login/verify', {
+      method: 'POST',
+      body: assertion,
+      cookie: `${PASSKEY_LOGIN_COOKIE}=${challengeId}`,
+    })
+    expect(first.status).toBe(200)
+
+    const second = await call('/auth/passkeys/login/verify', {
+      method: 'POST',
+      body: assertion,
+      cookie: `${PASSKEY_LOGIN_COOKIE}=${challengeId}`,
+    })
+    expect(second.status).toBe(401)
+    expect(await second.json()).toEqual({ error: 'passkey_invalid' })
+  })
+
+  it('desafio vencido responde 401', async () => {
+    const { call, session, challengeCookieFrom, sqlite, registerPasskey } = await fixture()
+    const token = await session('user-1', 'one@example.com')
+    const authn = await createSoftAuthenticator(RP_ID)
+    await registerPasskey(token, authn)
+
+    const loginOptsRes = await call('/auth/passkeys/login/options', { method: 'POST' })
+    const loginOpts = (await loginOptsRes.json()) as { challenge: string }
+    const challengeId = challengeCookieFrom(loginOptsRes, PASSKEY_LOGIN_COOKIE)!
+    sqlite
+      .prepare('UPDATE webauthn_challenges SET expires_at = ? WHERE id = ?')
+      .run(Math.floor(Date.now() / 1000) - 1, challengeId)
+
+    const assertion = await authn.assert({
+      challenge: loginOpts.challenge,
+      origin: FRONT,
+      userHandle: 'user-1',
+    })
+    const loginRes = await call('/auth/passkeys/login/verify', {
+      method: 'POST',
+      body: assertion,
+      cookie: `${PASSKEY_LOGIN_COOKIE}=${challengeId}`,
+    })
+    expect(loginRes.status).toBe(401)
+    expect(await loginRes.json()).toEqual({ error: 'passkey_invalid' })
+  })
+
+  it('desafio de cadastro não serve no login', async () => {
+    const { call, session, challengeCookieFrom, registerPasskey } = await fixture()
+    const token = await session('user-1', 'one@example.com')
+    const authn = await createSoftAuthenticator(RP_ID)
+    await registerPasskey(token, authn)
+
+    const regOptsRes = await call('/auth/passkeys/register/options', { method: 'POST', token })
+    const regOpts = (await regOptsRes.json()) as { challenge: string }
+    const regChallengeId = challengeCookieFrom(regOptsRes, PASSKEY_REGISTER_COOKIE)
+
+    const assertion = await authn.assert({
+      challenge: regOpts.challenge,
+      origin: FRONT,
+      userHandle: 'user-1',
+    })
+    const loginRes = await call('/auth/passkeys/login/verify', {
+      method: 'POST',
+      body: assertion,
+      cookie: `${PASSKEY_LOGIN_COOKIE}=${regChallengeId}`,
+    })
+    expect(loginRes.status).toBe(401)
+    expect(await loginRes.json()).toEqual({ error: 'passkey_invalid' })
+  })
+
+  it('duas verificações com contador 0 funcionam com desafios distintos', async () => {
+    const { call, session, challengeCookieFrom, registerPasskey, sqlite } = await fixture()
+    const token = await session('user-1', 'one@example.com')
+    const authn = await createSoftAuthenticator(RP_ID)
+    await registerPasskey(token, authn)
+
+    for (let i = 0; i < 2; i++) {
+      const loginOptsRes = await call('/auth/passkeys/login/options', { method: 'POST' })
+      const loginOpts = (await loginOptsRes.json()) as { challenge: string }
+      const assertion = await authn.assert({
+        challenge: loginOpts.challenge,
+        origin: FRONT,
+        userHandle: 'user-1',
+        counter: 0,
+      })
+      const loginRes = await call('/auth/passkeys/login/verify', {
+        method: 'POST',
+        body: assertion,
+        cookie: `${PASSKEY_LOGIN_COOKIE}=${challengeCookieFrom(loginOptsRes, PASSKEY_LOGIN_COOKIE)}`,
+      })
+      expect(loginRes.status).toBe(200)
+    }
+
+    const row = sqlite
+      .prepare('SELECT counter FROM passkeys WHERE credential_id = ?')
+      .get(authn.credentialId) as { counter: number }
+    expect(row.counter).toBe(0)
+  })
+
+  it('contador que regride dá 401', async () => {
+    const { call, session, challengeCookieFrom, registerPasskey, sqlite } = await fixture()
+    const token = await session('user-1', 'one@example.com')
+    const authn = await createSoftAuthenticator(RP_ID)
+    await registerPasskey(token, authn)
+
+    const firstOpts = await call('/auth/passkeys/login/options', { method: 'POST' })
+    const firstChallenge = (await firstOpts.json()) as { challenge: string }
+    const firstAssert = await authn.assert({
+      challenge: firstChallenge.challenge,
+      origin: FRONT,
+      userHandle: 'user-1',
+    })
+    expect(
+      (
+        await call('/auth/passkeys/login/verify', {
+          method: 'POST',
+          body: firstAssert,
+          cookie: `${PASSKEY_LOGIN_COOKIE}=${challengeCookieFrom(firstOpts, PASSKEY_LOGIN_COOKIE)}`,
+        })
+      ).status,
+    ).toBe(200)
+
+    const stored = sqlite
+      .prepare('SELECT counter FROM passkeys WHERE credential_id = ?')
+      .get(authn.credentialId) as { counter: number }
+    expect(stored.counter).toBeGreaterThan(0)
+
+    const secondOpts = await call('/auth/passkeys/login/options', { method: 'POST' })
+    const secondChallenge = (await secondOpts.json()) as { challenge: string }
+    const regress = await authn.assert({
+      challenge: secondChallenge.challenge,
+      origin: FRONT,
+      userHandle: 'user-1',
+      counter: 0,
+    })
+    const loginRes = await call('/auth/passkeys/login/verify', {
+      method: 'POST',
+      body: regress,
+      cookie: `${PASSKEY_LOGIN_COOKIE}=${challengeCookieFrom(secondOpts, PASSKEY_LOGIN_COOKIE)}`,
+    })
+    expect(loginRes.status).toBe(401)
+    expect(await loginRes.json()).toEqual({ error: 'passkey_invalid' })
+  })
+
+  it('credencial apagada durante a verificação não gera sessão', async () => {
+    const { call, session, challengeCookieFrom, registerPasskey, sqlite } = await fixture()
+    const token = await session('user-1', 'one@example.com')
+    const authn = await createSoftAuthenticator(RP_ID)
+    await registerPasskey(token, authn)
+
+    const loginOptsRes = await call('/auth/passkeys/login/options', { method: 'POST' })
+    const loginOpts = (await loginOptsRes.json()) as { challenge: string }
+    const assertion = await authn.assert({
+      challenge: loginOpts.challenge,
+      origin: FRONT,
+      userHandle: 'user-1',
+    })
+
+    sqlite.prepare('DELETE FROM passkeys WHERE credential_id = ?').run(authn.credentialId)
+
+    const loginRes = await call('/auth/passkeys/login/verify', {
+      method: 'POST',
+      body: assertion,
+      cookie: `${PASSKEY_LOGIN_COOKIE}=${challengeCookieFrom(loginOptsRes, PASSKEY_LOGIN_COOKIE)}`,
+    })
+    expect(loginRes.status).toBe(401)
+    expect(await loginRes.json()).toEqual({ error: 'passkey_invalid' })
+    expect(loginRes.headers.getSetCookie().join(';')).not.toContain('session=')
+  })
+
+  it('userHandle divergente dá 401', async () => {
+    const { call, session, challengeCookieFrom, registerPasskey } = await fixture()
+    const token = await session('user-1', 'one@example.com')
+    const authn = await createSoftAuthenticator(RP_ID)
+    await registerPasskey(token, authn)
+
+    const loginOptsRes = await call('/auth/passkeys/login/options', { method: 'POST' })
+    const loginOpts = (await loginOptsRes.json()) as { challenge: string }
+    const assertion = await authn.assert({
+      challenge: loginOpts.challenge,
+      origin: FRONT,
+      userHandle: 'user-2',
+    })
+    const loginRes = await call('/auth/passkeys/login/verify', {
+      method: 'POST',
+      body: assertion,
+      cookie: `${PASSKEY_LOGIN_COOKIE}=${challengeCookieFrom(loginOptsRes, PASSKEY_LOGIN_COOKIE)}`,
+    })
+    expect(loginRes.status).toBe(401)
+    expect(await loginRes.json()).toEqual({ error: 'passkey_invalid' })
+  })
+
+  it('userHandle ausente dá 401', async () => {
+    const { call, session, challengeCookieFrom, registerPasskey } = await fixture()
+    const token = await session('user-1', 'one@example.com')
+    const authn = await createSoftAuthenticator(RP_ID)
+    await registerPasskey(token, authn)
+
+    const loginOptsRes = await call('/auth/passkeys/login/options', { method: 'POST' })
+    const loginOpts = (await loginOptsRes.json()) as { challenge: string }
+    const assertion = await authn.assert({
+      challenge: loginOpts.challenge,
+      origin: FRONT,
+    })
+    const loginRes = await call('/auth/passkeys/login/verify', {
+      method: 'POST',
+      body: assertion,
+      cookie: `${PASSKEY_LOGIN_COOKIE}=${challengeCookieFrom(loginOptsRes, PASSKEY_LOGIN_COOKIE)}`,
+    })
+    expect(loginRes.status).toBe(401)
+    expect(await loginRes.json()).toEqual({ error: 'passkey_invalid' })
+  })
+
+  it('sessão amr=passkey no cadastro dá 403', async () => {
+    const { call, session } = await fixture()
+    const token = await session('user-1', 'one@example.com', 'passkey')
+
+    const optionsRes = await call('/auth/passkeys/register/options', { method: 'POST', token })
+    expect(optionsRes.status).toBe(403)
+    expect(await optionsRes.json()).toEqual({ error: 'passkey_reauth_required' })
+
+    const authn = await createSoftAuthenticator(RP_ID)
+    const verifyRes = await call('/auth/passkeys/register/verify', {
+      method: 'POST',
+      token,
+      body: await authn.register({ challenge: 'x', origin: FRONT }),
+      cookie: `${PASSKEY_REGISTER_COOKIE}=fake`,
+    })
+    expect(verifyRes.status).toBe(403)
+    expect(await verifyRes.json()).toEqual({ error: 'passkey_reauth_required' })
+  })
+
+  it('sessão antiga sem amr ainda cadastra passkey', async () => {
+    const { call, session, challengeCookieFrom } = await fixture()
+    const token = await session('user-1', 'one@example.com', null)
+    const authn = await createSoftAuthenticator(RP_ID)
+
+    const optionsRes = await call('/auth/passkeys/register/options', { method: 'POST', token })
+    expect(optionsRes.status).toBe(200)
+    const options = (await optionsRes.json()) as { challenge: string }
+    const verifyRes = await call('/auth/passkeys/register/verify', {
+      method: 'POST',
+      token,
+      body: await authn.register({ challenge: options.challenge, origin: FRONT }),
+      cookie: `${PASSKEY_REGISTER_COOKIE}=${challengeCookieFrom(optionsRes, PASSKEY_REGISTER_COOKIE)}`,
+    })
+    expect(verifyRes.status).toBe(200)
+  })
+
+  it('login sem UV dá 401', async () => {
+    const { call, session, challengeCookieFrom, registerPasskey } = await fixture()
+    const token = await session('user-1', 'one@example.com')
+    const authn = await createSoftAuthenticator(RP_ID)
+    await registerPasskey(token, authn)
+
+    const loginOptsRes = await call('/auth/passkeys/login/options', { method: 'POST' })
+    const loginOpts = (await loginOptsRes.json()) as { challenge: string }
+    const assertion = await authn.assert({
+      challenge: loginOpts.challenge,
+      origin: FRONT,
+      userHandle: 'user-1',
+      userVerification: false,
+    })
+    const loginRes = await call('/auth/passkeys/login/verify', {
+      method: 'POST',
+      body: assertion,
+      cookie: `${PASSKEY_LOGIN_COOKIE}=${challengeCookieFrom(loginOptsRes, PASSKEY_LOGIN_COOKIE)}`,
+    })
+    expect(loginRes.status).toBe(401)
+    expect(await loginRes.json()).toEqual({ error: 'passkey_invalid' })
   })
 })

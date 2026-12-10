@@ -27,16 +27,27 @@ function p1363ToDer(sig: Uint8Array): Uint8Array<ArrayBuffer> {
   return concat(new Uint8Array([0x30, body.length]), body)
 }
 
+const FLAG_UP = 0x01
+const FLAG_UV = 0x04
+const FLAG_AT = 0x40
+
 export type SoftAuthenticator = {
-  register(input: { challenge: string; origin: string }): Promise<RegistrationResponseJSON>
+  register(input: {
+    challenge: string
+    origin: string
+    userVerification?: boolean
+  }): Promise<RegistrationResponseJSON>
   assert(input: {
     challenge: string
     origin: string
     userHandle?: string
+    userVerification?: boolean
+    counter?: number
   }): Promise<AuthenticationResponseJSON>
   credentialId: string
 }
 
+/** Autenticador virtual ECDSA P-256 para testes contra @simplewebauthn/server. */
 export async function createSoftAuthenticator(rpID: string): Promise<SoftAuthenticator> {
   const key = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, [
     'sign',
@@ -57,9 +68,9 @@ export async function createSoftAuthenticator(rpID: string): Promise<SoftAuthent
   )
   let nextCounter = 0
 
-  const buildAuthData = (flags: number, includeAttested: boolean) => {
+  const buildAuthData = (flags: number, includeAttested: boolean, counter: number) => {
     const counterBytes = new Uint8Array(4)
-    new DataView(counterBytes.buffer).setUint32(0, nextCounter++, false)
+    new DataView(counterBytes.buffer).setUint32(0, counter, false)
     if (!includeAttested) return concat(rpIdHash, new Uint8Array([flags]), counterBytes)
     const idLen = new Uint8Array(2)
     new DataView(idLen.buffer).setUint16(0, credId.length, false)
@@ -74,13 +85,21 @@ export async function createSoftAuthenticator(rpID: string): Promise<SoftAuthent
     )
   }
 
+  const flagsFor = (userVerification: boolean, attested: boolean) => {
+    let flags = FLAG_UP
+    if (userVerification) flags |= FLAG_UV
+    if (attested) flags |= FLAG_AT
+    return flags
+  }
+
   return {
     credentialId: isoBase64URL.fromBuffer(credId),
-    async register({ challenge, origin }) {
+    async register({ challenge, origin, userVerification = true }) {
       const clientDataJSON = new TextEncoder().encode(
         JSON.stringify({ type: 'webauthn.create', challenge, origin, crossOrigin: false }),
       )
-      const authenticatorData = buildAuthData(0x45, true)
+      const counter = nextCounter++
+      const authenticatorData = buildAuthData(flagsFor(userVerification, true), true, counter)
       const attestationObject = new Uint8Array(
         encodeCBOR(
           new Map<string, unknown>([
@@ -102,11 +121,16 @@ export async function createSoftAuthenticator(rpID: string): Promise<SoftAuthent
         clientExtensionResults: {},
       }
     },
-    async assert({ challenge, origin, userHandle }) {
+    async assert({ challenge, origin, userHandle, userVerification = true, counter }) {
       const clientDataJSON = new TextEncoder().encode(
         JSON.stringify({ type: 'webauthn.get', challenge, origin, crossOrigin: false }),
       )
-      const authenticatorData = buildAuthData(0x05, false)
+      const counterValue = counter ?? nextCounter++
+      const authenticatorData = buildAuthData(
+        flagsFor(userVerification, false),
+        false,
+        counterValue,
+      )
       const clientHash = new Uint8Array(await crypto.subtle.digest('SHA-256', clientDataJSON))
       const toSign = concat(authenticatorData, clientHash)
       const signature = new Uint8Array(

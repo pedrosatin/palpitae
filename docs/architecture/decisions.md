@@ -2166,17 +2166,24 @@ aparelho. O Palpitae ainda não tinha WebAuthn na API.
 - Usar `@simplewebauthn/server` v14 para gerar opções e verificar attestation
   e assertion. Implementar CBOR/COSE à mão aumentaria risco sem ganho no
   volume atual (~centenas de usuários).
-- Guardar o desafio da cerimônia no cookie HttpOnly `passkey_challenge` por
-  300 segundos (mesmo padrão dos cookies OAuth/One Tap) e apagá-lo no verify.
-  Uma tabela D1 de desafio de uso único não se justifica na escala atual.
+- Persistir o desafio em `webauthn_challenges` (migration `0057`), com TTL de
+  300 s, e colocar só o id no cookie HttpOnly da cerimônia (`passkey_register`
+  ou `passkey_login`). O verify consome a linha de forma atômica
+  (`DELETE … RETURNING`) e recusa reuso, prazo vencido ou purpose trocado.
 - Derivar `rpID` do host de `FRONTEND_URL` e `expectedOrigin` do próprio
   `FRONTEND_URL`, com `rpName` fixo `Palpitaê`. Sem variável de ambiente nova.
 - Persistir credenciais em `passkeys` (migration `0056`), com FK
-  `ON DELETE CASCADE`, teto de 10 por usuário. `logout-all` não apaga passkeys.
-- No login, `allowCredentials` vazio para o Immediate UI mode.
+  `ON DELETE CASCADE`, teto de 10 por usuário no próprio `INSERT`. `logout-all`
+  não apaga passkeys.
+- No login, `allowCredentials` vazio para o Immediate UI mode;
+  `userVerification: 'required'` nas opções e nas verificações.
+- Cadastro de passkey exige sessão aberta via Google (`amr` no JWT diferente de
+  `passkey`; tokens antigos sem `amr` contam como Google). Login com passkey
+  exige `userHandle` igual ao handle gravado no registro.
 
 ### Consequences
 
-O front (ticket seguinte) consome as rotas em `/auth/passkeys/*` e pode oferecer
-quick sign-in no Chrome. O bundle do Worker precisa continuar cabendo no plano
-Free; a prova é o `wrangler deploy --dry-run`.
+O front consome as rotas em `/auth/passkeys/*` com os cookies por cerimônia.
+Sessão só de passkey precisa reautenticar com Google antes de cadastrar outra.
+O bundle do Worker precisa continuar cabendo no plano Free; a prova é o
+`wrangler deploy --dry-run`.

@@ -160,14 +160,19 @@ dois endpoints usam o bucket de limite `oauth`, junto com o fluxo por redirect.
 
 ### Passkeys (WebAuthn)
 
-Quem já tem sessão pode cadastrar até 10 passkeys em `POST /auth/passkeys/register/*`.
-O login público usa `POST /auth/passkeys/login/options` e
+Quem já tem sessão aberta via Google cadastra até 10 passkeys em
+`POST /auth/passkeys/register/*`. Sessão com `amr=passkey` recebe
+`403 passkey_reauth_required` nesses endpoints (tokens antigos sem `amr` contam
+como Google). O login público usa `POST /auth/passkeys/login/options` e
 `POST /auth/passkeys/login/verify`. Os POSTs exigem `Origin` igual a
-`FRONTEND_URL`. O desafio fica no cookie HttpOnly `passkey_challenge` (300 s),
-apagado no verify. O RP ID é o host de `FRONTEND_URL` e a origem esperada é o
-próprio `FRONTEND_URL`. `allowCredentials` no login sai vazio para o Immediate
-UI mode do Chrome. Os endpoints de login usam o bucket `oauth`.
-`POST /auth/logout-all` corta sessões e não apaga passkeys.
+`FRONTEND_URL`. O desafio fica na tabela `webauthn_challenges` (uso único,
+300 s); o cookie HttpOnly leva só o id (`passkey_register` ou `passkey_login`)
+e some no verify. `userVerification` é obrigatório. No login, `userHandle` tem
+de bater com o handle do dono da credencial. O RP ID é o host de
+`FRONTEND_URL` e a origem esperada é o próprio `FRONTEND_URL`.
+`allowCredentials` no login sai vazio para o Immediate UI mode do Chrome. Os
+endpoints de login usam o bucket `oauth`. `POST /auth/logout-all` corta sessões
+e não apaga passkeys.
 
 ### Admin amarrado ao `sub` do Google
 

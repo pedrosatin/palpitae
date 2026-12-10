@@ -7,10 +7,12 @@ import {
   type AuthenticatorTransport,
   type RegistrationResponseJSON,
 } from '@simplewebauthn/server'
-import { isoUint8Array } from '@simplewebauthn/server/helpers'
+import { isoBase64URL, isoUint8Array } from '@simplewebauthn/server/helpers'
 
-export const PASSKEY_CHALLENGE_COOKIE = 'passkey_challenge'
+export const PASSKEY_REGISTER_COOKIE = 'passkey_register'
+export const PASSKEY_LOGIN_COOKIE = 'passkey_login'
 export const MAX_PASSKEYS_PER_USER = 10
+export const PASSKEY_CHALLENGE_TTL_SECONDS = 300
 
 export type PasskeyRp = {
   rpID: string
@@ -21,7 +23,7 @@ export type PasskeyRp = {
 export type PasskeyRow = {
   credential_id: string
   user_id: string
-  public_key: ArrayBuffer | Uint8Array
+  public_key: ArrayBuffer | Uint8Array | number[]
   counter: number
   transports: string | null
   device_type: string
@@ -39,6 +41,8 @@ export type PasskeyListItem = {
   lastUsedAt: string | null
 }
 
+export type ChallengePurpose = 'register' | 'login'
+
 /** RP ID = host do FRONTEND_URL; expectedOrigin = FRONTEND_URL inteiro. */
 export function passkeyRp(frontendUrl: string): PasskeyRp {
   const url = new URL(frontendUrl)
@@ -49,9 +53,10 @@ export function passkeyRp(frontendUrl: string): PasskeyRp {
   }
 }
 
-function asUint8Array(value: ArrayBuffer | Uint8Array): Uint8Array<ArrayBuffer> {
-  const bytes = value instanceof Uint8Array ? value : new Uint8Array(value)
-  return new Uint8Array(bytes)
+function asUint8Array(value: ArrayBuffer | Uint8Array | number[]): Uint8Array<ArrayBuffer> {
+  if (value instanceof Uint8Array) return new Uint8Array(value)
+  if (Array.isArray(value)) return Uint8Array.from(value)
+  return new Uint8Array(value)
 }
 
 function parseTransports(raw: string | null): AuthenticatorTransport[] | undefined {
@@ -63,6 +68,10 @@ function parseTransports(raw: string | null): AuthenticatorTransport[] | undefin
   } catch {
     return undefined
   }
+}
+
+function expectedUserHandle(userId: string): string {
+  return isoBase64URL.fromBuffer(isoUint8Array.fromUTF8String(userId))
 }
 
 export async function listPasskeysForUser(db: D1Database, userId: string): Promise<PasskeyListItem[]> {
@@ -124,6 +133,70 @@ export async function deletePasskeyForUser(
   return Number(result.meta?.changes ?? 0) > 0
 }
 
+/** Grava o desafio no D1 e devolve o id para o cookie da cerimônia. */
+export async function storeWebAuthnChallenge(
+  db: D1Database,
+  {
+    purpose,
+    challenge,
+    userId = null,
+    ttlSeconds = PASSKEY_CHALLENGE_TTL_SECONDS,
+  }: {
+    purpose: ChallengePurpose
+    challenge: string
+    userId?: string | null
+    ttlSeconds?: number
+  },
+): Promise<string> {
+  const now = Math.floor(Date.now() / 1000)
+  await db.prepare('DELETE FROM webauthn_challenges WHERE expires_at < ?').bind(now).run()
+
+  const id = crypto.randomUUID()
+  await db
+    .prepare(
+      `INSERT INTO webauthn_challenges (id, purpose, user_id, challenge, expires_at)
+       VALUES (?, ?, ?, ?, ?)`,
+    )
+    .bind(id, purpose, userId, challenge, now + ttlSeconds)
+    .run()
+  return id
+}
+
+/** Consome o desafio de forma atômica; null se id, purpose, dono ou prazo não baterem. */
+export async function consumeWebAuthnChallenge(
+  db: D1Database,
+  {
+    id,
+    purpose,
+    userId,
+  }: {
+    id: string
+    purpose: ChallengePurpose
+    userId?: string
+  },
+): Promise<string | null> {
+  const now = Math.floor(Date.now() / 1000)
+  const row =
+    purpose === 'register'
+      ? await db
+          .prepare(
+            `DELETE FROM webauthn_challenges
+             WHERE id = ? AND purpose = ? AND expires_at > ? AND user_id = ?
+             RETURNING challenge`,
+          )
+          .bind(id, purpose, now, userId ?? null)
+          .first<{ challenge: string }>()
+      : await db
+          .prepare(
+            `DELETE FROM webauthn_challenges
+             WHERE id = ? AND purpose = ? AND expires_at > ?
+             RETURNING challenge`,
+          )
+          .bind(id, purpose, now)
+          .first<{ challenge: string }>()
+  return row?.challenge ?? null
+}
+
 export async function buildRegistrationOptions(
   db: D1Database,
   user: { id: string; email: string; name?: string | null },
@@ -147,16 +220,17 @@ export async function buildRegistrationOptions(
     })),
     authenticatorSelection: {
       residentKey: 'required',
-      userVerification: 'preferred',
+      userVerification: 'required',
     },
   })
 }
 
+/** allowCredentials vazio: exigência do Immediate UI mode no Chrome. */
 export async function buildLoginOptions(rp: PasskeyRp) {
   return generateAuthenticationOptions({
     rpID: rp.rpID,
     allowCredentials: [],
-    userVerification: 'preferred',
+    userVerification: 'required',
   })
 }
 
@@ -167,9 +241,6 @@ export async function verifyAndStoreRegistration(
   expectedChallenge: string,
   rp: PasskeyRp,
 ): Promise<{ ok: true } | { ok: false; reason: 'invalid' | 'limit' | 'duplicate' }> {
-  const count = await countPasskeysForUser(db, userId)
-  if (count >= MAX_PASSKEYS_PER_USER) return { ok: false, reason: 'limit' }
-
   let verification
   try {
     verification = await verifyRegistrationResponse({
@@ -177,7 +248,7 @@ export async function verifyAndStoreRegistration(
       expectedChallenge,
       expectedOrigin: rp.expectedOrigin,
       expectedRPID: rp.rpID,
-      requireUserVerification: false,
+      requireUserVerification: true,
     })
   } catch {
     return { ok: false, reason: 'invalid' }
@@ -195,7 +266,9 @@ export async function verifyAndStoreRegistration(
       .prepare(
         `INSERT INTO passkeys (
            credential_id, user_id, public_key, counter, transports, device_type, backed_up
-         ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+         )
+         SELECT ?, ?, ?, ?, ?, ?, ?
+         WHERE (SELECT COUNT(*) FROM passkeys WHERE user_id = ?) < ?`,
       )
       .bind(
         credential.id,
@@ -205,9 +278,11 @@ export async function verifyAndStoreRegistration(
         transports ? JSON.stringify(transports) : null,
         credentialDeviceType,
         credentialBackedUp ? 1 : 0,
+        userId,
+        MAX_PASSKEYS_PER_USER,
       )
       .run()
-    if (Number(result.meta?.changes ?? 0) === 0) return { ok: false, reason: 'duplicate' }
+    if (Number(result.meta?.changes ?? 0) === 0) return { ok: false, reason: 'limit' }
   } catch {
     return { ok: false, reason: 'duplicate' }
   }
@@ -227,6 +302,11 @@ export async function verifyLoginAssertion(
   const passkey = await findPasskey(db, response.id)
   if (!passkey) return { ok: false, reason: 'passkey_invalid' }
 
+  const userHandle = response.response.userHandle
+  if (!userHandle || userHandle !== expectedUserHandle(passkey.user_id)) {
+    return { ok: false, reason: 'passkey_invalid' }
+  }
+
   const user = await db
     .prepare('SELECT id, email FROM users WHERE id = ?')
     .bind(passkey.user_id)
@@ -240,7 +320,7 @@ export async function verifyLoginAssertion(
       expectedChallenge,
       expectedOrigin: rp.expectedOrigin,
       expectedRPID: rp.rpID,
-      requireUserVerification: false,
+      requireUserVerification: true,
       credential: {
         id: passkey.credential_id,
         publicKey: asUint8Array(passkey.public_key),
@@ -255,14 +335,19 @@ export async function verifyLoginAssertion(
   if (!verification.verified) return { ok: false, reason: 'passkey_invalid' }
 
   const { newCounter } = verification.authenticationInfo
-  await db
+  const updated = await db
     .prepare(
       `UPDATE passkeys
        SET counter = ?, last_used_at = datetime('now')
-       WHERE credential_id = ?`,
+       WHERE credential_id = ?
+         AND (counter < ? OR (counter = 0 AND ? = 0))`,
     )
-    .bind(newCounter, passkey.credential_id)
+    .bind(newCounter, passkey.credential_id, newCounter, newCounter)
     .run()
+
+  if (Number(updated.meta?.changes ?? 0) !== 1) {
+    return { ok: false, reason: 'passkey_invalid' }
+  }
 
   return { ok: true, userId: user.id, email: user.email }
 }
