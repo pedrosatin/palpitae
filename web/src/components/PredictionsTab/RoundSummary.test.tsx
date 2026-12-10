@@ -287,6 +287,9 @@ describe('RoundSummary', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Compartilhar rodada' }))
     expect(screen.queryByText(/jogo em dobro/)).not.toBeInTheDocument()
     expect(mockRender).toHaveBeenCalledWith(expect.objectContaining({ doubledExactLine: null }))
+    expect(trackEvent).toHaveBeenCalledWith('click_resumo_rodada_compartilhar', {
+      doubled_exact: 0,
+    })
   })
 
   it('compartilha pelo menu nativo quando o aparelho aceita arquivo', async () => {

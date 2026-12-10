@@ -321,6 +321,7 @@ Para aceitar um parâmetro novo em produção, adicione a chave correspondente e
 
 | Evento | Parâmetros permitidos |
 |---|---|
+| `click_resumo_rodada_compartilhar` | `doubled_exact` |
 | `click_modal_fechar` | `modal` |
 | `entrar_origem` | `origem` |
 | `login` | `method`, `origem` |
