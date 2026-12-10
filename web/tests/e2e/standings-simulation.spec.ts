@@ -566,6 +566,75 @@ test('link abre a mesma tabela num contexto limpo, inclusive fora do grupo', asy
   }
 })
 
+test('link inválido oferece saída logado e deslogado', async ({ page, browser }) => {
+  await openSignedIn(page, { path: '/simulacao/invalido%20com%20espaco' })
+  await expect(page.getByText('Link da simulação inválido.')).toBeVisible()
+  await expect(page.getByRole('link', { name: '← Meus grupos' })).toHaveAttribute('href', '/')
+
+  const guest = await browser.newContext()
+  try {
+    const visitor = await guest.newPage()
+    await mockApi(visitor)
+    await visitor.route('**/api/auth/me', async (route) => {
+      await route.fulfill({ json: { authenticated: false } })
+    })
+    await visitor.goto('/simulacao/invalido%20com%20espaco')
+    await expect(visitor.getByRole('link', { name: 'Ir para o início' })).toHaveAttribute(
+      'href',
+      '/',
+    )
+  } finally {
+    await guest.close()
+  }
+})
+
+test('primeira troca de modo mantém a área da tabela com palpites atrasados', async ({ page }) => {
+  await openSignedIn(page, { path: `${groupPath}?tab=standings` })
+  await expect(page.getByRole('table').first()).toBeVisible()
+  const tableTop = async () => Math.round((await page.getByRole('table').first().boundingBox())!.y)
+
+  await page.route('**/api/predictions/group**', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 900))
+    await route.fallback()
+  })
+
+  const before = await tableTop()
+  await page.getByRole('button', { name: 'Meus palpites' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Carregando seus palpites' })).toBeVisible()
+  await expect(page.getByRole('table').first()).toBeVisible()
+  expect(Math.abs((await tableTop()) - before)).toBeLessThanOrEqual(120)
+  await expect(page.getByRole('status').filter({ hasText: 'Simulação' })).toBeVisible({
+    timeout: 5000,
+  })
+})
+
+test('competição encerrada no link mostra tabela final sem Sortear', async ({ page }) => {
+  await openSignedIn(page, { path: '/' })
+  const { demoData } = await import('./support/demoData.ts')
+  const matches = demoData().rounds.flat().map((match) => ({
+    ...match,
+    status: 'finished' as const,
+    home_score: match.home_score ?? 1,
+    away_score: match.away_score ?? 0,
+  }))
+  await page.route('**/api/matches**', async (route) => {
+    if (!new URL(route.request().url()).pathname.endsWith('/matches')) {
+      await route.fallback()
+      return
+    }
+    await route.fulfill({ json: { matches, default_round: '20' } })
+  })
+  await page.goto(
+    `/simulacao/brasileirao-2026#r=20&s=1.ztntfp.&g=${DEMO.ownerGroupId}&c=BSA&t=league`,
+  )
+  await expect(
+    page.getByText('Este campeonato já terminou; não há jogos abertos para simular.'),
+  ).toBeVisible()
+  await expect(page.getByRole('table').first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Sortear' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Limpar' })).toHaveCount(0)
+})
+
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`baixa PNG da tabela simulada no tema ${colorScheme}`, async ({ page }, testInfo) => {
     await page.emulateMedia({ colorScheme })

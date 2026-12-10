@@ -443,25 +443,34 @@ function SimulationUI({
       {canSimulate ? (
         <div className={styles.simBar}>
           <SimulationToggle mode={mode} canEdit={canEdit} onChange={onChange} />
-          {mode === 'meus_palpites' && !showEmptySimulation && !pending && !error && simulation ? (
-            <div className={styles.simBanner} role="status">
-              <div className={styles.simBannerBody}>
-                <span className={styles.simBadge}>Simulação</span>
-                <p className={styles.simNote}>
-                  {simulationNote(
-                    simulation.simulated,
-                    simulation.keptLive,
-                    simulation.unverifiedLive,
-                    simulation.withoutPick,
-                  )}
-                </p>
+          {mode === 'meus_palpites' && !showEmptySimulation && !error ? (
+            pending ? (
+              <div className={`${styles.simBanner} ${styles.simBannerPending}`} role="status">
+                <div className={styles.simBannerBody}>
+                  <span className={styles.simBadge}>Atual</span>
+                  <p className={styles.simNote}>Carregando seus palpites...</p>
+                </div>
               </div>
-              {predictionsHref ? (
-                <a href={predictionsHref} onClick={onOpenPredictions} className={styles.simLink}>
-                  Palpitar
-                </a>
-              ) : null}
-            </div>
+            ) : simulation ? (
+              <div className={styles.simBanner} role="status">
+                <div className={styles.simBannerBody}>
+                  <span className={styles.simBadge}>Simulação</span>
+                  <p className={styles.simNote}>
+                    {simulationNote(
+                      simulation.simulated,
+                      simulation.keptLive,
+                      simulation.unverifiedLive,
+                      simulation.withoutPick,
+                    )}
+                  </p>
+                </div>
+                {predictionsHref ? (
+                  <a href={predictionsHref} onClick={onOpenPredictions} className={styles.simLink}>
+                    Palpitar
+                  </a>
+                ) : null}
+              </div>
+            ) : null
           ) : null}
         </div>
       ) : null}
@@ -473,10 +482,6 @@ function SimulationUI({
             Tentar novamente
           </button>
         </div>
-      ) : simulate && pending ? (
-        <p className={styles.loading} role="status">
-          Carregando seus palpites...
-        </p>
       ) : showEmptySimulation ? (
         <div className={styles.simEmpty} role="status">
           <span className={styles.simBadge}>Simulação</span>
@@ -589,9 +594,19 @@ function GroupStandings({
   const simulatedStandings = hasSimulationData
     ? computeStandings(simulation.matches, competitionCode)
     : null
-  const showTable =
+  const picksReady = !picksQuery.isPending && !picksQuery.isError
+  const showDraft =
+    !showEmptySimulation && activeMode === 'simular' && storageKey !== null && !picksQuery.isError
+  const showProjected =
     !showEmptySimulation &&
-    !(activeMode !== 'atual' && (picksQuery.isPending || picksQuery.isError))
+    activeMode === 'meus_palpites' &&
+    picksReady &&
+    simulatedStandings !== null
+  const showCurrentTable =
+    !showEmptySimulation &&
+    !picksQuery.isError &&
+    (activeMode === 'atual' ||
+      (activeMode === 'meus_palpites' && (picksQuery.isPending || !hasSimulationData)))
 
   return (
     <>
@@ -608,7 +623,7 @@ function GroupStandings({
         onOpenPredictions={onOpenPredictions}
         onRetry={() => void picksQuery.refetch()}
       />
-      {showTable && activeMode === 'simular' && storageKey ? (
+      {showDraft ? (
         <StandingsDraft
           key={storageKey}
           storageKey={storageKey}
@@ -623,9 +638,24 @@ function GroupStandings({
           currentStandings={standings}
           shareContext={{ competitionId, competitionType, competitionCode, groupId, groupName }}
         />
-      ) : showTable ? (
+      ) : showProjected ? (
         renderGroups(simulatedStandings)
+      ) : showCurrentTable ? (
+        renderGroups(null)
       ) : null}
+    </>
+  )
+}
+
+function SharedDraftSkeleton() {
+  return (
+    <>
+      <div className={styles.sharePlaceholder} aria-hidden="true" />
+      <div className={styles.sharedShell}>
+        <p className={styles.loading} role="status">
+          Carregando classificação...
+        </p>
+      </div>
     </>
   )
 }
@@ -636,6 +666,7 @@ export default function StandingsTab(props: StandingsTabProps) {
   const [selectedGroup, setSelectedGroup] = useState<string | null>(null)
 
   if (matchesQuery.isPending) {
+    if (sharedDraft) return <SharedDraftSkeleton />
     return <p className={styles.loading}>Carregando classificação...</p>
   }
 
@@ -650,6 +681,7 @@ export default function StandingsTab(props: StandingsTabProps) {
   const { matches, default_round: defaultRound } = matchesQuery.data
   const tableMatches = matches.filter((m) => standingsBucket(m, competitionCode) !== null)
   const standings = computeStandings(tableMatches, competitionCode)
+  const hasOpenMatches = tableMatches.some((m) => m.status !== 'finished')
 
   if (standings.size === 0) {
     return (
@@ -677,27 +709,36 @@ export default function StandingsTab(props: StandingsTabProps) {
   return (
     <div className={styles.root}>
       {sharedDraft ? (
-        <>
-          {sharedDraft.scores === null && (
-            <p className={styles.simEmpty} role="status">
-              Não deu para ler este link. Você pode montar uma nova simulação.
+        hasOpenMatches ? (
+          <>
+            {sharedDraft.scores === null && (
+              <p className={styles.simEmpty} role="status">
+                Não deu para ler este link. Você pode montar uma nova simulação.
+              </p>
+            )}
+            <StandingsDraft
+              storageKey={null}
+              matches={tableMatches}
+              competitionMatches={matches}
+              picks={new Map()}
+              groupPredictions={[]}
+              defaultRound={sharedDraft.round ?? defaultRound}
+              competitionType={competitionType}
+              competitionCode={competitionCode}
+              renderTable={renderGroups}
+              currentStandings={standings}
+              sharedDraft={sharedDraft.scores ?? new Map()}
+              shareContext={{ competitionId, competitionType, competitionCode, groupId, groupName }}
+            />
+          </>
+        ) : (
+          <>
+            <p className={styles.finishedNote} role="status">
+              Este campeonato já terminou; não há jogos abertos para simular.
             </p>
-          )}
-          <StandingsDraft
-            storageKey={null}
-            matches={tableMatches}
-            competitionMatches={matches}
-            picks={new Map()}
-            groupPredictions={[]}
-            defaultRound={sharedDraft.round ?? defaultRound}
-            competitionType={competitionType}
-            competitionCode={competitionCode}
-            renderTable={renderGroups}
-            currentStandings={standings}
-            sharedDraft={sharedDraft.scores ?? new Map()}
-            shareContext={{ competitionId, competitionType, competitionCode, groupId, groupName }}
-          />
-        </>
+            {renderGroups(null)}
+          </>
+        )
       ) : (
         <GroupStandings
           {...props}

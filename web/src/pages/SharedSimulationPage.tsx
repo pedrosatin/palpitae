@@ -40,7 +40,19 @@ function SharedTable({ competitionId, hash }: { competitionId: string; hash: str
 
   return (
     <div className={styles.table}>
-      {group && <Link to={`/grupos/${groupId}?tab=standings`}>{group.name}</Link>}
+      {groupId !== undefined ? (
+        <div className={styles.groupSlot}>
+          {group ? (
+            <Link
+              to={`/grupos/${groupId}?tab=standings`}
+              className={styles.groupLink}
+              title={group.name}
+            >
+              {group.name}
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
       <StandingsTab
         competitionId={competitionId}
         competitionCode={group?.competition_code ?? sharedDraft.competitionCode}
@@ -50,6 +62,17 @@ function SharedTable({ competitionId, hash }: { competitionId: string; hash: str
         sharedDraft={sharedDraft}
       />
     </div>
+  )
+}
+
+function InvalidSimulationLink({ signedIn }: { signedIn: boolean }) {
+  return (
+    <PublicEntry>
+      <ErrorState message="Link da simulação inválido." />
+      <Link to="/" className={styles.exitLink}>
+        {signedIn ? '← Meus grupos' : 'Ir para o início'}
+      </Link>
+    </PublicEntry>
   )
 }
 
@@ -68,11 +91,7 @@ export default function SharedSimulationPage({ signedIn = false }: { signedIn?: 
   }, [signedIn, hash, restoredHash, pathname, navigate])
 
   if (!competitionId || !/^[\w-]+$/.test(competitionId)) {
-    return (
-      <PublicEntry>
-        <ErrorState message="Link da simulação inválido." />
-      </PublicEntry>
-    )
+    return <InvalidSimulationLink signedIn={signedIn} />
   }
 
   if (!signedIn) {
@@ -90,7 +109,9 @@ export default function SharedSimulationPage({ signedIn = false }: { signedIn?: 
 
   return (
     <main className={styles.root}>
-      <Link to="/">← Meus grupos</Link>
+      <Link to="/" className={styles.backLink}>
+        ← Meus grupos
+      </Link>
       <h1>Simulação</h1>
       <SharedTable key={key} competitionId={competitionId} hash={hash || restoredHash} />
     </main>

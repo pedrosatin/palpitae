@@ -32,6 +32,15 @@ it('pede login antes de carregar os dados da competição', () => {
   expect(requests).not.toHaveBeenCalled()
 })
 
+it('oferece saída no link inválido para visitante e para quem está logado', () => {
+  renderSimulation('/simulacao/invalido%20com%20espaco')
+  expect(screen.getByText('Link da simulação inválido.')).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Ir para o início' })).toHaveAttribute('href', '/')
+
+  renderSimulation('/simulacao/invalido%20com%20espaco', true)
+  expect(screen.getByRole('link', { name: '← Meus grupos' })).toHaveAttribute('href', '/')
+})
+
 it('recupera a simulação que aguardava login sem enviar o fragmento', async () => {
   const data = demoData()
   const pathname = `/simulacao/${data.competition.id}`
