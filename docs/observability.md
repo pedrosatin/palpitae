@@ -222,10 +222,11 @@ sentido com ela. Ao adicionar/alterar um evento, atualize aqui.
 | `group_invite_rotated` | `group_id` | `user_hash` | — | — |
 | `group_deleted` | `group_id` | `user_hash` | `competition_id` (UUID; ausente em eventos anteriores ao deploy do enriquecimento) | — |
 | `member_removed` | `group_id` | `user_hash` (do removido) | `reason` (`self`=saiu sozinho / `admin`=removido pelo dono) | — |
-| `login_success` | `user_hash` | `invite_corr_hash` (hash do cookie `invite_funnel` em até 24 h, vazio fora do funil ou em eventos anteriores) | `method` (`google`/`google_onetap`) | — |
+| `login_success` | `user_hash` | `invite_corr_hash` (hash do cookie `invite_funnel` em até 24 h, vazio fora do funil ou em eventos anteriores) | `method` (`google`/`google_onetap`/`passkey`) | — |
 | `account_created` | `origin` (`convite`/`guia`/`busca`/`direto`/`desconhecida`) | `guide_slug` (slug de guia publicado, vazio nas demais origens e no índice dos guias) | `method` (`google`/`google_onetap`) | `invite_corr_hash` (mesmo valor de `login_success`) |
+| `passkey_registered` | `user_hash` | — | — | — |
 | `logout_all` | `user_hash` | — | — | — |
-| `login_failure` | `reason` (`session_expired`/`state_mismatch`/`exchange_failed`/`email_conflict`/`onetap_invalid`) | `invite_corr_hash` (mesmo contrato de `login_success`) | — | — |
+| `login_failure` | `reason` (`session_expired`/`state_mismatch`/`exchange_failed`/`email_conflict`/`onetap_invalid`/`passkey_invalid`) | `invite_corr_hash` (mesmo contrato de `login_success`) | — | — |
 | `oauth_error` | `error_code` | `invite_corr_hash` (mesmo contrato de `login_success`) | — | — |
 | `matches_cache` | `result` (`hit`/`miss`) | `competition_id` | — | — |
 | `security_storage_error` | `source` (`request_limits`/`logout`/`logout_all`/`cleanup`) | `category` (`read`/`write`/`oauth`) em `request_limits`; `error_message` nos demais | `error_message` (só em `request_limits`) | — |

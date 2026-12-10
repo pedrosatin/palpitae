@@ -25,6 +25,17 @@ erDiagram
         text nickname
         text avatar_url
     }
+    passkeys {
+        text credential_id PK
+        text user_id FK
+        blob public_key
+        integer counter
+        text transports
+        text device_type
+        integer backed_up
+        text created_at
+        text last_used_at
+    }
     competitions {
         text id PK
         text name
@@ -105,6 +116,7 @@ erDiagram
     }
 
     users ||--o| profiles : "has"
+    users ||--o{ passkeys : "owns"
     users ||--o{ group_members : "joins"
     users ||--o{ predictions : "makes"
     users ||--o{ leaderboard : "ranked in"
@@ -141,6 +153,27 @@ Unique constraint: `(provider, provider_id)`
 Unique index `idx_users_email_lower` on `lower(email)` (migration `0041`): one account per e-mail,
 case-insensitive. A login whose Google e-mail belongs to another account is refused with
 `auth_error=email_conflict`; neither account changes.
+
+---
+
+### `passkeys`
+
+WebAuthn credentials for passwordless login (migration `0056`). Created only while the user is
+already signed in with Google. `POST /auth/logout-all` does not delete these rows.
+
+| Column          | Type        | Notes |
+| --------------- | ----------- | ----- |
+| `credential_id` | TEXT PK     | Base64url credential id |
+| `user_id`       | TEXT FK     | References `users.id` ON DELETE CASCADE |
+| `public_key`    | BLOB        | COSE public key |
+| `counter`       | INTEGER     | Signature counter |
+| `transports`    | TEXT        | JSON array of transports, nullable |
+| `device_type`   | TEXT        | `singleDevice` or `multiDevice` |
+| `backed_up`     | INTEGER     | 0/1 |
+| `created_at`    | TEXT        | ISO 8601 UTC |
+| `last_used_at`  | TEXT        | ISO 8601 UTC, nullable |
+
+Index `idx_passkeys_user_id` on `user_id`. Application limit: 10 passkeys per user.
 
 ---
 

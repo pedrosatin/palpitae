@@ -2149,3 +2149,34 @@ A CSP permite os recursos do GIS pelos caminhos documentados em
 [`docs/security.md`](../security.md). O client OAuth no Google Cloud precisa
 autorizar `https://palpitae.com.br`, `http://localhost:5173` e `http://localhost`
 como origens JavaScript para o funcionamento nos respectivos ambientes.
+
+## ADR-035: Passkeys na API com SimpleWebAuthn
+
+**Status:** Accepted
+**Date:** 2026-12-10
+
+### Context
+
+A fase 1 (One Tap) cobre login sem redirect para quem já usa Google. O quick
+sign-in do Chrome (`uiMode: 'immediate'`) exige passkey ou senha salva no
+aparelho. O Palpitae ainda não tinha WebAuthn na API.
+
+### Decision
+
+- Usar `@simplewebauthn/server` v14 para gerar opções e verificar attestation
+  e assertion. Implementar CBOR/COSE à mão aumentaria risco sem ganho no
+  volume atual (~centenas de usuários).
+- Guardar o desafio da cerimônia no cookie HttpOnly `passkey_challenge` por
+  300 segundos (mesmo padrão dos cookies OAuth/One Tap) e apagá-lo no verify.
+  Uma tabela D1 de desafio de uso único não se justifica na escala atual.
+- Derivar `rpID` do host de `FRONTEND_URL` e `expectedOrigin` do próprio
+  `FRONTEND_URL`, com `rpName` fixo `Palpitaê`. Sem variável de ambiente nova.
+- Persistir credenciais em `passkeys` (migration `0056`), com FK
+  `ON DELETE CASCADE`, teto de 10 por usuário. `logout-all` não apaga passkeys.
+- No login, `allowCredentials` vazio para o Immediate UI mode.
+
+### Consequences
+
+O front (ticket seguinte) consome as rotas em `/auth/passkeys/*` e pode oferecer
+quick sign-in no Chrome. O bundle do Worker precisa continuar cabendo no plano
+Free; a prova é o `wrangler deploy --dry-run`.
