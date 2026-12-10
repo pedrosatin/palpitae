@@ -1449,12 +1449,37 @@ describe('simulação recebida', () => {
       new Map([['m1', { home: 1, away: 0 }]]),
     )
     await user.click(screen.getByRole('button', { name: 'Copiar link' }))
-    expect(await screen.findByText('Link copiado.')).toBeVisible()
+    expect(await screen.findByRole('button', { name: 'Link copiado' })).toBeVisible()
+    expect(screen.queryByText('Link copiado.', { ignore: '.sr-only' })).not.toBeInTheDocument()
     expect(writeText).toHaveBeenCalledTimes(2)
     expect(mockTrackEvent).toHaveBeenCalledWith('click_standings_compartilhar', { type: 'link' })
     expect(vi.mocked(fetch).mock.calls.every(([url]) => !String(url).includes('predictions'))).toBe(
       true,
     )
+  })
+
+  it('confirma o link no botão por 2 s e renova a confirmação no segundo toque', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      vi.stubGlobal('matchMedia', () => ({ matches: true }))
+      mockFetch([makeMatch()])
+      render(<StandingsTab competitionId="cup" sharedDraft={readStandingsDraftShare('#s=2.bad')} />)
+      await screen.findByRole('region', { name: 'Tabela simulada' })
+      await user.click(screen.getByRole('button', { name: /^Compartilhar$/ }))
+      await user.click(screen.getByRole('button', { name: 'Copiar link' }))
+      expect(await screen.findByRole('button', { name: 'Link copiado' })).toBeVisible()
+
+      await act(() => vi.advanceTimersByTimeAsync(1500))
+      await user.click(screen.getByRole('button', { name: 'Link copiado' }))
+      await act(() => vi.advanceTimersByTimeAsync(1500))
+      expect(screen.getByRole('button', { name: 'Link copiado' })).toBeVisible()
+
+      await act(() => vi.advanceTimersByTimeAsync(600))
+      expect(screen.getByRole('button', { name: 'Copiar link' })).toBeVisible()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('mostra a tabela final quando a competição já terminou', async () => {

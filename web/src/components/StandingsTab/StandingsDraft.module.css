@@ -385,18 +385,30 @@
   margin-block-start: var(--space-2);
 }
 
-.shareMessage {
-  margin: var(--space-1) 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
+.shareCopied {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline: calc(-0.5 * (12px + var(--space-1)));
 }
 
-.shareMessage:empty {
-  margin: 0;
+.shareMessage {
+  min-block-size: calc(2 * var(--font-size-sm) * var(--line-height-normal));
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+.shareManual {
+  min-block-size: calc(44px + var(--space-2));
+  padding-block-start: var(--space-2);
 }
 
 .share input {
-  width: 100%;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 44px;
   min-width: 0;
   padding: var(--space-2);
   border: 1px solid var(--color-border);
