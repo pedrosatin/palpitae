@@ -340,9 +340,20 @@ export async function verifyLoginAssertion(
       `UPDATE passkeys
        SET counter = ?, last_used_at = datetime('now')
        WHERE credential_id = ?
+         AND user_id = ?
+         AND public_key = ?
+         AND counter = ?
          AND (counter < ? OR (counter = 0 AND ? = 0))`,
     )
-    .bind(newCounter, passkey.credential_id, newCounter, newCounter)
+    .bind(
+      newCounter,
+      passkey.credential_id,
+      passkey.user_id,
+      asUint8Array(passkey.public_key),
+      passkey.counter,
+      newCounter,
+      newCounter,
+    )
     .run()
 
   if (Number(updated.meta?.changes ?? 0) !== 1) {

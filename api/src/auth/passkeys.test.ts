@@ -539,6 +539,60 @@ describe('passkeys API', () => {
     expect(loginRes.headers.getSetCookie().join(';')).not.toContain('session=')
   })
 
+  async function loginRacingUpdate(race: (sqlite: DatabaseSync, credentialId: string) => void) {
+    const { call, session, challengeCookieFrom, registerPasskey, sqlite, env } = await fixture()
+    const token = await session('user-1', 'one@example.com')
+    const authn = await createSoftAuthenticator(RP_ID)
+    await registerPasskey(token, authn)
+    const db = env.DB
+    env.DB = {
+      ...db,
+      prepare(sql: string) {
+        if (sql.includes('UPDATE passkeys')) race(sqlite, authn.credentialId)
+        return db.prepare(sql)
+      },
+    } as D1Database
+
+    const loginOptsRes = await call('/auth/passkeys/login/options', { method: 'POST' })
+    const loginOpts = (await loginOptsRes.json()) as { challenge: string }
+    const assertion = await authn.assert({
+      challenge: loginOpts.challenge,
+      origin: FRONT,
+      userHandle: 'user-1',
+    })
+    return call('/auth/passkeys/login/verify', {
+      method: 'POST',
+      body: assertion,
+      cookie: `${PASSKEY_LOGIN_COOKIE}=${challengeCookieFrom(loginOptsRes, PASSKEY_LOGIN_COOKIE)}`,
+    })
+  }
+
+  it('credencial apagada entre a leitura e a gravação do contador não gera sessão', async () => {
+    const res = await loginRacingUpdate((sqlite, id) => {
+      sqlite.prepare('DELETE FROM passkeys WHERE credential_id = ?').run(id)
+    })
+    expect(res.status).toBe(401)
+    expect(res.headers.getSetCookie().join(';')).not.toContain('session=')
+  })
+
+  it('credencial recadastrada com o mesmo id e outra chave no meio do login não gera sessão', async () => {
+    const res = await loginRacingUpdate((sqlite, id) => {
+      sqlite
+        .prepare('UPDATE passkeys SET user_id = ?, public_key = ? WHERE credential_id = ?')
+        .run('user-2', new Uint8Array([1, 2, 3]), id)
+    })
+    expect(res.status).toBe(401)
+    expect(res.headers.getSetCookie().join(';')).not.toContain('session=')
+  })
+
+  it('contador avançado por outro login no meio da verificação não gera sessão', async () => {
+    const res = await loginRacingUpdate((sqlite, id) => {
+      sqlite.prepare('UPDATE passkeys SET counter = counter + 100 WHERE credential_id = ?').run(id)
+    })
+    expect(res.status).toBe(401)
+    expect(res.headers.getSetCookie().join(';')).not.toContain('session=')
+  })
+
   it('userHandle divergente dá 401', async () => {
     const { call, session, challengeCookieFrom, registerPasskey } = await fixture()
     const token = await session('user-1', 'one@example.com')
