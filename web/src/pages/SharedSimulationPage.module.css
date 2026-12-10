@@ -12,7 +12,8 @@
 }
 
 .backLink,
-.groupLink {
+.groupLink,
+.exitLink {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -26,7 +27,8 @@
 }
 
 .backLink:active,
-.groupLink:active {
+.groupLink:active,
+.exitLink:active {
   transform: scale(var(--scale-press));
 }
 
@@ -53,20 +55,7 @@
 }
 
 .exitLink {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
   margin-block-start: var(--space-4);
-  color: var(--color-accent);
-  font-size: var(--font-size-md);
-  font-weight: var(--font-weight-medium);
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-  transition: transform var(--duration-press) var(--ease-out);
-}
-
-.exitLink:active {
-  transform: scale(var(--scale-press));
 }
 
 .table {

@@ -23,7 +23,7 @@ export function fetchCompetitionMatches(
   ).then((r) => {
     if (!r.ok) {
       if (r.status === 403 || r.status === 404) {
-        throw new Error('Você não tem acesso a esta competição ou o link expirou.')
+        throw new Error('Você não tem acesso a esta competição.')
       }
       throw new Error('Erro ao carregar jogos')
     }
@@ -46,15 +46,7 @@ export function competitionMatchesQueryOptions(competitionId: string) {
 }
 
 export function matchesQueryErrorMessage(error: unknown, isError: boolean): string | null {
-  if (error instanceof Error) {
-    if (
-      error.message === 'Você não tem acesso a esta competição ou o link expirou.' ||
-      /\b(403|404)\b/.test(error.message)
-    ) {
-      return 'Você não tem acesso a esta competição ou o link expirou.'
-    }
-    return error.message
-  }
+  if (error instanceof Error) return error.message
   if (isError) return 'Erro ao carregar jogos'
   return null
 }

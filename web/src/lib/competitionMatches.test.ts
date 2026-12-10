@@ -56,7 +56,7 @@ describe('competitionMatches', () => {
         status: 403,
       } as Response)
       await expect(fetchCompetitionMatches('comp-403')).rejects.toThrow(
-        'Você não tem acesso a esta competição ou o link expirou.',
+        'Você não tem acesso a esta competição.',
       )
 
       vi.mocked(apiFetch).mockResolvedValueOnce({
@@ -64,7 +64,7 @@ describe('competitionMatches', () => {
         status: 404,
       } as Response)
       await expect(fetchCompetitionMatches('comp-404')).rejects.toThrow(
-        'Você não tem acesso a esta competição ou o link expirou.',
+        'Você não tem acesso a esta competição.',
       )
     })
   })

@@ -1497,7 +1497,7 @@ describe('simulação recebida', () => {
     } as Response)
     render(<StandingsTab competitionId="cup" sharedDraft={readStandingsDraftShare('#s=1.ztntfp.')} />)
     expect(
-      await screen.findByText('Você não tem acesso a esta competição ou o link expirou.'),
+      await screen.findByText('Você não tem acesso a esta competição.'),
     ).toBeVisible()
   })
 })
