@@ -1,32 +1,31 @@
-import { buildAuthUrl } from '../../config'
+import { useState } from 'react'
 import { markLoginStarted } from '../../analytics/funnel'
 import { trackEvent } from '../../analytics/ga'
 import { getSignupOrigin } from '../../analytics/signupOrigin'
+import { buildAuthUrl } from '../../config'
 import { googleLoginTarget } from '../../lib/loginRedirect'
+import { tryImmediatePasskeyLogin } from '../../lib/passkeys'
+import type { CompleteOneTap } from '../PublicEntry/GoogleOneTap'
 import styles from './GoogleLoginButton.module.css'
 
 interface GoogleLoginButtonProps {
   label?: string
   redirect?: string
   onBeforeRedirect?: () => void
+  quickPasskey?: boolean
+  completeSignIn?: CompleteOneTap
 }
 
-/**
- * "Sign in with Google" button.
- *
- * Clicking navigates to the backend's GET /auth/google endpoint, which
- * sets the PKCE verifier/state cookies and redirects the user to Google.
- * All OAuth handling lives in the API — no tokens are ever touched here.
- *
- * Styled per Google's Sign-In Button branding guidelines:
- *   white surface, Google multicolour "G" logo, dark label text.
- */
 export default function GoogleLoginButton({
   label = 'Entrar com Google',
   redirect,
   onBeforeRedirect,
+  quickPasskey = false,
+  completeSignIn,
 }: GoogleLoginButtonProps) {
-  function handleClick() {
+  const [busy, setBusy] = useState(false)
+
+  function goToGoogle() {
     trackEvent('click_login_google')
     markLoginStarted()
     onBeforeRedirect?.()
@@ -39,8 +38,40 @@ export default function GoogleLoginButton({
     window.location.href = url.toString()
   }
 
+  async function handleClick() {
+    if (busy) return
+    if (!quickPasskey || !completeSignIn) {
+      goToGoogle()
+      return
+    }
+
+    setBusy(true)
+    try {
+      const result = await tryImmediatePasskeyLogin()
+      if (result === 'ok') {
+        trackEvent('passkey_quick_signin', { result: 'success' })
+        markLoginStarted('passkey')
+        onBeforeRedirect?.()
+        const { pathname, search } = window.location
+        const destination = googleLoginTarget(pathname, search, redirect)
+        await completeSignIn(destination, () => true)
+        return
+      }
+      trackEvent('passkey_quick_signin', { result: 'fallback' })
+      goToGoogle()
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
-    <button type="button" className={styles.button} onClick={handleClick} aria-label={label}>
+    <button
+      type="button"
+      className={styles.button}
+      onClick={() => void handleClick()}
+      aria-label={label}
+      disabled={busy}
+    >
       <GoogleLogo className={styles.icon} />
       <span>{label}</span>
     </button>

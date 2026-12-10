@@ -13,11 +13,14 @@ import { consumeAcceptedInvite } from '../../lib/invite'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { trackEvent } from '../../analytics/ga'
 import { deadlineBanner, sortByUrgency } from '../../lib/dashboardStatus'
+import { isPasskeyOfferPending } from '../../lib/passkeyPrompt'
+import { platformAuthenticatorAvailable } from '../../lib/passkeys'
 import { withoutParam } from '../../lib/searchParams'
 import type { User } from '../../types'
 import { useDashboardGroups } from './hooks/useDashboardGroups'
 import { useStatusClock } from './hooks/useStatusClock'
 import NextDeadlineBanner from './NextDeadlineBanner'
+import PasskeyOfferCard from './PasskeyOfferCard'
 import styles from './DashboardPage.module.css'
 
 interface DashboardPageProps {
@@ -149,6 +152,8 @@ function DashboardContent({
   groups,
   nowMs,
   canCreateGroup,
+  showPasskeyOffer,
+  onPasskeyOfferDone,
   onRetry,
   onCreateGroup,
   onJoinGroup,
@@ -158,6 +163,8 @@ function DashboardContent({
   groups: GroupWithStats[]
   nowMs: number
   canCreateGroup: boolean
+  showPasskeyOffer: boolean
+  onPasskeyOfferDone: () => void
   onRetry: () => void
   onCreateGroup: () => void
   onJoinGroup: () => void
@@ -183,9 +190,12 @@ function DashboardContent({
     )
   }
 
+  const offer = showPasskeyOffer ? <PasskeyOfferCard onDone={onPasskeyOfferDone} /> : null
+
   if (groups.length === 0) {
     return (
       <div className={styles.content}>
+        {offer}
         <EmptyState
           canCreateGroup={canCreateGroup}
           onCreateGroup={onCreateGroup}
@@ -197,6 +207,7 @@ function DashboardContent({
 
   return (
     <div className={styles.content}>
+      {offer}
       <GroupsList groups={groups} nowMs={nowMs} />
     </div>
   )
@@ -245,6 +256,20 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
   const [autoJoin, setAutoJoin] = useState(
     () => !!normalizedPendingInvite && consumeAcceptedInvite(normalizedPendingInvite),
   )
+  const [passkeyOffer, setPasskeyOffer] = useState<'checking' | 'show' | 'hide'>(() =>
+    isPasskeyOfferPending() ? 'checking' : 'hide',
+  )
+
+  useEffect(() => {
+    if (passkeyOffer !== 'checking') return
+    let active = true
+    void platformAuthenticatorAvailable().then((ok) => {
+      if (active) setPasskeyOffer(ok ? 'show' : 'hide')
+    })
+    return () => {
+      active = false
+    }
+  }, [passkeyOffer])
 
   function handleGroupCreated() {
     fetchGroups(true)
@@ -284,11 +309,13 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
 
       <main className={styles.main}>
         <DashboardContent
-          loading={loading || Boolean(matchedInviteGroupId)}
+          loading={loading || Boolean(matchedInviteGroupId) || passkeyOffer === 'checking'}
           error={error}
           groups={groups}
           nowMs={nowMs}
           canCreateGroup={canCreateGroup}
+          showPasskeyOffer={passkeyOffer === 'show'}
+          onPasskeyOfferDone={() => setPasskeyOffer('hide')}
           onRetry={() => fetchGroups(true)}
           onCreateGroup={() => setCreateOpen(true)}
           onJoinGroup={() => setJoinOpen(true)}

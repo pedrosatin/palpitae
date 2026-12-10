@@ -8,6 +8,11 @@ import { createTestQueryClient, renderWithQuery } from '../../test-utils'
 import SettingsPage from './SettingsPage'
 
 vi.mock('../../analytics/ga', () => ({ trackEvent: vi.fn() }))
+vi.mock('../../lib/passkeys', () => ({
+  listPasskeys: vi.fn().mockResolvedValue([]),
+  registerPasskey: vi.fn(),
+  deletePasskey: vi.fn(),
+}))
 
 const user = { id: 'u1', email: 'user@example.com' }
 

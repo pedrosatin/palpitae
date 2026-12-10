@@ -110,6 +110,7 @@ export default function SharedSimulationPage({
           redirect={pathname}
           onBeforeRedirect={() => rememberLink(pathname, hash)}
           completeOneTap={completeOneTap}
+          quickPasskey
         />
       </PublicEntry>
     )

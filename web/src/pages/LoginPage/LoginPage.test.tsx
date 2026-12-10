@@ -57,9 +57,10 @@ describe('LoginPage – dados do Google', () => {
     expect(link.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('oferece só o login com Google', () => {
+  it('oferece login com Google e com passkey', () => {
     renderLogin()
-    expect(screen.getAllByRole('button')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Entrar com Google' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Entrar com passkey' })).toBeInTheDocument()
   })
 })
 

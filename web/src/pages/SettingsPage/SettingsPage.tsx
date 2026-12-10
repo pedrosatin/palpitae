@@ -24,6 +24,7 @@ import {
   type ThemePreference,
 } from '../../lib/theme'
 import type { User } from '../../types'
+import PasskeysSection from './PasskeysSection'
 import styles from './SettingsPage.module.css'
 
 const REMINDER_RULE =
@@ -261,6 +262,8 @@ export default function SettingsPage({ user, onLogout, onLogoutAll }: SettingsPa
                 Configuração salva com sucesso.
               </div>
             </Collapse>
+
+            <PasskeysSection />
 
             <section className={styles.section}>
               <h2 className={styles.sectionTitle}>Conta</h2>

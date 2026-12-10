@@ -97,6 +97,7 @@ function InviteActions({
         onBeforeRedirect={ready ? () => markInviteAccepted(code) : undefined}
         completeOneTap={completeOneTap}
         oneTapContext="use"
+        quickPasskey
       >
         <p className={styles.notice} aria-hidden={!ready}>
           {ready ? 'Depois do login, você já entra no grupo.' : '\u00a0'}

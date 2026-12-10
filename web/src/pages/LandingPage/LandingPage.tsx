@@ -1,9 +1,13 @@
-import { Link } from 'react-router-dom'
+import { useState, type MouseEvent } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { markLoginStarted } from '../../analytics/funnel'
+import { trackEvent } from '../../analytics/ga'
 import ErrorState from '../../components/ErrorState'
 import GoogleLoginButton from '../../components/GoogleLoginButton'
-import { trackEvent } from '../../analytics/ga'
+import type { CompleteOneTap } from '../../components/PublicEntry/GoogleOneTap'
 import { CONTACT_EMAIL } from '../../lib/contact'
-import { EMAIL_CONFLICT_NOTICE } from '../../lib/loginRedirect'
+import { EMAIL_CONFLICT_NOTICE, googleLoginTarget } from '../../lib/loginRedirect'
+import { tryImmediatePasskeyLogin } from '../../lib/passkeys'
 import styles from './LandingPage.module.css'
 import { LANDING_GUIDE_LINKS } from './guideLinks'
 import { catalogEyebrow, catalogFaqAnswer, groupCatalog } from './competitionCatalog'
@@ -18,10 +22,16 @@ import { catalogEyebrow, catalogFaqAnswer, groupCatalog } from './competitionCat
  *
  * Screenshots live in /public/screenshots/ and are served statically.
  */
-export default function LandingPage({ emailConflict = false }: { emailConflict?: boolean } = {}) {
+export default function LandingPage({
+  emailConflict = false,
+  completeSignIn,
+}: {
+  emailConflict?: boolean
+  completeSignIn?: CompleteOneTap
+} = {}) {
   return (
     <div className={styles.root}>
-      <Header />
+      <Header completeSignIn={completeSignIn} />
       <main>
         <Hero emailConflict={emailConflict} />
         <Features />
@@ -36,7 +46,31 @@ export default function LandingPage({ emailConflict = false }: { emailConflict?:
   )
 }
 
-function Header() {
+function Header({ completeSignIn }: { completeSignIn?: CompleteOneTap }) {
+  const navigate = useNavigate()
+  const [busy, setBusy] = useState(false)
+
+  async function handleEntrar(event: MouseEvent<HTMLAnchorElement>) {
+    trackEvent('click_nav_entrar')
+    if (!completeSignIn || busy) return
+    event.preventDefault()
+    setBusy(true)
+    try {
+      const result = await tryImmediatePasskeyLogin()
+      if (result === 'ok') {
+        trackEvent('passkey_quick_signin', { result: 'success' })
+        markLoginStarted('passkey')
+        const destination = googleLoginTarget(window.location.pathname, window.location.search)
+        await completeSignIn(destination, () => true)
+        return
+      }
+      trackEvent('passkey_quick_signin', { result: 'fallback' })
+      void navigate('/entrar')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <header className={styles.nav}>
       <div className={styles.navInner}>
@@ -74,7 +108,12 @@ function Header() {
           <a href="#faq" className={styles.navLink} onClick={() => trackEvent('click_nav_faq')}>
             Dúvidas
           </a>
-          <Link to="/entrar" className={styles.navCta} onClick={() => trackEvent('click_nav_entrar')}>
+          <Link
+            to="/entrar"
+            className={styles.navCta}
+            onClick={(event) => void handleEntrar(event)}
+            aria-disabled={busy || undefined}
+          >
             Entrar
           </Link>
         </nav>
