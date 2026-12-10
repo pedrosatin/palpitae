@@ -492,8 +492,8 @@
 }
 
 .simLink:active {
-  transform: scale(var(--scale-press));
   background-color: var(--color-surface-elevated);
+  transform: scale(var(--scale-press));
 }
 
 .simEmpty {
