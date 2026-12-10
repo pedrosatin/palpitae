@@ -150,8 +150,18 @@ function predictionsState(data: DemoData) {
 }
 
 function demoRoutes(data: DemoData) {
-  const { groups, user, competition, current, previous, inviteGroup, requests, standings, at } =
-    data
+  const {
+    groups,
+    user,
+    competition,
+    current,
+    previous,
+    inviteGroup,
+    requests,
+    standings,
+    periodStandings,
+    at,
+  } = data
   const listed = (group: GroupDetail) => !data.unlistedGroupIds.includes(group.id)
   const doubles = new Map<string, Map<string, string>>()
   const doublePicks = (groupId: string) => {
@@ -326,6 +336,7 @@ function demoRoutes(data: DemoData) {
         round: standings.length > 0 ? (previous[0]?.round ?? null) : null,
         standings,
       })
+      routes[`${root}/period-standings`] = () => periodStandings
       routes[`${root}/live-partial`] = () => ({ status: 'none' })
       if (group.join_requests_enabled) routes[`${root}/join-requests`] = () => ({ requests })
     }
@@ -535,6 +546,11 @@ const datasets = {
   one: oneData,
 } satisfies Record<string, () => DemoData>
 
+const nodeEnv = (globalThis as { process?: { env?: Record<string, string | undefined> } })
+  .process?.env
+
+const DEFAULT_BASE_URL = nodeEnv?.E2E_BASE_URL || 'http://localhost:5173'
+
 type Dataset = keyof typeof datasets
 
 /** Instala uma API simulada com estado isolado por página. */
@@ -581,7 +597,7 @@ export async function mockApi(
 /** Abre uma rota logada pelo Vite, com a API simulada na mesma origem. */
 export async function openSignedIn(
   page: Page,
-  { baseUrl = 'http://localhost:5173', path = '/', ...options }: OpenOptions = {},
+  { baseUrl = DEFAULT_BASE_URL, path = '/', ...options }: OpenOptions = {},
 ) {
   await mockApi(page, options)
   await page.goto(new URL(path, baseUrl).href)

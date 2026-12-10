@@ -230,6 +230,32 @@ export function demoData() {
     { position: 2, display: 'Marina', points: 57, is_you: true },
     { position: 3, display: 'Bia', points: 44, is_you: false },
   ]
+  const periodStandings = {
+    turno: { cut_round: 10, last_round: 20 },
+    months: ['2026-11', '2026-10'],
+    standings: {
+      'turno-1': [
+        { user_id: members[0].user_id, points: 33, exact_hits: 6 },
+        { user_id: members[1].user_id, points: 31, exact_hits: 5 },
+        { user_id: members[2].user_id, points: 24, exact_hits: 3 },
+      ],
+      'turno-2': [
+        { user_id: members[1].user_id, points: 20, exact_hits: 4 },
+        { user_id: members[0].user_id, points: 14, exact_hits: 2 },
+        { user_id: members[2].user_id, points: 12, exact_hits: 1 },
+      ],
+      '2026-11': [
+        { user_id: members[0].user_id, points: 18, exact_hits: 4 },
+        { user_id: members[1].user_id, points: 16, exact_hits: 3 },
+        { user_id: members[2].user_id, points: 9, exact_hits: 1 },
+      ],
+      '2026-10': [
+        { user_id: members[2].user_id, points: 15, exact_hits: 3 },
+        { user_id: members[1].user_id, points: 12, exact_hits: 2 },
+        { user_id: members[0].user_id, points: 11, exact_hits: 2 },
+      ],
+    },
+  }
   return {
     user,
     competition,
@@ -243,6 +269,7 @@ export function demoData() {
     requests,
     saved,
     podium: podium as PodiumEntry[] | null,
+    periodStandings,
     openPickers: ['demo-rafa', 'demo-bia'],
     unlistedGroupIds: [] as string[],
     pendingSeasonInvites: [] as {

@@ -2126,10 +2126,40 @@ Prender o foco, travar a rolagem (inclusive no Safari do iOS), devolver o foco a
 
 ## ADR-034: Jogo em dobro em tabela própria, multiplicador gravado pela pontuação
 
+## ADR-035: Ranking por turno e por mês agregado na leitura
+
 **Status:** Accepted
 **Date:** 2026-12-10
 
 ### Context
+
+O item 3 da Fase 1 do plano do Cartola 2027 (`docs/product/cartola-2027.md`) pede o ranking do grupo por turno e por mês, derivado dos pontos que já existem (palpites pontuados, rodada e data dos jogos). A agregação pesada por requisição não cabe no orçamento da ADR-022, e o ticket exige a comparação de duas opções de cache/agregação.
+
+O `leaderboard` da temporada é materializado pelo cron de pontuação (`leaderboardRefreshStatement`, um `INSERT ... SELECT SUM` por grupo a cada passada). Estender esse caminho para períodos multiplicaria as linhas gravadas por membro: 2 turnos + até ~12 meses ≈ 14 linhas por membro por passada, contra 1 hoje.
+
+### Decision
+
+Agregação na leitura, em uma passada, com custo proporcional aos palpites do próprio grupo:
+
+- `GET /groups/:id/period-standings` (`api/src/groups/periodStandings.ts`) responde todos os recortes de uma vez: 1º turno, 2º turno e cada mês. A interface troca de recorte sem nova leitura; o `staleTime` de 30 s no cliente evita refetch em troca de aba.
+- A busca parte dos palpites do grupo (`idx_predictions_group`) e junta `matches` por chave primária. Buscar a partir dos jogos (`idx_predictions_match`) mediu menos linhas num banco de um grupo só, mas o índice não carrega o grupo: em produção leria as entradas de TODOS os grupos da competição — custo proporcional aos palpites alheios. Rejeitado.
+- Mês segue a data do jogo em Brasília, com `-3 hours` fixo no SQL. O Brasil não tem horário de verão desde 2019; se voltar, o `-3` e o agrupamento por dia do fallback da ESPN (ADR-018) mudam juntos.
+- Turno só em liga (`competitions.type = 'league'`) com pelo menos 2 rodadas lineares: numéricas, em fase sem mata-mata. O corte é `ceil(rodada máxima / 2)` do calendário descoberto. A football-data publica o calendário inteiro na descoberta diária (ADR-010), então o corte é estável desde a 1ª rodada; se o calendário vier incompleto, o recorte segue o calendário conhecido e o rótulo na UI mostra as rodadas atuais. Copa sem rodada linear (estaduais, Copa do Nordeste) não recebe turno; a UI mostra só temporada e mês com uma nota explicando. Liga de provedor sem `week`/`matchday` (Série B pela ESPN) também fica sem turno, com estado vazio explicando.
+- Mês aparece só quando o grupo tem palpite pontuado nele; membro sem palpite no recorte entra com 0, como na temporada. Desempate idêntico ao da temporada (`rankingOrderSql`): pontos, exatos, entrada e `user_id` binário.
+
+### Consequences
+
+- `periodStandings.rowsRead.test.ts` mede no D1 real (Miniflare): ~762 linhas para o corte do turno (só o calendário) e ~87 mil linhas no teto absoluto (50 membros, 380 jogos, tudo palpado) — a mesma ordem que o `round-standings`, que lê os palpites do grupo duas vezes a cada carga de ranking e nunca teve o teto medido.
+- **Conta honesta do ADR-022 no teto absoluto (que nenhum grupo real alcança hoje):** o orçamento diário por usuário de 250 mil leituras dá ~2,8 consultas do recorte por dia (não "várias"); somando as ~2 leituras do `round-standings` por carga de ranking, um membro nesse grupo hipotético chega ao 429 depois de 1 ou 2 aberturas. Pela conta inteira (5 milhões/dia), 57 dessas consultas no teto esgotariam o dia; um grupo de 50 membros em que cada um abre o recorte uma vez consome ~87% da cota do dia. O gatilho de ação é o da ADR-022: se aparecer grupo perto do teto (grande e com tudo palpado), a alternativa registrada é o índice cobrindo a consulta, `predictions(group_id, match_id, user_id, points_awarded, penalty_points, classified_points)`, que corta a leitura de ~4 para ~2 linhas por palpite ao custo de 1 linha escrita a mais por palpite. Grupos reais de 10 membros ficam uma ordem de grandeza abaixo de qualquer um desses números.
+- A resposta carrega todos os recortes de uma vez, então o custo é por abertura do ranking com recorte, não por troca de recorte.
+- Sem tabela nova, sem cron novo e sem invalidação: correção de placar, jogo remarcado e regra de pontuação mudada aparecem na leitura seguinte, sempre consistentes com o que está pontuado.
+- O corte do turno pode se mover se o calendário da liga for descoberto em pedaços — aceito porque a football-data entrega o calendário inteiro e o rótulo do recorte mostra as rodadas vigentes.
+
+### Alternatives Considered
+
+**Agregação materializada no cron de pontuação** (tabela por grupo/usuário/período): leitura barata (uma linha por membro por recorte), mas as linhas gravadas por passada de pontuação sobem ~14× por membro contra a cota de escrita da conta inteira (100 mil/dia, a mais apertada da ADR-022), e cada fronteira vira uma invalidação: mês de Brasília, corte que segue o calendário, jogo remarcado que cruza o mês depois de pontuado, correção de placar e mudança de regra exigindo rebuild por período. Rejeitada.
+
+**Cache em memória do isolado com TTL curto**: salvaria leituras repetidas, mas o isolado é efêmero e por colo, a invalidação depois da pontuação precisaria de sinalização e o ganho sobre uma consulta por sessão de ranking não paga a complexidade. Não adotada.
 
 Cada membro escolhe, por grupo e por rodada, um jogo que vale o dobro, e pode trocar até o jogo começar. O dobro vale sobre o total do jogo (placar, vencedor, pênalti e classificado), e a parcial ao vivo da Fase 1 tem de herdá-lo da mesma função de pontuação do poller, sem cálculo duplicado.
 
