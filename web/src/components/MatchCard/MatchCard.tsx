@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { formatMatchTime } from '../../lib/matchTime'
 import { isResultOverdue } from '../../lib/resultOverdue'
 import { pickPoints, pointsLabel } from '../../lib/roundSummary'
@@ -46,6 +47,8 @@ function stateLabel(
 
 export default function MatchCard(props: MatchCardProps) {
   const { match, outcomeOnly = false } = props
+  const [shownDoubled, setShownDoubled] = useState(props.doubleMatch !== undefined)
+  const [markEnters, setMarkEnters] = useState(false)
 
   const {
     locked,
@@ -86,6 +89,10 @@ export default function MatchCard(props: MatchCardProps) {
   const statusText =
     error && status === 'saved' ? null : <StatusText status={status} justSaved={justSaved} />
   const doubled = props.doubleMatch !== undefined
+  if (doubled !== shownDoubled) {
+    setShownDoubled(doubled)
+    if (doubled) setMarkEnters(true)
+  }
   const groupLabel = `${match.home_team_name} contra ${match.away_team_name}, ${stateLabel(locked, isFinished, status, resultPending)}${doubled ? ', jogo em dobro' : ''}`
 
   return (
@@ -101,7 +108,7 @@ export default function MatchCard(props: MatchCardProps) {
           <span className={styles.whenCell}>
             {props.doubleMatch && (
               <span
-                className={styles.doubleMark}
+                className={`${styles.doubleMark} ${markEnters ? styles.doubleMarkEnter : ''}`}
                 title={props.doubleMatch.locked ? 'Jogo em dobro, travado' : 'Jogo em dobro'}
               >
                 ×2

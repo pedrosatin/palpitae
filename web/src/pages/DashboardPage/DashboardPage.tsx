@@ -16,6 +16,7 @@ import { deadlineBanner, sortByUrgency } from '../../lib/dashboardStatus'
 import { withoutParam } from '../../lib/searchParams'
 import type { User } from '../../types'
 import { useDashboardGroups } from './hooks/useDashboardGroups'
+import { useSeasonInvites } from './hooks/useSeasonInvites'
 import { useStatusClock } from './hooks/useStatusClock'
 import NextDeadlineBanner from './NextDeadlineBanner'
 import SeasonInvitesPanel from './SeasonInvitesPanel'
@@ -228,6 +229,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
     normalizedPendingInvite,
   })
   const nowMs = useStatusClock(groups, refreshGroups)
+  const { settled: seasonInvitesSettled } = useSeasonInvites()
 
   const [competitionFromLink] = useState(() =>
     canCreateGroup && !pendingInvite ? competitionSlugFromLink(searchParams) : undefined,
@@ -295,7 +297,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
 
       <main className={styles.main}>
         <DashboardContent
-          loading={loading || Boolean(matchedInviteGroupId)}
+          loading={loading || !seasonInvitesSettled || Boolean(matchedInviteGroupId)}
           error={error}
           groups={groups}
           nowMs={nowMs}

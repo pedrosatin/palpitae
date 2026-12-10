@@ -17,6 +17,9 @@ import DashboardPage from './DashboardPage'
 
 vi.mock('../../analytics/ga', () => ({ trackEvent: vi.fn() }))
 vi.mock('./SeasonInvitesPanel', () => ({ default: () => null }))
+vi.mock('./hooks/useSeasonInvites', () => ({
+  useSeasonInvites: () => ({ invites: [], settled: true, loadError: null, removeInvite: vi.fn() }),
+}))
 const mockTrackEvent = vi.mocked(ga.trackEvent)
 
 const user = {
