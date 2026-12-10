@@ -1,6 +1,7 @@
 import { useCallback, useRef } from 'react'
 import { trackEvent } from '../../analytics/ga'
 import { groupConsecutiveBy } from '../../lib/groupConsecutiveBy'
+import { groupShareLink } from '../../lib/groupLink'
 import { leftoverMatchesText, previousLeftoverRound } from '../../lib/rounds'
 import Collapse from '../Collapse'
 import ErrorState from '../ErrorState'
@@ -12,7 +13,7 @@ import PredictionsImportBar from './PredictionsImportBar'
 import RoundProgress from './RoundProgress'
 import RoundSummary from './RoundSummary'
 import SaveBar from './SaveBar'
-import SoloInviteAfterSave from './SoloInviteAfterSave'
+import SavedPicksShare from './SavedPicksShare'
 import PredictionsFeedback from '../PredictionsFeedback/PredictionsFeedback'
 import { usePredictionsTab } from './usePredictionsTab'
 import { useDoubleMatch } from './useDoubleMatch'
@@ -288,11 +289,24 @@ export default function PredictionsTab({
 
       {hasSavedPredictions && <PredictionsFeedback />}
 
-      {isOwner && memberCount === 1 && inviteCode && (
-        <Collapse appear open={confirmedSeqs.size > 0 && saveState.done}>
-          <SoloInviteAfterSave groupName={groupName} inviteCode={inviteCode} />
-        </Collapse>
-      )}
+      <Collapse
+        appear
+        open={
+          confirmedSeqs.size > 0 &&
+          saveState.done &&
+          roundMatches.some((match) => predictions.has(match.id))
+        }
+      >
+        <SavedPicksShare
+          groupName={groupName}
+          roundKey={selectedRound}
+          roundLabel={labelFor(selectedRound)}
+          matches={roundMatches}
+          predictions={predictions}
+          shareLink={groupShareLink({ isOwner, inviteCode, publicId })}
+          soloInviteCode={isOwner && memberCount === 1 ? inviteCode : null}
+        />
+      </Collapse>
 
       {showSaveBar && (
         <SaveBar

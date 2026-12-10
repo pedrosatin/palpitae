@@ -224,7 +224,7 @@ recomendados do GA4.
 | Evento | Disparo | Params |
 |---|---|---|
 | `login` | Volta do OAuth com sessão válida. O clique em "Entrar com Google" grava uma marca no `sessionStorage`, e o `/auth/me` a consome. | `{ method }` (`google`) |
-| `share_invite` | convite compartilhado: menu nativo concluído, link ou código copiado, WhatsApp/X aberto com o texto pronto | `{ method, context }` (`native`/`copy_link`/`copy_code`/`whatsapp`/`twitter`; `create_group`/`group_detail`/`group_link`/`exact_milestone`/`unlikely_exact`/`group_solo_banner`/`first_prediction_solo`) |
+| `share_invite` | convite compartilhado: menu nativo concluído, link ou código copiado, WhatsApp/X aberto com o texto pronto | `{ method, context }` (`native`/`copy_link`/`copy_code`/`whatsapp`/`twitter`; `create_group`/`group_detail`/`group_link`/`exact_milestone`/`unlikely_exact`/`group_solo_banner`/`first_prediction_solo`/`predictions_save_solo`) |
 | `join_group` | `POST /groups/join` respondeu 200. Dispara junto com `submit_entrar_grupo`, que continua sendo enviado para não quebrar a série histórica. A conversão do caminho por pedido fica no evento de servidor `group_joined` com `entry_method=request`, não neste evento do navegador. | `{ entry_method }` (`convite_link` quando o código enviado veio de `/convite/<código>`, `convite_antigo` quando veio de um link antigo com `?convite=`, `codigo` quando foi digitado ou colado no modal). O cliente não envia `request`. |
 | `join_request` | Visitante autenticado enviou pedido em `POST /groups/join-requests`. | (sem parâmetros) |
 | `approve_join_request` | Dono aprovou um pedido na aba Membros. Sem dado pessoal. | (sem parâmetros) |
@@ -285,6 +285,18 @@ simuladores.
 | `click_resumo_marco_compartilhar` | botão "Compartilhar marco" (PNG do marco de placares exatos) | — |
 | `click_resumo_improvavel_compartilhar` | botão "Compartilhar placar improvável" | — |
 
+Palpite salvo da rodada (`SavedPicksShare` na aba Palpitar). Logo depois de salvar, o painel
+"Palpite salvo" oferece o PNG com os palpites de quem compartilha (nunca os dos outros
+membros) e o link do grupo: convite quando o dono compartilha, pedido de entrada nos outros
+casos. No grupo solo do dono, o mesmo painel leva o WhatsApp de convite
+(`first_prediction_solo`), e o card compartilhado conta também como `share_invite` com
+`context: predictions_save_solo`.
+
+| Evento | Disparo | Params |
+|---|---|---|
+| `click_predictions_compartilhar_palpite` | botão "Compartilhar palpite" no painel pós-salvo | `{ round }` |
+| `share_round_picks` | card do palpite compartilhado: menu nativo concluído, PNG baixado com o texto e o link copiados, ou só baixado | `{ method, context }` (`native`/`copy_link`/`download`; `predictions_save`) |
+
 Rodada com jogo adiado ou remarcado (PredictionsTab — ver ADR-013 e ADR-019):
 
 | Evento | Disparo | Params |
@@ -331,6 +343,8 @@ Para aceitar um parâmetro novo em produção, adicione a chave correspondente e
 | `click_configurar_grupo_jogo_em_dobro` | `enabled` |
 | `change_predictions_rodada` | `round` |
 | `click_predictions_rodada_adiada` | `round` |
+| `click_predictions_compartilhar_palpite` | `round` |
+| `share_round_picks` | `method`, `context` |
 | `click_predictions_rodada_anterior` | `round` |
 | `click_predictions_proxima_rodada` | `round` |
 | `click_predictions_salvar_todos` | `count`, `round` |

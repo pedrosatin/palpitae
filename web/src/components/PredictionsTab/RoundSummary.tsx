@@ -8,8 +8,7 @@ import {
   type ExactMilestone,
 } from '../../lib/exactMilestones'
 import { unlikelyExactHighlightText } from '../../lib/unlikelyExact'
-import { buildGroupLink } from '../../lib/groupLink'
-import { buildInviteLink } from '../../lib/invite'
+import { groupShareLink } from '../../lib/groupLink'
 import {
   exactScorersText,
   highlightText,
@@ -80,16 +79,6 @@ function useGroupRoundData(groupId: string, enabled: boolean, finishedKey: strin
     },
     pending: false,
   }
-}
-
-function groupShareLink(input: {
-  isOwner: boolean
-  inviteCode?: string | null
-  publicId?: string | null
-}): string | null {
-  if (input.isOwner && input.inviteCode) return buildInviteLink(input.inviteCode)
-  if (input.publicId) return buildGroupLink(input.publicId)
-  return null
 }
 
 interface RoundStandingRow {
