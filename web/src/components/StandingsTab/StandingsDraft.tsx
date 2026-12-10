@@ -218,12 +218,12 @@ function useDraftTable(moves: DraftMove[] | null) {
     let lastTop = box.scrollTop
     let lastMove = performance.now()
     let frame = requestAnimationFrame(function watch(now) {
-      const reached = Math.abs(box.scrollTop - top) < 1
-      const idle = now - lastMove > SETTLE_MS
       if (box.scrollTop !== lastTop) {
         lastTop = box.scrollTop
         lastMove = now
       }
+      const reached = Math.abs(box.scrollTop - top) < 1
+      const idle = now - lastMove > SETTLE_MS
       if (reached || idle) land()
       else frame = requestAnimationFrame(watch)
     })

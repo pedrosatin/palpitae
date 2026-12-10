@@ -359,6 +359,7 @@ type DraftMotion = {
   keyframes: string[]
   firstFrameOpacity: number[]
   inPane: boolean[]
+  scrollTopAtFlash: number[]
   behavior: string
 }
 
@@ -371,6 +372,7 @@ const DRAFT_MOTION_SPY = () => {
     keyframes: [],
     firstFrameOpacity: [],
     inPane: [],
+    scrollTopAtFlash: [],
     behavior: '',
   }
   Object.assign(window, { draftMotion: log })
@@ -398,6 +400,7 @@ const DRAFT_MOTION_SPY = () => {
       const pane = this.closest('[aria-label="Tabela simulada"]')!.getBoundingClientRect()
       const bounds = this.getBoundingClientRect()
       log.inPane.push(bounds.top >= pane.top - 1 && bounds.bottom <= pane.bottom + 1)
+      log.scrollTopAtFlash.push(this.closest('[aria-label="Tabela simulada"]')!.scrollTop)
     }
     return animate.call(this, keyframes, options)
   }
@@ -712,7 +715,16 @@ test.describe('resumo dos movimentos no Simular', () => {
     await chip.click()
     await expect.poll(async () => (await motion()).flashes.length).toBe(before + 1)
     expect((await motion()).inPane.at(-1)).toBe(true)
-    expect(await tablePane.evaluate((node) => node.scrollTop)).toBeGreaterThan(0)
+    await expect
+      .poll(async () => {
+        const top = await tablePane.evaluate((node) => node.scrollTop)
+        await page.waitForTimeout(120)
+        return (await tablePane.evaluate((node) => node.scrollTop)) === top ? top : Number.NaN
+      })
+      .toBeGreaterThan(0)
+    const finalTop = await tablePane.evaluate((node) => node.scrollTop)
+    const atFlash = (await motion()).scrollTopAtFlash.at(-1)!
+    expect(Math.abs(atFlash - finalTop)).toBeLessThanOrEqual(1)
   })
 
   test('toque no resumo já com a linha no centro marca a chegada sem rolar', async ({ page }) => {
