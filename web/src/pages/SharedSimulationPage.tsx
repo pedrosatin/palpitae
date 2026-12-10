@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import ErrorState from '../components/ErrorState'
 import { PublicEntry } from '../components/PublicEntry/PublicEntry'
 import PublicGoogleLogin from '../components/PublicEntry/PublicGoogleLogin'
+import type { CompleteOneTap } from '../components/PublicEntry/GoogleOneTap'
 import StandingsTab from '../components/StandingsTab'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { readStandingsDraftShare } from '../lib/standingsDraftShare'
@@ -76,7 +77,13 @@ function InvalidSimulationLink({ signedIn }: { signedIn: boolean }) {
   )
 }
 
-export default function SharedSimulationPage({ signedIn = false }: { signedIn?: boolean }) {
+export default function SharedSimulationPage({
+  signedIn = false,
+  completeOneTap,
+}: {
+  signedIn?: boolean
+  completeOneTap?: CompleteOneTap
+}) {
   const { competitionId } = useParams()
   const { pathname, hash, key } = useLocation()
   const navigate = useNavigate()
@@ -102,6 +109,7 @@ export default function SharedSimulationPage({ signedIn = false }: { signedIn?: 
         <PublicGoogleLogin
           redirect={pathname}
           onBeforeRedirect={() => rememberLink(pathname, hash)}
+          completeOneTap={completeOneTap}
         />
       </PublicEntry>
     )

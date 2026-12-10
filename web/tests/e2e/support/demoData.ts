@@ -13,7 +13,7 @@ export const DEMO = {
   ownerGroupId: '00000000-0000-4000-8000-000000000001',
   memberGroupId: '00000000-0000-4000-8000-000000000002',
   finishedGroupId: '00000000-0000-4000-8000-000000000003',
-  inviteCode: 'BOLA2026',
+  inviteCode: 'ABCD-EF23',
 } as const
 
 function teamLogo(shortName: string) {

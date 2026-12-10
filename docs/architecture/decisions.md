@@ -2113,3 +2113,39 @@ Prender o foco, travar a rolagem (inclusive no Safari do iOS), devolver o foco a
 - O chunk compartilhado pelas telas logadas (`Header`) passa de 1,9 kB para 48,8 kB gzip. A maior parte é o posicionamento do Floating UI, que o Base UI usa por dentro. O chunk de entrada mantém o mesmo código.
 - No jsdom o Base UI abre o menu e move o foco um tique depois do evento: os testes de componente esperam com `findBy*` ou `waitFor`.
 - Atualizar o Base UI exige rodar os e2e de foco e de motion (`overlays.spec.ts` e `motion-tokens.spec.ts`).
+
+---
+
+## ADR-034: Google One Tap nas telas de entrada
+
+**Status:** Accepted
+**Date:** 2026-12-10
+
+### Context
+
+Quem chega por convite, link público do grupo, simulação compartilhada ou
+`/entrar` pode escolher a conta Google na própria página. O botão que abre o OAuth
+por redirect continua disponível em todas as telas que já o oferecem.
+
+### Decision
+
+- Usar Google Identity Services (GIS). Uma chamada direta a
+  `navigator.credentials.get()` com a configuração do Google dispensaria o
+  script, mas o Google dá suporte à integração pela biblioteca GIS. O app
+  carrega a biblioteca sob demanda nas quatro telas, após confirmar a ausência
+  de sessão e a disponibilidade de FedCM. O aviso para navegador embutido
+  também impede o carregamento.
+- Emitir o client ID e o nonce em `GET /auth/google/one-tap`. O nonce fica em
+  cookie HttpOnly por 300 segundos e entra na validação do ID token. O fluxo
+  por callback do GIS não envia o `g_csrf_token` do modo redirect. Por isso, o
+  POST também exige `Origin` igual a `FRONTEND_URL`.
+- Usar a mesma criação de sessão do OAuth e atualizar o estado do app por
+  `/auth/me`. Na saída, o navegador chama `preventSilentAccess()` e grava uma
+  marca local para desligar `auto_select` até a próxima entrada confirmada.
+
+### Consequences
+
+A CSP permite os recursos do GIS pelos caminhos documentados em
+[`docs/security.md`](../security.md). O client OAuth no Google Cloud precisa
+autorizar `https://palpitae.com.br`, `http://localhost:5173` e `http://localhost`
+como origens JavaScript para o funcionamento nos respectivos ambientes.

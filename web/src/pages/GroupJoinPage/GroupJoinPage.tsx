@@ -11,6 +11,7 @@ import {
   PublicEntry,
 } from '../../components/PublicEntry/PublicEntry'
 import PublicGoogleLogin from '../../components/PublicEntry/PublicGoogleLogin'
+import type { CompleteOneTap } from '../../components/PublicEntry/GoogleOneTap'
 import { buildApiUrl } from '../../config'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { apiFetch, readApiError } from '../../lib/api'
@@ -101,23 +102,38 @@ function pageTitle(state: State): string {
 
 interface GroupJoinPageProps {
   user?: User | null
+  completeOneTap?: CompleteOneTap
 }
 
 /**
  * Página pública do link do grupo (`/grupo/:publicId`). Mostra só nome,
  * campeonato e número de membros. Com conta, o visitante pede entrada.
  */
-export default function GroupJoinPage({ user = null }: GroupJoinPageProps) {
+export default function GroupJoinPage({ user = null, completeOneTap }: GroupJoinPageProps) {
   const { publicId: raw } = useParams()
   const publicId = normalizePublicId(raw)
-  return <GroupJoinContent key={publicId ?? raw} publicId={publicId} user={user} />
+  return (
+    <GroupJoinContent
+      key={publicId ?? raw}
+      publicId={publicId}
+      user={user}
+      completeOneTap={completeOneTap}
+    />
+  )
 }
 
 function membershipQueryKey(publicId: string, userId: string) {
   return ['groups', 'join-requests', 'me', publicId, userId] as const
 }
 
-function GroupJoinContent({ publicId, user }: { publicId: string | null; user: User | null }) {
+function GroupJoinContent({
+  publicId,
+  user,
+  completeOneTap,
+}: GroupJoinPageProps & {
+  publicId: string | null
+  user: User | null
+}) {
   const queryClient = useQueryClient()
   const [state, setState] = useState<State>(
     publicId ? { status: 'loading' } : { status: 'invalid' },
@@ -252,7 +268,12 @@ function GroupJoinContent({ publicId, user }: { publicId: string | null; user: U
         ) : null
       ) : (
         canRequest && (
-          <PublicGoogleLogin label="Entrar com Google para pedir" redirect={`/grupo/${publicId}`} />
+          <PublicGoogleLogin
+            label="Entrar com Google para pedir"
+            redirect={`/grupo/${publicId}`}
+            completeOneTap={completeOneTap}
+            oneTapContext="use"
+          />
         )
       )}
 
