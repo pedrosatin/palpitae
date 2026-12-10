@@ -2149,3 +2149,41 @@ A CSP permite os recursos do GIS pelos caminhos documentados em
 [`docs/security.md`](../security.md). O client OAuth no Google Cloud precisa
 autorizar `https://palpitae.com.br`, `http://localhost:5173` e `http://localhost`
 como origens JavaScript para o funcionamento nos respectivos ambientes.
+
+## ADR-035: Passkeys na API com SimpleWebAuthn
+
+**Status:** Accepted
+**Date:** 2026-12-10
+
+### Context
+
+A fase 1 (One Tap) cobre login sem redirect para quem já usa Google. O quick
+sign-in do Chrome (`uiMode: 'immediate'`) exige passkey ou senha salva no
+aparelho. O Palpitae ainda não tinha WebAuthn na API.
+
+### Decision
+
+- Usar `@simplewebauthn/server` v14 para gerar opções e verificar attestation
+  e assertion. Implementar CBOR/COSE à mão aumentaria risco sem ganho no
+  volume atual (~centenas de usuários).
+- Persistir o desafio em `webauthn_challenges` (migration `0057`), com TTL de
+  300 s, e colocar só o id no cookie HttpOnly da cerimônia (`passkey_register`
+  ou `passkey_login`). O verify consome a linha de forma atômica
+  (`DELETE … RETURNING`) e recusa reuso, prazo vencido ou purpose trocado.
+- Derivar `rpID` do host de `FRONTEND_URL` e `expectedOrigin` do próprio
+  `FRONTEND_URL`, com `rpName` fixo `Palpitaê`. Sem variável de ambiente nova.
+- Persistir credenciais em `passkeys` (migration `0056`), com FK
+  `ON DELETE CASCADE`, teto de 10 por usuário no próprio `INSERT`. `logout-all`
+  não apaga passkeys.
+- No login, `allowCredentials` vazio para o Immediate UI mode;
+  `userVerification: 'required'` nas opções e nas verificações.
+- Cadastro de passkey exige sessão aberta via Google (`amr` no JWT diferente de
+  `passkey`; tokens antigos sem `amr` contam como Google). Login com passkey
+  exige `userHandle` igual ao handle gravado no registro.
+
+### Consequences
+
+O front consome as rotas em `/auth/passkeys/*` com os cookies por cerimônia.
+Sessão só de passkey precisa reautenticar com Google antes de cadastrar outra.
+O bundle do Worker precisa continuar cabendo no plano Free; a prova é o
+`wrangler deploy --dry-run`.

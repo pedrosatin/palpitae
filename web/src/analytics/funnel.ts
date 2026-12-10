@@ -47,7 +47,9 @@ export function trackApproveJoinRequest(): void {
 
 const LOGIN_PENDING_KEY = 'palpitae:login-pendente'
 
-export function markLoginStarted(method: 'google' | 'google_onetap' = 'google'): void {
+export type LoginMethod = 'google' | 'google_onetap' | 'passkey'
+
+export function markLoginStarted(method: LoginMethod = 'google'): void {
   try {
     sessionStorage.setItem(LOGIN_PENDING_KEY, method)
   } catch {
@@ -57,20 +59,20 @@ export function markLoginStarted(method: 'google' | 'google_onetap' = 'google'):
 
 /**
  * Consome a tentativa quando a sessão resolve, para uma falha não ser contada
- * depois como login. Retorna true quando a sessão confirmou a tentativa.
+ * depois como login. Retorna o método quando a sessão confirmou a tentativa.
  */
-export function trackLoginIfPending(authenticated: boolean): boolean {
+export function trackLoginIfPending(authenticated: boolean): LoginMethod | null {
   let method: string | null = null
   try {
     method = sessionStorage.getItem(LOGIN_PENDING_KEY)
     sessionStorage.removeItem(LOGIN_PENDING_KEY)
   } catch {
-    return false
+    return null
   }
   if (authenticated && method) {
     const origem = getGuideOrigin()
     trackEvent('login', { method, ...(origem ? { origem } : {}) })
-    return true
+    return method as LoginMethod
   }
-  return false
+  return null
 }

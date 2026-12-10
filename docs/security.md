@@ -95,9 +95,9 @@ Em Configurações, o botão "Sair de todos os dispositivos" pede confirmação 
 mesma checagem de Origin das outras mutações (Origin de fora, 403). Ela grava o
 instante atual, em segundos, em `users.sessions_valid_after` (migração
 `0017_sessions_valid_after.sql`), apaga o cookie na resposta e registra o evento
-`logout_all`. A partir daí, todo token do usuário com `iat` menor ou igual a esse
-valor é rejeitado, inclusive o da sessão que fez o pedido; sessões de outros
-usuários não mudam. O `iat` tem resolução de segundos, então um login concluído no
+`logout_all`. As passkeys da conta permanecem. A partir daí, todo token do usuário
+com `iat` menor ou igual a esse valor é rejeitado, inclusive o da sessão que fez o
+pedido; sessões de outros usuários não mudam. O `iat` tem resolução de segundos, então um login concluído no
 mesmo segundo do pedido também cai e precisa ser refeito. Se a gravação falhar, a
 rota responde 503, mantém o cookie para o usuário tentar de novo e registra
 `security_storage_error` com origem `logout_all`; a tela mostra o erro e o usuário
@@ -157,6 +157,22 @@ cookies temporários do OAuth e expira em 300 segundos.
 esperado, a API lê e apaga o cookie do nonce, confere o ID token do Google
 com o mesmo verificador do OAuth e cria a sessão pelo `sub` do Google. Os
 dois endpoints usam o bucket de limite `oauth`, junto com o fluxo por redirect.
+
+### Passkeys (WebAuthn)
+
+Quem já tem sessão aberta via Google cadastra até 10 passkeys em
+`POST /auth/passkeys/register/*`. Sessão com `amr=passkey` recebe
+`403 passkey_reauth_required` nesses endpoints (tokens antigos sem `amr` contam
+como Google). O login público usa `POST /auth/passkeys/login/options` e
+`POST /auth/passkeys/login/verify`. Os POSTs exigem `Origin` igual a
+`FRONTEND_URL`. O desafio fica na tabela `webauthn_challenges` (uso único,
+300 s); o cookie HttpOnly leva só o id (`passkey_register` ou `passkey_login`)
+e some no verify. `userVerification` é obrigatório. No login, `userHandle` tem
+de bater com o handle do dono da credencial. O RP ID é o host de
+`FRONTEND_URL` e a origem esperada é o próprio `FRONTEND_URL`.
+`allowCredentials` no login sai vazio para o Immediate UI mode do Chrome. Os
+endpoints de login usam o bucket `oauth`. `POST /auth/logout-all` corta sessões
+e não apaga passkeys.
 
 ### Admin amarrado ao `sub` do Google
 
@@ -264,7 +280,7 @@ até 100 palpites por requisição. As quotas usam uma janela fixa de 60 segundo
 
 | Categoria | Por usuário ou IP | Balde anônimo compartilhado |
 |---|---|---|
-| Início e callback de OAuth, GET e POST do One Tap | 30 | 300 |
+| Início e callback de OAuth, GET e POST do One Tap, login com passkey | 30 | 300 |
 | Leituras | 300 | 3000 |
 | Escritas | 60 | 600 |
 | Revogação com sessão válida | 10 por token | Não se aplica |

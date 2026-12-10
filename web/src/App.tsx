@@ -27,6 +27,7 @@ import { appQueryClient } from './lib/queryClient'
 import { INVITE_PATH_PREFIX } from './lib/invite'
 import { loggedInLoginTarget, pageLoadedFromHistory } from './lib/loginRedirect'
 import { resetOneTapAutoSelect, suppressOneTapAutoSelect } from './lib/oneTapPreference'
+import { maybeOfferPasskeyAfterGoogleLogin } from './lib/passkeyPrompt'
 import { clearStoredDrafts } from './lib/predictionDraftStorage'
 import { clearStandingsDrafts } from './lib/standingsDraftStorage'
 import LandingPage from './pages/LandingPage'
@@ -49,7 +50,13 @@ function InviteRedirect() {
   return <Navigate to={`/${search}`} replace />
 }
 
-function VisitorHome({ authResolved }: { authResolved: boolean }) {
+function VisitorHome({
+  authResolved,
+  completeSignIn,
+}: {
+  authResolved: boolean
+  completeSignIn?: CompleteOneTap
+}) {
   const [searchParams] = useSearchParams()
   const convite = searchParams.get('convite')
   if (authResolved && convite) {
@@ -58,6 +65,7 @@ function VisitorHome({ authResolved }: { authResolved: boolean }) {
   return (
     <LandingPage
       emailConflict={authResolved && searchParams.get('auth_error') === 'email_conflict'}
+      completeSignIn={completeSignIn}
     />
   )
 }
@@ -146,7 +154,9 @@ function AppRoutes({ landingPrerenderizada }: { landingPrerenderizada: boolean }
           setUser(data.user)
           setStatus('authenticated')
           setKnownSession(true)
-          if (trackLoginIfPending(true) || afterSignIn) resetOneTapAutoSelect()
+          const loginMethod = trackLoginIfPending(true)
+          if (loginMethod) maybeOfferPasskeyAfterGoogleLogin(loginMethod)
+          if (loginMethod || afterSignIn) resetOneTapAutoSelect()
         } else {
           setStatus('unauthenticated')
           setKnownSession(false)
@@ -258,7 +268,15 @@ function AppRoutes({ landingPrerenderizada }: { landingPrerenderizada: boolean }
     return (
       <Suspense fallback={null}>
         <Routes>
-          <Route path="/" element={<VisitorHome authResolved={status !== 'loading'} />} />
+          <Route
+            path="/"
+            element={
+              <VisitorHome
+                authResolved={status !== 'loading'}
+                completeSignIn={visitorOneTap}
+              />
+            }
+          />
           <Route path="/convite/:code" element={<InvitePage completeOneTap={visitorOneTap} />} />
           <Route
             path="/grupo/:publicId"

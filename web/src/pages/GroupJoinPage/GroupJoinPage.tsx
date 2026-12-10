@@ -273,6 +273,7 @@ function GroupJoinContent({
             redirect={`/grupo/${publicId}`}
             completeOneTap={completeOneTap}
             oneTapContext="use"
+            quickPasskey
           />
         )
       )}

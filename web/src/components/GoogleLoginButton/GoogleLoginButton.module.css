@@ -14,19 +14,28 @@
   padding: var(--space-3) var(--space-5);
   transition:
     background-color var(--duration-color) var(--ease-color),
-    box-shadow var(--duration-color) var(--ease-color);
+    box-shadow var(--duration-color) var(--ease-color),
+    opacity var(--duration-color) var(--ease-color),
+    transform var(--duration-press) var(--ease-out);
   width: 100%;
+  -webkit-tap-highlight-color: transparent;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .button:hover {
+  .button:hover:not(:disabled) {
     background-color: var(--color-google-hover);
     box-shadow: var(--shadow-sm);
   }
 }
 
-.button:active {
+.button:active:not(:disabled) {
   background-color: var(--color-google-pressed);
+  transform: scale(var(--scale-press));
+}
+
+.button:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
 }
 
 .button:focus-visible {

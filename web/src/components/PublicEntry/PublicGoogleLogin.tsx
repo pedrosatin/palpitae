@@ -15,11 +15,13 @@ export default function PublicGoogleLogin({
   children,
   completeOneTap,
   oneTapContext = 'signin',
+  quickPasskey = false,
   ...props
 }: ComponentProps<typeof GoogleLoginButton> & {
   children?: ReactNode
   completeOneTap?: CompleteOneTap
   oneTapContext?: 'signin' | 'use'
+  quickPasskey?: boolean
 }) {
   const { pathname, search, hash } = useLocation()
   const [emailConflict, setEmailConflict] = useState(false)
@@ -50,7 +52,11 @@ export default function PublicGoogleLogin({
       {emailConflict && <ErrorState message={EMAIL_CONFLICT_NOTICE} />}
       <GoogleDataNotice />
       <div className={styles.googleAction}>
-        <GoogleLoginButton {...props} />
+        <GoogleLoginButton
+          {...props}
+          quickPasskey={quickPasskey}
+          completeSignIn={completeOneTap}
+        />
       </div>
       {children}
     </>
