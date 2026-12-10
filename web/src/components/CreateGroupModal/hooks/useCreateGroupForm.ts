@@ -58,6 +58,7 @@ export function useCreateGroupForm({
   const [pointsPenalty, setPointsPenalty] = useState(DEFAULT_SCORING.penalty)
   const [pointsClassified, setPointsClassified] = useState(DEFAULT_SCORING.classified)
   const [predictionsVisibility, setPredictionsVisibility] = useState<'hidden' | 'public'>('hidden')
+  const [doubleMatchEnabled, setDoubleMatchEnabled] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -93,6 +94,7 @@ export function useCreateGroupForm({
     setPointsPenalty(DEFAULT_SCORING.penalty)
     setPointsClassified(DEFAULT_SCORING.classified)
     setPredictionsVisibility('hidden')
+    setDoubleMatchEnabled(true)
     setError(null)
     setCreated(null)
     setSubmitting(false)
@@ -134,6 +136,7 @@ export function useCreateGroupForm({
           points_penalty: showPenaltyField ? pointsPenalty : 1,
           points_classified: showPenaltyField ? pointsClassified : 0,
           predictions_visibility: predictionsVisibility,
+          double_match_enabled: doubleMatchEnabled,
         }),
       })
 
@@ -181,6 +184,8 @@ export function useCreateGroupForm({
     setPointsPenalty,
     predictionsVisibility,
     setPredictionsVisibility,
+    doubleMatchEnabled,
+    setDoubleMatchEnabled,
     submitting,
     error: displayError,
     created,

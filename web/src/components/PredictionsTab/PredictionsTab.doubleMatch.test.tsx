@@ -49,8 +49,8 @@ function setupApi(
   return { writes }
 }
 
-function renderTab() {
-  return render(<PredictionsTab groupId="g1" competitionId="c1" userId="u1" />)
+function renderTab(props: { doubleMatchEnabled?: boolean } = {}) {
+  return render(<PredictionsTab groupId="g1" competitionId="c1" userId="u1" {...props} />)
 }
 
 const game = (home: string) => screen.getByRole('group', { name: new RegExp(`^${home} contra`) })
@@ -188,5 +188,16 @@ describe('PredictionsTab: jogo em dobro', () => {
 
     expect(await within(await waitFor(() => game('Flamengo'))).findByText(/6 pontos/)).toBeVisible()
     expect(within(game('Flamengo')).getByText(/×2 em dobro\)/)).toBeInTheDocument()
+  })
+
+  it('grupo com o dobro desligado não mostra o seletor nem marca o card', async () => {
+    setupApi([m1, m2], [{ round: '1', match_id: 'm1', locked: false }])
+    renderTab({ doubleMatchEnabled: false })
+
+    await waitFor(() => expect(game('Flamengo')).toBeInTheDocument())
+    expect(screen.queryByRole('combobox', { name: 'Jogo em dobro da rodada' })).toBeNull()
+    expect(screen.queryByText(/Um jogo da rodada vale o dobro dos pontos/)).toBeNull()
+    expect(isDoubled('Flamengo')).toBe(false)
+    expect(screen.queryByTitle('Jogo em dobro')).toBeNull()
   })
 })

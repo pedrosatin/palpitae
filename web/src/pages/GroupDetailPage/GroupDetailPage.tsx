@@ -267,6 +267,10 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
     setGroup((prev) => (prev ? { ...prev, join_requests_enabled: enabled } : prev))
   }
 
+  function handleDoubleMatchEnabledChanged(enabled: boolean) {
+    setGroup((prev) => (prev ? { ...prev, double_match_enabled: enabled } : prev))
+  }
+
   function handleJoinRequestDecided(action: 'approve' | 'reject') {
     setGroup((prev) =>
       prev
@@ -300,9 +304,11 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
         currentName={group?.name ?? ''}
         currentPointsClassified={group?.points_classified ?? 0}
         currentJoinRequestsEnabled={group?.join_requests_enabled ?? true}
+        currentDoubleMatchEnabled={group?.double_match_enabled}
         onPointsClassifiedChanged={handlePointsClassifiedChanged}
         onRenamed={handleGroupRenamed}
         onJoinRequestsEnabledChanged={handleJoinRequestsEnabledChanged}
+        onDoubleMatchEnabledChanged={handleDoubleMatchEnabledChanged}
       />
       {group && (
         <GroupRulesModal isOpen={rulesOpen} onClose={() => setRulesOpen(false)} group={group} />

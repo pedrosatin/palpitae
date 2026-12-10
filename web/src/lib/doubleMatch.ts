@@ -35,10 +35,11 @@ export async function fetchDoubleMatches(groupId: string): Promise<DoubleMatchPi
   return data.double_matches as DoubleMatchPick[]
 }
 
-export function doubleMatchesQueryOptions(groupId: string) {
+export function doubleMatchesQueryOptions(groupId: string, enabled = true) {
   return queryOptions({
     queryKey: doubleMatchQueryKey(groupId),
     queryFn: () => fetchDoubleMatches(groupId),
+    enabled,
   })
 }
 

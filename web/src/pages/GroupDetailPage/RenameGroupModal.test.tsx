@@ -167,3 +167,56 @@ it('edita pontos de classificado e informa o valor salvo ao grupo', async () => 
     expect.objectContaining({ body: JSON.stringify({ name: 'Grupo', points_classified: 4 }) }),
   )
 })
+
+it('desliga o jogo em dobro nas configurações e avisa a página do grupo', async () => {
+  vi.mocked(apiFetch).mockResolvedValueOnce({ ok: true, json: async () => ({}) } as Response)
+  const onDoubleMatchEnabledChanged = vi.fn()
+  render(
+    <RenameGroupModal
+      isOpen
+      onClose={vi.fn()}
+      groupId="g"
+      currentName="Grupo"
+      currentDoubleMatchEnabled={true}
+      onRenamed={vi.fn()}
+      onDoubleMatchEnabledChanged={onDoubleMatchEnabledChanged}
+    />,
+  )
+  const user = userEvent.setup()
+  const toggle = screen.getByRole('checkbox', { name: /Jogo em dobro/ })
+  expect(toggle).toBeChecked()
+  await user.click(toggle)
+  expect(trackEvent).toHaveBeenCalledWith('click_configurar_grupo_jogo_em_dobro', {
+    enabled: false,
+  })
+  await user.click(screen.getByRole('button', { name: 'Salvar' }))
+  await waitFor(() => expect(onDoubleMatchEnabledChanged).toHaveBeenCalledWith(false))
+  expect(apiFetch).toHaveBeenLastCalledWith(
+    expect.stringContaining('/groups/g'),
+    expect.objectContaining({
+      body: JSON.stringify({ name: 'Grupo', double_match_enabled: false }),
+    }),
+  )
+})
+
+it('não envia double_match_enabled quando o flag não muda', async () => {
+  vi.mocked(apiFetch).mockResolvedValueOnce({ ok: true, json: async () => ({}) } as Response)
+  render(
+    <RenameGroupModal
+      isOpen
+      onClose={vi.fn()}
+      groupId="g"
+      currentName="Grupo"
+      currentDoubleMatchEnabled={true}
+      onRenamed={vi.fn()}
+    />,
+  )
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Salvar' }))
+  await waitFor(() =>
+    expect(apiFetch).toHaveBeenLastCalledWith(
+      expect.stringContaining('/groups/g'),
+      expect.objectContaining({ body: JSON.stringify({ name: 'Grupo' }) }),
+    ),
+  )
+})
