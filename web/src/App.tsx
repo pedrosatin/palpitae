@@ -19,12 +19,14 @@ import {
 } from './analytics/signupOrigin'
 import { useGaPageView } from './analytics/useGaPageView'
 import { RouteErrorBoundary } from './components/ErrorBoundary'
+import type { CompleteOneTap } from './components/PublicEntry/GoogleOneTap'
 import { buildApiUrl } from './config'
 import { clearSessionExpired, notifyLogoutUnconfirmed, SESSION_EXPIRED_EVENT } from './lib/api'
 import { lazyWithReload } from './lib/chunkRecovery'
 import { appQueryClient } from './lib/queryClient'
 import { INVITE_PATH_PREFIX } from './lib/invite'
 import { loggedInLoginTarget, pageLoadedFromHistory } from './lib/loginRedirect'
+import { resetOneTapAutoSelect, suppressOneTapAutoSelect } from './lib/oneTapPreference'
 import { clearStoredDrafts } from './lib/predictionDraftStorage'
 import { clearStandingsDrafts } from './lib/standingsDraftStorage'
 import LandingPage from './pages/LandingPage'
@@ -53,10 +55,14 @@ function VisitorHome({ authResolved }: { authResolved: boolean }) {
   if (authResolved && convite) {
     return <Navigate to={`${INVITE_PATH_PREFIX}${encodeURIComponent(convite)}`} replace />
   }
-  return <LandingPage />
+  return (
+    <LandingPage
+      emailConflict={authResolved && searchParams.get('auth_error') === 'email_conflict'}
+    />
+  )
 }
 
-type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated' | 'unavailable'
+type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated' | 'unavailable' | 'unknown'
 
 const KNOWN_SESSION_KEY = 'palpitae:sessao-conhecida'
 
@@ -120,23 +126,27 @@ function AppRoutes({ landingPrerenderizada }: { landingPrerenderizada: boolean }
 
   useEffect(() => captureEntryOrigin(), [])
 
-  const checkSession = useCallback(() => {
+  const sessionCheck = useRef(0)
+  const checkSession = useCallback((afterSignIn?: () => void) => {
+    const check = ++sessionCheck.current
     appQueryClient.clear()
-    fetch(buildApiUrl('/auth/me'), { credentials: 'include' })
+    return fetch(buildApiUrl('/auth/me'), { credentials: 'include' })
       .then((res) => {
         if (res.status >= 500) return null
         if (!res.ok) throw new Error('unauthenticated')
         return res.json() as Promise<{ user: User } | { authenticated: false }>
       })
       .then((data) => {
+        if (check !== sessionCheck.current) return
         if (data === null) {
           setStatus('unavailable')
         } else if ('user' in data) {
+          afterSignIn?.()
           clearSessionExpired()
           setUser(data.user)
           setStatus('authenticated')
           setKnownSession(true)
-          trackLoginIfPending(true)
+          if (trackLoginIfPending(true) || afterSignIn) resetOneTapAutoSelect()
         } else {
           setStatus('unauthenticated')
           setKnownSession(false)
@@ -144,13 +154,29 @@ function AppRoutes({ landingPrerenderizada }: { landingPrerenderizada: boolean }
         }
       })
       .catch(() => {
-        setStatus('unauthenticated')
+        if (check !== sessionCheck.current) return
+        setStatus('unknown')
         trackLoginIfPending(false)
       })
-      .finally(() => setRetrying(false))
+      .finally(() => {
+        if (check === sessionCheck.current) setRetrying(false)
+      })
   }, [])
 
-  useEffect(checkSession, [checkSession])
+  useEffect(() => {
+    void checkSession()
+  }, [checkSession])
+
+  const completeOneTap: CompleteOneTap = useCallback(
+    (target, isCurrent) =>
+      checkSession(() => {
+        if (!isCurrent()) return
+        const { pathname, search, hash } = new URL(target || '/', window.location.origin)
+        void navigate({ pathname, search, hash }, { replace: true })
+      }),
+    [checkSession, navigate],
+  )
+  const visitorOneTap = status === 'unauthenticated' ? completeOneTap : undefined
 
   function retrySession() {
     setRetrying(true)
@@ -162,6 +188,7 @@ function AppRoutes({ landingPrerenderizada }: { landingPrerenderizada: boolean }
       clearDrafts = false,
       beforeLeave,
     }: { clearDrafts?: boolean; beforeLeave?: () => void } = {}) => {
+      sessionCheck.current++
       if (clearDrafts) {
         clearStoredDrafts()
         clearStandingsDrafts()
@@ -182,6 +209,7 @@ function AppRoutes({ landingPrerenderizada }: { landingPrerenderizada: boolean }
   }, [endSession])
 
   function handleLogout() {
+    suppressOneTapAutoSelect()
     clearSignupAttribution()
     fetch(buildApiUrl('/auth/logout'), {
       method: 'POST',
@@ -205,6 +233,7 @@ function AppRoutes({ landingPrerenderizada }: { landingPrerenderizada: boolean }
   }
 
   function handleLoggedOutEverywhere() {
+    suppressOneTapAutoSelect()
     clearSignupAttribution()
     endSession({ clearDrafts: true })
   }
@@ -230,10 +259,19 @@ function AppRoutes({ landingPrerenderizada }: { landingPrerenderizada: boolean }
       <Suspense fallback={null}>
         <Routes>
           <Route path="/" element={<VisitorHome authResolved={status !== 'loading'} />} />
-          <Route path="/convite/:code" element={<InvitePage />} />
-          <Route path="/grupo/:publicId" element={<GroupJoinPage />} />
-          <Route path="/simulacao/:competitionId" element={<SharedSimulationPage />} />
-          <Route path="/entrar" element={paintLandingEarly ? null : <LoginPage />} />
+          <Route path="/convite/:code" element={<InvitePage completeOneTap={visitorOneTap} />} />
+          <Route
+            path="/grupo/:publicId"
+            element={<GroupJoinPage completeOneTap={visitorOneTap} />}
+          />
+          <Route
+            path="/simulacao/:competitionId"
+            element={<SharedSimulationPage completeOneTap={visitorOneTap} />}
+          />
+          <Route
+            path="/entrar"
+            element={paintLandingEarly ? null : <LoginPage completeOneTap={visitorOneTap} />}
+          />
           <Route path="*" element={paintLandingEarly ? null : <LoginPage />} />
         </Routes>
       </Suspense>

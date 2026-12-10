@@ -222,10 +222,10 @@ sentido com ela. Ao adicionar/alterar um evento, atualize aqui.
 | `group_invite_rotated` | `group_id` | `user_hash` | — | — |
 | `group_deleted` | `group_id` | `user_hash` | `competition_id` (UUID; ausente em eventos anteriores ao deploy do enriquecimento) | — |
 | `member_removed` | `group_id` | `user_hash` (do removido) | `reason` (`self`=saiu sozinho / `admin`=removido pelo dono) | — |
-| `login_success` | `user_hash` | `invite_corr_hash` (hash do cookie `invite_funnel` ainda dentro de 24 h; vazio fora do funil ou em eventos anteriores) | — | — |
-| `account_created` | `origin` (`convite`/`guia`/`busca`/`direto`/`desconhecida`) | `guide_slug` (só em `guia`, slug de guia publicado; vazio no índice dos guias e nas outras origens) | — | — (sem `user_hash`; ver "Origem do cadastro") |
+| `login_success` | `user_hash` | `invite_corr_hash` (hash do cookie `invite_funnel` em até 24 h, vazio fora do funil ou em eventos anteriores) | `method` (`google`/`google_onetap`) | — |
+| `account_created` | `origin` (`convite`/`guia`/`busca`/`direto`/`desconhecida`) | `guide_slug` (slug de guia publicado, vazio nas demais origens e no índice dos guias) | `method` (`google`/`google_onetap`) | `invite_corr_hash` (mesmo valor de `login_success`) |
 | `logout_all` | `user_hash` | — | — | — |
-| `login_failure` | `reason` (`session_expired`/`state_mismatch`/`exchange_failed`/`email_conflict`) | `invite_corr_hash` (mesmo contrato de `login_success`) | — | — |
+| `login_failure` | `reason` (`session_expired`/`state_mismatch`/`exchange_failed`/`email_conflict`/`onetap_invalid`) | `invite_corr_hash` (mesmo contrato de `login_success`) | — | — |
 | `oauth_error` | `error_code` | `invite_corr_hash` (mesmo contrato de `login_success`) | — | — |
 | `matches_cache` | `result` (`hit`/`miss`) | `competition_id` | — | — |
 | `security_storage_error` | `source` (`request_limits`/`logout`/`logout_all`/`cleanup`) | `category` (`read`/`write`/`oauth`) em `request_limits`; `error_message` nos demais | `error_message` (só em `request_limits`) | — |
@@ -590,9 +590,11 @@ também `X-Palpitae-Invite-Session: 1` e o evento grava `ja_autenticado`. Abertu
 mesma janela reusam o cookie (primeiro toque). Crawlers e pré-buscas continuam fora da contagem e
 não recebem o cookie.
 
-**Desfecho.** No callback do Google, a API lê o cookie `invite_funnel`, confere a idade de 24 h e,
-se válido, grava o mesmo hash em `login_success`, `login_failure` ou `oauth_error` (blob3). Cookie
-vencido ou ausente não correlaciona: o login segue normal, só sem entrar neste funil.
+**Desfecho.** No callback do OAuth ou no POST do One Tap, a API lê o cookie
+`invite_funnel` e confere a idade de 24 h. Com o cookie válido, grava o mesmo hash
+em `login_success` ou `login_failure` (blob3). O callback do OAuth também grava o
+hash em `oauth_error` quando o Google devolve um erro. Sem cookie válido, o login
+segue fora deste funil.
 
 **Painel.** `GET /metrics/invite-oauth-funnel?days=` alimenta a seção **Funil convite → OAuth**,
 separada do `/invite-funnel` e do `/overview`. Para cada hash de abertura no período:
@@ -658,6 +660,9 @@ navegador em [`analytics.md`](analytics.md)). A API grava o token, se reconhecid
 temporário `oauth_origin` (5 minutos, como os demais do OAuth) e o valida de novo no callback, porque
 cookie também vem do cliente. O cookie é gravado mesmo vazio, para a tentativa atual não herdar a
 origem de uma tentativa anterior.
+
+No One Tap, o navegador envia `origem` no corpo de `POST /auth/google/one-tap`.
+A API aplica a mesma validação da origem antes de registrar a conta.
 
 **Exatamente um evento por conta.** `upsertUser` devolve `isNew`, verdadeiro só para quem inseriu a
 linha. O evento sai logo depois da escrita no D1:
@@ -807,13 +812,12 @@ A faixa de status no topo de `/admin/metricas` acende só com volume e proporç�
 elevados na janela do painel. A regra vive em
 `web/src/pages/AdminMetricsPage/loginFailureAlert.ts` (7/30/90 dias; padrão 30).
 
-Denominador = callbacks registrados com `login_success` ou `login_failure`
-(agregados com `SUM(_sample_interval)`). Volume mínimo = 10 callbacks.
-Proporção = falhas / callbacks ≥ 15%.
+Denominador = tentativas de OAuth ou One Tap registradas com `login_success` ou
+`login_failure` (agregadas com `SUM(_sample_interval)`). Volume mínimo = 10
+tentativas. Proporção = falhas / tentativas ≥ 15%.
 
 Pontos cegos fora do denominador: `oauth_error` (Google recusou antes do
-callback com cookies), abandono (usuário não voltou) e ausência de callback.
-A proporção mede só esses callbacks registrados. `oauth_error` e
+callback com cookies), abandono e tentativa que não chegou à API. `oauth_error` e
 `login_failure` continuam na lista Erros recentes para inspeção; o chip
 genérico de erros recentes no topo ignora esses dois tipos (login tem alerta
 próprio; oauth é etapa anterior).
@@ -884,10 +888,10 @@ Worker. A falha observada na calibração foi resposta 520 na troca de código.
 
 O e-mail da conta Google já está gravado em outra conta do Palpitaê. Acontece
 com conta Google nova que recebe o e-mail de uma conta antiga, ou com conta
-existente que troca para o e-mail de outra. O login termina sem sessão,
-redireciona com `?auth_error=email_conflict` e não altera nenhuma das duas
-contas: o app não junta contas pelo e-mail. Resolver exige olhar as duas linhas
-de `users` e decidir à mão.
+existente que troca para o e-mail de outra. O login termina sem sessão e preserva
+as duas contas. O OAuth redireciona com `?auth_error=email_conflict` e o One Tap
+responde 409 com o mesmo código. Os dois fluxos mostram o mesmo aviso. A resolução
+exige verificar as duas linhas de `users`.
 
 #### `state_mismatch`
 

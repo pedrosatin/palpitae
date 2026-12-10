@@ -2,6 +2,7 @@ import { buildAuthUrl } from '../../config'
 import { markLoginStarted } from '../../analytics/funnel'
 import { trackEvent } from '../../analytics/ga'
 import { getSignupOrigin } from '../../analytics/signupOrigin'
+import { googleLoginTarget } from '../../lib/loginRedirect'
 import styles from './GoogleLoginButton.module.css'
 
 interface GoogleLoginButtonProps {
@@ -30,7 +31,7 @@ export default function GoogleLoginButton({
     markLoginStarted()
     onBeforeRedirect?.()
     const { pathname, search } = window.location
-    const target = redirect ?? (pathname.startsWith('/grupos/') ? `${pathname}${search}` : search)
+    const target = googleLoginTarget(pathname, search, redirect)
     const url = new URL(buildAuthUrl('/auth/google'), window.location.origin)
     if (target) url.searchParams.set('redirect', target)
     const origem = getSignupOrigin()

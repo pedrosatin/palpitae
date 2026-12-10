@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom'
+import ErrorState from '../../components/ErrorState'
 import GoogleLoginButton from '../../components/GoogleLoginButton'
 import { trackEvent } from '../../analytics/ga'
 import { CONTACT_EMAIL } from '../../lib/contact'
+import { EMAIL_CONFLICT_NOTICE } from '../../lib/loginRedirect'
 import styles from './LandingPage.module.css'
 import { LANDING_GUIDE_LINKS } from './guideLinks'
 import { catalogEyebrow, catalogFaqAnswer, groupCatalog } from './competitionCatalog'
@@ -16,12 +18,12 @@ import { catalogEyebrow, catalogFaqAnswer, groupCatalog } from './competitionCat
  *
  * Screenshots live in /public/screenshots/ and are served statically.
  */
-export default function LandingPage() {
+export default function LandingPage({ emailConflict = false }: { emailConflict?: boolean } = {}) {
   return (
     <div className={styles.root}>
       <Header />
       <main>
-        <Hero />
+        <Hero emailConflict={emailConflict} />
         <Features />
         <Competitions />
         <Scoring />
@@ -81,7 +83,7 @@ function Header() {
   )
 }
 
-function Hero() {
+function Hero({ emailConflict }: { emailConflict: boolean }) {
   return (
     <section className={styles.hero}>
       <div className={styles.heroCopy}>
@@ -90,6 +92,7 @@ function Hero() {
           Grátis, sem apostas, entre amigos. Crie grupos privados, dê seus palpites rodada a rodada
           e dispute o topo da classificação.
         </p>
+        {emailConflict && <ErrorState message={EMAIL_CONFLICT_NOTICE} />}
         <div className={styles.heroActions}>
           <div className={styles.googleAction}>
             <GoogleLoginButton />

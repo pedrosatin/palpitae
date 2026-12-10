@@ -97,7 +97,7 @@ describe('registro da origem do cadastro', () => {
     expect(h.created()).toEqual([
       {
         indexes: ['account_created'],
-        blobs: ['account_created', category, slug],
+        blobs: ['account_created', category, slug, 'google', ''],
         doubles: [],
       },
     ])
@@ -177,7 +177,7 @@ describe('registro da origem do cadastro', () => {
 
     await h.callback(flow)
 
-    expect(h.created()[0]?.blobs).toEqual(['account_created', 'desconhecida', ''])
+    expect(h.created()[0]?.blobs).toEqual(['account_created', 'desconhecida', '', 'google', ''])
   })
 
   it('valida de novo o cookie adulterado no callback', async () => {
@@ -189,7 +189,7 @@ describe('registro da origem do cadastro', () => {
       cookies: flow.cookies.replace('oauth_origin=busca', 'oauth_origin=joao@example.com'),
     })
 
-    expect(h.created()[0]?.blobs).toEqual(['account_created', 'desconhecida', ''])
+    expect(h.created()[0]?.blobs).toEqual(['account_created', 'desconhecida', '', 'google', ''])
   })
 
   it('apaga o cookie de origem no callback', async () => {

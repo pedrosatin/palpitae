@@ -146,6 +146,18 @@ terceiros ou rode código fora deste repositório, reavalie essa decisão: o hos
 novo receberia o cookie de sessão de todo usuário logado. Um registro DNS que
 aponte para serviço desativado (CNAME órfão) tem o mesmo efeito.
 
+### Login com Google One Tap
+
+`GET /auth/google/one-tap` devolve o client ID e um nonce aleatório com
+`Cache-Control: no-store`. O cookie `onetap_nonce` usa os mesmos atributos dos
+cookies temporários do OAuth e expira em 300 segundos.
+
+`POST /auth/google/one-tap` exige `Origin` igual a `FRONTEND_URL`. O proxy
+`/api` repassa o cabeçalho original. Para uma tentativa válida no formato
+esperado, a API lê e apaga o cookie do nonce, confere o ID token do Google
+com o mesmo verificador do OAuth e cria a sessão pelo `sub` do Google. Os
+dois endpoints usam o bucket de limite `oauth`, junto com o fluxo por redirect.
+
 ### Admin amarrado ao `sub` do Google
 
 `ADMIN_EMAIL` define quem é admin: métricas, radar, sync manual de partidas,
@@ -204,12 +216,13 @@ escudos de `a.espncdn.com`, que também precisa estar em `img-src`.
 
 | Diretiva | Fontes | De onde vêm |
 |---|---|---|
-| `script-src` | `'self'`, 3 hashes, `https://static.cloudflareinsights.com`, `https://www.googletagmanager.com` | bundle do Vite; os dois scripts inline do `index.html` e o script do GA nos guias (`build/analytics.ts`); beacon do Cloudflare Web Analytics que a borda injeta no HTML; `gtag.js` carregado por `src/analytics/ga.ts` e pelos guias |
-| `style-src` | `'self'`, 4 hashes | CSS do bundle; `<style>` inline do `index.html`, dos guias e do 404 |
+| `script-src` | `'self'`, hashes inline, `https://static.cloudflareinsights.com`, `https://www.googletagmanager.com`, `https://accounts.google.com/gsi/client` | bundle do Vite, scripts inline do `index.html` e do GA nos guias (`build/analytics.ts`), beacon do Cloudflare Web Analytics injetado na borda, `gtag.js` e Google One Tap |
+| `style-src` | `'self'`, hashes inline, `https://accounts.google.com/gsi/style` | CSS do bundle, estilos inline do `index.html`, dos guias e do 404, e Google One Tap |
 | `img-src` | `'self'`, `data:`, `blob:`, `https://crests.football-data.org`, `https://a.espncdn.com`, `https://*.googleusercontent.com`, `https://*.google-analytics.com`, `https://*.googletagmanager.com` | ícones locais; SVG em `data:` no CSS; prévia do cartão de compartilhamento (`URL.createObjectURL`); escudos dos times (`teams.logo_url`, vindo da football-data.org ou da ESPN); foto do perfil Google; pixels do GA4 |
-| `connect-src` | `'self'`, `https://tbbc.app`, `https://cloudflareinsights.com`, `https://*.google-analytics.com`, `https://*.analytics.google.com`, `https://*.googletagmanager.com` | API pelo proxy `/api` (mesma origem); feedback opcional pela API da TBBC, sem credenciais; envio do Web Analytics; coleta do GA4 |
+| `connect-src` | `'self'`, `https://tbbc.app`, `https://cloudflareinsights.com`, `https://*.google-analytics.com`, `https://*.analytics.google.com`, `https://*.googletagmanager.com`, `https://accounts.google.com/gsi/` | API pelo proxy `/api` na mesma origem, feedback opcional pela API da TBBC sem credenciais, Cloudflare Web Analytics, GA4 e Google One Tap |
 | `font-src`, `manifest-src` | `'self'` | o site usa fontes do sistema; `site.webmanifest` |
-| `frame-src`, `worker-src`, `object-src` | `'none'` | nada usa iframe, worker ou plugin |
+| `frame-src` | `https://accounts.google.com/gsi/` | iframe do Google One Tap |
+| `worker-src`, `object-src` | `'none'` | o site dispensa workers e plugins |
 | `base-uri` | `'self'` |  |
 | `form-action` | `'self'` | os formulários são tratados em JS; o login Google é navegação por link para `api.palpitae.com.br/auth/google`, que `form-action` não cobre |
 | `frame-ancestors` | `'none'` | impede o site em iframe; o `X-Frame-Options: DENY` continua como reforço para navegadores antigos |
@@ -251,7 +264,7 @@ até 100 palpites por requisição. As quotas usam uma janela fixa de 60 segundo
 
 | Categoria | Por usuário ou IP | Balde anônimo compartilhado |
 |---|---|---|
-| Início e callback de OAuth | 30 | 300 |
+| Início e callback de OAuth, GET e POST do One Tap | 30 | 300 |
 | Leituras | 300 | 3000 |
 | Escritas | 60 | 600 |
 | Revogação com sessão válida | 10 por token | Não se aplica |

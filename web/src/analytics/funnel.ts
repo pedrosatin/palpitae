@@ -47,30 +47,30 @@ export function trackApproveJoinRequest(): void {
 
 const LOGIN_PENDING_KEY = 'palpitae:login-pendente'
 
-/** Chamado no clique de "Entrar com Google", antes de sair para o OAuth. */
-export function markLoginStarted(): void {
+export function markLoginStarted(method: 'google' | 'google_onetap' = 'google'): void {
   try {
-    sessionStorage.setItem(LOGIN_PENDING_KEY, 'google')
+    sessionStorage.setItem(LOGIN_PENDING_KEY, method)
   } catch {
     // Sem sessionStorage, o login segue normal e o evento `login` não é enviado.
   }
 }
 
 /**
- * Chamado quando o estado de auth resolve. Dispara `login` uma única vez se a
- * aba veio de um clique em "Entrar com Google" e a sessão agora existe. A marca
- * é apagada nos dois casos, para um login que falhou não ser contado depois.
+ * Consome a tentativa quando a sessão resolve, para uma falha não ser contada
+ * depois como login. Retorna true quando a sessão confirmou a tentativa.
  */
-export function trackLoginIfPending(authenticated: boolean): void {
+export function trackLoginIfPending(authenticated: boolean): boolean {
   let method: string | null = null
   try {
     method = sessionStorage.getItem(LOGIN_PENDING_KEY)
     sessionStorage.removeItem(LOGIN_PENDING_KEY)
   } catch {
-    return
+    return false
   }
   if (authenticated && method) {
     const origem = getGuideOrigin()
     trackEvent('login', { method, ...(origem ? { origem } : {}) })
+    return true
   }
+  return false
 }

@@ -2,6 +2,9 @@ import { useState, type ComponentProps, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import GoogleDataNotice from '../GoogleDataNotice'
 import GoogleLoginButton from '../GoogleLoginButton'
+import ErrorState from '../ErrorState'
+import { EMAIL_CONFLICT_NOTICE, googleLoginTarget } from '../../lib/loginRedirect'
+import GoogleOneTap, { type CompleteOneTap } from './GoogleOneTap'
 import styles from './PublicEntry.module.css'
 
 const EMBEDDED_APP = /\b(?:WhatsApp[\s/]|Instagram[\s/]|FBAN\/|FBAV\/|FB_IAB\/)/i
@@ -10,9 +13,16 @@ const ANDROID = /\bAndroid\b/i
 
 export default function PublicGoogleLogin({
   children,
+  completeOneTap,
+  oneTapContext = 'signin',
   ...props
-}: ComponentProps<typeof GoogleLoginButton> & { children?: ReactNode }) {
+}: ComponentProps<typeof GoogleLoginButton> & {
+  children?: ReactNode
+  completeOneTap?: CompleteOneTap
+  oneTapContext?: 'signin' | 'use'
+}) {
   const { pathname, search, hash } = useLocation()
+  const [emailConflict, setEmailConflict] = useState(false)
   const agent = typeof navigator === 'undefined' ? '' : navigator.userAgent
   const embedded = EMBEDDED_APP.test(agent) || ANDROID_WEBVIEW.test(agent)
 
@@ -28,6 +38,16 @@ export default function PublicGoogleLogin({
 
   return (
     <>
+      {completeOneTap && (
+        <GoogleOneTap
+          destination={googleLoginTarget(pathname, search, props.redirect)}
+          context={oneTapContext}
+          completeOneTap={completeOneTap}
+          onBeforeRedirect={props.onBeforeRedirect}
+          onConflict={() => setEmailConflict(true)}
+        />
+      )}
+      {emailConflict && <ErrorState message={EMAIL_CONFLICT_NOTICE} />}
       <GoogleDataNotice />
       <div className={styles.googleAction}>
         <GoogleLoginButton {...props} />

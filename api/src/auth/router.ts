@@ -1,5 +1,7 @@
 import { Hono, type Context } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
+import * as v from 'valibot'
+import { validateJson } from '../http/validateJson'
 import {
   buildAuthUrl,
   EmailConflictError,
@@ -9,17 +11,15 @@ import {
   generateState,
   upsertUser,
   verifyGoogleIdToken,
+  type GoogleUserInfo,
 } from './google'
 import { getFeatureFlags } from './permissions'
 import { signJwt } from './jwt'
 import { requireAuth, resolveSession } from './middleware'
 import { revokeAllSessions, revokeSession, SessionStorageError } from './session'
 import { hashUserId, logError, logEvent, tryLogEvent } from '../observability'
-import {
-  INVITE_FUNNEL_COOKIE,
-  readInviteCorrFromCookie,
-} from '../observability/inviteOAuthFunnel'
-import { parseSignupOrigin } from '../observability/signupOrigin'
+import { INVITE_FUNNEL_COOKIE, readInviteCorrFromCookie } from '../observability/inviteOAuthFunnel'
+import { parseSignupOrigin, type SignupOrigin } from '../observability/signupOrigin'
 import type { AppContext } from '../types'
 
 const SESSION_COOKIE = 'session'
@@ -28,7 +28,9 @@ const NONCE_COOKIE = 'oauth_nonce'
 const VERIFIER_COOKIE = 'oauth_verifier'
 const REDIRECT_COOKIE = 'oauth_redirect'
 const ORIGIN_COOKIE = 'oauth_origin'
+const ONE_TAP_NONCE_COOKIE = 'onetap_nonce'
 const OAUTH_COOKIES = [STATE_COOKIE, NONCE_COOKIE, VERIFIER_COOKIE, REDIRECT_COOKIE, ORIGIN_COOKIE]
+const OAUTH_CONTEXT_TTL = 300
 const SESSION_TTL = 30 * 24 * 60 * 60
 
 const KNOWN_OAUTH_ERRORS = new Set([
@@ -107,10 +109,60 @@ async function inviteCorrFromRequest(c: Context<AppContext>): Promise<string> {
   return readInviteCorrFromCookie(getCookie(c, INVITE_FUNNEL_COOKIE))
 }
 
-/** Registra a falha do login e devolve o usuário ao frontend com o motivo. */
-async function failLogin(c: Context<AppContext>, reason: LoginFailure, inviteCorr = '') {
+function recordLoginFailure(
+  c: Context<AppContext>,
+  reason: LoginFailure | 'onetap_invalid',
+  inviteCorr: string,
+) {
   logEvent(c.env.AE, 'login_failure', { blobs: [reason, inviteCorr] })
+}
+
+function failLogin(c: Context<AppContext>, reason: LoginFailure, inviteCorr: string) {
+  recordLoginFailure(c, reason, inviteCorr)
   return c.redirect(`${c.env.FRONTEND_URL}?auth_error=${reason}`)
+}
+
+function upsertGoogleUser(c: Context<AppContext>, googleUser: GoogleUserInfo) {
+  return upsertUser(c.env.DB, {
+    email: googleUser.email,
+    providerId: googleUser.sub,
+    provider: 'google',
+    name: googleUser.name,
+    avatarUrl: googleUser.picture,
+  })
+}
+
+async function createSession(
+  c: Context<AppContext>,
+  user: { id: string; email: string },
+  {
+    method,
+    isNew,
+    origem,
+    inviteCorr,
+  }: {
+    method: 'google' | 'google_onetap'
+    isNew: boolean
+    origem: SignupOrigin
+    inviteCorr: string
+  },
+) {
+  // Junto da escrita no D1, para a soma das origens bater com os cadastros.
+  if (isNew) {
+    tryLogEvent(c.env.AE, 'account_created', {
+      blobs: [origem.category, origem.guideSlug, method, inviteCorr],
+    })
+  }
+
+  const sessionToken = await signJwt(
+    { sub: user.id, email: user.email, jti: crypto.randomUUID() },
+    c.env.JWT_SECRET,
+    SESSION_TTL,
+  )
+  setCookie(c, SESSION_COOKIE, sessionToken, cookieOptions(c.env.BASE_URL, SESSION_TTL))
+  tryLogEvent(c.env.AE, 'login_success', {
+    blobs: [await hashUserId(user.id), inviteCorr, method],
+  })
 }
 
 export const authRouter = new Hono<AppContext>()
@@ -129,7 +181,7 @@ authRouter.get('/google', async (c) => {
     codeChallenge: challenge,
   })
 
-  const tempOpts = cookieOptions(c.env.BASE_URL, 300)
+  const tempOpts = cookieOptions(c.env.BASE_URL, OAUTH_CONTEXT_TTL)
   setCookie(c, STATE_COOKIE, state, tempOpts)
   setCookie(c, NONCE_COOKIE, nonce, tempOpts)
   setCookie(c, VERIFIER_COOKIE, verifier, tempOpts)
@@ -146,6 +198,58 @@ authRouter.get('/google', async (c) => {
 
   return c.redirect(url)
 })
+
+authRouter.get('/google/one-tap', (c) => {
+  const nonce = generateNonce()
+  setCookie(c, ONE_TAP_NONCE_COOKIE, nonce, cookieOptions(c.env.BASE_URL, OAUTH_CONTEXT_TTL))
+  c.header('Cache-Control', 'no-store')
+  return c.json({ clientId: c.env.GOOGLE_CLIENT_ID, nonce })
+})
+
+const oneTapBody = v.object({
+  credential: v.pipe(v.string(), v.minLength(1)),
+  origem: v.optional(v.string()),
+})
+
+authRouter.post(
+  '/google/one-tap',
+  async (c, next) => {
+    const origin = c.req.header('Origin')
+    if (!origin || origin !== c.env.FRONTEND_URL) {
+      return c.json({ error: 'Origem não autorizada' }, 403)
+    }
+    await next()
+  },
+  validateJson(oneTapBody, () => 'Credencial ou origem inválida'),
+  async (c) => {
+    const { credential, origem } = c.req.valid('json')
+    const nonce = getCookie(c, ONE_TAP_NONCE_COOKIE)
+    deleteCookie(c, ONE_TAP_NONCE_COOKIE, clearCookieOptions(c.env.BASE_URL))
+    const inviteCorr = await inviteCorrFromRequest(c)
+    const googleUser = nonce
+      ? await verifyGoogleIdToken(credential, c.env.GOOGLE_CLIENT_ID, nonce).catch(() => null)
+      : null
+    if (!googleUser) {
+      recordLoginFailure(c, 'onetap_invalid', inviteCorr)
+      return c.json({ error: 'onetap_invalid' }, 401)
+    }
+
+    try {
+      const user = await upsertGoogleUser(c, googleUser)
+      await createSession(c, user, {
+        method: 'google_onetap',
+        isNew: user.isNew,
+        origem: parseSignupOrigin(origem),
+        inviteCorr,
+      })
+      return c.json({ ok: true })
+    } catch (error) {
+      if (!(error instanceof EmailConflictError)) throw error
+      recordLoginFailure(c, 'email_conflict', inviteCorr)
+      return c.json({ error: 'email_conflict' }, 409)
+    }
+  },
+)
 
 authRouter.get('/callback', async (c) => {
   const { code, state, error } = c.req.query()
@@ -183,31 +287,12 @@ authRouter.get('/callback', async (c) => {
       storedNonce,
     )
 
-    const user = await upsertUser(c.env.DB, {
-      email: googleUser.email,
-      providerId: googleUser.sub,
-      provider: 'google',
-      name: googleUser.name,
-      avatarUrl: googleUser.picture,
-    })
-
-    // Junto da escrita no D1, para a soma das origens bater com os cadastros.
-    if (user.isNew) {
-      tryLogEvent(c.env.AE, 'account_created', {
-        blobs: [signupOrigin.category, signupOrigin.guideSlug],
-      })
-    }
-
-    const sessionToken = await signJwt(
-      { sub: user.id, email: user.email, jti: crypto.randomUUID() },
-      c.env.JWT_SECRET,
-      SESSION_TTL,
-    )
-
-    setCookie(c, SESSION_COOKIE, sessionToken, cookieOptions(c.env.BASE_URL, SESSION_TTL))
-
-    tryLogEvent(c.env.AE, 'login_success', {
-      blobs: [await hashUserId(user.id), inviteCorr],
+    const user = await upsertGoogleUser(c, googleUser)
+    await createSession(c, user, {
+      method: 'google',
+      isNew: user.isNew,
+      origem: signupOrigin,
+      inviteCorr,
     })
 
     const destination = sameOriginDestination(oauth.redirect, c.env.FRONTEND_URL)
