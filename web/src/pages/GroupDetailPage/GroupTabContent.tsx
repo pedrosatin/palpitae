@@ -7,6 +7,7 @@ import LeaderboardTab from '../../components/LeaderboardTab'
 import MembersTab from '../../components/MembersTab'
 import RankingColumn from './RankingColumn'
 import { tiebreakSummary } from '../../lib/groupRules'
+import { preseasonScheduleText } from '../../lib/preseason'
 import styles from './GroupDetailPage.module.css'
 
 interface GroupTabContentProps {
@@ -53,6 +54,12 @@ export default function GroupTabContent({
         O ranking começa depois que os primeiros palpites forem pontuados.
       </p>
     ) : null
+  const preseasonStandings = group.preseason ? (
+    <p className={styles.rulesSummary}>
+      {preseasonScheduleText(group.preseason)} A tabela aparece aqui quando a
+      primeira rodada for publicada.
+    </p>
+  ) : null
 
   return (
     <div className={styles.tabContent}>
@@ -87,19 +94,21 @@ export default function GroupTabContent({
           )}
         </div>
       )}
-      {activeTab === 'standings' && showStandings && !group.preseason && (
-        <StandingsTab
-          key={`${userId}:${groupId}:${group.competition_id}`}
-          userId={userId}
-          competitionId={group.competition_id}
-          groupId={groupId}
-          groupName={group.name}
-          competitionType={group.competition_type}
-          competitionCode={group.competition_code}
-          predictionsHref={predictionsHref}
-          onOpenPredictions={onOpenPredictions}
-        />
-      )}
+      {activeTab === 'standings' &&
+        showStandings &&
+        (preseasonStandings ?? (
+          <StandingsTab
+            key={`${userId}:${groupId}:${group.competition_id}`}
+            userId={userId}
+            competitionId={group.competition_id}
+            groupId={groupId}
+            groupName={group.name}
+            competitionType={group.competition_type}
+            competitionCode={group.competition_code}
+            predictionsHref={predictionsHref}
+            onOpenPredictions={onOpenPredictions}
+          />
+        ))}
       {activeTab === 'group-picks' &&
         (preseasonMembers ?? (
           <GroupPicksTab

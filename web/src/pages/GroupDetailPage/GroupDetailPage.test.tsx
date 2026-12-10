@@ -880,7 +880,11 @@ describe('GroupDetailPage – coluna do ranking no desktop', () => {
 })
 
 it('mostra os membros e o ranking vazio até a primeira rodada abrir', async () => {
-  const waiting = { ...baseGroup, preseason: { schedule_expected_on: '2027-01-10' } }
+  const waiting = {
+    ...baseGroup,
+    preseason: { schedule_expected_on: '2027-01-10' },
+    competition_type: 'league' as const,
+  }
   const open = { ...baseGroup, ranking_pending: true }
   mockGroupFetchSequence({ body: { group: waiting } }, { body: { group: open } })
   const { queryClient } = renderPage()
@@ -893,6 +897,10 @@ it('mostra os membros e o ranking vazio até a primeira rodada abrir', async () 
   await userEvent.setup().click(screen.getByRole('link', { name: 'Ranking' }))
   expect(screen.getByText('O ranking começa depois que os primeiros palpites forem pontuados.')).toBeInTheDocument()
   expect(screen.queryByTestId('leaderboard-tab')).not.toBeInTheDocument()
+
+  await userEvent.setup().click(screen.getByRole('link', { name: 'Tabela' }))
+  expect(screen.getAllByText(/tabela saia em 10 de janeiro/).length).toBeGreaterThan(1)
+  expect(screen.queryByTestId('standings-tab')).not.toBeInTheDocument()
 
   await act(async () => {
     await queryClient.invalidateQueries({ queryKey: groupDetailQueryKey(baseGroup.id) })
