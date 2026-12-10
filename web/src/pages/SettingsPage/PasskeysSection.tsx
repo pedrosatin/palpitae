@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { trackEvent } from '../../analytics/ga'
 import Button from '../../components/Button'
 import { useConfirm } from '../../components/ConfirmModal'
@@ -8,6 +8,7 @@ import {
   deletePasskey,
   listPasskeys,
   registerPasskey,
+  signalAllAcceptedCredentials,
   type PasskeyListItem,
 } from '../../lib/passkeys'
 import { dismissPasskeyOffer } from '../../lib/passkeyPrompt'
@@ -30,12 +31,19 @@ function formatPasskeyDate(iso: string): string {
 }
 
 function passkeyLabel(item: PasskeyListItem): string {
-  if (item.deviceType === 'multiDevice') return 'Passkey sincronizada'
+  if (item.deviceType === 'multiDevice' || item.backedUp) return 'Passkey sincronizada'
   if (item.deviceType === 'singleDevice') return 'Passkey deste aparelho'
   return 'Passkey'
 }
 
-export default function PasskeysSection() {
+function removeConfirmMessage(item: PasskeyListItem): string {
+  if (item.deviceType === 'multiDevice' || item.backedUp) {
+    return 'Você não poderá mais entrar com esta passkey sincronizada em nenhum aparelho.'
+  }
+  return 'Você não poderá mais entrar com esta passkey neste aparelho.'
+}
+
+export default function PasskeysSection({ userId }: { userId: string }) {
   const queryClient = useQueryClient()
   const { confirm, confirmDialog } = useConfirm()
   const [actionError, setActionError] = useState<string | null>(null)
@@ -44,6 +52,14 @@ export default function PasskeysSection() {
     queryKey: PASSKEYS_QUERY_KEY,
     queryFn: listPasskeys,
   })
+
+  useEffect(() => {
+    if (!query.data) return
+    void signalAllAcceptedCredentials(
+      userId,
+      query.data.map((item) => item.id),
+    )
+  }, [query.data, userId])
 
   const registerMutation = useMutation({
     mutationFn: registerPasskey,
@@ -55,12 +71,17 @@ export default function PasskeysSection() {
         void queryClient.invalidateQueries({ queryKey: PASSKEYS_QUERY_KEY })
         return
       }
+      if (result === 'cancelled') return
       if (result === 'limit') {
         setActionError('Você já tem o máximo de 10 passkeys. Remova uma para criar outra.')
         return
       }
       if (result === 'reauth') {
         setActionError('Para criar uma passkey, saia e entre de novo com o Google.')
+        return
+      }
+      if (result === 'duplicate') {
+        setActionError('Este aparelho já tem uma passkey desta conta.')
         return
       }
       setActionError('Não foi possível criar a passkey. Tente de novo.')
@@ -77,6 +98,7 @@ export default function PasskeysSection() {
       void queryClient.invalidateQueries({ queryKey: PASSKEYS_QUERY_KEY })
     },
     onError: (err) => {
+      void queryClient.invalidateQueries({ queryKey: PASSKEYS_QUERY_KEY })
       setActionError(
         err instanceof Error && err.message === 'passkey_missing'
           ? 'Essa passkey já foi removida.'
@@ -90,7 +112,7 @@ export default function PasskeysSection() {
     trackEvent('click_settings_remover_passkey')
     const ok = await confirm({
       title: 'Remover passkey',
-      message: 'Você não poderá mais entrar com esta passkey neste aparelho.',
+      message: removeConfirmMessage(item),
       confirmLabel: 'Remover',
       danger: true,
     })
@@ -134,26 +156,31 @@ export default function PasskeysSection() {
 
       {passkeys.length > 0 && (
         <ul className={styles.passkeyList} role="list">
-          {passkeys.map((item) => (
-            <li key={item.id} className={styles.passkeyRow}>
-              <span className={styles.rowText}>
-                <span className={styles.rowLabel}>{passkeyLabel(item)}</span>
-                <span className={styles.rowHint}>
-                  Criada em {formatPasskeyDate(item.createdAt)}
-                  {item.lastUsedAt ? ` · Último uso ${formatPasskeyDate(item.lastUsedAt)}` : ''}
+          {passkeys.map((item) => {
+            const label = passkeyLabel(item)
+            const created = formatPasskeyDate(item.createdAt)
+            return (
+              <li key={item.id} className={styles.passkeyRow}>
+                <span className={styles.rowText}>
+                  <span className={styles.rowLabel}>{label}</span>
+                  <span className={styles.rowHint}>
+                    Criada em {created}
+                    {item.lastUsedAt ? ` · Último uso ${formatPasskeyDate(item.lastUsedAt)}` : ''}
+                  </span>
                 </span>
-              </span>
-              <Button
-                variant="danger"
-                size="sm"
-                type="button"
-                onClick={() => void handleRemove(item)}
-                disabled={deleteMutation.isPending}
-              >
-                Remover
-              </Button>
-            </li>
-          ))}
+                <Button
+                  variant="danger"
+                  size="sm"
+                  type="button"
+                  aria-label={`Remover ${label} criada em ${created}`}
+                  onClick={() => void handleRemove(item)}
+                  disabled={deleteMutation.isPending}
+                >
+                  Remover
+                </Button>
+              </li>
+            )
+          })}
         </ul>
       )}
 

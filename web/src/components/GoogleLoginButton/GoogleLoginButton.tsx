@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { markLoginStarted } from '../../analytics/funnel'
 import { trackEvent } from '../../analytics/ga'
 import { getSignupOrigin } from '../../analytics/signupOrigin'
 import { buildAuthUrl } from '../../config'
 import { googleLoginTarget } from '../../lib/loginRedirect'
-import { tryImmediatePasskeyLogin } from '../../lib/passkeys'
+import { prefetchImmediateLoginOptions, tryImmediatePasskeyLogin } from '../../lib/passkeys'
 import type { CompleteOneTap } from '../PublicEntry/GoogleOneTap'
 import styles from './GoogleLoginButton.module.css'
 
@@ -24,6 +24,12 @@ export default function GoogleLoginButton({
   completeSignIn,
 }: GoogleLoginButtonProps) {
   const [busy, setBusy] = useState(false)
+  const canQuickPasskey = quickPasskey && Boolean(completeSignIn)
+
+  useEffect(() => {
+    if (!canQuickPasskey) return
+    prefetchImmediateLoginOptions()
+  }, [canQuickPasskey])
 
   function goToGoogle() {
     trackEvent('click_login_google')
@@ -40,7 +46,7 @@ export default function GoogleLoginButton({
 
   async function handleClick() {
     if (busy) return
-    if (!quickPasskey || !completeSignIn) {
+    if (!canQuickPasskey || !completeSignIn) {
       goToGoogle()
       return
     }
@@ -55,11 +61,12 @@ export default function GoogleLoginButton({
         const { pathname, search } = window.location
         const destination = googleLoginTarget(pathname, search, redirect)
         await completeSignIn(destination, () => true)
+        setBusy(false)
         return
       }
       trackEvent('passkey_quick_signin', { result: 'fallback' })
       goToGoogle()
-    } finally {
+    } catch {
       setBusy(false)
     }
   }
@@ -69,6 +76,12 @@ export default function GoogleLoginButton({
       type="button"
       className={styles.button}
       onClick={() => void handleClick()}
+      onPointerDown={() => {
+        if (canQuickPasskey) prefetchImmediateLoginOptions()
+      }}
+      onFocus={() => {
+        if (canQuickPasskey) prefetchImmediateLoginOptions()
+      }}
       aria-label={label}
       disabled={busy}
     >

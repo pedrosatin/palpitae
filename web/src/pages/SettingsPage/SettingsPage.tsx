@@ -263,7 +263,7 @@ export default function SettingsPage({ user, onLogout, onLogoutAll }: SettingsPa
               </div>
             </Collapse>
 
-            <PasskeysSection />
+            <PasskeysSection userId={user.id} />
 
             <section className={styles.section}>
               <h2 className={styles.sectionTitle}>Conta</h2>

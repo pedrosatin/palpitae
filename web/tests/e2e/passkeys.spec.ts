@@ -1,13 +1,15 @@
 import { expect, test, type Page } from '@playwright/test'
-import { mockApi } from './support/mockApi.ts'
+import { demoData } from './support/demoData.ts'
+import { DEMO, mockApi } from './support/mockApi.ts'
 
 const USER = { id: 'user-1', email: 'test@example.com', nickname: 'Ana' }
+const { inviteGroup } = demoData()
 
 const REGISTER_OPTIONS = {
   challenge: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
   rp: { name: 'Palpitaê', id: 'localhost' },
   user: {
-    id: 'AQIDBA',
+    id: 'dXNlci0x',
     name: USER.email,
     displayName: USER.nickname,
   },
@@ -16,10 +18,8 @@ const REGISTER_OPTIONS = {
     { type: 'public-key', alg: -257 },
   ],
   authenticatorSelection: {
-    authenticatorAttachment: 'platform',
-    residentKey: 'preferred',
-    requireResidentKey: false,
-    userVerification: 'preferred',
+    residentKey: 'required',
+    userVerification: 'required',
   },
   timeout: 60000,
   attestation: 'none',
@@ -31,7 +31,7 @@ const LOGIN_OPTIONS = {
   timeout: 60000,
   rpId: 'localhost',
   allowCredentials: [] as [],
-  userVerification: 'preferred',
+  userVerification: 'required',
 }
 
 async function enableVirtualAuthenticator(page: Page) {
@@ -138,4 +138,78 @@ test('cria passkey em Configurações, sai e entra pelo botão em /entrar', asyn
   ).toBeVisible({ timeout: 15000 })
   expect(signedIn).toBe(true)
   expect(documentPaths).toEqual(['/entrar'])
+})
+
+test('sem immediateGet o convite segue para o Google', async ({ page }) => {
+  await mockApi(page, { latencyMs: 0 })
+  await page.route('**/api/auth/me', (route) =>
+    route.fulfill({ json: { authenticated: false } }),
+  )
+  await page.route(`**/api/public/invites/${DEMO.inviteCode}`, (route) =>
+    route.fulfill({
+      json: { invite: { group_name: inviteGroup.name, member_count: 4 } },
+    }),
+  )
+  await page.route('**/api/auth/passkeys/login/options', (route) =>
+    route.fulfill({ json: LOGIN_OPTIONS }),
+  )
+  await page.route('https://accounts.google.com/gsi/client', (route) =>
+    route.fulfill({
+      contentType: 'application/javascript',
+      body: `
+        window.google = { accounts: { id: {
+          initialize() {},
+          prompt() {},
+          cancel() {},
+        } } };
+      `,
+    }),
+  )
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'PublicKeyCredential', {
+      configurable: true,
+      value: {
+        getClientCapabilities: async () => ({ immediateGet: false }),
+      },
+    })
+  })
+
+  await page.goto(`/convite/${DEMO.inviteCode}`)
+  const googleNav = page.waitForRequest(
+    (request) =>
+      request.isNavigationRequest() && new URL(request.url()).pathname.endsWith('/auth/google'),
+  )
+  await page.getByRole('button', { name: 'Entrar com Google' }).click()
+  const request = await googleNav
+  expect(new URL(request.url()).pathname).toContain('/auth/google')
+})
+
+test('Configurações mostra reautenticação no 403 de passkey', async ({ page }) => {
+  await mockApi(page, { latencyMs: 0 })
+  await page.route('**/api/auth/me', (route) => route.fulfill({ json: { user: USER } }))
+  await page.route('**/api/auth/passkeys', (route) => {
+    if (route.request().method() === 'GET') {
+      return route.fulfill({ json: { passkeys: [] } })
+    }
+    return route.fallback()
+  })
+  await page.route('**/api/auth/passkeys/register/options', (route) =>
+    route.fulfill({
+      status: 403,
+      json: { error: 'passkey_reauth_required' },
+    }),
+  )
+  await page.route('**/api/notifications/preferences**', (route) => {
+    if (route.request().method() === 'GET') {
+      return route.fulfill({ json: { round_reminders: false } })
+    }
+    return route.fallback()
+  })
+
+  await page.goto('/configuracoes')
+  await expect(page.getByRole('heading', { name: 'Passkeys' })).toBeVisible()
+  await page.getByRole('button', { name: 'Criar passkey' }).click()
+  await expect(
+    page.getByText('Para criar uma passkey, saia e entre de novo com o Google.'),
+  ).toBeVisible()
 })

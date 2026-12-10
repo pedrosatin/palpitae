@@ -13,7 +13,7 @@ import { consumeAcceptedInvite } from '../../lib/invite'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { trackEvent } from '../../analytics/ga'
 import { deadlineBanner, sortByUrgency } from '../../lib/dashboardStatus'
-import { isPasskeyOfferPending } from '../../lib/passkeyPrompt'
+import { dismissPasskeyOffer, isPasskeyOfferPending } from '../../lib/passkeyPrompt'
 import { platformAuthenticatorAvailable } from '../../lib/passkeys'
 import { withoutParam } from '../../lib/searchParams'
 import type { User } from '../../types'
@@ -264,7 +264,13 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
     if (passkeyOffer !== 'checking') return
     let active = true
     void platformAuthenticatorAvailable().then((ok) => {
-      if (active) setPasskeyOffer(ok ? 'show' : 'hide')
+      if (!active) return
+      if (ok) {
+        dismissPasskeyOffer()
+        setPasskeyOffer('show')
+        return
+      }
+      setPasskeyOffer('hide')
     })
     return () => {
       active = false

@@ -52,4 +52,35 @@ describe('PasskeyOfferCard', () => {
     expect(localStorage.getItem('palpitae:passkey-offer')).toBe('done')
     expect(mockTrackEvent).toHaveBeenCalledWith('passkey_created')
   })
+
+  it('mantém o cartão ao cancelar a criação', async () => {
+    localStorage.setItem('palpitae:passkey-offer', 'pending')
+    mockRegister.mockResolvedValue('cancelled')
+    const onDone = vi.fn()
+    renderWithQuery(
+      <MemoryRouter>
+        <PasskeyOfferCard onDone={onDone} />
+      </MemoryRouter>,
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Criar passkey' }))
+    await waitFor(() => expect(mockRegister).toHaveBeenCalled())
+    expect(onDone).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Criar passkey' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('mostra o limite no próprio cartão', async () => {
+    mockRegister.mockResolvedValue('limit')
+    const onDone = vi.fn()
+    renderWithQuery(
+      <MemoryRouter>
+        <PasskeyOfferCard onDone={onDone} />
+      </MemoryRouter>,
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Criar passkey' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/máximo de 10 passkeys/i)
+    expect(onDone).not.toHaveBeenCalled()
+  })
 })

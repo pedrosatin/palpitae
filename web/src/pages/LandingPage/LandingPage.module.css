@@ -91,7 +91,7 @@
 
 .brand:active,
 .navLink:active,
-.navCta:active {
+.navCta:active:not([aria-disabled='true']) {
   transform: scale(var(--scale-press));
 }
 

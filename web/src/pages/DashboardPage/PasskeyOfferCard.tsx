@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
+import { useState } from 'react'
 import { trackEvent } from '../../analytics/ga'
 import Button from '../../components/Button'
 import { registerPasskey } from '../../lib/passkeys'
@@ -10,10 +10,24 @@ interface PasskeyOfferCardProps {
   onDone: () => void
 }
 
+function errorMessage(result: 'limit' | 'reauth' | 'duplicate' | 'invalid'): string {
+  if (result === 'limit') {
+    return 'Você já tem o máximo de 10 passkeys. Remova uma em Configurações para criar outra.'
+  }
+  if (result === 'reauth') {
+    return 'Para criar uma passkey, saia e entre de novo com o Google.'
+  }
+  if (result === 'duplicate') {
+    return 'Este aparelho já tem uma passkey desta conta.'
+  }
+  return 'Não foi possível criar a passkey. Tente de novo.'
+}
+
 export default function PasskeyOfferCard({ onDone }: PasskeyOfferCardProps) {
-  const navigate = useNavigate()
+  const [error, setError] = useState<string | null>(null)
   const createMutation = useMutation({
     mutationFn: registerPasskey,
+    onMutate: () => setError(null),
     onSuccess: (result) => {
       if (result === 'ok') {
         trackEvent('passkey_created')
@@ -21,14 +35,11 @@ export default function PasskeyOfferCard({ onDone }: PasskeyOfferCardProps) {
         onDone()
         return
       }
-      dismissPasskeyOffer()
-      onDone()
-      void navigate('/configuracoes')
+      if (result === 'cancelled') return
+      setError(errorMessage(result))
     },
     onError: () => {
-      dismissPasskeyOffer()
-      onDone()
-      void navigate('/configuracoes')
+      setError('Não foi possível criar a passkey. Tente de novo.')
     },
   })
 
@@ -45,6 +56,11 @@ export default function PasskeyOfferCard({ onDone }: PasskeyOfferCardProps) {
         <p className={styles.hint}>
           Crie uma passkey para entrar com a digital, o rosto ou o PIN, sem abrir o Google.
         </p>
+        {error && (
+          <p className={styles.error} role="alert">
+            {error}
+          </p>
+        )}
       </div>
       <div className={styles.actions}>
         <Button

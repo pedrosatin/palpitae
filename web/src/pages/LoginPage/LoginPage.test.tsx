@@ -58,9 +58,14 @@ describe('LoginPage – dados do Google', () => {
   })
 
   it('oferece login com Google e com passkey', () => {
+    Object.defineProperty(globalThis, 'PublicKeyCredential', {
+      configurable: true,
+      value: function PublicKeyCredential() {},
+    })
     renderLogin()
     expect(screen.getByRole('button', { name: 'Entrar com Google' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Entrar com passkey' })).toBeInTheDocument()
+    Reflect.deleteProperty(globalThis, 'PublicKeyCredential')
   })
 })
 

@@ -8,6 +8,7 @@ import GoogleLoginButton from './GoogleLoginButton'
 vi.mock('../../analytics/ga', () => ({ trackEvent: vi.fn() }))
 vi.mock('../../lib/passkeys', () => ({
   tryImmediatePasskeyLogin: vi.fn(),
+  prefetchImmediateLoginOptions: vi.fn(),
 }))
 
 const mockTrackEvent = vi.mocked(ga.trackEvent)

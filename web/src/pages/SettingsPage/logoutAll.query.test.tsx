@@ -12,6 +12,7 @@ vi.mock('../../lib/passkeys', () => ({
   listPasskeys: vi.fn().mockResolvedValue([]),
   registerPasskey: vi.fn(),
   deletePasskey: vi.fn(),
+  signalAllAcceptedCredentials: vi.fn(),
 }))
 
 const user = { id: 'u1', email: 'user@example.com' }

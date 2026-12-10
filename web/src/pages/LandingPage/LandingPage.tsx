@@ -1,4 +1,4 @@
-import { useState, type MouseEvent } from 'react'
+import { useEffect, useState, type MouseEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { markLoginStarted } from '../../analytics/funnel'
 import { trackEvent } from '../../analytics/ga'
@@ -7,7 +7,7 @@ import GoogleLoginButton from '../../components/GoogleLoginButton'
 import type { CompleteOneTap } from '../../components/PublicEntry/GoogleOneTap'
 import { CONTACT_EMAIL } from '../../lib/contact'
 import { EMAIL_CONFLICT_NOTICE, googleLoginTarget } from '../../lib/loginRedirect'
-import { tryImmediatePasskeyLogin } from '../../lib/passkeys'
+import { prefetchImmediateLoginOptions, tryImmediatePasskeyLogin } from '../../lib/passkeys'
 import styles from './LandingPage.module.css'
 import { LANDING_GUIDE_LINKS } from './guideLinks'
 import { catalogEyebrow, catalogFaqAnswer, groupCatalog } from './competitionCatalog'
@@ -50,10 +50,16 @@ function Header({ completeSignIn }: { completeSignIn?: CompleteOneTap }) {
   const navigate = useNavigate()
   const [busy, setBusy] = useState(false)
 
+  useEffect(() => {
+    if (!completeSignIn) return
+    prefetchImmediateLoginOptions()
+  }, [completeSignIn])
+
   async function handleEntrar(event: MouseEvent<HTMLAnchorElement>) {
     trackEvent('click_nav_entrar')
-    if (!completeSignIn || busy) return
+    if (!completeSignIn) return
     event.preventDefault()
+    if (busy) return
     setBusy(true)
     try {
       const result = await tryImmediatePasskeyLogin()
@@ -112,6 +118,12 @@ function Header({ completeSignIn }: { completeSignIn?: CompleteOneTap }) {
             to="/entrar"
             className={styles.navCta}
             onClick={(event) => void handleEntrar(event)}
+            onPointerDown={() => {
+              if (completeSignIn) prefetchImmediateLoginOptions()
+            }}
+            onFocus={() => {
+              if (completeSignIn) prefetchImmediateLoginOptions()
+            }}
             aria-disabled={busy || undefined}
           >
             Entrar

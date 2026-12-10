@@ -25,4 +25,13 @@ describe('passkeyPrompt', () => {
     maybeOfferPasskeyAfterGoogleLogin('google_onetap')
     expect(readPasskeyOffer()).toBe('done')
   })
+
+  it('done na primeira exibição impede novo pending', () => {
+    maybeOfferPasskeyAfterGoogleLogin('google')
+    expect(isPasskeyOfferPending()).toBe(true)
+    dismissPasskeyOffer()
+    maybeOfferPasskeyAfterGoogleLogin('google')
+    expect(readPasskeyOffer()).toBe('done')
+    expect(isPasskeyOfferPending()).toBe(false)
+  })
 })

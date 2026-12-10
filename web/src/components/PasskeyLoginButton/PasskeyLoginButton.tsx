@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom'
 import { markLoginStarted } from '../../analytics/funnel'
 import { trackEvent } from '../../analytics/ga'
 import { googleLoginTarget } from '../../lib/loginRedirect'
-import { loginWithPasskey } from '../../lib/passkeys'
+import { loginWithPasskey, passkeysSupported } from '../../lib/passkeys'
 import type { CompleteOneTap } from '../PublicEntry/GoogleOneTap'
 import styles from './PasskeyLoginButton.module.css'
 
@@ -22,14 +22,17 @@ export default function PasskeyLoginButton({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  if (!passkeysSupported()) return null
+
   async function handleClick() {
     if (busy || !completeSignIn) return
     setBusy(true)
     setError(null)
     trackEvent('click_login_passkey')
     try {
-      const ok = await loginWithPasskey()
-      if (!ok) {
+      const result = await loginWithPasskey()
+      if (result === 'cancelled') return
+      if (result !== 'ok') {
         setError('Não foi possível entrar com a passkey. Tente de novo ou use o Google.')
         return
       }
