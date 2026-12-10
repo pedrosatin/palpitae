@@ -1,8 +1,16 @@
-import type { D1Database } from '@cloudflare/workers-types'
+import type { D1Database, D1PreparedStatement } from '@cloudflare/workers-types'
 import { calculatePoints } from '../matches/scoring'
+import { CallBudgetExhaustedError, callsLeft, type CallBudget } from '../matches/callBudget'
 import { notBannedSql } from './ranking'
 
 export const LIVE_SNAPSHOT_MIN_CALLS = 2
+export const LIVE_SNAPSHOT_MAX_CALLS = 10
+
+export interface LiveSnapshotOutcome {
+  upserted: number
+  deleted: number
+  skipped: boolean
+}
 
 export interface LivePartialStanding {
   user_id: string
@@ -201,6 +209,10 @@ async function fetchLiveRounds(db: D1Database): Promise<LiveRoundTarget[]> {
   return results ?? []
 }
 
+function gate(budget: CallBudget | undefined, needed: number): void {
+  if (budget && callsLeft(budget) < needed) throw new CallBudgetExhaustedError()
+}
+
 async function fetchGroupsForRound(
   db: D1Database,
   competitionId: string,
@@ -213,45 +225,20 @@ async function fetchGroupsForRound(
   return results ?? []
 }
 
-async function buildGroupPayload(
-  db: D1Database,
-  group: GroupTarget,
-): Promise<LivePartialPayload> {
-  const [membersResult, matchesResult, predictionsResult] = await db.batch([
-    db.prepare(MEMBERS_SQL).bind(group.group_id),
-    db.prepare(ROUND_MATCHES_SQL).bind(group.competition_id, group.round),
-    db.prepare(ROUND_PREDICTIONS_SQL).bind(group.group_id, group.round),
-  ])
-  const members = (membersResult?.results ?? []) as MemberRow[]
-  const matches = (matchesResult?.results ?? []) as MatchScoreRow[]
-  const predictions = (predictionsResult?.results ?? []) as PredictionRow[]
-  return {
-    round: group.round,
-    standings: computeLivePartialStandings(members, matches, predictions),
-  }
-}
+const SNAPSHOT_PRUNE_SQL = `SELECT s.group_id,
+    (SELECT COUNT(*) FROM matches m
+      WHERE m.competition_id = s.competition_id AND m.round = s.round
+        AND m.postponed = 0 AND (m.status != 'finished' OR m.scored_at IS NULL)) AS unscored
+  FROM live_round_snapshots s`
 
-async function upsertSnapshot(
-  db: D1Database,
-  group: GroupTarget,
-  payload: LivePartialPayload,
-  updatedAt: string,
-): Promise<void> {
-  await db
-    .prepare(UPSERT_SQL)
-    .bind(group.group_id, group.competition_id, group.round, updatedAt, JSON.stringify(payload))
-    .run()
-}
-
-async function deleteStaleSnapshots(
-  db: D1Database,
-  liveGroupIds: Set<string>,
-): Promise<number> {
+async function pruneSnapshots(db: D1Database, budget?: CallBudget): Promise<number> {
+  gate(budget, 1)
   const { results } = await db
-    .prepare(`SELECT group_id FROM live_round_snapshots`)
-    .all<{ group_id: string }>()
-  const stale = (results ?? []).filter((row) => !liveGroupIds.has(row.group_id))
+    .prepare(SNAPSHOT_PRUNE_SQL)
+    .all<{ group_id: string; unscored: number }>()
+  const stale = (results ?? []).filter((row) => (row.unscored ?? 0) === 0)
   if (stale.length === 0) return 0
+  gate(budget, 1)
   await db.batch(
     stale.map((row) =>
       db.prepare(`DELETE FROM live_round_snapshots WHERE group_id = ?`).bind(row.group_id),
@@ -263,23 +250,50 @@ async function deleteStaleSnapshots(
 export async function refreshLiveRoundSnapshots(
   db: D1Database,
   nowIso = new Date().toISOString(),
-): Promise<{ upserted: number; deleted: number }> {
-  const liveRounds = await fetchLiveRounds(db)
-  const liveGroupIds = new Set<string>()
-  let upserted = 0
-
-  for (const target of liveRounds) {
-    const groups = await fetchGroupsForRound(db, target.competition_id, target.round)
-    for (const group of groups) {
-      const payload = await buildGroupPayload(db, group)
-      await upsertSnapshot(db, group, payload, nowIso)
-      liveGroupIds.add(group.group_id)
-      upserted += 1
+  budget?: CallBudget,
+): Promise<LiveSnapshotOutcome> {
+  try {
+    gate(budget, LIVE_SNAPSHOT_MIN_CALLS)
+    const liveRounds = await fetchLiveRounds(db)
+    const targets: GroupTarget[] = []
+    if (liveRounds.length > 0) {
+      gate(budget, liveRounds.length)
+      for (const target of liveRounds) {
+        targets.push(...(await fetchGroupsForRound(db, target.competition_id, target.round)))
+      }
     }
+    let upserted = 0
+    if (targets.length > 0) {
+      gate(budget, 2)
+      const reads: D1PreparedStatement[] = targets.flatMap((group) => [
+        db.prepare(MEMBERS_SQL).bind(group.group_id),
+        db.prepare(ROUND_MATCHES_SQL).bind(group.competition_id, group.round),
+        db.prepare(ROUND_PREDICTIONS_SQL).bind(group.group_id, group.round),
+      ])
+      const readResults = await db.batch(reads)
+      const upserts = targets.map((group, index) => {
+        const members = (readResults[index * 3]?.results ?? []) as MemberRow[]
+        const matches = (readResults[index * 3 + 1]?.results ?? []) as MatchScoreRow[]
+        const predictions = (readResults[index * 3 + 2]?.results ?? []) as PredictionRow[]
+        const payload: LivePartialPayload = {
+          round: group.round,
+          standings: computeLivePartialStandings(members, matches, predictions),
+        }
+        return db
+          .prepare(UPSERT_SQL)
+          .bind(group.group_id, group.competition_id, group.round, nowIso, JSON.stringify(payload))
+      })
+      await db.batch(upserts)
+      upserted = targets.length
+    }
+    const deleted = await pruneSnapshots(db, budget)
+    return { upserted, deleted, skipped: false }
+  } catch (error) {
+    if (error instanceof CallBudgetExhaustedError) {
+      return { upserted: 0, deleted: 0, skipped: true }
+    }
+    throw error
   }
-
-  const deleted = await deleteStaleSnapshots(db, liveGroupIds)
-  return { upserted, deleted }
 }
 
 export async function readLivePartial(

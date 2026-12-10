@@ -294,7 +294,7 @@ describe('poller com a ESPN no limite de 50 subrequests', () => {
     expectNoProviderError(h)
     // Resultados da janela ativa primeiro: 3 competições cabem (3 tarefas de 12), e a 4ª, que não
     // cabe, espera na fila. Os 6 requests são os das 3 admitidas, e o tick gasta 45 com a limpeza.
-    expect(h.limited.calls()).toBe(45 + LIVE_SNAPSHOT_MIN_CALLS)
+    expect(h.limited.calls()).toBe(45)
     expect(h.fetches.espn).toBe(6)
     const synced = finishedMatches(h.sqlite)
     expect(synced).toBe(3)

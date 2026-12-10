@@ -158,8 +158,9 @@ const SPARE_CALLS = 3
  * Chamadas que o tick pode fazer: consultas e batches do D1 e `fetch` aos
  * provedores. Planejamento, sync e fallback gastam o que precisam e são só
  * contados; a pontuação recebe o que sobra e para quando acaba. A parcial ao
- * vivo gasta `LIVE_SNAPSHOT_MIN_CALLS` no fim do tick e entra na folga
- * (`SPARE_CALLS`) da invocação.
+ * vivo roda com o que resta do mesmo orçamento: leituras e upserts saem em
+ * `db.batch` (2 chamadas no total, independente de grupos) e, se o saldo não
+ * cobrir uma fase inteira, o tick pula o refresh e retoma no seguinte.
  */
 export const POLLER_CALL_BUDGET =
   INVOCATION_CALL_LIMIT - CLEANUP_CALLS - UNSCORED_REPORT_CALLS - SPARE_CALLS
@@ -709,7 +710,7 @@ export async function pollActiveMatches(
     console.info('[poller] Nenhum jogo na janela ativa.')
     await reportUnscoredMatches(db, ae, now)
     try {
-      await refreshLiveRoundSnapshots(db, new Date(now).toISOString())
+      await refreshLiveRoundSnapshots(db, new Date(now).toISOString(), budget)
     } catch (err) {
       logError(ae, 'live_round_snapshot_error', '[poller] Snapshot da parcial falhou:', err, {
         blobs: [''],
@@ -732,7 +733,7 @@ export async function pollActiveMatches(
   await reportUnscoredMatches(db, ae, now)
 
   try {
-    await refreshLiveRoundSnapshots(db, new Date(now).toISOString())
+    await refreshLiveRoundSnapshots(db, new Date(now).toISOString(), budget)
   } catch (err) {
     logError(ae, 'live_round_snapshot_error', '[poller] Snapshot da parcial falhou:', err, {
       blobs: [''],

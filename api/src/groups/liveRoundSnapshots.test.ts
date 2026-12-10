@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { signJwt } from '../auth/jwt'
 import { calculatePoints } from '../matches/scoring'
+import { countD1Calls } from '../matches/callBudget'
 import { createSqliteD1 } from '../testing/sqliteD1'
 import type { AppContext } from '../types'
 import {
@@ -151,7 +152,7 @@ describe('refreshLiveRoundSnapshots', () => {
   it('grava snapshot idempotente para grupo com jogo ao vivo e atualiza no tick seguinte', async () => {
     const { sqlite, db } = setup()
     const first = await refreshLiveRoundSnapshots(db, '2026-03-01T15:30:00Z')
-    expect(first).toEqual({ upserted: 1, deleted: 0 })
+    expect(first).toEqual({ upserted: 1, deleted: 0, skipped: false })
 
     const row = sqlite
       .prepare('SELECT round, updated_at, payload FROM live_round_snapshots WHERE group_id = ?')
@@ -166,7 +167,7 @@ describe('refreshLiveRoundSnapshots', () => {
 
     sqlite.exec(`UPDATE matches SET home_score = 2, away_score = 0 WHERE id = 'm-live'`)
     const second = await refreshLiveRoundSnapshots(db, '2026-03-01T15:35:00Z')
-    expect(second).toEqual({ upserted: 1, deleted: 0 })
+    expect(second).toEqual({ upserted: 1, deleted: 0, skipped: false })
     const updated = sqlite
       .prepare('SELECT updated_at, payload FROM live_round_snapshots WHERE group_id = ?')
       .get('g1') as { updated_at: string; payload: string }
@@ -177,7 +178,7 @@ describe('refreshLiveRoundSnapshots', () => {
     expect(next.standings.find((s) => s.user_id === 'bia')?.round_points).toBe(3)
   })
 
-  it('não grava sem jogo ao vivo e invalida snapshot quando a rodada fecha', async () => {
+  it('não grava sem jogo ao vivo, mantém a parcial até a rodada pontuar e apaga depois', async () => {
     const { sqlite, db } = setup()
     await refreshLiveRoundSnapshots(db, '2026-03-01T15:30:00Z')
     expect(
@@ -185,9 +186,55 @@ describe('refreshLiveRoundSnapshots', () => {
     ).toEqual({ n: 1 })
 
     sqlite.exec(`UPDATE matches SET status = 'scheduled', home_score = NULL, away_score = NULL WHERE id = 'm-live'`)
-    const cleared = await refreshLiveRoundSnapshots(db, '2026-03-01T16:00:00Z')
-    expect(cleared.upserted).toBe(0)
-    expect(cleared.deleted).toBe(1)
+    const waiting = await refreshLiveRoundSnapshots(db, '2026-03-01T16:00:00Z')
+    expect(waiting.upserted).toBe(0)
+    expect(waiting.deleted).toBe(0)
+    expect(
+      sqlite.prepare('SELECT COUNT(*) AS n FROM live_round_snapshots').get(),
+    ).toEqual({ n: 1 })
+
+    sqlite.exec(`
+      UPDATE matches SET status = 'finished', home_score = 1, away_score = 1, scored_at = '2026-03-01T20:00:00Z' WHERE id = 'm-live';
+      UPDATE matches SET status = 'finished', home_score = 0, away_score = 0, scored_at = '2026-03-01T20:00:00Z' WHERE id = 'm-open';
+    `)
+    const closed = await refreshLiveRoundSnapshots(db, '2026-03-01T20:05:00Z')
+    expect(closed.deleted).toBe(1)
+    expect(
+      sqlite.prepare('SELECT COUNT(*) AS n FROM live_round_snapshots').get(),
+    ).toEqual({ n: 0 })
+  })
+
+  it('atualiza vários grupos ao vivo num tick com chamadas independentes de grupos', async () => {
+    const { sqlite, db } = setup()
+    sqlite.exec(`
+      INSERT INTO groups (id,name,competition_id,owner_user_id,invite_code,points_exact,points_winner)
+        VALUES ('g2','Outro','c','bia','ABCD-5678',3,1), ('g3','Terceiro','c','cia','ABCD-9012',3,1);
+      INSERT INTO group_members (id,group_id,user_id,role,joined_at) VALUES
+        ('m4','g2','bia','owner','2026-01-02T00:00:00Z'),
+        ('m5','g2','ana','member','2026-01-01T00:00:00Z'),
+        ('m6','g3','cia','owner','2026-01-03T00:00:00Z'),
+        ('m7','g3','bia','member','2026-01-02T00:00:00Z');
+      INSERT INTO predictions (id,user_id,group_id,match_id,predicted_home_score,predicted_away_score,points_awarded)
+        VALUES ('p-g2-bia','bia','g2','m-live',1,0,0), ('p-g3-cia','cia','g3','m-fin',2,1,3);
+    `)
+
+    const budget = { limit: 50, used: 0 }
+    const counted = countD1Calls(db, budget)
+    const outcome = await refreshLiveRoundSnapshots(counted, '2026-03-01T15:30:00Z', budget)
+    expect(outcome).toEqual({ upserted: 3, deleted: 0, skipped: false })
+    expect(budget.used).toBeLessThanOrEqual(7)
+    expect(
+      sqlite.prepare('SELECT COUNT(*) AS n FROM live_round_snapshots').get(),
+    ).toEqual({ n: 3 })
+  })
+
+  it('pula o tick inteiro quando o orçamento não cobre as fases, sem partial starvation', async () => {
+    const { sqlite, db } = setup()
+    const outcome = await refreshLiveRoundSnapshots(db, '2026-03-01T15:30:00Z', {
+      limit: 1,
+      used: 1,
+    })
+    expect(outcome).toEqual({ upserted: 0, deleted: 0, skipped: true })
     expect(
       sqlite.prepare('SELECT COUNT(*) AS n FROM live_round_snapshots').get(),
     ).toEqual({ n: 0 })

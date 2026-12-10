@@ -248,7 +248,10 @@ export default function LeaderboardTab({
   return (
     <>
       {live && (
-        <p className={styles.partialBanner} role="status">
+        <p className={styles.partialBanner}>
+          <span className="sr-only" role="status">
+            Parcial provisória do ranking disponível.
+          </span>
           Parcial provisória
           {updatedLabel ? ` · atualizada às ${updatedLabel}` : ''}
         </p>

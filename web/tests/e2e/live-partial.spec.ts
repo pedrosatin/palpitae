@@ -101,7 +101,7 @@ test('parcial ao vivo aparece a 320 px e some quando a API devolve none', async 
   await mockLivePartial(page, true)
   await page.goto(`/grupos/${GROUP_ID}?tab=leaderboard`)
 
-  const banner = page.locator('[role="status"]', { hasText: 'Parcial provisória' })
+  const banner = page.getByText(/atualizada às/)
   await expect(banner).toBeVisible()
   await expect(banner).toContainText(/atualizada às/)
   await expect(

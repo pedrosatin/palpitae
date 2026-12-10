@@ -151,7 +151,9 @@ describe('LeaderboardTab rodada', () => {
     })
     renderWithQuery(<LeaderboardTab groupId="g1" currentUserId="u1" />)
 
-    await waitFor(() => screen.getByText(/Parcial provisória/))
+    await waitFor(() => {
+      expect(screen.getAllByText(/Parcial provisória/).length).toBeGreaterThan(0)
+    })
     expect(screen.getByText(/atualizada às/)).toBeInTheDocument()
     expect(
       screen.getByRole('columnheader', { name: 'Pontos provisórios na rodada 35' }),

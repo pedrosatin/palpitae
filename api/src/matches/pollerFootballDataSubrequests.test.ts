@@ -407,7 +407,7 @@ describe.each(POLLER_TICKS)(
       // 4ª, sem saldo para a gravação depois do retry, volta à fila como as 2 que não couberam. O
       // fallback da ESPN não cabe no que sobra (o custo completo de uma competição é 11) e nem
       // consulta o D1.
-      expect(h.limited.calls()).toBe(45 + LIVE_SNAPSHOT_MIN_CALLS)
+      expect(h.limited.calls()).toBe(45)
       expect(h.fetches.espn).toBe(0)
       const pending = workCount(h.sqlite, `provider = 'football-data' AND status = 'pending'`)
       expect(pending).toBe(3)
@@ -463,7 +463,7 @@ describe.each(POLLER_TICKS)(
       expect(h.fetches.fd).toBe(8)
       expect(h.fetches.limited).toBe(4)
       expect(h.fetches.espn).toBe(0)
-      expect(h.limited.calls()).toBe(46 + LIVE_SNAPSHOT_MIN_CALLS)
+      expect(h.limited.calls()).toBe(46)
       expect(workCount(h.sqlite, `provider = 'football-data' AND status = 'pending'`)).toBe(8)
       expect(workCount(h.sqlite, `attempts > 0 OR status IN ('failed', 'running')`)).toBe(0)
 

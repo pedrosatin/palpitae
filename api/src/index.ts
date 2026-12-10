@@ -17,7 +17,10 @@ import {
 } from './crons'
 import { jsonError, jsonNotFound } from './errorHandlers'
 import { groupsRouter } from './groups/router'
-import { refreshLiveRoundSnapshots } from './groups/liveRoundSnapshots'
+import {
+  LIVE_SNAPSHOT_MAX_CALLS,
+  refreshLiveRoundSnapshots,
+} from './groups/liveRoundSnapshots'
 import { runProviderDrains } from './matches/drainCoordinator'
 import { espnDrain } from './matches/espnWork'
 import { footballDataDrain } from './matches/fdWork'
@@ -203,7 +206,11 @@ export default {
             { ae: env.AE },
           ).then(async () => {
             try {
-              await refreshLiveRoundSnapshots(env.DB, new Date(controller.scheduledTime).toISOString())
+              await refreshLiveRoundSnapshots(
+                env.DB,
+                new Date(controller.scheduledTime).toISOString(),
+                { limit: LIVE_SNAPSHOT_MAX_CALLS, used: 0 },
+              )
             } catch (err) {
               logError(
                 env.AE,

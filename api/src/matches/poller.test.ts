@@ -97,7 +97,7 @@ describe('pollActiveMatches', () => {
     syncFixturesMock.mockResolvedValue(undefined as never)
     scoreMock.mockResolvedValue({ scored: 0, complete: true })
     espnFallbackMock.mockResolvedValue(new Map<string, number>())
-    refreshLiveRoundSnapshotsMock.mockResolvedValue({ upserted: 0, deleted: 0 })
+    refreshLiveRoundSnapshotsMock.mockResolvedValue({ upserted: 0, deleted: 0, skipped: false })
   })
 
   it('does nothing when no matches are in the active window', async () => {

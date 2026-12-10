@@ -33,19 +33,14 @@ function fetchLivePartial(groupId: string, signal?: AbortSignal): Promise<LivePa
   })
 }
 
-export function useLivePartial(groupId: string, enabled = true) {
+export function useLivePartial(groupId: string) {
   const query = useQuery({
     queryKey: livePartialQueryKey(groupId),
     queryFn: ({ signal }) => fetchLivePartial(groupId, signal),
-    enabled,
     retry: false,
     refetchInterval: (query) =>
       query.state.data?.status === 'live' ? LIVE_PARTIAL_POLL_MS : false,
   })
-
-  if (!enabled) {
-    return { partial: NONE, loading: false }
-  }
 
   const partial = query.isError || !query.data ? NONE : query.data
   return {
