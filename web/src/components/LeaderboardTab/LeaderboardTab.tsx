@@ -138,10 +138,11 @@ function CompactPlaceholder({ rows, hasMore }: { rows: number; hasMore: boolean 
 }
 
 const CUP_WITHOUT_TURNO_NOTE =
-  'Sem turno nesta competição: as fases são de mata-mata, sem rodada linear.'
+  'Sem turno: esta competição não tem rodadas corridas.'
 const LEAGUE_WITHOUT_TURNO_TEXT =
-  'O turno aparece quando a competição tiver rodadas numeradas, como o Brasileirão.'
+  'O turno aparece quando a tabela da competição tiver rodadas numeradas.'
 const NO_MONTHS_TEXT = 'Pontos por mês aparecem depois que os primeiros jogos forem pontuados.'
+const NO_SCORED_PERIOD_TEXT = 'Nenhum jogo deste recorte foi pontuado ainda.'
 const PERIOD_ERROR_TEXT = 'Não foi possível carregar este recorte. Tente de novo mais tarde.'
 
 interface PeriodNavProps {
@@ -190,7 +191,9 @@ function PeriodNav({
           </button>
         ))}
       </div>
-      {competitionType !== 'league' && <p className={styles.periodNote}>{CUP_WITHOUT_TURNO_NOTE}</p>}
+      {competitionType === 'cup' && viewKind === 'mes' && (
+        <p className={styles.periodNote}>{CUP_WITHOUT_TURNO_NOTE}</p>
+      )}
       {viewKind === 'turno' && periods?.turno && activeTurno && (
         <div role="group" aria-label="Qual turno" className={styles.periodToggle}>
           {(['turno-1', 'turno-2'] as const).map((turnoId) => (
@@ -249,14 +252,22 @@ function PeriodBody({
     () => new Map(members.map((member) => [member.user_id, member])),
     [members],
   )
+  if (rows.length > 0 && rows.every((row) => row.points === 0)) {
+    return (
+      <div className={styles.empty}>
+        <p>{NO_SCORED_PERIOD_TEXT}</p>
+      </div>
+    )
+  }
   const truncated = compact && !expanded && rows.length > COMPACT_ROWS
   const visibleRows = truncated ? rows.slice(0, COMPACT_ROWS) : rows
+  const numberedRows = visibleRows.filter((row) => memberByUser.has(row.user_id))
   return (
     <div className={styles.root}>
       <table className={styles.table}>
         <RankingHead round={null} />
         <tbody>
-          {visibleRows.flatMap((row, index) => {
+          {numberedRows.map((row, index) => {
             const member = memberByUser.get(row.user_id)
             if (!member) return []
             const isSelf = member.user_id === currentUserId
@@ -450,7 +461,7 @@ export default function LeaderboardTab({
   const periodPeriod = activeTurno ?? activeMonth
   const periodRows =
     inPeriodView && periods && periodPeriod ? periods.standings[periodPeriod] ?? [] : []
-  const listedCount = inPeriodView ? periodRows.length : members.length
+  const listedCount = periodEnabled ? periodRows.length : members.length
 
   const periodEmpty =
     viewKind === 'turno' && periods && periods.turno === null

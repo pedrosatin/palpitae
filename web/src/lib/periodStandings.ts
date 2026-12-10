@@ -61,6 +61,9 @@ export function parsePeriodStandings(body: unknown): PeriodStandings | null {
     standings[period] = rows as unknown as PeriodStandingRow[]
   }
 
+  if (months.some((month) => !(month in standings))) return null
+  if (turno !== null && (!('turno-1' in standings) || !('turno-2' in standings))) return null
+
   return { turno, months, standings }
 }
 

@@ -13,6 +13,7 @@ const body = {
     'turno-1': [{ user_id: 'u1', points: 4, exact_hits: 1 }],
     'turno-2': [{ user_id: 'u2', points: 6, exact_hits: 2 }],
     '2026-11': [{ user_id: 'u1', points: 10, exact_hits: 2 }],
+    '2026-10': [{ user_id: 'u2', points: 2, exact_hits: 0 }],
   },
 }
 
@@ -25,6 +26,7 @@ describe('parsePeriodStandings', () => {
         'turno-1': [{ user_id: 'u1', points: 4, exact_hits: 1 }],
         'turno-2': [{ user_id: 'u2', points: 6, exact_hits: 2 }],
         '2026-11': [{ user_id: 'u1', points: 10, exact_hits: 2 }],
+        '2026-10': [{ user_id: 'u2', points: 2, exact_hits: 0 }],
       },
     })
   })

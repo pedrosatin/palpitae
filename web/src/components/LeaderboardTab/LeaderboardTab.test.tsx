@@ -813,11 +813,10 @@ describe('LeaderboardTab recortes de turno e mês', () => {
       'Temporada',
       'Mês',
     ])
-    expect(
-      screen.getByText(
-        'Sem turno nesta competição: as fases são de mata-mata, sem rodada linear.',
-      ),
-    ).toBeInTheDocument()
+    expect(screen.queryByText('Sem turno: esta competição não tem rodadas corridas.')).not.toBeInTheDocument()
+
+    await userEvent.click(within(group).getByRole('button', { name: 'Mês' }))
+    expect(await screen.findByText('Sem turno: esta competição não tem rodadas corridas.')).toBeInTheDocument()
   })
 
   it('liga cuja resposta não traz turno explica no estado vazio, sem tabela', async () => {
@@ -837,7 +836,7 @@ describe('LeaderboardTab recortes de turno e mês', () => {
 
     expect(
       await screen.findByText(
-        'O turno aparece quando a competição tiver rodadas numeradas, como o Brasileirão.',
+        'O turno aparece quando a tabela da competição tiver rodadas numeradas.',
       ),
     ).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
