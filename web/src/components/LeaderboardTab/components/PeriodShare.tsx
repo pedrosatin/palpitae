@@ -95,7 +95,15 @@ export default function PeriodShare({
       }),
     [groupName, period, turno, standings, members, currentUserId, shareLink],
   )
-  if (!data) return null
+  if (!data) {
+    return (
+      <div className={styles.periodShare} aria-hidden="true">
+        <Button variant="outline" size="sm" disabled tabIndex={-1}>
+          <span className="sr-only">{SHARE_LABEL}</span>
+        </Button>
+      </div>
+    )
+  }
   const card = data
   const sharePeriod = sharePeriodOf(period)
 

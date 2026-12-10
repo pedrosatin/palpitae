@@ -67,6 +67,7 @@ describe('buildPeriodShareCardData', () => {
     ])
     expect(data.total).toBe(4)
     expect(data.self?.position).toBe(2)
+    expect(JSON.stringify(data)).not.toContain('@')
   })
 
   it('usa o turno com as rodadas do corte', () => {
