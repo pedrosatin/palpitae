@@ -134,6 +134,7 @@ type SourceGroup = {
   points_penalty: number
   points_classified: number
   predictions_visibility: string
+  double_match_enabled: number
   max_members: number
   join_requests_enabled: number
 }
@@ -174,10 +175,10 @@ async function createSuccessorGroup(
             `INSERT INTO groups (
                id, name, competition_id, owner_user_id, invite_code, public_id,
                points_exact, points_winner, points_penalty, points_classified,
-               predictions_visibility, max_members, join_requests_enabled,
+               predictions_visibility, double_match_enabled, max_members, join_requests_enabled,
                predecessor_group_id
              )
-             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
               WHERE ${ACTIVE_GROUPS_OWNED_COUNT_SQL} < ?
                 AND ${ACTIVE_MEMBERSHIPS_COUNT_SQL} < ?
                 AND NOT EXISTS (
@@ -197,6 +198,7 @@ async function createSuccessorGroup(
             source.points_penalty,
             source.points_classified,
             source.predictions_visibility,
+            source.double_match_enabled ? 1 : 0,
             source.max_members,
             source.join_requests_enabled,
             source.id,
@@ -237,7 +239,7 @@ export async function continueGroupToNextSeason(
       `SELECT
          id, name, competition_id, owner_user_id,
          points_exact, points_winner, points_penalty, points_classified,
-         predictions_visibility, max_members, join_requests_enabled
+         predictions_visibility, double_match_enabled, max_members, join_requests_enabled
        FROM groups
        WHERE id = ? AND deleted_at IS NULL`,
     )

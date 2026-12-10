@@ -47,6 +47,7 @@ async function fixture(opts?: { withNext?: boolean; withMember?: boolean }) {
     VALUES
       ('group-2026', 'Bolão da Firma', 'comp-2026', 'owner', 'ABCD-2026',
        'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 5, 2, 1, 0, 'hidden');
+    UPDATE groups SET double_match_enabled = 0 WHERE id = 'group-2026';
     INSERT INTO group_members (id, group_id, user_id, role) VALUES
       ('gm-owner', 'group-2026', 'owner', 'owner')
       ${withMember ? `,('gm-member', 'group-2026', 'member', 'member')` : ''}
@@ -114,7 +115,8 @@ describe('continuar grupo na próxima temporada', () => {
     const successor = sqlite
       .prepare(
         `SELECT name, competition_id, points_exact, points_winner, points_penalty,
-                points_classified, predictions_visibility, predecessor_group_id, owner_user_id
+                points_classified, predictions_visibility, double_match_enabled,
+                predecessor_group_id, owner_user_id
          FROM groups WHERE id = ?`,
       )
       .get(body.group.id) as Record<string, unknown>
@@ -126,6 +128,7 @@ describe('continuar grupo na próxima temporada', () => {
       points_penalty: 1,
       points_classified: 0,
       predictions_visibility: 'hidden',
+      double_match_enabled: 0,
       predecessor_group_id: 'group-2026',
       owner_user_id: 'owner',
     })

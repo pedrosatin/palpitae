@@ -67,10 +67,14 @@ const INVALID_BODY = { error: 'Body JSON inválido' }
 const CREATE_REQUIRED = { error: 'Nome e competição são obrigatórios' }
 const CREATE_POINTS = { error: 'Pontuação deve ser inteiro entre 0 e 10' }
 const CREATE_VISIBILITY = { error: 'Visibilidade inválida' }
+const CREATE_DOUBLE_FLAG = { error: 'double_match_enabled deve ser boolean' }
 const JOIN_REQUIRED = { error: 'Código de convite é obrigatório' }
-const PATCH_EMPTY = { error: 'Informe nome, pontos de classificado ou pedidos pelo link' }
+const PATCH_EMPTY = {
+  error: 'Informe nome, pontos de classificado, pedidos pelo link ou jogo em dobro',
+}
 const PATCH_POINTS = { error: 'Pontos de classificado devem ser um inteiro entre 0 e 10' }
 const PATCH_JOIN_FLAG = { error: 'join_requests_enabled deve ser boolean' }
+const PATCH_DOUBLE_FLAG = { error: 'double_match_enabled deve ser boolean' }
 const PATCH_NAME_TYPE = { error: 'Nome deve ter entre 2 e 30 caracteres' }
 const JOIN_REQUEST_LINK = { error: 'Link do grupo inválido' }
 
@@ -138,6 +142,18 @@ describe('validação de escrita POST /groups', () => {
         predictions_visibility,
       })
       expect(res).toEqual({ status: 400, body: CREATE_VISIBILITY })
+    }
+  })
+
+  it('double_match_enabled que não é boolean responde 400', async () => {
+    const request = await setup()
+    for (const double_match_enabled of ['false', 0, []]) {
+      const res = await request('POST', '/groups', {
+        name: 'Grupo',
+        competition_id: 'comp-1',
+        double_match_enabled,
+      })
+      expect(res).toEqual({ status: 400, body: CREATE_DOUBLE_FLAG })
     }
   })
 
@@ -300,6 +316,21 @@ describe('validação de escrita PATCH /groups/:id', () => {
       const res = await request('PATCH', '/groups/g1', { join_requests_enabled })
       expect(res).toEqual({ status: 400, body: PATCH_JOIN_FLAG })
     }
+  })
+
+  it('double_match_enabled que não é boolean responde 400', async () => {
+    const request = await setup()
+    for (const double_match_enabled of ['false', 0, null, []]) {
+      const res = await request('PATCH', '/groups/g1', { double_match_enabled })
+      expect(res).toEqual({ status: 400, body: PATCH_DOUBLE_FLAG })
+    }
+  })
+
+  it('double_match_enabled sozinho é aceito e gravado', async () => {
+    const request = await setup()
+    const res = await request('PATCH', '/groups/g1', { double_match_enabled: false })
+    expect(res.status).toBe(200)
+    expect(res.body).toMatchObject({ group: { id: 'g1', double_match_enabled: false } })
   })
 
   it('nome com tipo errado responde 400 pela regra de nome', async () => {

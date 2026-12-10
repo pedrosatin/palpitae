@@ -493,6 +493,7 @@ router.post(
       points_penalty,
       points_classified,
       predictions_visibility,
+      double_match_enabled,
     } = body
 
     const db = c.env.DB
@@ -519,8 +520,8 @@ router.post(
         const [group] = await db.batch([
           db
             .prepare(
-              `INSERT INTO groups (id, name, competition_id, owner_user_id, invite_code, public_id, points_exact, points_winner, points_penalty, points_classified, predictions_visibility)
-             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+              `INSERT INTO groups (id, name, competition_id, owner_user_id, invite_code, public_id, points_exact, points_winner, points_penalty, points_classified, predictions_visibility, double_match_enabled)
+             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
               WHERE ${ACTIVE_GROUPS_OWNED_COUNT_SQL} < ?
                 AND ${ACTIVE_MEMBERSHIPS_COUNT_SQL} < ?`,
             )
@@ -536,6 +537,7 @@ router.post(
               points_penalty,
               points_classified,
               predictions_visibility,
+              double_match_enabled ? 1 : 0,
               userId,
               MAX_ACTIVE_GROUPS_OWNED,
               userId,
@@ -687,6 +689,7 @@ router.get('/:id', requireAuth, async (c) => {
          g.points_penalty,
          g.points_classified,
          g.predictions_visibility,
+         g.double_match_enabled,
          COUNT(DISTINCT gm.user_id) AS member_count,
          COALESCE(l.total_points, 0) AS user_points,
          COALESCE(l.exact_hits, 0) AS exact_hits,
@@ -714,6 +717,7 @@ router.get('/:id', requireAuth, async (c) => {
         points_penalty: number
         points_classified: number
         predictions_visibility: string
+        double_match_enabled: number
         user_points: number
         exact_hits: number
         user_position: number | null
@@ -762,6 +766,7 @@ router.get('/:id', requireAuth, async (c) => {
       points_penalty: group.points_penalty,
       points_classified: group.points_classified,
       predictions_visibility: group.predictions_visibility,
+      double_match_enabled: Boolean(group.double_match_enabled),
       member_count: group.member_count,
       user_points: group.user_points,
       exact_hits: group.exact_hits,
@@ -777,8 +782,8 @@ router.get('/:id', requireAuth, async (c) => {
  * Updates a group name or classified bonus. Only the owner may do this.
  * Existing scored predictions and rankings are recalculated when the bonus changes.
  *
- * Body: { name?: string, points_classified?: number, join_requests_enabled?: boolean }
- * Response 200: { group: { id, name?, points_classified?, join_requests_enabled? } }
+ * Body: { name?: string, points_classified?: number, join_requests_enabled?: boolean, double_match_enabled?: boolean }
+ * Response 200: { group: { id, name?, points_classified?, join_requests_enabled?, double_match_enabled? } }
  */
 router.patch(
   '/:id',
@@ -821,6 +826,10 @@ router.patch(
       updates.push('join_requests_enabled = ?')
       values.push(body.join_requests_enabled ? 1 : 0)
     }
+    if (body.double_match_enabled !== undefined) {
+      updates.push('double_match_enabled = ?')
+      values.push(body.double_match_enabled ? 1 : 0)
+    }
     const updateGroup = db
       .prepare(`UPDATE groups SET ${updates.join(', ')} WHERE id = ?`)
       .bind(...values, groupId)
@@ -861,6 +870,9 @@ router.patch(
         ...(pointsClassified !== undefined ? { points_classified: pointsClassified } : {}),
         ...(body.join_requests_enabled !== undefined
           ? { join_requests_enabled: body.join_requests_enabled }
+          : {}),
+        ...(body.double_match_enabled !== undefined
+          ? { double_match_enabled: body.double_match_enabled }
           : {}),
       },
     })

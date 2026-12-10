@@ -13,6 +13,7 @@ export const DOUBLE_MATCH_NOT_FOUND_MSG = 'Jogo não encontrado nesta competiç�
 export const DOUBLE_MATCH_LOCKED_MSG = 'Jogo em dobro travado: o jogo já começou'
 export const DOUBLE_MATCH_CURRENT_LOCKED_MSG =
   'Jogo em dobro travado: o jogo escolhido nesta rodada já começou'
+export const DOUBLE_MATCH_DISABLED_MSG = 'O jogo em dobro está desligado neste grupo'
 
 const nonEmptyString = v.pipe(v.string(), v.minLength(1))
 
@@ -32,14 +33,19 @@ type DoubleMatchMatch = {
 
 type CurrentPick = DoubleMatchMatch & { match_id: string }
 
-async function requireMember(c: Context<AppContext>, groupId: string): Promise<Response | null> {
+type MemberAccess = { doubleMatchEnabled: boolean }
+
+async function requireMember(
+  c: Context<AppContext>,
+  groupId: string,
+): Promise<MemberAccess | Response> {
   const db = c.env.DB
   if (await isPilotGroupBlocked(c, db, groupId)) {
     return c.json({ error: 'Grupo não encontrado' }, 404)
   }
   const membership = await getGroupMembership(db, groupId, c.get('userId'))
   if (!membership) return c.json({ error: 'Acesso negado' }, 403)
-  return null
+  return { doubleMatchEnabled: membership.double_match_enabled === 1 }
 }
 
 function fetchGroupMatch(db: D1Database, groupId: string, matchId: string) {
@@ -71,8 +77,9 @@ const router = new Hono<AppContext>()
 router.get('/', requireAuth, async (c) => {
   const groupId = c.req.query('group_id')
   if (!groupId) return c.json({ error: 'group_id é obrigatório' }, 400)
-  const denied = await requireMember(c, groupId)
-  if (denied) return denied
+  const access = await requireMember(c, groupId)
+  if (access instanceof Response) return access
+  if (!access.doubleMatchEnabled) return c.json({ error: DOUBLE_MATCH_DISABLED_MSG }, 422)
 
   const { results } = await c.env.DB.prepare(
     `SELECT d.round, d.match_id, CASE WHEN ${lockedSql()} THEN 1 ELSE 0 END AS locked
@@ -97,8 +104,9 @@ router.put(
     const { group_id, match_id } = c.req.valid('json')
     const db = c.env.DB
 
-    const denied = await requireMember(c, group_id)
-    if (denied) return denied
+    const access = await requireMember(c, group_id)
+    if (access instanceof Response) return access
+    if (!access.doubleMatchEnabled) return c.json({ error: DOUBLE_MATCH_DISABLED_MSG }, 422)
 
     const match = await fetchGroupMatch(db, group_id, match_id)
     if (!match || match.round === null) {
@@ -145,8 +153,9 @@ router.delete('/', requireAuth, async (c) => {
   const groupId = c.req.query('group_id')
   const matchId = c.req.query('match_id')
   if (!groupId || !matchId) return c.json({ error: DOUBLE_MATCH_REQUIRED_MSG }, 400)
-  const denied = await requireMember(c, groupId)
-  if (denied) return denied
+  const access = await requireMember(c, groupId)
+  if (access instanceof Response) return access
+  if (!access.doubleMatchEnabled) return c.json({ error: DOUBLE_MATCH_DISABLED_MSG }, 422)
 
   const db = c.env.DB
   const match = await fetchGroupMatch(db, groupId, matchId)

@@ -160,13 +160,18 @@ export const PREDICTION_POINTS_SQL =
 
 export const DOUBLE_MATCH_MULTIPLIER = 2
 
-export const MULTIPLIER_SQL = `CASE WHEN EXISTS (SELECT 1 FROM double_matches d
-    WHERE d.group_id = p.group_id AND d.user_id = p.user_id AND d.match_id = p.match_id)
-  THEN ${DOUBLE_MATCH_MULTIPLIER} ELSE 1 END`
-
 /** 1 quando o palpite cravou o placar. Exige os aliases `p` (`predictions`) e `g` (`groups`). */
 export const EXACT_HIT_SQL =
   'CASE WHEN g.points_exact > g.points_winner AND p.points_awarded = g.points_exact THEN 1 ELSE 0 END'
+
+/**
+ * Multiplicador do jogo em dobro no momento da leitura: vale só quando o grupo
+ * mantém o dobro ligado e o membro escolheu o jogo. Exige os aliases `p`
+ * (`predictions`) e `g` (`groups`).
+ */
+export const MULTIPLIER_SQL = `CASE WHEN g.double_match_enabled = 1 AND EXISTS (SELECT 1 FROM double_matches d
+    WHERE d.group_id = p.group_id AND d.user_id = p.user_id AND d.match_id = p.match_id)
+  THEN ${DOUBLE_MATCH_MULTIPLIER} ELSE 1 END`
 
 /**
  * Grupo não excluído. A pontuação e o ranking param na exclusão: pontos e ranking de
