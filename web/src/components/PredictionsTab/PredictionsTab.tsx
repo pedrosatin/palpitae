@@ -14,6 +14,8 @@ import SaveBar from './SaveBar'
 import SoloInviteAfterSave from './SoloInviteAfterSave'
 import PredictionsFeedback from '../PredictionsFeedback/PredictionsFeedback'
 import { usePredictionsTab } from './usePredictionsTab'
+import { useDoubleMatch } from './useDoubleMatch'
+import DoubleMatchPicker from '../DoubleMatchPicker'
 import { formatDayHeading, matchDayKey } from '../../lib/matchTime'
 import { findLeg2 } from '../../lib/tieSummary'
 import shared from '../tab-shared.module.css'
@@ -118,6 +120,7 @@ export default function PredictionsTab({
     onInitialRoundApplied,
     pointsExact,
   )
+  const doubleMatch = useDoubleMatch(groupId, roundMatches, now)
   const leftoverRound = previousLeftoverRound(
     roundKeys,
     safeIndex,
@@ -180,6 +183,7 @@ export default function PredictionsTab({
         onDraftChange={handleDraftChange}
         onPenaltyDraftChange={handlePenaltyDraftChange}
         now={now}
+        doubleMatch={doubleMatch.cardState(match)}
       />
     )
   }
@@ -276,6 +280,8 @@ export default function PredictionsTab({
           )
         })}
       </div>
+
+      {doubleMatch.ready && <DoubleMatchPicker state={doubleMatch.roundState} />}
 
       {hasSavedPredictions && <PredictionsFeedback />}
 

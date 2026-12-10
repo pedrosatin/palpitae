@@ -2122,7 +2122,11 @@ Prender o foco, travar a rolagem (inclusive no Safari do iOS), devolver o foco a
 - No jsdom o Base UI abre o menu e move o foco um tique depois do evento: os testes de componente esperam com `findBy*` ou `waitFor`.
 - Atualizar o Base UI exige rodar os e2e de foco e de motion (`overlays.spec.ts` e `motion-tokens.spec.ts`).
 
-## ADR-034: Ranking por turno e por mês agregado na leitura
+---
+
+## ADR-034: Jogo em dobro em tabela própria, multiplicador gravado pela pontuação
+
+## ADR-035: Ranking por turno e por mês agregado na leitura
 
 **Status:** Accepted
 **Date:** 2026-12-10
@@ -2156,3 +2160,29 @@ Agregação na leitura, em uma passada, com custo proporcional aos palpites do p
 **Agregação materializada no cron de pontuação** (tabela por grupo/usuário/período): leitura barata (uma linha por membro por recorte), mas as linhas gravadas por passada de pontuação sobem ~14× por membro contra a cota de escrita da conta inteira (100 mil/dia, a mais apertada da ADR-022), e cada fronteira vira uma invalidação: mês de Brasília, corte que segue o calendário, jogo remarcado que cruza o mês depois de pontuado, correção de placar e mudança de regra exigindo rebuild por período. Rejeitada.
 
 **Cache em memória do isolado com TTL curto**: salvaria leituras repetidas, mas o isolado é efêmero e por colo, a invalidação depois da pontuação precisaria de sinalização e o ganho sobre uma consulta por sessão de ranking não paga a complexidade. Não adotada.
+
+Cada membro escolhe, por grupo e por rodada, um jogo que vale o dobro, e pode trocar até o jogo começar. O dobro vale sobre o total do jogo (placar, vencedor, pênalti e classificado), e a parcial ao vivo da Fase 1 tem de herdá-lo da mesma função de pontuação do poller, sem cálculo duplicado.
+
+### Options
+
+- **Escolha numa coluna de `predictions`.** Exige palpite antes da escolha, a troca mexe em duas linhas, e "um por rodada" não cabe num índice único, porque a rodada mora em `matches`.
+- **Tabela `double_matches` com chave (`group_id`, `user_id`, `round`).** Escolha sem palpite, troca num upsert só e unicidade pela chave. Custa uma tabela e a leitura extra na pontuação.
+
+Para aplicar o dobro:
+
+- **Dobrar `points_awarded`, `penalty_points` e `classified_points`.** Quebra a detecção de placar exato (`points_awarded = g.points_exact`), usada no ranking, nos exatos improváveis e na tela, e a regra de classificado refeita por `classifiedRuleChangeStatements`.
+- **Coluna `predictions.multiplier` (1 ou 2), gravada pela pontuação.** Os três campos ficam crus, e só a soma (`PREDICTION_POINTS_SQL`) multiplica.
+
+### Decision
+
+- Tabela `double_matches` (migration 0058), com `ON DELETE CASCADE` em grupo, usuário e jogo. Jogo removido leva a escolha junto: a rodada fica sem dobro e o membro pode escolher outro, sem erro.
+- A pontuação lê a escolha no mesmo `SELECT` dos palpites (`EXISTS` pela chave primária, prefixo `group_id`, `user_id`), sem chamada extra ao D1 e sem mexer no orçamento da ADR-024. `scorePrediction` devolve `multiplier`, e a gravação o guarda junto dos pontos.
+- `PREDICTION_POINTS_SQL` soma os três campos e multiplica. Ranking, ranking da rodada e reconstrução depois de remoção herdam o dobro dali. Exatos seguem contando sobre `points_awarded` cru.
+- `PUT /predictions/double` escolhe ou troca, `DELETE /predictions/double` tira, `GET /predictions/double` lista as escolhas do membro no grupo. A trava é a de `lockedSql`, conferida de novo no próprio comando de escrita com `SQL_NOW`: não escolhe jogo começado e não sai de um jogo começado. Jogo adiado segue aberto.
+- As listagens de palpites expõem `multiplier`, e a tela multiplica o total do jogo.
+
+### Consequences
+
+- A troca depois do início não existe, então o multiplicador gravado não fica velho: a repontuação por correção de placar relê a mesma escolha.
+- A rodada da escolha é o `round` do jogo no momento da escolha. Se o provedor renomear a rodada depois, a escolha continua valendo para o jogo dela.
+- O `multiplier` só aparece depois da pontuação. A parcial ao vivo (épica cartola-2027-fase1, ticket 01) não reusa `scorePrediction`: ela soma `calculatePoints` com um `EXISTS` próprio em `double_matches` para o jogo ao vivo e o `predictions.multiplier` para o jogo já pontuado, integrado no stack em `liveRoundSnapshots.ts`.

@@ -11,6 +11,7 @@ export interface RoundPick {
   points_awarded: number
   penalty_points?: number | null
   classified_points?: number | null
+  multiplier?: number | null
 }
 
 export interface GroupRoundPick extends RoundPick {
@@ -51,7 +52,9 @@ export function roundScope(roundMatches: Match[]): RoundScope | null {
 
 /** Pontos do palpite no jogo, a mesma soma que o chip do card mostra. */
 export function pickPoints(p: RoundPick): number {
-  return p.points_awarded + (p.penalty_points ?? 0) + (p.classified_points ?? 0)
+  return (
+    (p.points_awarded + (p.penalty_points ?? 0) + (p.classified_points ?? 0)) * (p.multiplier ?? 1)
+  )
 }
 
 export interface RoundTally {

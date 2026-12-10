@@ -47,11 +47,21 @@ type PeriodStandingsBody = {
   standings: Record<string, { user_id: string; points: number; exact_hits: number }[]>
 }
 
+type LivePartialBody =
+  | { status: 'none' }
+  | {
+      status: 'live'
+      round: string
+      updated_at: string
+      standings: { user_id: string; position: number; round_points: number; round_exact: number }[]
+    }
+
 const noRound: RoundStandingsBody = { round: null, standings: [] }
+const noPartial: LivePartialBody = { status: 'none' }
 
 function mockFetch(
   roundStandings: RoundStandingsBody | Error | Promise<Response> = noRound,
-  periods?: PeriodStandingsBody | Error,
+  periodOrPartial?: PeriodStandingsBody | LivePartialBody | Error,
   membersOverride?: typeof members,
 ) {
   vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
@@ -63,11 +73,18 @@ function mockFetch(
       } as Response)
     }
     if (u.includes('/period-standings')) {
-      if (!periods) return Promise.reject(new Error(`Unexpected fetch: ${u}`))
-      if (periods instanceof Error) return Promise.reject(periods)
+      if (!periodOrPartial) return Promise.reject(new Error(`Unexpected fetch: ${u}`))
+      if (periodOrPartial instanceof Error) return Promise.reject(periodOrPartial)
       return Promise.resolve({
         ok: true,
-        json: async () => periods,
+        json: async () => periodOrPartial,
+      } as Response)
+    }
+    if (u.includes('/live-partial')) {
+      if (periodOrPartial instanceof Error) return Promise.reject(periodOrPartial)
+      return Promise.resolve({
+        ok: true,
+        json: async () => periodOrPartial ?? noPartial,
       } as Response)
     }
     if (u.includes('/round-standings')) {
@@ -137,6 +154,40 @@ describe('LeaderboardTab rodada', () => {
   function rowOf(name: string) {
     return screen.getByText(name).closest('tr') as HTMLElement
   }
+
+  it('mostra a parcial provisória e ordena pelos pontos ao vivo', async () => {
+    mockFetch(round34, {
+      status: 'live',
+      round: '35',
+      updated_at: '2026-03-01T15:30:00.000Z',
+      standings: [
+        { user_id: 'u2', position: 1, round_points: 9, round_exact: 2 },
+        { user_id: 'u1', position: 2, round_points: 1, round_exact: 0 },
+      ],
+    })
+    renderWithQuery(<LeaderboardTab groupId="g1" currentUserId="u1" />)
+
+    await waitFor(() => {
+      expect(screen.getAllByText(/Parcial provisória/).length).toBeGreaterThan(0)
+    })
+    expect(screen.getByText(/atualizada às/)).toBeInTheDocument()
+    expect(
+      screen.getByRole('columnheader', { name: 'Pontos provisórios na rodada 35' }),
+    ).toBeInTheDocument()
+    const rows = screen.getAllByRole('row').slice(1)
+    expect(within(rows[0]).getByText('Ana')).toBeInTheDocument()
+    expect(within(rows[0]).getByText('+9')).toBeInTheDocument()
+    expect(within(rows[1]).getByText('Pedro')).toBeInTheDocument()
+    expect(screen.queryByText(/As setas comparam/)).not.toBeInTheDocument()
+  })
+
+  it('esconde a parcial quando a API devolve none', async () => {
+    mockFetch(round34, { status: 'none' })
+    renderWithQuery(<LeaderboardTab groupId="g1" currentUserId="u1" />)
+    await waitFor(() => screen.getByText('Ana'))
+    expect(screen.queryByText(/Parcial provisória/)).not.toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Pontos na rodada 34' })).toBeInTheDocument()
+  })
 
   it('mostra a coluna da rodada entre Nome e Pontos, com nome completo para leitor de tela', async () => {
     mockFetch(round34)
@@ -411,6 +462,12 @@ describe('LeaderboardTab selos da rodada', () => {
     ]
     vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
       const u = url.toString()
+      if (u.includes('/live-partial')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => noPartial,
+        } as Response)
+      }
       if (u.includes('/round-standings')) {
         return Promise.resolve({
           ok: true,
@@ -455,6 +512,12 @@ describe('LeaderboardTab selos da rodada', () => {
     ]
     vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
       const u = url.toString()
+      if (u.includes('/live-partial')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => noPartial,
+        } as Response)
+      }
       if (u.includes('/round-standings')) {
         return Promise.resolve({
           ok: true,
@@ -625,7 +688,11 @@ describe('LeaderboardTab compacto', () => {
     }))
     vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
       const u = url.toString()
-      const body = u.includes('/round-standings') ? noRound : { members: many }
+      const body = u.includes('/live-partial')
+        ? noPartial
+        : u.includes('/round-standings')
+          ? noRound
+          : { members: many }
       return Promise.resolve({ ok: true, json: async () => body } as Response)
     })
     renderWithQuery(<LeaderboardTab groupId="g1" currentUserId="m0" compact />)

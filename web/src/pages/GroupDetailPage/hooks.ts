@@ -4,6 +4,7 @@ import { useSearchParams, useNavigate, useLocation } from 'react-router-dom'
 import { trackEvent } from '../../analytics/ga'
 import { useConfirm } from '../../components/ConfirmModal'
 import { buildApiUrl } from '../../config'
+import { livePartialQueryKey } from '../../hooks/useLivePartial'
 import { roundStandingsQueryKey } from '../../hooks/useRoundStandings'
 import { apiFetch, CONNECTION_ERROR, readApiError } from '../../lib/api'
 import { groupMembersQueryKey } from '../../lib/groupMembers'
@@ -177,6 +178,7 @@ export function useGroupActions(groupId: string | undefined, user: User) {
       queryClient.removeQueries({ queryKey: groupPredictionsQueryKey(groupId) })
       queryClient.removeQueries({ queryKey: groupMembersQueryKey(groupId) })
       queryClient.removeQueries({ queryKey: roundStandingsQueryKey(groupId) })
+      queryClient.removeQueries({ queryKey: livePartialQueryKey(groupId) })
       queryClient.removeQueries({ queryKey: ['groups', 'join-requests', groupId] })
       void invalidateGroupsList(queryClient)
       navigate('/', { replace: true })
@@ -216,6 +218,7 @@ export function useGroupActions(groupId: string | undefined, user: User) {
       queryClient.removeQueries({ queryKey: groupPredictionsQueryKey(groupId) })
       queryClient.removeQueries({ queryKey: groupMembersQueryKey(groupId) })
       queryClient.removeQueries({ queryKey: roundStandingsQueryKey(groupId) })
+      queryClient.removeQueries({ queryKey: livePartialQueryKey(groupId) })
       queryClient.removeQueries({ queryKey: ['groups', 'join-requests', groupId] })
       void invalidateGroupsList(queryClient)
       navigate('/', { replace: true, state: { refreshGroups: true } })
