@@ -70,6 +70,11 @@ export type EventType =
   | 'cron_schedule_release'
   | 'email_schedule_release_sent'
   | 'email_schedule_release_failed'
+  | 'email_season_continuation_sent'
+  | 'email_season_continuation_failed'
+  | 'group_season_continued'
+  | 'season_invite_accepted'
+  | 'season_invite_ignored'
 
 export type EventDims = {
   blobs?: (string | null | undefined)[]
