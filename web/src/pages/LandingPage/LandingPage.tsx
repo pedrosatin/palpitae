@@ -1,4 +1,4 @@
-import { useEffect, useState, type MouseEvent } from 'react'
+import { useState, type MouseEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { markLoginStarted } from '../../analytics/funnel'
 import { trackEvent } from '../../analytics/ga'
@@ -49,11 +49,6 @@ export default function LandingPage({
 function Header({ completeSignIn }: { completeSignIn?: CompleteOneTap }) {
   const navigate = useNavigate()
   const [busy, setBusy] = useState(false)
-
-  useEffect(() => {
-    if (!completeSignIn) return
-    prefetchImmediateLoginOptions()
-  }, [completeSignIn])
 
   async function handleEntrar(event: MouseEvent<HTMLAnchorElement>) {
     trackEvent('click_nav_entrar')
@@ -118,6 +113,9 @@ function Header({ completeSignIn }: { completeSignIn?: CompleteOneTap }) {
             to="/entrar"
             className={styles.navCta}
             onClick={(event) => void handleEntrar(event)}
+            onPointerEnter={() => {
+              if (completeSignIn) prefetchImmediateLoginOptions()
+            }}
             onPointerDown={() => {
               if (completeSignIn) prefetchImmediateLoginOptions()
             }}

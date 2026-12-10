@@ -57,6 +57,18 @@ describe('passkeys helpers', () => {
     expect(startAuthentication).not.toHaveBeenCalled()
   })
 
+  it('pré-busca não chama a API em navegador sem immediateGet', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    Object.defineProperty(globalThis, 'PublicKeyCredential', {
+      configurable: true,
+      value: { getClientCapabilities: vi.fn().mockResolvedValue({ immediateGet: false }) },
+    })
+    prefetchImmediateLoginOptions()
+    await vi.waitFor(async () => expect(await supportsImmediateGet()).toBe(false))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
   it('tryImmediatePasskeyLogin usa opções pré-buscadas e cancela o One Tap', async () => {
     const cancel = vi.fn()
     Object.defineProperty(globalThis, 'google', {
