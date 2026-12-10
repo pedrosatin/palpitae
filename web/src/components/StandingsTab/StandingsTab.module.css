@@ -27,6 +27,15 @@
   font-weight: var(--font-weight-bold);
   text-align: left;
   cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: color var(--duration-color) var(--ease-color);
+}
+
+.groupHeader:not(.groupHeaderStatic):active {
+  color: var(--color-accent);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -345,7 +354,7 @@
   }
 
   .colPos {
-    width: 1.5rem;
+    width: 1.875rem;
   }
 
   .num {
@@ -377,6 +386,9 @@
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
   cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
   transition:
     transform var(--duration-press) var(--ease-out),
@@ -458,6 +470,9 @@
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
   white-space: nowrap;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
   transition:
     transform var(--duration-press) var(--ease-out),
@@ -515,6 +530,9 @@
   font-family: inherit;
   border: 0;
   cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
   transition:
     transform var(--duration-press) var(--ease-out),
@@ -533,8 +551,9 @@
   outline-offset: 2px;
 }
 
-.simAction:active {
+.simAction:active:not(:disabled) {
   transform: scale(var(--scale-press));
+  background-color: var(--color-action-hover);
 }
 
 .delta {
@@ -590,7 +609,7 @@
   }
 
   .colPos {
-    width: 1.5rem;
+    width: 1.875rem;
   }
 
   .num {

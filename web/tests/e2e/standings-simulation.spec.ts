@@ -157,8 +157,16 @@ for (const width of [320, 390, 1024]) {
 
       if (width < 720) {
         const before = await tablePane.boundingBox()
+        const nextRound = panel.getByRole('button', { name: 'Próxima rodada' })
+        const nextX = (await nextRound.boundingBox())!.x
         await panel.getByRole('button', { name: 'Ver tabela' }).click()
         await expect(round).toBeHidden()
+        expect((await nextRound.boundingBox())!.x).toBe(nextX)
+        const ongoing = await panel.getByText('em andamento').evaluate((node) => {
+          const lineHeight = parseFloat(getComputedStyle(node).lineHeight)
+          return node.getBoundingClientRect().height / lineHeight
+        })
+        expect(ongoing).toBeLessThan(1.5)
         expect((await tablePane.boundingBox())!.height).toBeGreaterThan(before!.height)
         await table.getByRole('row').last().scrollIntoViewIfNeeded()
         await expect(table.getByRole('row').last()).toBeInViewport()
@@ -170,6 +178,36 @@ for (const width of [320, 390, 1024]) {
       }
     })
   }
+}
+
+for (const width of [320, 360]) {
+  test(`Simular a ${width} px segura a rolagem e cabe variação de 2 dígitos`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 780 })
+    await openSignedIn(page, { path: `${groupPath}?tab=standings` })
+    await page.getByRole('button', { name: 'Simular', exact: true }).click()
+    const tablePane = page.getByRole('region', { name: 'Tabela simulada' })
+    const round = page.getByRole('region', { name: panelLabel }).getByRole('region', {
+      name: 'Rodada 19',
+    })
+    for (const region of [tablePane, round]) {
+      expect(await region.evaluate((node) => getComputedStyle(node).overscrollBehaviorY)).toBe(
+        'contain',
+      )
+    }
+    const cells = tablePane.locator('tbody td:first-child')
+    await expect(cells.first()).toBeVisible()
+    const overflow = await cells.evaluateAll((tds) =>
+      tds.slice(0, 2).map((td, index) => {
+        const delta = td.querySelector<HTMLElement>('[class*="delta"]')!
+        delta.textContent = index === 0 ? '▲12' : '▼14'
+        return td.scrollWidth - td.clientWidth
+      }),
+    )
+    expect(overflow).toEqual([0, 0])
+    expect(
+      (await tablePane.locator('tbody td:nth-child(3)').first().boundingBox())!.width,
+    ).toBeGreaterThanOrEqual(96)
+  })
 }
 
 test('rascunho persiste por grupo e nunca grava palpites', async ({ page }) => {
@@ -196,11 +234,7 @@ test('rascunho persiste por grupo e nunca grava palpites', async ({ page }) => {
 
   await enterSimulation()
   await expect(game.getByText(/seu palpite/)).toBeVisible()
-  const initialRow = await page
-    .getByRole('row')
-    .filter({ hasText: 'Botafogo' })
-    .first()
-    .innerText()
+  const initialRow = await page.getByRole('row').filter({ hasText: 'Botafogo' }).first().innerText()
   await addGoal.click()
   await expect(adjusted).toBeVisible()
   await panel.getByRole('button', { name: 'Próxima rodada' }).click()
@@ -356,7 +390,9 @@ test.describe('resumo dos movimentos no Simular', () => {
       await expectStepperVisible()
       const before = (await stepper.boundingBox())!
       await panel.getByRole('button', { name: 'Limpar', exact: true }).tap()
-      await expect(summary.getByRole('button')).toHaveCount(3)
+      const summaryWide =
+        (await summary.evaluate((node) => node.getBoundingClientRect().width)) >= 28 * 16
+      await expect(summary.getByRole('button')).toHaveCount(summaryWide ? 3 : 1)
       await expectStepperVisible()
       expect(await stepper.boundingBox()).toEqual(before)
     })
@@ -423,13 +459,14 @@ test.describe('resumo dos movimentos no Simular', () => {
         (await firstStepper.boundingBox())!.y - (await panel.boundingBox())!.y
       const before = await stepperTop()
       await panel.getByRole('button', { name: 'Limpar', exact: true }).tap()
-      await expect(summary.getByRole('button')).toHaveCount(3)
+      await expect(summary.getByRole('button')).toHaveCount(1)
       const changed = await movedRows.evaluateAll((rows) =>
         rows.map((row) => row.getAttribute('data-draft-row')),
       )
       expect(changed.length).toBeGreaterThan(3)
       const remaining = changed.length - 3
-      await expect(summary.getByText(`+${remaining}`, { exact: true })).toBeVisible()
+      await expect(summary.getByText(`+${changed.length - 1}`, { exact: true })).toBeVisible()
+      await expect(summary.getByText(`+${remaining}`, { exact: true })).toBeHidden()
       await expect(announcement).toContainText(
         remaining === 1 ? 'mais 1 time' : `mais ${remaining} times`,
       )
@@ -489,7 +526,7 @@ test.describe('resumo dos movimentos no Simular', () => {
       await panel.getByRole('button', { name: 'Ver tabela' }).tap()
       await panel.getByRole('button', { name: 'Editar placares' }).tap()
       await panel.getByRole('button', { name: 'Próxima rodada' }).tap()
-      await expect(summary.getByRole('button')).toHaveCount(3)
+      await expect(summary.getByRole('button')).toHaveCount(1)
       await expect(announcement).toBeEmpty()
       expect((await motion()).flashes).toEqual(priorFlashes)
       const beforeFeedback = await stepperTop()
