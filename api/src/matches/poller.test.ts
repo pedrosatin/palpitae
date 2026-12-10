@@ -12,7 +12,11 @@ vi.mock('./scoring', async (importOriginal) => ({
 vi.mock('./espnFallback', () => ({
   scoreWindowFromEspn: vi.fn(async () => new Map<string, number>()),
 }))
+vi.mock('../groups/liveRoundSnapshots', () => ({
+  refreshLiveRoundSnapshots: vi.fn(async () => ({ upserted: 0, deleted: 0 })),
+}))
 
+import { refreshLiveRoundSnapshots } from '../groups/liveRoundSnapshots'
 import { scoreWindowFromEspn } from './espnFallback'
 import { FD_MAX_CONCURRENT_REQUESTS } from './footballDataQuota'
 import { pollActiveMatches } from './poller'
@@ -22,6 +26,7 @@ import { syncFixtures } from './sync'
 const syncFixturesMock = vi.mocked(syncFixtures)
 const scoreMock = vi.mocked(scoreUnprocessedMatches)
 const espnFallbackMock = vi.mocked(scoreWindowFromEspn)
+const refreshLiveRoundSnapshotsMock = vi.mocked(refreshLiveRoundSnapshots)
 
 type ActiveRow = {
   comp_id: string
@@ -86,11 +91,13 @@ describe('pollActiveMatches', () => {
     syncFixturesMock.mockReset()
     scoreMock.mockReset()
     espnFallbackMock.mockReset()
+    refreshLiveRoundSnapshotsMock.mockReset()
     // Restore the happy-path defaults from the vi.mock factory after the reset,
     // so a persistent mockRejectedValue in one test can't leak into the next.
     syncFixturesMock.mockResolvedValue(undefined as never)
     scoreMock.mockResolvedValue({ scored: 0, complete: true })
     espnFallbackMock.mockResolvedValue(new Map<string, number>())
+    refreshLiveRoundSnapshotsMock.mockResolvedValue({ upserted: 0, deleted: 0 })
   })
 
   it('does nothing when no matches are in the active window', async () => {

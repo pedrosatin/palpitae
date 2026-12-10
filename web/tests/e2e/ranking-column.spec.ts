@@ -87,7 +87,7 @@ for (const { dataset, query, name } of [
     await page.setViewportSize({ width: 1280, height: 800 })
     await openSignedIn(page, { dataset })
     const ranking = Promise.withResolvers<void>()
-    await page.route(/\/api\/groups\/[^/]+\/(members|round-standings)/, async (route) => {
+    await page.route(/\/api\/groups\/[^/]+\/(members|round-standings|live-partial)/, async (route) => {
       await ranking.promise
       await route.fallback()
     })

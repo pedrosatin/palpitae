@@ -17,6 +17,7 @@ import {
 } from './crons'
 import { jsonError, jsonNotFound } from './errorHandlers'
 import { groupsRouter } from './groups/router'
+import { refreshLiveRoundSnapshots } from './groups/liveRoundSnapshots'
 import { runProviderDrains } from './matches/drainCoordinator'
 import { espnDrain } from './matches/espnWork'
 import { footballDataDrain } from './matches/fdWork'
@@ -200,7 +201,19 @@ export default {
               espnDrain({ ae: env.AE }),
             ],
             { ae: env.AE },
-          ),
+          ).then(async () => {
+            try {
+              await refreshLiveRoundSnapshots(env.DB, new Date(controller.scheduledTime).toISOString())
+            } catch (err) {
+              logError(
+                env.AE,
+                'live_round_snapshot_error',
+                '[drain] Snapshot da parcial falhou:',
+                err,
+                { blobs: [''] },
+              )
+            }
+          }),
         )
       }
       return

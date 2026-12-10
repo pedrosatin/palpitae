@@ -25,6 +25,7 @@ import {
   POLLER_TICK_MS,
   resultWindowBounds,
 } from './matchPollingWindow'
+import { refreshLiveRoundSnapshots } from '../groups/liveRoundSnapshots'
 import { MIN_SCORING_CALLS, scoreUnprocessedMatches } from './scoring'
 import { deferralOf, enqueueProviderWork, type NewWorkItem } from './providerWork'
 import {
@@ -156,7 +157,9 @@ const SPARE_CALLS = 3
 /**
  * Chamadas que o tick pode fazer: consultas e batches do D1 e `fetch` aos
  * provedores. Planejamento, sync e fallback gastam o que precisam e são só
- * contados; a pontuação recebe o que sobra e para quando acaba.
+ * contados; a pontuação recebe o que sobra e para quando acaba. A parcial ao
+ * vivo gasta `LIVE_SNAPSHOT_MIN_CALLS` no fim do tick e entra na folga
+ * (`SPARE_CALLS`) da invocação.
  */
 export const POLLER_CALL_BUDGET =
   INVOCATION_CALL_LIMIT - CLEANUP_CALLS - UNSCORED_REPORT_CALLS - SPARE_CALLS
@@ -705,6 +708,13 @@ export async function pollActiveMatches(
   if (tasks.length === 0 && toScore.length === 0) {
     console.info('[poller] Nenhum jogo na janela ativa.')
     await reportUnscoredMatches(db, ae, now)
+    try {
+      await refreshLiveRoundSnapshots(db, new Date(now).toISOString())
+    } catch (err) {
+      logError(ae, 'live_round_snapshot_error', '[poller] Snapshot da parcial falhou:', err, {
+        blobs: [''],
+      })
+    }
     logEvent(ae, 'poller_run', {
       blobs: ['ok'],
       doubles: [0, 0, 0, Date.now() - startedAt, 0],
@@ -720,6 +730,14 @@ export async function pollActiveMatches(
   } = await scoreCompetitions(db, ae, budget, toScore)
 
   await reportUnscoredMatches(db, ae, now)
+
+  try {
+    await refreshLiveRoundSnapshots(db, new Date(now).toISOString())
+  } catch (err) {
+    logError(ae, 'live_round_snapshot_error', '[poller] Snapshot da parcial falhou:', err, {
+      blobs: [''],
+    })
+  }
 
   logEvent(ae, 'poller_run', {
     blobs: [hadError || scoringFailures.length > 0 ? 'error' : 'ok'],
