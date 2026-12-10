@@ -54,10 +54,16 @@ interface GuideFaq {
   answer: string
 }
 
+interface GuideCtaButton {
+  label: string
+  competitionSlug?: string
+}
+
 interface GuideCta {
   heading: string
   text: string
   label: string
+  buttons?: GuideCtaButton[]
 }
 
 const DEFAULT_CTA: GuideCta = {
@@ -347,6 +353,119 @@ export const guides: Guide[] = [
     ],
     published: '2026-07-12',
     updated: '2026-11-18',
+  },
+  {
+    slug: 'leve-sua-liga',
+    title: 'Leve sua liga de amigos para o Palpitaê',
+    teaser:
+      'A temporada 2026 é a última do Cartola. Monte a liga de amigos no Palpitaê: bolão de placar exato, grátis, com convite pelo WhatsApp.',
+    description:
+      'Para quem organizava liga no Cartola: monte o bolão de placar no Palpitaê, grátis e sem dinheiro. Reserve o Brasileirão 2027 ou jogue uma competição em andamento.',
+    intro:
+      'Se você organizava a liga de amigos, de trabalho ou de família no Cartola, a temporada 2026 é a última. O Palpitaê é um bolão de placar exato entre amigos: cada um registra o placar dos jogos, ganha pontos e disputa o ranking do grupo. O app é gratuito, não movimenta dinheiro e não tem escalação de jogadores. Abaixo está o passo a passo para montar a liga e duas formas de começar.',
+    cta: {
+      heading: 'Escolha como começar a liga',
+      text: 'Crie o grupo do Brasileirão 2027 em pré-temporada, sem jogos ainda, ou comece já na Copa do Brasil 2026 ou na Premier League 2026. Depois do login com Google, o formulário abre com a competição escolhida.',
+      label: 'Reservar Brasileirão 2027',
+      buttons: [
+        {
+          label: 'Reservar Brasileirão 2027',
+          competitionSlug: 'campeonato-brasileiro-serie-a-2027',
+        },
+        {
+          label: 'Jogar a Copa do Brasil agora',
+          competitionSlug: 'copa-do-brasil-2026',
+        },
+        {
+          label: 'Jogar a Premier League agora',
+          competitionSlug: 'premier-league-2026',
+        },
+      ],
+    },
+    competitionSlug: 'campeonato-brasileiro-serie-a-2027',
+    sections: [
+      {
+        heading: 'O que o Palpitaê faz',
+        body: [
+          'No Palpitaê cada participante palpita o placar dos jogos da competição escolhida. Acertar o placar exato vale mais pontos do que acertar só o resultado. A pontuação e o ranking do grupo atualizam sozinhos a cada partida.',
+          'Não há mercado de atletas, scouts por jogador nem time escalado a cada rodada. A disputa é de placar entre as pessoas do grupo, no celular ou no computador, com login pela conta Google.',
+          'Criar o grupo, convidar e acompanhar a classificação é gratuito. O Palpitaê não recebe depósito nem Pix e não paga prêmio em dinheiro. Qualquer combinado de brinde fica fora do app, por conta do próprio grupo.',
+        ],
+      },
+      {
+        heading: 'Três passos para montar a liga',
+        body: [
+          '1. Entre com a conta Google e abra Criar grupo. Dê um nome à liga, escolha a competição e a regra de pontuação. O modo Clássico dá 3 pontos no placar exato e 1 no resultado.',
+          '2. Depois que o grupo existe, use o botão Chamar a galera no WhatsApp. No celular ele abre o compartilhamento nativo; no computador monta a mensagem com o link do convite. Também dá para copiar o link ou o código.',
+          '3. Cada amigo entra pelo convite, registra os palpites até o apito inicial de cada jogo e acompanha o ranking do grupo. Em competição de pré-temporada, o grupo fica pronto e os jogos aparecem quando a tabela for publicada.',
+        ],
+        figure: {
+          src: '/screenshots/guias/criar-grupo-pontuacao.png',
+          webp: '/screenshots/guias/criar-grupo-pontuacao.webp',
+          alt: 'Formulário Criar grupo do Palpitae com competição, modos de pontuação e visibilidade dos palpites',
+          caption:
+            'Na criação você escolhe a competição, a pontuação e se os palpites ficam ocultos até o jogo começar.',
+          width: 328,
+          height: 834,
+        },
+      },
+      {
+        heading: 'Convite pelo WhatsApp',
+        body: [
+          'O organizador traz a liga de uma vez. Depois de criar o grupo, a tela de sucesso destaca o botão Chamar a galera no WhatsApp. Cole o link no mesmo grupo em que a liga já conversava e peça para cada pessoa entrar com a conta Google.',
+          'Cada grupo aceita até 50 participantes. Em ligas maiores, dá para criar um grupo por turma ou por área e comparar os líderes depois.',
+        ],
+        figure: {
+          src: '/screenshots/guias/whatsapp-convite.png',
+          webp: '/screenshots/guias/whatsapp-convite.webp',
+          alt: 'Tela Grupo criado com o botão Chamar a galera no WhatsApp, código de convite e link para copiar',
+          caption: 'O botão Chamar a galera no WhatsApp é a ação principal para trazer os amigos.',
+          width: 328,
+          height: 630,
+        },
+      },
+      {
+        heading: 'Duas formas de começar',
+        body: [
+          'Se a liga gira em torno do Brasileirão, crie já o grupo da Série A 2027. Em pré-temporada o grupo existe sem jogos; quando a tabela sair, os confrontos entram e o app avisa. Assim a turma fica reunida antes da primeira rodada.',
+          'Se a liga quer jogar agora, escolha uma competição que já tenha jogos. Em dezembro de 2026 o Palpitaê lista a Copa do Brasil 2026 e a Premier League 2026. Quem chega no meio da temporada começa com zero pontos no que já passou e disputa a partir das rodadas ainda abertas.',
+        ],
+      },
+    ],
+    faq: [
+      {
+        question: 'O Cartola acabou, e agora?',
+        answer:
+          'A Globo anunciou que a temporada 2026 é a última do Cartola. Quem organizava liga de amigos por lá pode montar um bolão de placar no Palpitaê: grupo privado, convite por link e ranking automático. O formato é de placar exato, sem escalação de jogadores.',
+      },
+      {
+        question: 'O Palpitaê substitui o fantasy de escalação?',
+        answer:
+          'Não. O Palpitaê é bolão de placar entre amigos. Não há mercado de atletas, scouts nem time escalado por rodada. Quem busca fantasy de escalação precisa de outro produto.',
+      },
+      {
+        question: 'Precisa pagar para criar a liga?',
+        answer:
+          'Não. Criar o grupo, convidar participantes, palpitar e acompanhar a classificação é gratuito.',
+      },
+      {
+        question: 'Dá para criar o grupo do Brasileirão 2027 antes dos jogos?',
+        answer:
+          'Sim. Em pré-temporada você cria o grupo da Série A 2027 sem jogos na tabela. Quando a tabela for publicada, os confrontos entram no grupo e os membros passam a palpitar.',
+      },
+      {
+        question: 'Quais competições dá para jogar agora?',
+        answer:
+          'Em dezembro de 2026 o formulário de criação lista a Copa do Brasil 2026 e a Premier League 2026. A lista muda conforme as temporadas avançam.',
+      },
+      {
+        question: 'O Palpitaê movimenta dinheiro?',
+        answer:
+          'Não. O app registra palpites e calcula pontos. Não há depósito, Pix nem prêmio em dinheiro pago pela plataforma.',
+      },
+    ],
+    published: '2026-12-09',
+    updated: '2026-12-09',
   },
   {
     slug: 'bolao-copa-do-mundo',
@@ -796,7 +915,9 @@ p{margin:0 0 16px}
 .cta{margin:32px 0 8px;padding:20px;background:var(--color-surface);border-radius:1rem}
 .cta strong{display:block;font-size:1.125rem;line-height:1.35}
 .cta p{margin:4px 0 16px;color:var(--color-text-secondary)}
+.cta .btns{display:flex;flex-direction:column;gap:12px;max-width:360px}
 .cta a.btn{display:flex;align-items:center;justify-content:center;min-height:48px;max-width:360px;padding:12px 24px;background:var(--color-action);color:var(--color-on-action);font-weight:700;text-align:center;border-radius:.75rem;transition:background-color var(--duration-color) var(--ease-color),transform var(--duration-press) var(--ease-out)}
+.cta .btns a.btn{max-width:none}
 header.site .navcta:active,.cta a.btn:active{background:var(--color-action-hover);transform:scale(var(--scale-press))}
 footer.site{margin-top:48px;padding-top:24px;border-top:1px solid var(--color-border);color:var(--color-text-secondary);font-size:.875rem}
 footer.site a{text-decoration:underline;text-underline-offset:3px}
@@ -945,10 +1066,19 @@ export function renderGuide(g: Guide, gaId = ''): string {
         .join('')}</ul></nav>`
     : ''
   const cta = g.cta ?? DEFAULT_CTA
+  const ctaButtons = (cta.buttons?.length
+    ? cta.buttons
+    : [{ label: cta.label, competitionSlug: g.competitionSlug }]
+  ).map(
+    (button) =>
+      `<a class="btn" href="${escapeHtml(loginHref(`guia_${g.slug}`, button.competitionSlug ?? g.competitionSlug))}">${escapeHtml(button.label)}</a>`,
+  )
+  const ctaButtonsHtml =
+    ctaButtons.length > 1 ? `<div class="btns">${ctaButtons.join('')}</div>` : ctaButtons[0]
   const ctaHtml = `<div class="cta">
         <strong>${escapeHtml(cta.heading)}</strong>
         <p>${escapeHtml(cta.text)}</p>
-        <a class="btn" href="${escapeHtml(loginHref(`guia_${g.slug}`, g.competitionSlug))}">${escapeHtml(cta.label)}</a>
+        ${ctaButtonsHtml}
       </div>`
   return `<!doctype html>
 <html lang="pt-BR">

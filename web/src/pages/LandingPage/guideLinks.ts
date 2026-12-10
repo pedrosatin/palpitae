@@ -18,6 +18,11 @@ export const LANDING_GUIDE_LINKS: LandingGuideLink[] = [
     description: 'Regras para 38 rodadas e trava de palpite por jogo.',
   },
   {
+    slug: 'leve-sua-liga',
+    label: 'Leve sua liga de amigos',
+    description: 'Monte a liga no Palpitaê: Brasileirão 2027 ou jogue agora.',
+  },
+  {
     slug: 'bolao-online-gratis',
     label: 'Bolão online grátis',
     description: 'Crie o grupo, mande o link e palpite pelo celular.',
