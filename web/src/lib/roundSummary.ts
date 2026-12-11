@@ -233,6 +233,19 @@ export function highlightText(leaders: RoundStanding[]): string | null {
   )
 }
 
+export function roundHeadline(standings: RoundStanding[] | null, own: RoundTally): string {
+  if (!standings) return `Você fez ${pointsLabel(own.points)}`
+  const parts: string[] = []
+  const leaders = roundLeaders(standings)
+  if (leaders.length > 0) {
+    const names = joinNames(youFirstNames(leaders), ZOAR_NAMES)
+    parts.push(`${leaders.length === 1 ? 'Rei' : 'Reis'}: ${names}`)
+  }
+  const exact = roundExactScorers(standings).length
+  parts.push(exact === 0 ? 'ninguém cravou' : `${exact} ${exact === 1 ? 'cravou' : 'cravaram'}`)
+  return capitalize(parts.join(' · '))
+}
+
 /**
  * Frase da lanterna. Empate no fundo lista até 3 nomes. Quem vê vem primeiro.
  */

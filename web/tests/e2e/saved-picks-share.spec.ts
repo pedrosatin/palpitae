@@ -34,6 +34,8 @@ test('salvar → compartilhar o palpite → PNG do card a 320 px', async ({
   const panel = page.getByRole('region', { name: 'Palpite salvo' })
   await expect(panel).toBeVisible()
   await expect(panel).toContainText('Manda pro grupo e começa a resenha')
+  const panelHeight = await panel.evaluate((el) => el.getBoundingClientRect().height)
+  expect(panelHeight).toBeLessThanOrEqual(64)
   await expect(panel.getByRole('button', { name: 'WhatsApp' })).toHaveCount(0)
   await expectFits(page)
 
@@ -51,6 +53,13 @@ test('salvar → compartilhar o palpite → PNG do card a 320 px', async ({
 
   await expect(panel.getByRole('status').last()).toContainText(/Imagem baixada/)
   await expectFits(page)
+
+  const toggle = panel.getByRole('button', { name: /^Palpite salvo/ })
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await toggle.tap()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(panel.getByRole('img', { name: 'Prévia do card com os seus palpites' })).toBeVisible()
+  await expectFits(page)
 })
 
 test('grupo solo: card do palpite e convite no mesmo painel a 320 px', async ({ page }) => {
@@ -62,6 +71,8 @@ test('grupo solo: card do palpite e convite no mesmo painel a 320 px', async ({ 
   await expect(panel).toBeVisible()
   await expect(panel).toContainText('Manda o card e chama a galera')
   await expect(panel.getByRole('button', { name: 'Compartilhar palpite' })).toBeVisible()
+  await expect(panel.getByRole('button', { name: 'WhatsApp' })).toBeHidden()
+  await panel.getByRole('button', { name: /^Palpite salvo/ }).tap()
   await expect(panel.getByRole('button', { name: 'WhatsApp' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Palpite salvo' })).toHaveCount(1)
   await expectFits(page)

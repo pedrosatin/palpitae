@@ -13,6 +13,16 @@ test('card de fim de rodada a 320 px: rei, lanterna, cravadas e compartilhar', a
 
   const summary = page.getByRole('region', { name: 'Resumo da rodada' })
   await expect(summary).toBeVisible()
+  const toggle = summary.getByRole('button', { name: /^Resumo da rodada/ })
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(toggle).toContainText('Rei: Rafa')
+  await expect(summary.getByRole('button', { name: 'Compartilhar rodada' })).toBeVisible()
+  await expect(summary.getByText(/Rafa levou o título de rei da rodada/)).toBeHidden()
+  const closedHeight = await summary.evaluate((el) => el.getBoundingClientRect().height)
+  expect(closedHeight).toBeLessThanOrEqual(64)
+
+  await toggle.tap()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
   await expect(summary.getByText(/Rafa levou o título de rei da rodada/)).toBeVisible()
   await expect(summary.getByText(/Bia ficou com a lanterna da rodada/)).toBeVisible()
   await expect(summary.getByText(/cravaram .+ placares? exatos/)).toBeVisible()
@@ -58,6 +68,7 @@ test('dobro cravado a 320 px: a frase entra no resumo sem estourar a largura', a
   await page.getByRole('button', { name: 'Rodada anterior' }).tap()
 
   const summary = page.getByRole('region', { name: 'Resumo da rodada' })
+  await summary.getByRole('button', { name: /^Resumo da rodada/ }).tap()
   await expect(
     summary.getByText(/Você cravou o jogo em dobro: .+ 0 x 1 .+, 6 pontos\./),
   ).toBeVisible()

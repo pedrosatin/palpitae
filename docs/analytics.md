@@ -284,6 +284,7 @@ simuladores.
 | `click_resumo_rodada_compartilhar` | botão "Compartilhar rodada" (gera o PNG da zoação) | `doubled_exact` (1 quando quem compartilha cravou o jogo em dobro da rodada, 0 sem) |
 | `click_resumo_marco_compartilhar` | botão "Compartilhar marco" (PNG do marco de placares exatos) | — |
 | `click_resumo_improvavel_compartilhar` | botão "Compartilhar placar improvável" | — |
+| `click_resumo_rodada_expandir` | toque no cabeçalho do resumo (acordeon fechado por padrão) | `expanded` (1 ao abrir, 0 ao fechar) |
 
 Palpite salvo da rodada (`SavedPicksShare` na aba Palpitar). Logo depois de salvar, o painel
 "Palpite salvo" oferece o PNG com os palpites de quem compartilha (nunca os dos outros
@@ -295,6 +296,7 @@ casos. No grupo solo do dono, o mesmo painel leva o WhatsApp de convite
 | Evento | Disparo | Params |
 |---|---|---|
 | `click_predictions_compartilhar_palpite` | botão "Compartilhar palpite" no painel pós-salvo | `{ round }` |
+| `click_predictions_palpite_salvo_expandir` | toque no cabeçalho do painel "Palpite salvo" (acordeon fechado por padrão) | `expanded` (1 ao abrir, 0 ao fechar) |
 | `share_round_picks` | card do palpite compartilhado: menu nativo concluído, PNG baixado com o texto e o link copiados, ou só baixado | `{ method, context }` (`native`/`copy_link`/`download`; `predictions_save`) |
 
 Rodada com jogo adiado ou remarcado (PredictionsTab — ver ADR-013 e ADR-019):
@@ -322,6 +324,8 @@ Para aceitar um parâmetro novo em produção, adicione a chave correspondente e
 | Evento | Parâmetros permitidos |
 |---|---|
 | `click_resumo_rodada_compartilhar` | `doubled_exact` |
+| `click_resumo_rodada_expandir` | `expanded` |
+| `click_predictions_palpite_salvo_expandir` | `expanded` |
 | `click_modal_fechar` | `modal` |
 | `entrar_origem` | `origem` |
 | `login` | `method`, `origem` |

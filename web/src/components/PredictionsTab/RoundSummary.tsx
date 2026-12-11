@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { trackEvent } from '../../analytics/ga'
 import { useRoundStandings } from '../../hooks/useRoundStandings'
 import { groupPredictionsQueryOptions } from '../../lib/groupPredictions'
 import type { GroupMember } from '../../lib/groupReminder'
@@ -21,6 +22,7 @@ import {
   pointsLabel,
   postponedNotice,
   rankRound,
+  roundHeadline,
   roundExactScorers,
   roundLanterns,
   roundLeaders,
@@ -30,7 +32,8 @@ import {
 } from '../../lib/roundSummary'
 import Collapse from '../Collapse'
 import type { Match, Prediction } from '../MatchCard/types'
-import { RoundShareActions } from './RoundShareActions'
+import { RoundShareActions, RoundShareButton, useRoundShare } from './RoundShareActions'
+import SharePanel from './SharePanel'
 import { RoundSummaryStats } from './RoundSummaryStats'
 import styles from './RoundSummary.module.css'
 
@@ -132,12 +135,8 @@ function GroupLinesPlaceholder() {
   )
 }
 
-function ShareActionsPlaceholder() {
-  return (
-    <div className={styles.actions} aria-hidden="true">
-      <span className={styles.placeholderButton} />
-    </div>
-  )
+function ShareButtonPlaceholder() {
+  return <span className={styles.placeholderShare} aria-hidden="true" />
 }
 
 /**
@@ -174,6 +173,7 @@ export default function RoundSummary({
   } = useRoundStandings(groupId, scope !== null)
 
   const matchesRound = roundMatches[0]?.round ?? ''
+  const roundShare = useRoundShare(matchesRound)
   if (roundMatches.length === 0) return null
   if (!scope) {
     return (
@@ -217,14 +217,48 @@ export default function RoundSummary({
   const shareLink = groupShareLink({ isOwner, inviteCode, publicId })
   const pending = groupPending || standingsPending
 
+  const canShareRound = Boolean(self && standings)
+  let action = null
+  if (pending) action = <ShareButtonPlaceholder />
+  else if (self && standings)
+    action = (
+      <RoundShareButton
+        sharing={roundShare.sharing}
+        onShare={() =>
+          void roundShare.share({
+            groupName,
+            roundLabel,
+            streak,
+            postponed: scope.postponed,
+            own,
+            standings,
+            self,
+            doubled,
+          })
+        }
+      />
+    )
+
   return (
     <Collapse key={matchesRound} open>
-      <section
-        className={styles.summary}
-        aria-label="Resumo da rodada"
-        aria-busy={pending || undefined}
+      <SharePanel
+        label="Resumo da rodada"
+        title="Resumo da rodada"
+        meta={roundHeadline(pending ? null : standings, own)}
+        busy={pending}
+        action={action}
+        status={
+          canShareRound &&
+          roundShare.failed && (
+            <p className={styles.headerError} role="alert">
+              Não foi possível gerar a imagem neste navegador.
+            </p>
+          )
+        }
+        onToggle={(expanded) =>
+          trackEvent('click_resumo_rodada_expandir', { expanded: expanded ? 1 : 0 })
+        }
       >
-        <h3 className={styles.title}>Resumo da rodada</h3>
         <RoundSummaryStats own={own} pointsExact={pointsExact} />
         {pending ? (
           <GroupLinesPlaceholder />
@@ -252,25 +286,16 @@ export default function RoundSummary({
         )}
         {doubled && <p className={styles.milestone}>{doubledExactText(doubled)}.</p>}
         {notice && <p className={styles.notice}>{notice}.</p>}
-        {pending ? (
-          <ShareActionsPlaceholder />
-        ) : (
+        {!pending && (
           <RoundShareActions
             groupName={groupName}
-            roundLabel={roundLabel}
-            streak={streak}
-            postponed={scope.postponed}
-            own={own}
-            standings={standings}
-            self={self}
             crossed={crossed}
             exactHits={exactHits}
             unlikelyExact={unlikelyExact}
-            doubled={doubled}
             shareLink={shareLink}
           />
         )}
-      </section>
+      </SharePanel>
     </Collapse>
   )
 }

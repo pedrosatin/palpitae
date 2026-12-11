@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import * as ga from '../../analytics/ga'
 import * as card from '../../lib/roundPicksShareCard'
 import * as shareImage from '../../lib/shareImage'
@@ -72,8 +72,8 @@ describe('SavedPicksShare', () => {
     const spy = vi.spyOn(shareImage, 'shareOrDownloadImage').mockResolvedValue('shared')
     renderShare({ shareLink: 'https://palpitae.com.br/grupo/abc' })
 
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Palpite salvo! Manda pro grupo e começa a resenha',
+    expect(screen.getByRole('region', { name: 'Palpite salvo' })).toHaveTextContent(
+      'Manda pro grupo e começa a resenha',
     )
     expect(screen.queryByRole('button', { name: 'WhatsApp' })).not.toBeInTheDocument()
     share()
@@ -98,8 +98,8 @@ describe('SavedPicksShare', () => {
     const spy = vi.spyOn(shareImage, 'shareOrDownloadImage').mockResolvedValue('shared')
     renderShare({ soloInviteCode: 'ABCD-EF23' })
 
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Palpite salvo! Manda o card e chama a galera',
+    expect(screen.getByRole('region', { name: 'Palpite salvo' })).toHaveTextContent(
+      'Manda o card e chama a galera',
     )
     expect(screen.getByRole('button', { name: 'WhatsApp' })).toBeInTheDocument()
     share()
@@ -168,5 +168,50 @@ describe('SavedPicksShare', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Não foi possível gerar a imagem neste navegador.',
     )
+  })
+
+  describe('acordeon', () => {
+    const toggle = () => screen.getByRole('button', { name: /^Palpite salvo/ })
+    const body = () => document.getElementById(toggle().getAttribute('aria-controls') ?? '')
+
+    it('nasce fechado, com o compartilhar e o convite a um toque no cabeçalho', async () => {
+      const spy = vi.spyOn(shareImage, 'shareOrDownloadImage').mockResolvedValue('shared')
+      renderShare({ soloInviteCode: 'ABCD-EF23' })
+      expect(toggle()).toHaveAttribute('aria-expanded', 'false')
+      expect(body()).toHaveAttribute('data-collapsed', 'true')
+      expect(body()).not.toContainElement(screen.getByRole('button', { name: 'WhatsApp' }))
+      expect(screen.getByRole('button', { name: 'WhatsApp' })).toBeInTheDocument()
+
+      share()
+      await waitFor(() => expect(spy).toHaveBeenCalled())
+      expect(toggle()).toHaveAttribute('aria-expanded', 'false')
+      expect(card.renderRoundPicksShareCardBlob).toHaveBeenCalledTimes(1)
+    })
+
+    it('abrir mostra a prévia do card e registra a expansão', async () => {
+      const createObjectURL = vi.fn(() => 'blob:previa')
+      const revokeObjectURL = vi.fn()
+      const original = { createObjectURL: URL.createObjectURL, revokeObjectURL: URL.revokeObjectURL }
+      Object.assign(URL, { createObjectURL, revokeObjectURL })
+      onTestFinished(() => {
+        Object.assign(URL, original)
+      })
+      const { unmount } = renderShare()
+
+      fireEvent.click(toggle())
+      expect(toggle()).toHaveAttribute('aria-expanded', 'true')
+      expect(
+        await screen.findByRole('img', { name: 'Prévia do card com os seus palpites' }),
+      ).toHaveAttribute('src', 'blob:previa')
+      expect(mockTrackEvent).toHaveBeenCalledWith('click_predictions_palpite_salvo_expandir', {
+        expanded: 1,
+      })
+
+      fireEvent.click(toggle())
+      fireEvent.click(toggle())
+      expect(card.renderRoundPicksShareCardBlob).toHaveBeenCalledTimes(1)
+      unmount()
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:previa')
+    })
   })
 })
