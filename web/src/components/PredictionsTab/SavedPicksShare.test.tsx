@@ -174,12 +174,13 @@ describe('SavedPicksShare', () => {
     const toggle = () => screen.getByRole('button', { name: /^Palpite salvo/ })
     const body = () => document.getElementById(toggle().getAttribute('aria-controls') ?? '')
 
-    it('nasce fechado, com o compartilhar a um toque no cabeçalho', async () => {
+    it('nasce fechado, com o compartilhar e o convite a um toque no cabeçalho', async () => {
       const spy = vi.spyOn(shareImage, 'shareOrDownloadImage').mockResolvedValue('shared')
       renderShare({ soloInviteCode: 'ABCD-EF23' })
       expect(toggle()).toHaveAttribute('aria-expanded', 'false')
       expect(body()).toHaveAttribute('data-collapsed', 'true')
-      expect(body()).toContainElement(screen.getByRole('button', { name: 'WhatsApp' }))
+      expect(body()).not.toContainElement(screen.getByRole('button', { name: 'WhatsApp' }))
+      expect(screen.getByRole('button', { name: 'WhatsApp' })).toBeInTheDocument()
 
       share()
       await waitFor(() => expect(spy).toHaveBeenCalled())

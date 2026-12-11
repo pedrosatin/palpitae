@@ -152,36 +152,43 @@ export default function SavedPicksShare({
       highlight
       onToggle={onToggle}
       action={
-        <Button
-          variant="primary"
-          size="sm"
-          aria-label={SHARE_LABEL}
-          onClick={onShare}
-          disabled={sharing}
-        >
-          <StableLabel reserve={[SHARE_SHORT_LABEL, SHARING_LABEL]}>
-            {sharing ? SHARING_LABEL : SHARE_SHORT_LABEL}
-          </StableLabel>
-        </Button>
+        <>
+          <Button
+            variant="primary"
+            size="sm"
+            aria-label={SHARE_LABEL}
+            onClick={onShare}
+            disabled={sharing}
+          >
+            <StableLabel reserve={[SHARE_SHORT_LABEL, SHARING_LABEL]}>
+              {sharing ? SHARING_LABEL : SHARE_SHORT_LABEL}
+            </StableLabel>
+          </Button>
+          {soloInviteCode && (
+            <WhatsAppShareButton
+              label="WhatsApp"
+              eventContext="first_prediction_solo"
+              shareLink={buildInviteLink(soloInviteCode)}
+              message={buildInviteMessage(groupName)}
+              onShared={(method) => trackShareInvite(method, 'first_prediction_solo')}
+            />
+          )}
+        </>
       }
-      status={<ShareOutcome outcome={outcome} />}
+      status={
+        <>
+          <span className="sr-only" role="status">
+            Palpite salvo
+          </span>
+          <ShareOutcome outcome={outcome} />
+        </>
+      }
     >
       {preview.kind !== 'failed' && (
         <div className={styles.afterSavePreview}>
           {preview.kind === 'ready' && (
             <img src={preview.url} alt="Prévia do card com os seus palpites" />
           )}
-        </div>
-      )}
-      {soloInviteCode && (
-        <div className={styles.afterSaveActions}>
-          <WhatsAppShareButton
-            label="WhatsApp"
-            eventContext="first_prediction_solo"
-            shareLink={buildInviteLink(soloInviteCode)}
-            message={buildInviteMessage(groupName)}
-            onShared={(method) => trackShareInvite(method, 'first_prediction_solo')}
-          />
         </div>
       )}
     </SharePanel>

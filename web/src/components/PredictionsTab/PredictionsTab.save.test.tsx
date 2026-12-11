@@ -183,6 +183,11 @@ describe('PredictionsTab – botão único de salvar', () => {
     expect(panel).toHaveTextContent('Manda o card e chama a galera')
     expect(within(panel).getByRole('button', { name: 'Compartilhar palpite' })).toBeInTheDocument()
     expect(within(panel).getByRole('button', { name: 'WhatsApp' })).toBeInTheDocument()
+
+    const toggle = within(panel).getByRole('button', { name: /Palpite salvo/ })
+    const bodyId = toggle.getAttribute('aria-controls')
+    const body = bodyId ? document.getElementById(bodyId) : null
+    expect(within(body as HTMLElement).queryByRole('button', { name: 'WhatsApp' })).toBeNull()
   })
 
   it('em grupo com mais membros, oferece só o card do palpite', async () => {

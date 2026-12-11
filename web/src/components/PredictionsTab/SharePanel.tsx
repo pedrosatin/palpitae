@@ -52,7 +52,11 @@ export default function SharePanel({
           >
             <span className={styles.text}>
               <span className={styles.title}>{title}</span>
-              {meta && <span className={styles.meta}>{meta}</span>}
+              {meta && (
+                <span className={styles.meta} title={typeof meta === 'string' ? meta : undefined}>
+                  {meta}
+                </span>
+              )}
             </span>
             <span className={styles.chevron} data-expanded={expanded || undefined}>
               <ChevronRightIcon />
@@ -63,7 +67,9 @@ export default function SharePanel({
       </div>
       {status}
       <Collapse id={bodyId} open={expanded} unmountOnExit={false}>
-        <div className={styles.body}>{children}</div>
+        <div className={styles.body} inert={!expanded || undefined}>
+          {children}
+        </div>
       </Collapse>
     </section>
   )
