@@ -14,14 +14,14 @@
  * VITE_GA_MEASUREMENT_ID — Google Analytics 4 measurement id (G-XXXXXXXXXX).
  *                 When empty, analytics is fully disabled (no script, no banner).
  *                 Set it as a build-time env var in Cloudflare Pages.
- * VITE_HOMOLOG — `1` no build da homologação: mostra a faixa de ambiente.
+ * VITE_HOMOLOG — `1` no build da homologação: mostra a faixa de ambiente (lida
+ *                 direto no `App`, para o minificador tirar a faixa da produção).
  */
 export const config = {
   apiUrl: import.meta.env.VITE_API_URL ?? 'http://localhost:8787',
   authUrl: import.meta.env.VITE_AUTH_URL ?? 'http://localhost:8787',
   gaMeasurementId: import.meta.env.VITE_GA_MEASUREMENT_ID ?? '',
   tbbcSiteKey: (import.meta.env.VITE_TBBC_SITE_KEY ?? '').trim(),
-  homolog: import.meta.env.VITE_HOMOLOG?.trim() === '1',
 } as const
 
 function isAbsoluteUrl(value: string): boolean {

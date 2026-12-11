@@ -78,12 +78,17 @@ function setKnownSession(known: boolean) {
   }
 }
 
+const HOMOLOG_BUILD = import.meta.env.VITE_HOMOLOG === '1'
+
 /**
  * Root application component.
  *
  * Resolves authentication state on mount by calling GET /auth/me.
  * Renders the appropriate page based on the result. Uma página que quebra no
  * render mostra a tela de erro da rota em vez de deixar a tela em branco.
+ *
+ * A faixa de homologação lê `import.meta.env` direto, e não via `config`, para o
+ * Vite trocar por constante e o minificador tirar a faixa do bundle da produção.
  *
  * `landingPrerenderizada` é verdadeiro quando a landing já está pintada na tela
  * pelo HTML gerado no build e o React está apenas hidratando (ver `main.tsx` e
@@ -97,7 +102,7 @@ export default function App({
 }) {
   return (
     <>
-      <HomologBanner />
+      {HOMOLOG_BUILD && <HomologBanner />}
       <RouteErrorBoundary>
         <AppRoutes landingPrerenderizada={landingPrerenderizada} />
       </RouteErrorBoundary>

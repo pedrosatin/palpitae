@@ -29,6 +29,21 @@ describe('variáveis do projeto Pages', () => {
     expect(siteUrl(HOMOLOG)).toBe('https://homolog.palpitae.com.br')
     expect(cookieName(HOMOLOG, 'session')).toBe('homolog_session')
   })
+
+  it('o cookie do funil fica no domínio da homologação mesmo sem COOKIE_DOMAIN', () => {
+    const { COOKIE_DOMAIN: _omitido, ...semDominio } = HOMOLOG
+    const homolog = buildInviteFunnelSetCookie(
+      'v',
+      'https://homolog.palpitae.com.br/convite/HMLG-2727',
+      undefined,
+      semDominio,
+    )
+    expect(homolog).toContain('Domain=.homolog.palpitae.com.br')
+    expect(homolog).not.toContain('Domain=.palpitae.com.br')
+
+    const producao = buildInviteFunnelSetCookie('v', 'https://palpitae.com.br/convite/ABCD-1234')
+    expect(producao).toContain('Domain=.palpitae.com.br')
+  })
 })
 
 describe('Functions na homologação', () => {

@@ -6,6 +6,18 @@ type Env = Record<string, string | undefined>
 
 export const HOMOLOG_ROBOTS_TXT = 'User-agent: *\nDisallow: /\n'
 
+export const HOMOLOG_CSS = `.homolog-banner {
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--space-1)) var(--space-4) var(--space-1);
+  background-color: var(--color-warning);
+  color: var(--color-bg);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+`
+
 export function isHomologBuild(env: Env): boolean {
   return env.VITE_HOMOLOG?.trim() === '1'
 }
@@ -20,8 +32,9 @@ export function withNoindexHeader(headers: string): string {
 }
 
 /**
- * Na homologação, troca o robots.txt por um que barra tudo e põe o noindex no
- * `_headers`. Roda depois que o Vite copia o `public/`, por cima da cópia.
+ * Na homologação, troca o robots.txt por um que barra tudo, põe o noindex no
+ * `_headers` e grava o CSS da faixa. Roda depois que o Vite copia o `public/`,
+ * por cima da cópia.
  */
 export function homologPlugin(): Plugin {
   let enabled = false
@@ -36,6 +49,7 @@ export function homologPlugin(): Plugin {
     async writeBundle() {
       if (!enabled) return
       await writeFile(resolve(outDir, 'robots.txt'), HOMOLOG_ROBOTS_TXT)
+      await writeFile(resolve(outDir, 'homolog.css'), HOMOLOG_CSS)
       const headersPath = resolve(outDir, '_headers')
       await writeFile(headersPath, withNoindexHeader(await readFile(headersPath, 'utf8')))
     },

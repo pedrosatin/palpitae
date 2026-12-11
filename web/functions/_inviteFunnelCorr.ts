@@ -78,7 +78,9 @@ export function readRequestCookie(request: Request, name: string): string | unde
 
 /**
  * Domain compartilhado com a API (`api.palpitae.com.br`), para o callback OAuth
- * ler o mesmo cookie. Em host local ou sem HTTPS o Domain fica omitido.
+ * ler o mesmo cookie. Em host local ou sem HTTPS o Domain fica omitido. Os hosts
+ * da homologação têm caso próprio: sem ele, um COOKIE_DOMAIN esquecido no projeto
+ * Pages gravaria o cookie no Domain da produção.
  */
 export function inviteFunnelCookieDomain(
   hostname: string,
@@ -87,6 +89,9 @@ export function inviteFunnelCookieDomain(
 ): string | undefined {
   if (!secure) return undefined
   if (configured?.trim()) return configured.trim()
+  if (hostname === 'homolog.palpitae.com.br' || hostname.endsWith('.homolog.palpitae.com.br')) {
+    return '.homolog.palpitae.com.br'
+  }
   if (hostname === 'palpitae.com.br' || hostname.endsWith('.palpitae.com.br')) {
     return '.palpitae.com.br'
   }

@@ -104,6 +104,7 @@ jobs:
           grep -qx 'Disallow: /' dist/robots.txt
           grep -q 'X-Robots-Tag: noindex' dist/_headers
           grep -q 'homolog-banner' dist/index.html
+          grep -q 'homolog-banner' dist/homolog.css
           npm run csp:verify
 
       - name: Deploy to Cloudflare Pages
