@@ -56,6 +56,7 @@ export type EventType =
   | 'login_success'
   | 'login_failure'
   | 'account_created'
+  | 'passkey_registered'
   | 'logout_all'
   | 'oauth_error'
   | 'matches_cache'

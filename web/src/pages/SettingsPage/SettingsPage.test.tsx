@@ -4,11 +4,22 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as ga from '../../analytics/ga'
 import { config } from '../../config'
+import * as passkeys from '../../lib/passkeys'
 import { renderWithQuery } from '../../test-utils'
 import SettingsPage from './SettingsPage'
 
 vi.mock('../../analytics/ga', () => ({ trackEvent: vi.fn() }))
+vi.mock('../../lib/passkeys', () => ({
+  listPasskeys: vi.fn(),
+  registerPasskey: vi.fn(),
+  deletePasskey: vi.fn(),
+  signalAllAcceptedCredentials: vi.fn(),
+}))
 const mockTrackEvent = vi.mocked(ga.trackEvent)
+const mockListPasskeys = vi.mocked(passkeys.listPasskeys)
+const mockRegisterPasskey = vi.mocked(passkeys.registerPasskey)
+const mockDeletePasskey = vi.mocked(passkeys.deletePasskey)
+const mockSignalAll = vi.mocked(passkeys.signalAllAcceptedCredentials)
 
 const user = { id: 'u1', email: 'user@example.com' }
 
@@ -53,6 +64,7 @@ describe('SettingsPage', () => {
       apiUrl: 'http://localhost:8787',
       authUrl: 'http://localhost:8787',
     })
+    mockListPasskeys.mockResolvedValue([])
   })
 
   it('loads the current preference and reflects it in the toggle', async () => {
@@ -298,6 +310,133 @@ describe('SettingsPage', () => {
       ).toBeInTheDocument()
       expect(onLogoutAll).not.toHaveBeenCalled()
       expect(screen.getByRole('button', { name: 'Sair de todos' })).toBeEnabled()
+    })
+  })
+
+  describe('Passkeys', () => {
+    const samplePasskey = {
+      id: 'cred-1',
+      deviceType: 'singleDevice',
+      backedUp: false,
+      transports: ['internal'],
+      createdAt: '2026-01-15T12:00:00.000Z',
+      lastUsedAt: null,
+    }
+
+    it('lista passkeys e cria uma nova', async () => {
+      let listed: typeof samplePasskey[] = [samplePasskey]
+      mockListPasskeys.mockImplementation(async () => listed)
+      mockRegisterPasskey.mockImplementation(async () => {
+        listed = [
+          samplePasskey,
+          {
+            id: 'cred-2',
+            deviceType: 'multiDevice',
+            backedUp: true,
+            transports: ['internal', 'hybrid'],
+            createdAt: '2026-02-01T12:00:00.000Z',
+            lastUsedAt: null,
+          },
+        ]
+        return 'ok'
+      })
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(mockResponse({ round_reminders: true }))
+
+      renderPage()
+
+      expect(await screen.findByRole('heading', { name: 'Passkeys' })).toBeInTheDocument()
+      expect(await screen.findByText('Passkey deste aparelho')).toBeInTheDocument()
+      expect(screen.getByText(/Criada em/)).toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Criar passkey' }))
+      await waitFor(() => expect(mockRegisterPasskey).toHaveBeenCalled())
+      expect(mockTrackEvent).toHaveBeenCalledWith('passkey_created')
+      expect(await screen.findByText('Passkey sincronizada')).toBeInTheDocument()
+    })
+
+    it('pede novo login com Google quando a sessão veio de uma passkey', async () => {
+      mockListPasskeys.mockImplementation(async () => [samplePasskey])
+      mockRegisterPasskey.mockResolvedValue('reauth')
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(mockResponse({ round_reminders: true }))
+
+      renderPage()
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Criar passkey' }))
+      expect(
+        await screen.findByText('Para criar uma passkey, saia e entre de novo com o Google.'),
+      ).toBeInTheDocument()
+    })
+
+    it('remove passkey depois da confirmação', async () => {
+      mockListPasskeys.mockImplementation(async () => [samplePasskey])
+      mockDeletePasskey.mockResolvedValue(undefined)
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(mockResponse({ round_reminders: true }))
+
+      renderPage()
+      expect(await screen.findByText('Passkey deste aparelho')).toBeInTheDocument()
+      await waitFor(() =>
+        expect(mockSignalAll).toHaveBeenCalledWith('u1', ['cred-1']),
+      )
+      const removeButton = screen.getByRole('button', {
+        name: /Remover Passkey deste aparelho criada em/i,
+      })
+      await userEvent.click(removeButton)
+      const dialog = await screen.findByRole('dialog')
+      expect(dialog).toHaveTextContent(/neste aparelho/i)
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Remover' }))
+      await waitFor(() => expect(mockDeletePasskey.mock.calls[0]?.[0]).toBe('cred-1'))
+    })
+
+    it('confirma remoção de passkey sincronizada sem falar só neste aparelho', async () => {
+      mockListPasskeys.mockImplementation(async () => [
+        {
+          ...samplePasskey,
+          id: 'cred-sync',
+          deviceType: 'multiDevice',
+          backedUp: true,
+        },
+      ])
+      mockDeletePasskey.mockResolvedValue(undefined)
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(mockResponse({ round_reminders: true }))
+
+      renderPage()
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: /Remover Passkey sincronizada criada em/i,
+        }),
+      )
+      const dialog = await screen.findByRole('dialog')
+      expect(dialog).toHaveTextContent(/sincronizada em nenhum aparelho/i)
+      expect(dialog).not.toHaveTextContent(/neste aparelho/i)
+    })
+
+    it('invalida a lista quando a remoção responde 404', async () => {
+      mockListPasskeys.mockImplementation(async () => [samplePasskey])
+      mockDeletePasskey.mockRejectedValue(new Error('passkey_missing'))
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(mockResponse({ round_reminders: true }))
+
+      renderPage()
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: /Remover Passkey deste aparelho criada em/i,
+        }),
+      )
+      const dialog = await screen.findByRole('dialog')
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Remover' }))
+      expect(await screen.findByText('Essa passkey já foi removida.')).toBeInTheDocument()
+      await waitFor(() => expect(mockListPasskeys.mock.calls.length).toBeGreaterThan(1))
+    })
+
+    it('mostra que o aparelho já tem passkey desta conta', async () => {
+      mockListPasskeys.mockImplementation(async () => [])
+      mockRegisterPasskey.mockResolvedValue('duplicate')
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(mockResponse({ round_reminders: true }))
+
+      renderPage()
+      await userEvent.click(await screen.findByRole('button', { name: 'Criar passkey' }))
+      expect(
+        await screen.findByText('Este aparelho já tem uma passkey desta conta.'),
+      ).toBeInTheDocument()
     })
   })
 })

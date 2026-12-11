@@ -1,36 +1,37 @@
-import { buildAuthUrl } from '../../config'
+import { useState } from 'react'
 import { markLoginStarted } from '../../analytics/funnel'
 import { trackEvent } from '../../analytics/ga'
 import { getSignupOrigin } from '../../analytics/signupOrigin'
+import { buildAuthUrl } from '../../config'
+import { googleLoginTarget } from '../../lib/loginRedirect'
+import { prefetchImmediateLoginOptions, tryImmediatePasskeyLogin } from '../../lib/passkeys'
+import type { CompleteOneTap } from '../PublicEntry/GoogleOneTap'
 import styles from './GoogleLoginButton.module.css'
 
 interface GoogleLoginButtonProps {
   label?: string
   redirect?: string
   onBeforeRedirect?: () => void
+  quickPasskey?: boolean
+  completeSignIn?: CompleteOneTap
 }
 
-/**
- * "Sign in with Google" button.
- *
- * Clicking navigates to the backend's GET /auth/google endpoint, which
- * sets the PKCE verifier/state cookies and redirects the user to Google.
- * All OAuth handling lives in the API — no tokens are ever touched here.
- *
- * Styled per Google's Sign-In Button branding guidelines:
- *   white surface, Google multicolour "G" logo, dark label text.
- */
 export default function GoogleLoginButton({
   label = 'Entrar com Google',
   redirect,
   onBeforeRedirect,
+  quickPasskey = false,
+  completeSignIn,
 }: GoogleLoginButtonProps) {
-  function handleClick() {
+  const [busy, setBusy] = useState(false)
+  const canQuickPasskey = quickPasskey && Boolean(completeSignIn)
+
+  function goToGoogle() {
     trackEvent('click_login_google')
     markLoginStarted()
     onBeforeRedirect?.()
     const { pathname, search } = window.location
-    const target = redirect ?? (pathname.startsWith('/grupos/') ? `${pathname}${search}` : search)
+    const target = googleLoginTarget(pathname, search, redirect)
     const url = new URL(buildAuthUrl('/auth/google'), window.location.origin)
     if (target) url.searchParams.set('redirect', target)
     const origem = getSignupOrigin()
@@ -38,8 +39,50 @@ export default function GoogleLoginButton({
     window.location.href = url.toString()
   }
 
+  async function handleClick() {
+    if (busy) return
+    if (!canQuickPasskey || !completeSignIn) {
+      goToGoogle()
+      return
+    }
+
+    setBusy(true)
+    try {
+      const result = await tryImmediatePasskeyLogin()
+      if (result === 'ok') {
+        trackEvent('passkey_quick_signin', { result: 'success' })
+        markLoginStarted('passkey')
+        onBeforeRedirect?.()
+        const { pathname, search } = window.location
+        const destination = googleLoginTarget(pathname, search, redirect)
+        await completeSignIn(destination, () => true)
+        setBusy(false)
+        return
+      }
+      trackEvent('passkey_quick_signin', { result: 'fallback' })
+      goToGoogle()
+    } catch {
+      setBusy(false)
+    }
+  }
+
   return (
-    <button type="button" className={styles.button} onClick={handleClick} aria-label={label}>
+    <button
+      type="button"
+      className={styles.button}
+      onClick={() => void handleClick()}
+      onPointerEnter={() => {
+        if (canQuickPasskey) prefetchImmediateLoginOptions()
+      }}
+      onPointerDown={() => {
+        if (canQuickPasskey) prefetchImmediateLoginOptions()
+      }}
+      onFocus={() => {
+        if (canQuickPasskey) prefetchImmediateLoginOptions()
+      }}
+      aria-label={label}
+      disabled={busy}
+    >
       <GoogleLogo className={styles.icon} />
       <span>{label}</span>
     </button>

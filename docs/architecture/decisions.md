@@ -405,7 +405,7 @@ A tela usa a mesma regra sem os 7 dias de confirmação e sem a contagem de desc
 
 ### Pré-temporada do Brasileirão Série A
 
-Com a migração 0056 aplicada, o administrador pode cadastrar uma temporada pública e sem partidas pelo `POST /matches/sync`. Use `{"competition":"BSA","season":2027,"preseason":{}}` quando a previsão de publicação for desconhecida. Dentro de `preseason`, `schedule_expected_on` aceita uma data `YYYY-MM-DD` ou `null` para apagar uma previsão anterior. A data é informativa.
+Com a migração 0058 aplicada, o administrador pode cadastrar uma temporada pública e sem partidas pelo `POST /matches/sync`. Use `{"competition":"BSA","season":2027,"preseason":{}}` quando a previsão de publicação for desconhecida. Dentro de `preseason`, `schedule_expected_on` aceita uma data `YYYY-MM-DD` ou `null` para apagar uma previsão anterior. A data é informativa.
 
 A descoberta busca a temporada pela identidade da football-data e confere o ano de cada jogo antes de gravar. O D1 registra a publicação junto com o primeiro jogo da rodada 1 que tem confronto definido e está fora da lista de adiados. Esse registro abre os palpites e indica quais membros já estavam nos grupos.
 
@@ -2124,7 +2124,81 @@ Prender o foco, travar a rolagem (inclusive no Safari do iOS), devolver o foco a
 
 ---
 
-## ADR-034: Jogo em dobro em tabela própria, multiplicador gravado pela pontuação
+## ADR-034: Google One Tap nas telas de entrada
+
+**Status:** Accepted
+**Date:** 2026-12-10
+
+### Context
+
+Quem chega por convite, link público do grupo, simulação compartilhada ou
+`/entrar` pode escolher a conta Google na própria página. O botão que abre o OAuth
+por redirect continua disponível em todas as telas que já o oferecem.
+
+### Decision
+
+- Usar Google Identity Services (GIS). Uma chamada direta a
+  `navigator.credentials.get()` com a configuração do Google dispensaria o
+  script, mas o Google dá suporte à integração pela biblioteca GIS. O app
+  carrega a biblioteca sob demanda nas quatro telas, após confirmar a ausência
+  de sessão e a disponibilidade de FedCM. O aviso para navegador embutido
+  também impede o carregamento.
+- Emitir o client ID e o nonce em `GET /auth/google/one-tap`. O nonce fica em
+  cookie HttpOnly por 300 segundos e entra na validação do ID token. O fluxo
+  por callback do GIS não envia o `g_csrf_token` do modo redirect. Por isso, o
+  POST também exige `Origin` igual a `FRONTEND_URL`.
+- Usar a mesma criação de sessão do OAuth e atualizar o estado do app por
+  `/auth/me`. Na saída, o navegador chama `preventSilentAccess()` e grava uma
+  marca local para desligar `auto_select` até a próxima entrada confirmada.
+
+### Consequences
+
+A CSP permite os recursos do GIS pelos caminhos documentados em
+[`docs/security.md`](../security.md). O client OAuth no Google Cloud precisa
+autorizar `https://palpitae.com.br`, `http://localhost:5173` e `http://localhost`
+como origens JavaScript para o funcionamento nos respectivos ambientes.
+
+## ADR-035: Passkeys na API com SimpleWebAuthn
+
+**Status:** Accepted
+**Date:** 2026-12-10
+
+### Context
+
+A fase 1 (One Tap) cobre login sem redirect para quem já usa Google. O quick
+sign-in do Chrome (`uiMode: 'immediate'`) exige passkey ou senha salva no
+aparelho. O Palpitae ainda não tinha WebAuthn na API.
+
+### Decision
+
+- Usar `@simplewebauthn/server` v14 para gerar opções e verificar attestation
+  e assertion. Implementar CBOR/COSE à mão aumentaria risco sem ganho no
+  volume atual (~centenas de usuários).
+- Persistir o desafio em `webauthn_challenges` (migration `0057`), com TTL de
+  300 s, e colocar só o id no cookie HttpOnly da cerimônia (`passkey_register`
+  ou `passkey_login`). O verify consome a linha de forma atômica
+  (`DELETE … RETURNING`) e recusa reuso, prazo vencido ou purpose trocado.
+- Derivar `rpID` do host de `FRONTEND_URL` e `expectedOrigin` do próprio
+  `FRONTEND_URL`, com `rpName` fixo `Palpitaê`. Sem variável de ambiente nova.
+- Persistir credenciais em `passkeys` (migration `0056`), com FK
+  `ON DELETE CASCADE`, teto de 10 por usuário no próprio `INSERT`. `logout-all`
+  não apaga passkeys.
+- No login, `allowCredentials` vazio para o Immediate UI mode;
+  `userVerification: 'required'` nas opções e nas verificações.
+- Cadastro de passkey exige sessão aberta via Google (`amr` no JWT diferente de
+  `passkey`; tokens antigos sem `amr` contam como Google). Login com passkey
+  exige `userHandle` igual ao handle gravado no registro.
+
+### Consequences
+
+O front consome as rotas em `/auth/passkeys/*` com os cookies por cerimônia.
+Sessão só de passkey precisa reautenticar com Google antes de cadastrar outra.
+O bundle do Worker precisa continuar cabendo no plano Free; a prova é o
+`wrangler deploy --dry-run`.
+
+---
+
+## ADR-036: Jogo em dobro em tabela própria, multiplicador gravado pela pontuação
 
 **Status:** Accepted
 **Date:** 2026-12-10
@@ -2145,7 +2219,7 @@ Para aplicar o dobro:
 
 ### Decision
 
-- Tabela `double_matches` (migration 0058), com `ON DELETE CASCADE` em grupo, usuário e jogo. Jogo removido leva a escolha junto: a rodada fica sem dobro e o membro pode escolher outro, sem erro.
+- Tabela `double_matches` (migration 0061), com `ON DELETE CASCADE` em grupo, usuário e jogo. Jogo removido leva a escolha junto: a rodada fica sem dobro e o membro pode escolher outro, sem erro.
 - A pontuação lê a escolha no mesmo `SELECT` dos palpites (`EXISTS` pela chave primária, prefixo `group_id`, `user_id`), sem chamada extra ao D1 e sem mexer no orçamento da ADR-024. `scorePrediction` devolve `multiplier`, e a gravação o guarda junto dos pontos.
 - `PREDICTION_POINTS_SQL` soma os três campos e multiplica. Ranking, ranking da rodada e reconstrução depois de remoção herdam o dobro dali. Exatos seguem contando sobre `points_awarded` cru.
 - `PUT /predictions/double` escolhe ou troca, `DELETE /predictions/double` tira, `GET /predictions/double` lista as escolhas do membro no grupo. A trava é a de `lockedSql`, conferida de novo no próprio comando de escrita com `SQL_NOW`: não escolhe jogo começado e não sai de um jogo começado. Jogo adiado segue aberto.
@@ -2160,7 +2234,7 @@ Para aplicar o dobro:
 
 ### Atualização (2026-12-10): dobro configurável pelo admin, opt-out na criação
 
-O jogo em dobro vira configuração do grupo (`groups.double_match_enabled`, migration 0060, `INTEGER NOT NULL DEFAULT 1`), seguindo o padrão de `predictions_visibility`: nasce ligado, o admin desliga na criação do grupo (toggle no formulário, `POST /groups`) e religa ou desliga depois nas configurações (`PATCH /groups/:id`, só dono). A mecânica não muda — só quem pode tê-la.
+O jogo em dobro vira configuração do grupo (`groups.double_match_enabled`, migration 0062, `INTEGER NOT NULL DEFAULT 1`), seguindo o padrão de `predictions_visibility`: nasce ligado, o admin desliga na criação do grupo (toggle no formulário, `POST /groups`) e religa ou desliga depois nas configurações (`PATCH /groups/:id`, só dono). A mecânica não muda — só quem pode tê-la.
 
 - O `MULTIPLIER_SQL` passa a exigir `g.double_match_enabled = 1` além do `EXISTS` em `double_matches`, no mesmo `SELECT` da pontuação: grupo desligado grava `multiplier = 1`, e a repontuação por correção de placar limpa o dobro antigo. Parcial ao vivo e somatórios (`PREDICTION_POINTS_SQL`) herdam sem cálculo novo.
 - `PUT`, `GET` e `DELETE /predictions/double` recusam com 422 e mensagem clara enquanto o flag está desligado; a membresia continua sendo conferida antes (403 para não membro). O flag viaja na consulta de membresia (`getGroupMembership`), sem chamada extra ao D1.
@@ -2169,7 +2243,7 @@ O jogo em dobro vira configuração do grupo (`groups.double_match_enabled`, mig
 
 ---
 
-## ADR-035: Ranking por turno e por mês agregado na leitura
+## ADR-037: Ranking por turno e por mês agregado na leitura
 
 **Status:** Accepted
 **Date:** 2026-12-10

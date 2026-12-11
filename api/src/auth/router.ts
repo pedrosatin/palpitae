@@ -1,5 +1,7 @@
 import { Hono, type Context } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
+import * as v from 'valibot'
+import { validateJson } from '../http/validateJson'
 import {
   buildAuthUrl,
   EmailConflictError,
@@ -9,18 +11,31 @@ import {
   generateState,
   upsertUser,
   verifyGoogleIdToken,
+  type GoogleUserInfo,
 } from './google'
 import { clearCookieOptions, cookieName, cookieOptions } from './cookies'
 import { getFeatureFlags } from './permissions'
 import { signJwt } from './jwt'
 import { requireAuth, resolveSession } from './middleware'
+import {
+  buildLoginOptions,
+  buildRegistrationOptions,
+  consumeWebAuthnChallenge,
+  deletePasskeyForUser,
+  listPasskeysForUser,
+  MAX_PASSKEYS_PER_USER,
+  PASSKEY_CHALLENGE_TTL_SECONDS,
+  PASSKEY_LOGIN_COOKIE,
+  PASSKEY_REGISTER_COOKIE,
+  passkeyRp,
+  storeWebAuthnChallenge,
+  verifyAndStoreRegistration,
+  verifyLoginAssertion,
+} from './passkeys'
 import { revokeAllSessions, revokeSession, SessionStorageError } from './session'
 import { hashUserId, logError, logEvent, tryLogEvent } from '../observability'
-import {
-  INVITE_FUNNEL_COOKIE,
-  readInviteCorrFromCookie,
-} from '../observability/inviteOAuthFunnel'
-import { parseSignupOrigin } from '../observability/signupOrigin'
+import { INVITE_FUNNEL_COOKIE, readInviteCorrFromCookie } from '../observability/inviteOAuthFunnel'
+import { parseSignupOrigin, type SignupOrigin } from '../observability/signupOrigin'
 import type { AppContext } from '../types'
 
 const SESSION_COOKIE = 'session'
@@ -29,8 +44,12 @@ const NONCE_COOKIE = 'oauth_nonce'
 const VERIFIER_COOKIE = 'oauth_verifier'
 const REDIRECT_COOKIE = 'oauth_redirect'
 const ORIGIN_COOKIE = 'oauth_origin'
+const ONE_TAP_NONCE_COOKIE = 'onetap_nonce'
 const OAUTH_COOKIES = [STATE_COOKIE, NONCE_COOKIE, VERIFIER_COOKIE, REDIRECT_COOKIE, ORIGIN_COOKIE]
+const OAUTH_CONTEXT_TTL = 300
 const SESSION_TTL = 30 * 24 * 60 * 60
+
+type LoginMethod = 'google' | 'google_onetap' | 'passkey'
 
 const KNOWN_OAUTH_ERRORS = new Set([
   'access_denied',
@@ -77,17 +96,105 @@ function takeOAuthContext(c: Context<AppContext>) {
   return context
 }
 
-type LoginFailure = 'session_expired' | 'state_mismatch' | 'email_conflict' | 'exchange_failed'
+type LoginFailure =
+  | 'session_expired'
+  | 'state_mismatch'
+  | 'email_conflict'
+  | 'exchange_failed'
+  | 'onetap_invalid'
+  | 'passkey_invalid'
 
 async function inviteCorrFromRequest(c: Context<AppContext>): Promise<string> {
   return readInviteCorrFromCookie(getCookie(c, cookieName(c.env, INVITE_FUNNEL_COOKIE)))
 }
 
-/** Registra a falha do login e devolve o usuário ao frontend com o motivo. */
-async function failLogin(c: Context<AppContext>, reason: LoginFailure, inviteCorr = '') {
+function recordLoginFailure(c: Context<AppContext>, reason: LoginFailure, inviteCorr: string) {
   logEvent(c.env.AE, 'login_failure', { blobs: [reason, inviteCorr] })
+}
+
+function failLogin(c: Context<AppContext>, reason: LoginFailure, inviteCorr: string) {
+  recordLoginFailure(c, reason, inviteCorr)
   return c.redirect(`${c.env.FRONTEND_URL}?auth_error=${reason}`)
 }
+
+function upsertGoogleUser(c: Context<AppContext>, googleUser: GoogleUserInfo) {
+  return upsertUser(c.env.DB, {
+    email: googleUser.email,
+    providerId: googleUser.sub,
+    provider: 'google',
+    name: googleUser.name,
+    avatarUrl: googleUser.picture,
+  })
+}
+
+async function createSession(
+  c: Context<AppContext>,
+  user: { id: string; email: string },
+  {
+    method,
+    isNew,
+    origem,
+    inviteCorr,
+  }: {
+    method: LoginMethod
+    isNew: boolean
+    origem: SignupOrigin
+    inviteCorr: string
+  },
+) {
+  // Junto da escrita no D1, para a soma das origens bater com os cadastros.
+  if (isNew) {
+    tryLogEvent(c.env.AE, 'account_created', {
+      blobs: [origem.category, origem.guideSlug, method, inviteCorr],
+    })
+  }
+
+  const sessionToken = await signJwt(
+    { sub: user.id, email: user.email, jti: crypto.randomUUID(), amr: method },
+    c.env.JWT_SECRET,
+    SESSION_TTL,
+  )
+  setCookie(c, cookieName(c.env, SESSION_COOKIE), sessionToken, cookieOptions(c.env, SESSION_TTL))
+  tryLogEvent(c.env.AE, 'login_success', {
+    blobs: [await hashUserId(user.id), inviteCorr, method],
+  })
+}
+
+/** POSTs de One Tap e passkey: Origin obrigatório e igual a FRONTEND_URL. */
+async function requireFrontendOrigin(c: Context<AppContext>, next: () => Promise<void>) {
+  const origin = c.req.header('Origin')
+  if (!origin || origin !== c.env.FRONTEND_URL) {
+    return c.json({ error: 'Origem não autorizada' }, 403)
+  }
+  await next()
+}
+
+const registrationResponseBody = v.object({
+  id: v.pipe(v.string(), v.minLength(1)),
+  rawId: v.pipe(v.string(), v.minLength(1)),
+  type: v.literal('public-key'),
+  response: v.object({
+    clientDataJSON: v.pipe(v.string(), v.minLength(1)),
+    attestationObject: v.pipe(v.string(), v.minLength(1)),
+    transports: v.optional(v.array(v.string())),
+  }),
+  authenticatorAttachment: v.optional(v.string()),
+  clientExtensionResults: v.optional(v.record(v.string(), v.any())),
+})
+
+const authenticationResponseBody = v.object({
+  id: v.pipe(v.string(), v.minLength(1)),
+  rawId: v.pipe(v.string(), v.minLength(1)),
+  type: v.literal('public-key'),
+  response: v.object({
+    clientDataJSON: v.pipe(v.string(), v.minLength(1)),
+    authenticatorData: v.pipe(v.string(), v.minLength(1)),
+    signature: v.pipe(v.string(), v.minLength(1)),
+    userHandle: v.optional(v.string()),
+  }),
+  authenticatorAttachment: v.optional(v.string()),
+  clientExtensionResults: v.optional(v.record(v.string(), v.any())),
+})
 
 export const authRouter = new Hono<AppContext>()
 
@@ -105,7 +212,7 @@ authRouter.get('/google', async (c) => {
     codeChallenge: challenge,
   })
 
-  const tempOpts = cookieOptions(c.env, 300)
+  const tempOpts = cookieOptions(c.env, OAUTH_CONTEXT_TTL)
   setCookie(c, cookieName(c.env, STATE_COOKIE), state, tempOpts)
   setCookie(c, cookieName(c.env, NONCE_COOKIE), nonce, tempOpts)
   setCookie(c, cookieName(c.env, VERIFIER_COOKIE), verifier, tempOpts)
@@ -122,6 +229,57 @@ authRouter.get('/google', async (c) => {
 
   return c.redirect(url)
 })
+
+authRouter.get('/google/one-tap', (c) => {
+  const nonce = generateNonce()
+  setCookie(
+    c,
+    cookieName(c.env, ONE_TAP_NONCE_COOKIE),
+    nonce,
+    cookieOptions(c.env, OAUTH_CONTEXT_TTL),
+  )
+  c.header('Cache-Control', 'no-store')
+  return c.json({ clientId: c.env.GOOGLE_CLIENT_ID, nonce })
+})
+
+const oneTapBody = v.object({
+  credential: v.pipe(v.string(), v.minLength(1)),
+  origem: v.optional(v.string()),
+})
+
+authRouter.post(
+  '/google/one-tap',
+  requireFrontendOrigin,
+  validateJson(oneTapBody, () => 'Credencial ou origem inválida'),
+  async (c) => {
+    const { credential, origem } = c.req.valid('json')
+    const nonce = getCookie(c, cookieName(c.env, ONE_TAP_NONCE_COOKIE))
+    deleteCookie(c, cookieName(c.env, ONE_TAP_NONCE_COOKIE), clearCookieOptions(c.env))
+    const inviteCorr = await inviteCorrFromRequest(c)
+    const googleUser = nonce
+      ? await verifyGoogleIdToken(credential, c.env.GOOGLE_CLIENT_ID, nonce).catch(() => null)
+      : null
+    if (!googleUser) {
+      recordLoginFailure(c, 'onetap_invalid', inviteCorr)
+      return c.json({ error: 'onetap_invalid' }, 401)
+    }
+
+    try {
+      const user = await upsertGoogleUser(c, googleUser)
+      await createSession(c, user, {
+        method: 'google_onetap',
+        isNew: user.isNew,
+        origem: parseSignupOrigin(origem),
+        inviteCorr,
+      })
+      return c.json({ ok: true })
+    } catch (error) {
+      if (!(error instanceof EmailConflictError)) throw error
+      recordLoginFailure(c, 'email_conflict', inviteCorr)
+      return c.json({ error: 'email_conflict' }, 409)
+    }
+  },
+)
 
 authRouter.get('/callback', async (c) => {
   const { code, state, error } = c.req.query()
@@ -159,36 +317,12 @@ authRouter.get('/callback', async (c) => {
       storedNonce,
     )
 
-    const user = await upsertUser(c.env.DB, {
-      email: googleUser.email,
-      providerId: googleUser.sub,
-      provider: 'google',
-      name: googleUser.name,
-      avatarUrl: googleUser.picture,
-    })
-
-    // Junto da escrita no D1, para a soma das origens bater com os cadastros.
-    if (user.isNew) {
-      tryLogEvent(c.env.AE, 'account_created', {
-        blobs: [signupOrigin.category, signupOrigin.guideSlug],
-      })
-    }
-
-    const sessionToken = await signJwt(
-      { sub: user.id, email: user.email, jti: crypto.randomUUID() },
-      c.env.JWT_SECRET,
-      SESSION_TTL,
-    )
-
-    setCookie(
-      c,
-      cookieName(c.env, SESSION_COOKIE),
-      sessionToken,
-      cookieOptions(c.env, SESSION_TTL),
-    )
-
-    tryLogEvent(c.env.AE, 'login_success', {
-      blobs: [await hashUserId(user.id), inviteCorr],
+    const user = await upsertGoogleUser(c, googleUser)
+    await createSession(c, user, {
+      method: 'google',
+      isNew: user.isNew,
+      origem: signupOrigin,
+      inviteCorr,
     })
 
     const destination = sameOriginDestination(oauth.redirect, c.env.FRONTEND_URL)
@@ -238,6 +372,167 @@ authRouter.post('/logout-all', requireAuth, async (c) => {
   }
   deleteCookie(c, cookieName(c.env, SESSION_COOKIE), clearCookieOptions(c.env))
   logEvent(c.env.AE, 'logout_all', { blobs: [await hashUserId(userId)] })
+  return c.json({ ok: true })
+})
+
+async function rejectPasskeyReauthIfNeeded(c: Context<AppContext>) {
+  const session = await resolveSession(c)
+  if (session && 'payload' in session && session.payload.amr === 'passkey') {
+    return c.json({ error: 'passkey_reauth_required' }, 403)
+  }
+  return null
+}
+
+authRouter.post('/passkeys/register/options', requireFrontendOrigin, requireAuth, async (c) => {
+  const reauth = await rejectPasskeyReauthIfNeeded(c)
+  if (reauth) return reauth
+
+  const userId = c.get('userId')
+  const email = c.get('userEmail')
+  const profile = await c.env.DB.prepare('SELECT nickname FROM profiles WHERE user_id = ?')
+    .bind(userId)
+    .first<{ nickname: string | null }>()
+  const rp = passkeyRp(c.env.FRONTEND_URL)
+  const options = await buildRegistrationOptions(
+    c.env.DB,
+    { id: userId, email, name: profile?.nickname },
+    rp,
+  )
+  const challengeId = await storeWebAuthnChallenge(c.env.DB, {
+    purpose: 'register',
+    challenge: options.challenge,
+    userId,
+    ttlSeconds: PASSKEY_CHALLENGE_TTL_SECONDS,
+  })
+  setCookie(
+    c,
+    cookieName(c.env, PASSKEY_REGISTER_COOKIE),
+    challengeId,
+    cookieOptions(c.env, PASSKEY_CHALLENGE_TTL_SECONDS),
+  )
+  c.header('Cache-Control', 'no-store')
+  return c.json(options)
+})
+
+authRouter.post(
+  '/passkeys/register/verify',
+  requireFrontendOrigin,
+  requireAuth,
+  validateJson(registrationResponseBody, () => 'Resposta de passkey inválida'),
+  async (c) => {
+    const reauth = await rejectPasskeyReauthIfNeeded(c)
+    if (reauth) return reauth
+
+    const userId = c.get('userId')
+    const challengeId = getCookie(c, cookieName(c.env, PASSKEY_REGISTER_COOKIE))
+    deleteCookie(c, cookieName(c.env, PASSKEY_REGISTER_COOKIE), clearCookieOptions(c.env))
+    if (!challengeId) {
+      return c.json({ error: 'passkey_invalid' }, 401)
+    }
+
+    const challenge = await consumeWebAuthnChallenge(c.env.DB, {
+      id: challengeId,
+      purpose: 'register',
+      userId,
+    })
+    if (!challenge) {
+      return c.json({ error: 'passkey_invalid' }, 401)
+    }
+
+    const result = await verifyAndStoreRegistration(
+      c.env.DB,
+      userId,
+      c.req.valid('json') as Parameters<typeof verifyAndStoreRegistration>[2],
+      challenge,
+      passkeyRp(c.env.FRONTEND_URL),
+    )
+    if (!result.ok) {
+      if (result.reason === 'limit') {
+        return c.json(
+          { error: 'passkey_limit', max: MAX_PASSKEYS_PER_USER },
+          409,
+        )
+      }
+      return c.json({ error: 'passkey_invalid' }, 401)
+    }
+
+    tryLogEvent(c.env.AE, 'passkey_registered', {
+      blobs: [await hashUserId(userId)],
+    })
+    return c.json({ ok: true })
+  },
+)
+
+authRouter.post('/passkeys/login/options', requireFrontendOrigin, async (c) => {
+  const options = await buildLoginOptions(passkeyRp(c.env.FRONTEND_URL))
+  const challengeId = await storeWebAuthnChallenge(c.env.DB, {
+    purpose: 'login',
+    challenge: options.challenge,
+    ttlSeconds: PASSKEY_CHALLENGE_TTL_SECONDS,
+  })
+  setCookie(
+    c,
+    cookieName(c.env, PASSKEY_LOGIN_COOKIE),
+    challengeId,
+    cookieOptions(c.env, PASSKEY_CHALLENGE_TTL_SECONDS),
+  )
+  c.header('Cache-Control', 'no-store')
+  return c.json(options)
+})
+
+authRouter.post(
+  '/passkeys/login/verify',
+  requireFrontendOrigin,
+  validateJson(authenticationResponseBody, () => 'Resposta de passkey inválida'),
+  async (c) => {
+    const challengeId = getCookie(c, cookieName(c.env, PASSKEY_LOGIN_COOKIE))
+    deleteCookie(c, cookieName(c.env, PASSKEY_LOGIN_COOKIE), clearCookieOptions(c.env))
+    const inviteCorr = await inviteCorrFromRequest(c)
+    if (!challengeId) {
+      recordLoginFailure(c, 'passkey_invalid', inviteCorr)
+      return c.json({ error: 'passkey_invalid' }, 401)
+    }
+
+    const challenge = await consumeWebAuthnChallenge(c.env.DB, {
+      id: challengeId,
+      purpose: 'login',
+    })
+    if (!challenge) {
+      recordLoginFailure(c, 'passkey_invalid', inviteCorr)
+      return c.json({ error: 'passkey_invalid' }, 401)
+    }
+
+    const result = await verifyLoginAssertion(
+      c.env.DB,
+      c.req.valid('json') as Parameters<typeof verifyLoginAssertion>[1],
+      challenge,
+      passkeyRp(c.env.FRONTEND_URL),
+    )
+    if (!result.ok) {
+      recordLoginFailure(c, 'passkey_invalid', inviteCorr)
+      return c.json({ error: 'passkey_invalid' }, 401)
+    }
+
+    await createSession(c, { id: result.userId, email: result.email }, {
+      method: 'passkey',
+      isNew: false,
+      origem: parseSignupOrigin(undefined),
+      inviteCorr,
+    })
+    return c.json({ ok: true })
+  },
+)
+
+authRouter.get('/passkeys', requireAuth, async (c) => {
+  const passkeys = await listPasskeysForUser(c.env.DB, c.get('userId'))
+  c.header('Cache-Control', 'no-store')
+  return c.json({ passkeys })
+})
+
+authRouter.delete('/passkeys/:id', requireFrontendOrigin, requireAuth, async (c) => {
+  const credentialId = c.req.param('id')
+  const deleted = await deletePasskeyForUser(c.env.DB, c.get('userId'), credentialId)
+  if (!deleted) return c.json({ error: 'passkey_not_found' }, 404)
   return c.json({ ok: true })
 })
 

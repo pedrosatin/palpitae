@@ -450,7 +450,11 @@ test.describe('resumo dos movimentos no Simular', () => {
       const before = (await stepper.boundingBox())!
       await panel.getByRole('button', { name: 'Limpar', exact: true }).tap()
       const summaryWide =
-        (await summary.evaluate((node) => node.getBoundingClientRect().width)) >= 28 * 16
+        await summary.evaluate(
+        (node) =>
+          node.getBoundingClientRect().width >=
+          28 * parseFloat(getComputedStyle(document.documentElement).fontSize),
+      )
       await expect(summary.getByRole('button')).toHaveCount(summaryWide ? 3 : 1)
       await expectStepperVisible()
       expect(await stepper.boundingBox()).toEqual(before)
@@ -586,7 +590,35 @@ test.describe('resumo dos movimentos no Simular', () => {
       expect((await motion()).flashes).toEqual(priorFlashes)
     })
   }
-  test('rajada de toques a menos de 400 ms muda posições sem novo fade; presets e isolado sinalizam', async ({
+  test('resumo largo só esmaece a borda quando os destaques transbordam e até o fim da rolagem', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 600, height: 900 })
+  await openSignedIn(page, { path: `${groupPath}?tab=standings` })
+  await page.getByRole('button', { name: 'Simular', exact: true }).tap()
+  const panel = page.getByRole('region', { name: panelLabel })
+  await panel.getByRole('button', { name: 'Limpar', exact: true }).tap()
+  const summary = panel.getByRole('group', { name: 'Mudanças na tabela' })
+  await expect(summary.getByRole('button')).toHaveCount(3)
+  const moves = summary.getByRole('button').first().locator('xpath=..')
+  const mask = () => moves.evaluate((element) => getComputedStyle(element).maskImage)
+
+  expect(await moves.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+  await expect.poll(mask).toBe('none')
+
+  await moves.evaluate((element) => {
+    element.style.maxInlineSize = '8rem'
+  })
+  expect(await moves.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
+  await expect.poll(mask).toContain('linear-gradient')
+
+  await moves.evaluate((element) => {
+    element.scrollLeft = element.scrollWidth
+  })
+  await expect.poll(mask).toBe('none')
+})
+
+test('rajada de toques a menos de 400 ms muda posições sem novo fade; presets e isolado sinalizam', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 780 })

@@ -74,6 +74,171 @@ describe('auth router', () => {
     vi.clearAllMocks()
   })
 
+  describe('/google/one-tap', () => {
+    const path = 'http://localhost/auth/google/one-tap'
+    const email = 'user@example.com'
+
+    function submit({ origin, nonce }: { origin?: string; nonce?: string }) {
+      const env = fakeEnv(email)
+      const writeDataPoint = vi.spyOn(env.AE!, 'writeDataPoint')
+      const headers = new Headers({ 'Content-Type': 'application/json' })
+      if (origin) headers.set('Origin', origin)
+      if (nonce) headers.set('Cookie', `onetap_nonce=${nonce}`)
+      const response = app.fetch(
+        new Request(path, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ credential: 'id-token', origem: 'convite' }),
+        }),
+        env,
+      )
+      return { response, writeDataPoint }
+    }
+
+    const frontend = 'http://localhost:5173'
+
+    beforeEach(() => {
+      vi.mocked(googleAuth.verifyGoogleIdToken).mockResolvedValue({
+        sub: 'google-id',
+        email,
+        email_verified: true,
+        name: 'User',
+        picture: 'pic.jpg',
+      })
+      vi.mocked(googleAuth.upsertUser).mockResolvedValue({ id: 'user-1', email, isNew: false })
+    })
+
+    it('devolve clientId e nonce de uso temporário sem cache', async () => {
+      const env = {
+        ...fakeEnv(email),
+        BASE_URL: 'https://api.example.com',
+        FRONTEND_URL: 'https://example.com',
+      }
+      const res = await app.fetch(new Request(path), env)
+      expect(res.status).toBe(200)
+      expect(res.headers.get('Cache-Control')).toBe('no-store')
+      const { clientId, nonce } = (await res.json()) as { clientId: string; nonce: string }
+      expect(clientId).toBe('cid')
+      expect(nonce).toMatch(/^\S+$/)
+      const cookie = res.headers.get('Set-Cookie')
+      expect(cookie).toContain(`onetap_nonce=${nonce};`)
+      for (const option of [
+        'Max-Age=300',
+        'HttpOnly',
+        'Secure',
+        'SameSite=Lax',
+        'Domain=.example.com',
+        'Path=/',
+      ]) {
+        expect(cookie).toContain(option)
+      }
+      const next = await app.fetch(new Request(path), env)
+      expect(await next.json()).not.toEqual({ clientId, nonce })
+    })
+
+    it.each([
+      { label: 'ausente', origin: undefined },
+      { label: 'de outro site', origin: 'https://example.com' },
+      { label: 'da própria API', origin: 'http://localhost:8787' },
+    ])('recusa Origin $label antes de validar a credencial', async ({ origin }) => {
+      const res = await submit({ origin, nonce: 'nonce' }).response
+      expect(res.status).toBe(403)
+      expect(googleAuth.verifyGoogleIdToken).not.toHaveBeenCalled()
+    })
+
+    it.each(['ausente', 'inválido'])('recusa nonce ou token %s', async (reason) => {
+      const nonce = reason === 'ausente' ? undefined : 'nonce'
+      if (nonce) {
+        vi.mocked(googleAuth.verifyGoogleIdToken).mockRejectedValueOnce(new Error('Invalid token'))
+      }
+      const { response, writeDataPoint } = submit({ origin: frontend, nonce })
+      const res = await response
+      expect(res.status).toBe(401)
+      expect(await res.json()).toEqual({ error: 'onetap_invalid' })
+      if (nonce) {
+        expect(googleAuth.verifyGoogleIdToken).toHaveBeenCalledWith('id-token', 'cid', nonce)
+      } else {
+        expect(googleAuth.verifyGoogleIdToken).not.toHaveBeenCalled()
+      }
+      expect(res.headers.get('Set-Cookie')).toContain('onetap_nonce=; Max-Age=0')
+      expect(googleAuth.upsertUser).not.toHaveBeenCalled()
+      expect(writeDataPoint).toHaveBeenCalledWith(
+        expect.objectContaining({
+          blobs: ['login_failure', 'onetap_invalid', ''],
+        }),
+      )
+    })
+
+    it('valida o corpo JSON', async () => {
+      const res = await app.fetch(
+        new Request(path, {
+          method: 'POST',
+          headers: { Origin: frontend, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ credential: '' }),
+        }),
+        fakeEnv(email),
+      )
+      expect(res.status).toBe(400)
+      expect(googleAuth.verifyGoogleIdToken).not.toHaveBeenCalled()
+    })
+
+    it('registra a criação e o login da conta nova com a origem e o método', async () => {
+      vi.mocked(googleAuth.upsertUser).mockResolvedValueOnce({ id: 'user-1', email, isNew: true })
+      const { response, writeDataPoint } = submit({ origin: frontend, nonce: 'nonce' })
+      const res = await response
+      expect(res.status).toBe(200)
+      expect(await res.json()).toEqual({ ok: true })
+      expect(googleAuth.upsertUser).toHaveBeenCalledWith(expect.anything(), {
+        provider: 'google',
+        providerId: 'google-id',
+        email,
+        name: 'User',
+        avatarUrl: 'pic.jpg',
+      })
+      expect(writeDataPoint).toHaveBeenCalledWith(
+        expect.objectContaining({
+          blobs: ['account_created', 'convite', '', 'google_onetap', ''],
+        }),
+      )
+      expect(writeDataPoint).toHaveBeenCalledWith(
+        expect.objectContaining({
+          blobs: ['login_success', expect.any(String), '', 'google_onetap'],
+        }),
+      )
+    })
+
+    it('registra conflito de e-mail sem criar sessão', async () => {
+      vi.mocked(googleAuth.upsertUser).mockRejectedValueOnce(new googleAuth.EmailConflictError())
+      const { response, writeDataPoint } = submit({ origin: frontend, nonce: 'nonce' })
+      const res = await response
+      expect(res.status).toBe(409)
+      expect(await res.json()).toEqual({ error: 'email_conflict' })
+      expect(res.headers.get('Set-Cookie')).not.toContain('session=')
+      expect(writeDataPoint).toHaveBeenCalledWith(
+        expect.objectContaining({
+          blobs: ['login_failure', 'email_conflict', ''],
+        }),
+      )
+    })
+
+    it('apaga o nonce e grava um cookie de sessão válido para a conta existente', async () => {
+      const { response, writeDataPoint } = submit({ origin: frontend, nonce: 'nonce' })
+      const res = await response
+      expect(res.status).toBe(200)
+      const cookies = res.headers.getSetCookie()
+      expect(cookies).toContainEqual(expect.stringContaining('onetap_nonce=; Max-Age=0'))
+      const session = cookies.find((cookie) => cookie.startsWith('session='))
+      expect(session).toContain('Max-Age=2592000')
+      const token = session?.match(/^session=([^;]+)/)?.[1]
+      expect(await verifyJwt(token!, JWT_SECRET)).toMatchObject({ sub: 'user-1', email })
+      expect(writeDataPoint).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          indexes: ['account_created'],
+        }),
+      )
+    })
+  })
+
   describe('GET /google', () => {
     it('stores valid relative redirect queries', async () => {
       const res = await app.fetch(
@@ -505,6 +670,53 @@ describe('auth router', () => {
         homologEnv(),
       )
       expect(await asHomolog.json()).toMatchObject({ user: { id: 'user-1' } })
+    })
+
+    it('grava o nonce do One Tap com o prefixo e ignora o da produção', async () => {
+      const path = 'https://api.homolog.palpitae.com.br/auth/google/one-tap'
+      const issued = await app.fetch(new Request(path), homologEnv())
+      const [nonceCookie] = issued.headers.getSetCookie()
+      expect(nonceCookie).toMatch(/^homolog_onetap_nonce=/)
+      expect(nonceCookie).toContain('Domain=.homolog.palpitae.com.br')
+
+      vi.mocked(googleAuth.verifyGoogleIdToken).mockResolvedValue({
+        sub: 'google-id',
+        email: 'user@example.com',
+        email_verified: true,
+        name: 'User',
+        picture: 'pic.jpg',
+      })
+      vi.mocked(googleAuth.upsertUser).mockResolvedValue({
+        id: 'user-1',
+        email: 'user@example.com',
+        isNew: false,
+      })
+      const submit = (cookie: string) =>
+        app.fetch(
+          new Request(path, {
+            method: 'POST',
+            headers: {
+              Origin: 'http://localhost:5173',
+              'Content-Type': 'application/json',
+              Cookie: cookie,
+            },
+            body: JSON.stringify({ credential: 'id-token' }),
+          }),
+          homologEnv(),
+        )
+
+      const withProductionNonce = await submit('onetap_nonce=nonce')
+      expect(withProductionNonce.status).toBe(401)
+      expect(googleAuth.verifyGoogleIdToken).not.toHaveBeenCalled()
+
+      const res = await submit('homolog_onetap_nonce=nonce')
+      expect(res.status).toBe(200)
+      expect(googleAuth.verifyGoogleIdToken).toHaveBeenCalledWith('id-token', 'cid', 'nonce')
+      const setCookies = res.headers.getSetCookie()
+      expect(setCookies).toContainEqual(expect.stringMatching(/^homolog_onetap_nonce=; Max-Age=0/))
+      expect(setCookies.some((c) => c.startsWith('session='))).toBe(false)
+      const session = setCookies.find((c) => c.startsWith('homolog_session='))
+      expect(session).toContain('Domain=.homolog.palpitae.com.br')
     })
 
     it('COOKIE_DOMAIN fixa o domínio quando o host da API não é aninhado', async () => {

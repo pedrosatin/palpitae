@@ -1,7 +1,13 @@
-import { Link } from 'react-router-dom'
-import GoogleLoginButton from '../../components/GoogleLoginButton'
+import { useState, type MouseEvent } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { markLoginStarted } from '../../analytics/funnel'
 import { trackEvent } from '../../analytics/ga'
+import ErrorState from '../../components/ErrorState'
+import GoogleLoginButton from '../../components/GoogleLoginButton'
+import type { CompleteOneTap } from '../../components/PublicEntry/GoogleOneTap'
 import { CONTACT_EMAIL } from '../../lib/contact'
+import { EMAIL_CONFLICT_NOTICE, googleLoginTarget } from '../../lib/loginRedirect'
+import { prefetchImmediateLoginOptions, tryImmediatePasskeyLogin } from '../../lib/passkeys'
 import styles from './LandingPage.module.css'
 import { LANDING_GUIDE_LINKS } from './guideLinks'
 import { catalogEyebrow, catalogFaqAnswer, groupCatalog } from './competitionCatalog'
@@ -16,12 +22,18 @@ import { catalogEyebrow, catalogFaqAnswer, groupCatalog } from './competitionCat
  *
  * Screenshots live in /public/screenshots/ and are served statically.
  */
-export default function LandingPage() {
+export default function LandingPage({
+  emailConflict = false,
+  completeSignIn,
+}: {
+  emailConflict?: boolean
+  completeSignIn?: CompleteOneTap
+} = {}) {
   return (
     <div className={styles.root}>
-      <Header />
+      <Header completeSignIn={completeSignIn} />
       <main>
-        <Hero />
+        <Hero emailConflict={emailConflict} />
         <Features />
         <Competitions />
         <Scoring />
@@ -34,7 +46,32 @@ export default function LandingPage() {
   )
 }
 
-function Header() {
+function Header({ completeSignIn }: { completeSignIn?: CompleteOneTap }) {
+  const navigate = useNavigate()
+  const [busy, setBusy] = useState(false)
+
+  async function handleEntrar(event: MouseEvent<HTMLAnchorElement>) {
+    trackEvent('click_nav_entrar')
+    if (!completeSignIn) return
+    event.preventDefault()
+    if (busy) return
+    setBusy(true)
+    try {
+      const result = await tryImmediatePasskeyLogin()
+      if (result === 'ok') {
+        trackEvent('passkey_quick_signin', { result: 'success' })
+        markLoginStarted('passkey')
+        const destination = googleLoginTarget(window.location.pathname, window.location.search)
+        await completeSignIn(destination, () => true)
+        return
+      }
+      trackEvent('passkey_quick_signin', { result: 'fallback' })
+      void navigate('/entrar')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <header className={styles.nav}>
       <div className={styles.navInner}>
@@ -72,7 +109,21 @@ function Header() {
           <a href="#faq" className={styles.navLink} onClick={() => trackEvent('click_nav_faq')}>
             Dúvidas
           </a>
-          <Link to="/entrar" className={styles.navCta} onClick={() => trackEvent('click_nav_entrar')}>
+          <Link
+            to="/entrar"
+            className={styles.navCta}
+            onClick={(event) => void handleEntrar(event)}
+            onPointerEnter={() => {
+              if (completeSignIn) prefetchImmediateLoginOptions()
+            }}
+            onPointerDown={() => {
+              if (completeSignIn) prefetchImmediateLoginOptions()
+            }}
+            onFocus={() => {
+              if (completeSignIn) prefetchImmediateLoginOptions()
+            }}
+            aria-disabled={busy || undefined}
+          >
             Entrar
           </Link>
         </nav>
@@ -81,7 +132,7 @@ function Header() {
   )
 }
 
-function Hero() {
+function Hero({ emailConflict }: { emailConflict: boolean }) {
   return (
     <section className={styles.hero}>
       <div className={styles.heroCopy}>
@@ -90,6 +141,7 @@ function Hero() {
           Grátis, sem apostas, entre amigos. Crie grupos privados, dê seus palpites rodada a rodada
           e dispute o topo da classificação.
         </p>
+        {emailConflict && <ErrorState message={EMAIL_CONFLICT_NOTICE} />}
         <div className={styles.heroActions}>
           <div className={styles.googleAction}>
             <GoogleLoginButton />

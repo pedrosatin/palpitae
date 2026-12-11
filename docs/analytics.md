@@ -223,7 +223,7 @@ recomendados do GA4.
 
 | Evento | Disparo | Params |
 |---|---|---|
-| `login` | Volta do OAuth com sessão válida. O clique em "Entrar com Google" grava uma marca no `sessionStorage`, e o `/auth/me` a consome. | `{ method }` (`google`) |
+| `login` | Sessão confirmada por `/auth/me`. O clique em "Entrar com Google" ou o POST bem-sucedido do One Tap grava a tentativa no `sessionStorage`, que o app consome ao conferir a sessão. | `{ method }` (`google` ou `google_onetap`) |
 | `share_invite` | convite compartilhado: menu nativo concluído, link ou código copiado, WhatsApp/X aberto com o texto pronto | `{ method, context }` (`native`/`copy_link`/`copy_code`/`whatsapp`/`twitter`; `create_group`/`group_detail`/`group_link`/`exact_milestone`/`unlikely_exact`/`group_solo_banner`/`first_prediction_solo`/`predictions_save_solo`) |
 | `join_group` | `POST /groups/join` respondeu 200. Dispara junto com `submit_entrar_grupo`, que continua sendo enviado para não quebrar a série histórica. A conversão do caminho por pedido fica no evento de servidor `group_joined` com `entry_method=request`, não neste evento do navegador. | `{ entry_method }` (`convite_link` quando o código enviado veio de `/convite/<código>`, `convite_antigo` quando veio de um link antigo com `?convite=`, `codigo` quando foi digitado ou colado no modal). O cliente não envia `request`. |
 | `join_request` | Visitante autenticado enviou pedido em `POST /groups/join-requests`. | (sem parâmetros) |

@@ -6,7 +6,13 @@ test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true
 const owner = `/grupos/${DEMO.ownerGroupId}`
 
 function look(button: Locator) {
-  return button.evaluate((el) => {
+  return button.evaluate(async (el) => {
+    await Promise.all(
+      el
+        .getAnimations()
+        .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+        .map((animation) => animation.finished),
+    )
     const style = getComputedStyle(el)
     const root = getComputedStyle(document.documentElement)
     const probe = document.body.appendChild(document.createElement('span'))

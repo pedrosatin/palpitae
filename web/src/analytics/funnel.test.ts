@@ -22,10 +22,10 @@ describe('funnel events', () => {
   it('attributes a completed login to its guide without tracking failed login', () => {
     captureGuideOrigin('?from=guia_planilha-de-bolao')
     markLoginStarted()
-    trackLoginIfPending(false)
+    expect(trackLoginIfPending(false)).toBeNull()
     expect(mockTrackEvent).not.toHaveBeenCalled()
     markLoginStarted()
-    trackLoginIfPending(true)
+    expect(trackLoginIfPending(true)).toBe('google')
     expect(mockTrackEvent).toHaveBeenCalledWith('login', {
       method: 'google',
       origem: 'guia_planilha-de-bolao',
@@ -71,8 +71,8 @@ describe('funnel events', () => {
 
   it('tracks login only after a sign-in click and only once', () => {
     markLoginStarted()
-    trackLoginIfPending(true)
-    trackLoginIfPending(true)
+    expect(trackLoginIfPending(true)).toBe('google')
+    expect(trackLoginIfPending(true)).toBeNull()
 
     expect(mockTrackEvent).toHaveBeenCalledTimes(1)
     expect(mockTrackEvent).toHaveBeenCalledWith('login', { method: 'google' })
@@ -80,10 +80,16 @@ describe('funnel events', () => {
 
   it('drops the pending mark without tracking when the session is missing', () => {
     markLoginStarted()
-    trackLoginIfPending(false)
-    trackLoginIfPending(true)
+    expect(trackLoginIfPending(false)).toBeNull()
+    expect(trackLoginIfPending(true)).toBeNull()
 
     expect(mockTrackEvent).not.toHaveBeenCalled()
+  })
+
+  it('aceita passkey como método de login pendente', () => {
+    markLoginStarted('passkey')
+    expect(trackLoginIfPending(true)).toBe('passkey')
+    expect(mockTrackEvent).toHaveBeenCalledWith('login', { method: 'passkey' })
   })
 
   it('survives a storage that throws', () => {
