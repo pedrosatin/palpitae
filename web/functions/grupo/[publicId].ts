@@ -1,3 +1,4 @@
+import { apiBaseUrl, siteUrl, type DeployEnv } from '../_deployEnv'
 import { withSecurityHeaders } from '../_securityHeaders'
 import { CLIENT_IP_HEADER, PROXY_SECRET_HEADER } from '../api/[[path]]'
 
@@ -5,9 +6,8 @@ interface AssetsFetcher {
   fetch(input: Request | string): Promise<Response>
 }
 
-export interface Env {
+export interface Env extends DeployEnv {
   ASSETS: AssetsFetcher
-  API_URL?: string
   PROXY_SHARED_SECRET?: string
 }
 
@@ -30,8 +30,6 @@ interface HTMLRewriterLike {
 
 declare const HTMLRewriter: { new (): HTMLRewriterLike }
 
-export const DEFAULT_API_URL = 'https://api.palpitae.com.br'
-export const SITE_URL = 'https://palpitae.com.br'
 export const API_TIMEOUT_MS = 1500
 export const VISITOR_API_TIMEOUT_MS = 800
 
@@ -145,7 +143,8 @@ async function respond(context: PagesContext): Promise<Response> {
 
   const raw = params.publicId
   const publicId = normalizePublicId(typeof raw === 'string' ? raw : undefined)
-  const pageUrl = publicId ? `${SITE_URL}/grupo/${publicId}` : `${SITE_URL}/`
+  const site = siteUrl(env)
+  const pageUrl = publicId ? `${site}/grupo/${publicId}` : `${site}/`
   const ua = request.headers.get('User-Agent') ?? ''
   const crawler = /bot|crawl|slurp|facebookexternalhit|whatsapp|telegram|twitterbot|linkedinbot/i.test(
     ua,
@@ -154,7 +153,7 @@ async function respond(context: PagesContext): Promise<Response> {
   const preview = publicId
     ? await fetchGroupPreview(
         publicId,
-        env.API_URL || DEFAULT_API_URL,
+        apiBaseUrl(env),
         crawler ? API_TIMEOUT_MS : VISITOR_API_TIMEOUT_MS,
         request,
         env,

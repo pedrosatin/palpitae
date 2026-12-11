@@ -30,6 +30,11 @@ function check(
   return `${name} precisa ser ${expected}, sem query nem fragmento (recebido: ${JSON.stringify(env[name])}).`
 }
 
+function homologWithoutAnalytics(env: Env): string | null {
+  if (env.VITE_HOMOLOG?.trim() !== '1' || !env.VITE_GA_MEASUREMENT_ID?.trim()) return null
+  return 'VITE_GA_MEASUREMENT_ID precisa ficar vazia no build da homologação (VITE_HOMOLOG=1).'
+}
+
 /** Problemas nas variáveis obrigatórias. Lista vazia quando o build pode seguir. */
 export function buildEnvErrors(env: Env): string[] {
   const errors = [
@@ -40,6 +45,7 @@ export function buildEnvErrors(env: Env): string[] {
       'um caminho iniciado por "/" ou uma URL absoluta http(s)',
     ),
     check(env, 'VITE_AUTH_URL', absoluteHttpUrl, 'uma URL absoluta http(s)'),
+    homologWithoutAnalytics(env),
   ]
   return errors.filter((error): error is string => error !== null)
 }

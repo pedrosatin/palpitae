@@ -1,6 +1,7 @@
 import type { Context } from 'hono'
 import { createMiddleware } from 'hono/factory'
 import { getCookie } from 'hono/cookie'
+import { cookieName } from './cookies'
 import { SessionStorageError, verifySession } from './session'
 import type { AppContext, SessionState } from '../types'
 
@@ -12,7 +13,7 @@ import type { AppContext, SessionState } from '../types'
 export async function resolveSession(c: Context<AppContext>): Promise<SessionState | undefined> {
   const cached = c.get('session')
   if (cached) return cached
-  const token = getCookie(c, 'session')
+  const token = getCookie(c, cookieName(c.env, 'session'))
   if (!token) return undefined
   let state: SessionState
   try {

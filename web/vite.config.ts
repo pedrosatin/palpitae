@@ -6,11 +6,12 @@ import { configDefaults } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import { assertBuildEnv } from './build/env'
 import { guidesPlugin, sitemapPlugin } from './build/guides'
+import { homologPlugin } from './build/homolog'
 
 const webRoot = fileURLToPath(new URL('.', import.meta.url))
 
 const config: UserConfig = {
-  plugins: [react(), guidesPlugin(), sitemapPlugin()],
+  plugins: [react(), guidesPlugin(), sitemapPlugin(), homologPlugin()],
   test: {
     environment: 'jsdom',
     globals: true,

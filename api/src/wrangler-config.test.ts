@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from 'vitest'
 import deployWorkflow from '../../.github/workflows/deploy-api.yml?raw'
+import deployHomologWorkflow from '../../.github/workflows/deploy-homolog.yml?raw'
 import deployWebWorkflow from '../../.github/workflows/deploy-web.yml?raw'
 import packageJsonFile from '../package.json'
 import wranglerToml from '../wrangler.toml?raw'
@@ -44,6 +45,8 @@ function isAtLeastVersion(version: string, minimum: [number, number, number]) {
   return true
 }
 
+const [production, homolog = ''] = wranglerToml.split(/^\[env\.homolog\]$/m)
+
 describe('wrangler api config', () => {
   it('pins the api wrangler config for dev and deploy', () => {
     const packageJson = packageJsonFile as PackageJson
@@ -84,9 +87,67 @@ describe('wrangler api config', () => {
   })
 
   it('desliga o workers.dev e as previews, para a API ter um único host público', () => {
-    expect(wranglerToml).not.toMatch(/^\[env\./m)
-    expect(wranglerToml).toMatch(/^workers_dev = false$/m)
-    expect(wranglerToml).toMatch(/^preview_urls = false$/m)
+    expect(production).toMatch(/^workers_dev = false$/m)
+    expect(production).toMatch(/^preview_urls = false$/m)
+    expect(homolog).toMatch(/^workers_dev = false$/m)
+    expect(homolog).toMatch(/^preview_urls = false$/m)
+  })
+
+  it('só existe o ambiente homolog além da produção', () => {
+    const envs = [...wranglerToml.matchAll(/^\[env\.([a-z]+)\]$/gm)].map((match) => match[1])
+    expect(envs).toEqual(['homolog'])
+  })
+
+  describe('[env.homolog]', () => {
+    it('usa Worker, D1, AE e host próprios, sem nenhum recurso da produção', () => {
+      expect(homolog).toMatch(/^name = "palpitae-api-homolog"$/m)
+      expect(homolog).toMatch(/^database_name = "palpitae-homolog"$/m)
+      expect(homolog).toMatch(/^dataset = "palpitae_events_homolog"$/m)
+      expect(homolog).toContain('pattern = "api.homolog.palpitae.com.br", custom_domain = true')
+      expect(homolog).not.toContain('ffd7a7ed-3434-4db8-a505-b74c1cf79d6a')
+      expect(homolog).not.toMatch(/"palpitae-events"|"palpitae_events"|"palpitae"$/m)
+      expect(homolog).not.toMatch(/r2_buckets/)
+    })
+
+    it('redeclara as vars, porque o Wrangler não as herda', () => {
+      for (const line of [
+        'BASE_URL = "https://api.homolog.palpitae.com.br"',
+        'FRONTEND_URL = "https://homolog.palpitae.com.br"',
+        'COOKIE_PREFIX = "homolog_"',
+        'OFFLINE_MODE = "1"',
+        'NOINDEX = "1"',
+        'RESULT_OVERDUE_ALERT = "0"',
+      ]) {
+        expect(homolog).toMatch(new RegExp(`^${line.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm'))
+      }
+    })
+
+    it('não declara cron: os 5 do plano Free já estão em uso', () => {
+      expect(homolog).toMatch(/^\[env\.homolog\.triggers\]\ncrons = \[\]$/m)
+    })
+
+    it('o FRONTEND_WORKER_ZONE é o projeto Pages que o deploy da homologação publica', () => {
+      const project = deployHomologWorkflow.match(
+        /wrangler pages deploy\b.*--project-name=(\S+)/,
+      )?.[1]
+
+      expect(project).toBe('palpitae-web-homolog')
+      expect(homolog).toMatch(new RegExp(`^FRONTEND_WORKER_ZONE = "${project}\\.pages\\.dev"$`, 'm'))
+    })
+
+    it('o workflow da homologação nomeia o D1 e o env homolog em todo comando do wrangler', () => {
+      const commands = deployHomologWorkflow
+        .split('\n')
+        .filter((line) => /run: npx wrangler (d1|deploy)/.test(line))
+
+      expect(commands).toHaveLength(2)
+      for (const command of commands) {
+        expect(command).toContain('--env homolog')
+        expect(command).toContain('--config ./wrangler.toml')
+      }
+      expect(commands[0]).toContain('migrations apply palpitae-homolog --remote')
+      expect(deployHomologWorkflow).not.toMatch(/--project-name=palpitae-web\s/)
+    })
   })
 
   const declaredCrons = () => {

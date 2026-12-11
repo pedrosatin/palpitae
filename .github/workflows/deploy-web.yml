@@ -92,6 +92,16 @@ jobs:
       - name: Verify CSP
         run: npm run csp:verify
 
+      # A faixa de homologacao so existe no build com VITE_HOMOLOG=1. Se um
+      # rastro dela chegar aqui, o CSS e o hash do CSP da producao mudam junto.
+      - name: Check no homolog traces
+        run: |
+          if grep -rlE 'homolog-banner|HOMOLOGAÇÃO' dist; then
+            echo "Rastro da faixa de homologacao no build da producao."
+            exit 1
+          fi
+          test ! -e dist/homolog.css
+
       # So o push envia o dist: artefato de PR nunca chega ao job de deploy.
       # O caminho e relativo ao workspace (o working-directory nao vale aqui).
       - name: Upload dist

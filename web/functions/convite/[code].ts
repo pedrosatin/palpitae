@@ -9,6 +9,13 @@ import {
   resolveInviteFunnelCookie,
 } from '../_inviteFunnelCorr'
 import { parsePreseason, type Preseason } from '../../src/lib/preseason'
+import {
+  PRODUCTION_SITE_URL,
+  apiBaseUrl,
+  cookieName,
+  siteUrl,
+  type DeployEnv,
+} from '../_deployEnv'
 import { withSecurityHeaders } from '../_securityHeaders'
 import { CLIENT_IP_HEADER, INVITE_OPEN_HEADER, PROXY_SECRET_HEADER } from '../api/[[path]]'
 
@@ -16,9 +23,8 @@ interface AssetsFetcher {
   fetch(input: Request | string): Promise<Response>
 }
 
-export interface Env {
+export interface Env extends DeployEnv {
   ASSETS: AssetsFetcher
-  API_URL?: string
   PROXY_SHARED_SECRET?: string
 }
 
@@ -48,11 +54,9 @@ interface HTMLRewriterLike {
 
 declare const HTMLRewriter: { new (): HTMLRewriterLike }
 
-export const DEFAULT_API_URL = 'https://api.palpitae.com.br'
 export const API_TIMEOUT_MS = 1500
 /** Tempo limite da busca para uma pessoa abrindo o link. A SPA cobre o resto. */
 export const VISITOR_API_TIMEOUT_MS = 800
-const SITE_URL = 'https://palpitae.com.br'
 
 const INVITE_CODE_RE = /^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/
 
@@ -223,6 +227,7 @@ export function rewriteInviteHtml(
   meta: InviteMeta | null,
   pageUrl: string,
   embed: string | null = null,
+  site: string = PRODUCTION_SITE_URL,
 ): Response {
   const setContent = (value: string) => ({
     element(el: RewriterElement) {
@@ -246,8 +251,8 @@ export function rewriteInviteHtml(
           el.setInnerContent(meta.title)
         },
       })
-      .on('meta[property="og:image"]', setContent(`${SITE_URL}/og-convite-2026-12.png`))
-      .on('meta[name="twitter:image"]', setContent(`${SITE_URL}/og-convite-2026-12.png`))
+      .on('meta[property="og:image"]', setContent(`${site}/og-convite-2026-12.png`))
+      .on('meta[name="twitter:image"]', setContent(`${site}/og-convite-2026-12.png`))
       .on(
         'meta[property="og:image:alt"]',
         setContent('Convite para entrar em um bolão no Palpitae'),
@@ -341,11 +346,12 @@ export async function prepareInviteOpenReport(
   code: string | null,
   crawler: boolean,
   nowMs: number = Date.now(),
+  deploy: DeployEnv = {},
 ): Promise<InviteOpenReport | null> {
   if (!isInviteOpen(request, code, crawler)) return null
-  const existing = readRequestCookie(request, INVITE_FUNNEL_COOKIE)
+  const existing = readRequestCookie(request, cookieName(deploy, INVITE_FUNNEL_COOKIE))
   const { value, corrHash } = await resolveInviteFunnelCookie(existing, nowMs)
-  const alreadyAuthed = Boolean(readRequestCookie(request, SESSION_COOKIE))
+  const alreadyAuthed = Boolean(readRequestCookie(request, cookieName(deploy, SESSION_COOKIE)))
   return { corrHash, cookieValue: value, alreadyAuthed }
 }
 
@@ -358,7 +364,7 @@ export function reportInviteOpen(
   const forward = forwardedClient(context.env, context.request)
   if (!forward) return
   context.waitUntil(
-    postInviteOpen(context.env.API_URL || DEFAULT_API_URL, forward, report, fetchImpl),
+    postInviteOpen(apiBaseUrl(context.env), forward, report, fetchImpl),
   )
 }
 
@@ -373,7 +379,7 @@ export function loadInvitePreview(
   if (!code) return Promise.resolve(null)
   return fetchInvitePreview(
     code,
-    env.API_URL || DEFAULT_API_URL,
+    apiBaseUrl(env),
     fetchImpl,
     crawler ? API_TIMEOUT_MS : VISITOR_API_TIMEOUT_MS,
     forwardedClient(env, request),
@@ -391,11 +397,12 @@ export function planInviteRewrite(
   code: string | null,
   preview: InvitePreview | null,
   crawler: boolean,
+  site: string = PRODUCTION_SITE_URL,
 ): InviteRewrite {
-  if (!code) return { meta: null, pageUrl: `${SITE_URL}/`, embed: null }
+  if (!code) return { meta: null, pageUrl: `${site}/`, embed: null }
   return {
     meta: buildInviteMeta(preview),
-    pageUrl: `${SITE_URL}/convite/${code}`,
+    pageUrl: `${site}/convite/${code}`,
     embed: preview && !crawler ? serializeInviteEmbed(code, preview) : null,
   }
 }
@@ -412,14 +419,18 @@ async function respond(context: PagesContext): Promise<Response> {
   try {
     const code = normalizeInviteCode(params.code)
     const crawler = isPreviewCrawler(request.headers.get('User-Agent'))
-    const openReport = await prepareInviteOpenReport(request, code, crawler)
+    const openReport = await prepareInviteOpenReport(request, code, crawler, Date.now(), env)
     if (openReport) reportInviteOpen(context, openReport)
     const preview = await loadInvitePreview(code, crawler, env, request)
-    const { meta, pageUrl, embed } = planInviteRewrite(code, preview, crawler)
-    const html = rewriteInviteHtml(shell, meta, pageUrl, embed)
+    const site = siteUrl(env)
+    const { meta, pageUrl, embed } = planInviteRewrite(code, preview, crawler, site)
+    const html = rewriteInviteHtml(shell, meta, pageUrl, embed, site)
     if (!openReport) return html
     const headers = new Headers(html.headers)
-    headers.append('Set-Cookie', buildInviteFunnelSetCookie(openReport.cookieValue, request.url))
+    headers.append(
+      'Set-Cookie',
+      buildInviteFunnelSetCookie(openReport.cookieValue, request.url, undefined, env),
+    )
     return new Response(html.body, { status: html.status, statusText: html.statusText, headers })
   } catch {
     return shell

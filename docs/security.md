@@ -146,6 +146,14 @@ terceiros ou rode código fora deste repositório, reavalie essa decisão: o hos
 novo receberia o cookie de sessão de todo usuário logado. Um registro DNS que
 aponte para serviço desativado (CNAME órfão) tem o mesmo efeito.
 
+A homologação (`homolog.palpitae.com.br` e `api.homolog.palpitae.com.br`) é um
+desses hosts: o navegador manda a ela o `session` da produção. Ela roda código
+deste repositório, ignora esse cookie e usa os seus com o prefixo `homolog_`, no
+domínio `.homolog.palpitae.com.br`, que a produção não recebe. O `JWT_SECRET` é
+outro, então uma sessão de um ambiente não vale no outro. Ao desativar a
+homologação, apague o Worker, o projeto Pages e os dois registros DNS juntos,
+para não deixar CNAME órfão. Ver [docs/operations/homologacao.md](operations/homologacao.md).
+
 ### Admin amarrado ao `sub` do Google
 
 `ADMIN_EMAIL` define quem é admin: métricas, radar, sync manual de partidas,
