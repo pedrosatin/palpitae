@@ -695,3 +695,90 @@ describe('passkeys API', () => {
     expect(await loginRes.json()).toEqual({ error: 'passkey_invalid' })
   })
 })
+
+describe('passkeys na homologação', () => {
+  const HOMOLOG_FRONT = 'https://homolog.palpitae.com.br'
+  const HOMOLOG_DOMAIN = 'Domain=.homolog.palpitae.com.br'
+  const REGISTER = `homolog_${PASSKEY_REGISTER_COOKIE}`
+  const LOGIN = `homolog_${PASSKEY_LOGIN_COOKIE}`
+
+  async function homologFixture() {
+    const setup = await fixture()
+    Object.assign(setup.env, {
+      BASE_URL: 'https://api.homolog.palpitae.com.br',
+      FRONTEND_URL: HOMOLOG_FRONT,
+      COOKIE_PREFIX: 'homolog_',
+    })
+    return setup
+  }
+
+  it('usa o RP da homologação e só cookies prefixados, no domínio dela', async () => {
+    const { call, session, challengeCookieFrom } = await homologFixture()
+    const token = await session('user-1', 'one@example.com')
+    const authn = await createSoftAuthenticator('homolog.palpitae.com.br')
+
+    const asProduction = await call('/auth/passkeys/register/options', {
+      method: 'POST',
+      token,
+      origin: HOMOLOG_FRONT,
+    })
+    expect(asProduction.status).toBe(401)
+
+    const optionsRes = await call('/auth/passkeys/register/options', {
+      method: 'POST',
+      origin: HOMOLOG_FRONT,
+      cookie: `homolog_session=${token}`,
+    })
+    expect(optionsRes.status).toBe(200)
+    const options = (await optionsRes.json()) as { challenge: string; rp: { id: string } }
+    expect(options.rp.id).toBe('homolog.palpitae.com.br')
+    const [registerCookie] = optionsRes.headers.getSetCookie()
+    expect(registerCookie).toMatch(new RegExp(`^${REGISTER}=`))
+    expect(registerCookie).toContain(HOMOLOG_DOMAIN)
+
+    const verifyRes = await call('/auth/passkeys/register/verify', {
+      method: 'POST',
+      origin: HOMOLOG_FRONT,
+      body: await authn.register({ challenge: options.challenge, origin: HOMOLOG_FRONT }),
+      cookie: `homolog_session=${token}; ${REGISTER}=${challengeCookieFrom(optionsRes, REGISTER)}`,
+    })
+    expect(verifyRes.status).toBe(200)
+
+    const loginOptsRes = await call('/auth/passkeys/login/options', {
+      method: 'POST',
+      origin: HOMOLOG_FRONT,
+    })
+    const loginOpts = (await loginOptsRes.json()) as { challenge: string; rpId: string }
+    expect(loginOpts.rpId).toBe('homolog.palpitae.com.br')
+    const [loginCookie] = loginOptsRes.headers.getSetCookie()
+    expect(loginCookie).toMatch(new RegExp(`^${LOGIN}=`))
+    expect(loginCookie).toContain(HOMOLOG_DOMAIN)
+    const challengeId = challengeCookieFrom(loginOptsRes, LOGIN)
+    const assertion = await authn.assert({
+      challenge: loginOpts.challenge,
+      origin: HOMOLOG_FRONT,
+      userHandle: 'user-1',
+    })
+
+    const withProductionCookie = await call('/auth/passkeys/login/verify', {
+      method: 'POST',
+      origin: HOMOLOG_FRONT,
+      body: assertion,
+      cookie: `${PASSKEY_LOGIN_COOKIE}=${challengeId}`,
+    })
+    expect(withProductionCookie.status).toBe(401)
+
+    const loginRes = await call('/auth/passkeys/login/verify', {
+      method: 'POST',
+      origin: HOMOLOG_FRONT,
+      body: assertion,
+      cookie: `${LOGIN}=${challengeId}`,
+    })
+    expect(loginRes.status).toBe(200)
+    const setCookies = loginRes.headers.getSetCookie()
+    expect(setCookies.some((value) => value.startsWith('session='))).toBe(false)
+    const sessionCookie = setCookies.find((value) => value.startsWith('homolog_session='))
+    expect(sessionCookie).toContain(HOMOLOG_DOMAIN)
+    expect(setCookies).toContainEqual(expect.stringMatching(new RegExp(`^${LOGIN}=; Max-Age=0`)))
+  })
+})

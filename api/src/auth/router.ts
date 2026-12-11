@@ -232,7 +232,12 @@ authRouter.get('/google', async (c) => {
 
 authRouter.get('/google/one-tap', (c) => {
   const nonce = generateNonce()
-  setCookie(c, cookieName(c.env, ONE_TAP_NONCE_COOKIE), nonce, cookieOptions(c.env, OAUTH_CONTEXT_TTL))
+  setCookie(
+    c,
+    cookieName(c.env, ONE_TAP_NONCE_COOKIE),
+    nonce,
+    cookieOptions(c.env, OAUTH_CONTEXT_TTL),
+  )
   c.header('Cache-Control', 'no-store')
   return c.json({ clientId: c.env.GOOGLE_CLIENT_ID, nonce })
 })

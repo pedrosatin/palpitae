@@ -672,6 +672,53 @@ describe('auth router', () => {
       expect(await asHomolog.json()).toMatchObject({ user: { id: 'user-1' } })
     })
 
+    it('grava o nonce do One Tap com o prefixo e ignora o da produção', async () => {
+      const path = 'https://api.homolog.palpitae.com.br/auth/google/one-tap'
+      const issued = await app.fetch(new Request(path), homologEnv())
+      const [nonceCookie] = issued.headers.getSetCookie()
+      expect(nonceCookie).toMatch(/^homolog_onetap_nonce=/)
+      expect(nonceCookie).toContain('Domain=.homolog.palpitae.com.br')
+
+      vi.mocked(googleAuth.verifyGoogleIdToken).mockResolvedValue({
+        sub: 'google-id',
+        email: 'user@example.com',
+        email_verified: true,
+        name: 'User',
+        picture: 'pic.jpg',
+      })
+      vi.mocked(googleAuth.upsertUser).mockResolvedValue({
+        id: 'user-1',
+        email: 'user@example.com',
+        isNew: false,
+      })
+      const submit = (cookie: string) =>
+        app.fetch(
+          new Request(path, {
+            method: 'POST',
+            headers: {
+              Origin: 'http://localhost:5173',
+              'Content-Type': 'application/json',
+              Cookie: cookie,
+            },
+            body: JSON.stringify({ credential: 'id-token' }),
+          }),
+          homologEnv(),
+        )
+
+      const withProductionNonce = await submit('onetap_nonce=nonce')
+      expect(withProductionNonce.status).toBe(401)
+      expect(googleAuth.verifyGoogleIdToken).not.toHaveBeenCalled()
+
+      const res = await submit('homolog_onetap_nonce=nonce')
+      expect(res.status).toBe(200)
+      expect(googleAuth.verifyGoogleIdToken).toHaveBeenCalledWith('id-token', 'cid', 'nonce')
+      const setCookies = res.headers.getSetCookie()
+      expect(setCookies).toContainEqual(expect.stringMatching(/^homolog_onetap_nonce=; Max-Age=0/))
+      expect(setCookies.some((c) => c.startsWith('session='))).toBe(false)
+      const session = setCookies.find((c) => c.startsWith('homolog_session='))
+      expect(session).toContain('Domain=.homolog.palpitae.com.br')
+    })
+
     it('COOKIE_DOMAIN fixa o domínio quando o host da API não é aninhado', async () => {
       const env = {
         ...homologEnv(),
