@@ -1,3 +1,5 @@
+import { cookieName, type DeployEnv } from './_deployEnv'
+
 /**
  * Cookie anônimo do funil convite → OAuth (24 h). Espelha o contrato de
  * `api/src/observability/inviteOAuthFunnel.ts` — a Pages Function não importa a API.
@@ -78,8 +80,13 @@ export function readRequestCookie(request: Request, name: string): string | unde
  * Domain compartilhado com a API (`api.palpitae.com.br`), para o callback OAuth
  * ler o mesmo cookie. Em host local ou sem HTTPS o Domain fica omitido.
  */
-export function inviteFunnelCookieDomain(hostname: string, secure: boolean): string | undefined {
+export function inviteFunnelCookieDomain(
+  hostname: string,
+  secure: boolean,
+  configured?: string,
+): string | undefined {
   if (!secure) return undefined
+  if (configured?.trim()) return configured.trim()
   if (hostname === 'palpitae.com.br' || hostname.endsWith('.palpitae.com.br')) {
     return '.palpitae.com.br'
   }
@@ -91,12 +98,13 @@ export function buildInviteFunnelSetCookie(
   value: string,
   requestUrl: string,
   maxAge: number = INVITE_FUNNEL_TTL_SECONDS,
+  deploy: DeployEnv = {},
 ): string {
   const url = new URL(requestUrl)
   const secure = url.protocol === 'https:'
-  const domain = inviteFunnelCookieDomain(url.hostname, secure)
+  const domain = inviteFunnelCookieDomain(url.hostname, secure, deploy.COOKIE_DOMAIN)
   const parts = [
-    `${INVITE_FUNNEL_COOKIE}=${value}`,
+    `${cookieName(deploy, INVITE_FUNNEL_COOKIE)}=${value}`,
     'Path=/',
     `Max-Age=${maxAge}`,
     'SameSite=Lax',

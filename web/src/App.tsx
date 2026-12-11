@@ -19,6 +19,7 @@ import {
 } from './analytics/signupOrigin'
 import { useGaPageView } from './analytics/useGaPageView'
 import { RouteErrorBoundary } from './components/ErrorBoundary'
+import HomologBanner from './components/HomologBanner'
 import { buildApiUrl } from './config'
 import { clearSessionExpired, notifyLogoutUnconfirmed, SESSION_EXPIRED_EVENT } from './lib/api'
 import { lazyWithReload } from './lib/chunkRecovery'
@@ -95,9 +96,12 @@ export default function App({
   landingPrerenderizada?: boolean
 }) {
   return (
-    <RouteErrorBoundary>
-      <AppRoutes landingPrerenderizada={landingPrerenderizada} />
-    </RouteErrorBoundary>
+    <>
+      <HomologBanner />
+      <RouteErrorBoundary>
+        <AppRoutes landingPrerenderizada={landingPrerenderizada} />
+      </RouteErrorBoundary>
+    </>
   )
 }
 
