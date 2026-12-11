@@ -78,7 +78,6 @@ FRONTEND_WORKER_ZONE = "palpitae-web.pages.dev"
 name = "palpitae-api-homolog"
 workers_dev = false
 preview_urls = false
-routes = [{ pattern = "api.homolog.palpitae.com.br", custom_domain = true }]
 
 [[env.homolog.d1_databases]]
 binding = "DB"
