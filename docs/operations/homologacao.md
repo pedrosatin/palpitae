@@ -1,6 +1,6 @@
 # Homologação
 
-Ambiente para testar uma `release/**` no celular, com HTTPS e domínio próprio, antes de mesclar na `main`. Só tem dados fictícios e não chama nenhum serviço externo além do login com Google.
+Ambiente para testar a branch `dev` no celular, com HTTPS e domínio próprio, antes de mesclar na `main`. Todo push na `dev` publica aqui; o PR de uma feature mira a `dev`, e a `dev` vai para a `main` quando a homologação aprova. Só tem dados fictícios e não chama nenhum serviço externo além do login com Google.
 
 | Peça | Homologação | Produção |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ Ambiente para testar uma `release/**` no celular, com HTTPS e domínio próprio,
 | Analytics Engine | `palpitae_events_homolog` | `palpitae_events` |
 | R2 / export diário | nenhum: o export fica desligado | `palpitae-events` |
 | Cron Triggers | nenhum; o tick roda por `POST /offline/tick` | 4 |
-| Deploy | `.github/workflows/deploy-homolog.yml`, no push para `release/**` ou à mão | `deploy-api.yml` e `deploy-web.yml`, no push para `main` |
+| Deploy | `.github/workflows/deploy-homolog.yml`, no push para `dev` ou à mão | `deploy-api.yml` e `deploy-web.yml`, no push para `main` |
 
 ## Como a homologação se separa da produção
 

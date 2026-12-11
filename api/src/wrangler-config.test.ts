@@ -151,6 +151,20 @@ describe('wrangler api config', () => {
       expect(commands[0]).toContain('migrations apply palpitae-homolog --remote')
       expect(deployHomologWorkflow).not.toMatch(/--project-name=palpitae-web\s/)
     })
+
+    // Os dois ambientes têm um deploy só em andamento: duas branches publicando
+    // na homologação se sobrescreveriam, e a dev nunca pode publicar na produção.
+    it('a homologação publica só o push na dev, e a produção só o push na main', () => {
+      const pushBranches = (workflow: string) =>
+        workflow.match(/^ {2}push:\n {4}branches:\n((?: {6}- .+\n)+)/m)?.[1]
+          .split('\n')
+          .filter(Boolean)
+          .map((line) => line.replace(/^ {6}- /, '').replace(/^'(.*)'$/, '$1'))
+
+      expect(pushBranches(deployHomologWorkflow)).toEqual(['dev'])
+      expect(pushBranches(deployWorkflow)).toEqual(['main'])
+      expect(pushBranches(deployWebWorkflow)).toEqual(['main'])
+    })
   })
 
   const declaredCrons = () => {

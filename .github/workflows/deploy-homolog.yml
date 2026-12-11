@@ -1,13 +1,13 @@
 name: Deploy Homolog
 
-# Homologação (homolog.palpitae.com.br): cada push numa release/** republica a
-# API e a web com os dados fictícios do D1 palpitae-homolog. Nada aqui toca a
+# Homologação (homolog.palpitae.com.br): cada push na dev republica a API e a
+# web com os dados fictícios do D1 palpitae-homolog. Nada aqui toca a
 # produção: Worker palpitae-api-homolog, D1 palpitae-homolog e projeto Pages
 # palpitae-web-homolog. Runbook em docs/operations/homologacao.md.
 on:
   push:
     branches:
-      - 'release/**'
+      - dev
   workflow_dispatch:
 
 permissions:
