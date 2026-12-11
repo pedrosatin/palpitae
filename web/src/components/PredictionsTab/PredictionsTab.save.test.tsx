@@ -180,7 +180,7 @@ describe('PredictionsTab – botão único de salvar', () => {
     await api.puts[0].respond(bulkOk(['m1', 'm2']))
 
     const panel = screen.getByRole('region', { name: 'Palpite salvo' })
-    expect(panel).toHaveTextContent('Palpite salvo! Manda o card e chama a galera')
+    expect(panel).toHaveTextContent('Manda o card e chama a galera')
     expect(within(panel).getByRole('button', { name: 'Compartilhar palpite' })).toBeInTheDocument()
     expect(within(panel).getByRole('button', { name: 'WhatsApp' })).toBeInTheDocument()
   })

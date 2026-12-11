@@ -6,7 +6,7 @@ const question = 'Foi fácil salvar seus palpites?'
 
 test.use({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true })
 
-test('a lista da rodada encerrada mantém a posição quando chega a colocação', async ({ page }) => {
+test('a lista da rodada encerrada mantém a posição quando chega o cabeçalho do resumo', async ({ page }) => {
   await openSignedIn(page, { path })
   const reply = Promise.withResolvers<void>()
   await page.route('**/api/predictions/group?*', async (route) => {
@@ -24,7 +24,8 @@ test('a lista da rodada encerrada mantém a posição quando chega a colocação
   const pendingTop = await listTop()
 
   reply.resolve()
-  await expect(summary.getByText(/no grupo nesta rodada, com/)).toBeVisible()
+  await expect(summary).not.toHaveAttribute('aria-busy')
+  await expect(summary.getByRole('button', { name: /^Resumo da rodada/ })).toContainText(/Rei: /)
   expect(await listTop()).toBeCloseTo(pendingTop, 0)
 })
 

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { trackShareInvite } from '../../analytics/funnel'
 import { trackEvent } from '../../analytics/ga'
 import { buildInviteLink, buildInviteMessage } from '../../lib/invite'
@@ -13,6 +13,7 @@ import Button from '../Button'
 import type { Match, Prediction } from '../MatchCard/types'
 import { WhatsAppShareButton } from '../ShareButtons'
 import StableLabel from '../StableLabel'
+import SharePanel from './SharePanel'
 import styles from './PredictionsTab.module.css'
 
 interface SavedPicksShareProps {
@@ -34,8 +35,11 @@ type Outcome =
   | { kind: 'downloaded' }
   | { kind: 'manual'; link: string }
 
+type Preview = { kind: 'idle' } | { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; url: string }
+
 const SHARE_LABEL = 'Compartilhar palpite'
-const SHARING_LABEL = 'Gerando imagem...'
+const SHARE_SHORT_LABEL = 'Compartilhar'
+const SHARING_LABEL = 'Gerando...'
 
 async function copyText(text: string): Promise<boolean> {
   try {
@@ -65,9 +69,18 @@ export default function SavedPicksShare({
   const solo = Boolean(soloInviteCode)
   const groupLink = soloInviteCode ? buildInviteLink(soloInviteCode) : shareLink
 
-  async function share() {
-    trackEvent('click_predictions_compartilhar_palpite', { round: roundKey })
-    const data = buildRoundPicksShareCardData({
+  const [preview, setPreview] = useState<Preview>({ kind: 'idle' })
+  const previewUrl = useRef<string | null>(null)
+
+  useEffect(
+    () => () => {
+      if (previewUrl.current) URL.revokeObjectURL(previewUrl.current)
+    },
+    [],
+  )
+
+  function buildCard() {
+    return buildRoundPicksShareCardData({
       groupName: groupName ?? 'Palpitae',
       roundLabel,
       matches,
@@ -75,6 +88,11 @@ export default function SavedPicksShare({
       origin: window.location.origin,
       groupLink,
     })
+  }
+
+  async function share() {
+    trackEvent('click_predictions_compartilhar_palpite', { round: roundKey })
+    const data = buildCard()
     if (!data) return { kind: 'error' } as const
     const blob = await renderRoundPicksShareCardBlob(data)
     if (!blob) return { kind: 'error' } as const
@@ -108,20 +126,55 @@ export default function SavedPicksShare({
     setSharing(false)
   }
 
+  function onToggle(expanded: boolean) {
+    trackEvent('click_predictions_palpite_salvo_expandir', { expanded: expanded ? 1 : 0 })
+    if (expanded && preview.kind === 'idle') void loadPreview()
+  }
+
+  async function loadPreview() {
+    setPreview({ kind: 'loading' })
+    const data = buildCard()
+    const blob = data ? await renderRoundPicksShareCardBlob(data).catch(() => null) : null
+    if (!blob || typeof URL.createObjectURL !== 'function') {
+      setPreview({ kind: 'failed' })
+      return
+    }
+    const url = URL.createObjectURL(blob)
+    previewUrl.current = url
+    setPreview({ kind: 'ready', url })
+  }
+
   return (
-    <section className={styles.afterSave} aria-label="Palpite salvo">
-      <p className={styles.afterSaveText} role="status">
-        {solo
-          ? 'Palpite salvo! Manda o card e chama a galera'
-          : 'Palpite salvo! Manda pro grupo e começa a resenha'}
-      </p>
-      <div className={styles.afterSaveActions}>
-        <Button variant="primary" size="sm" onClick={onShare} disabled={sharing}>
-          <StableLabel reserve={[SHARE_LABEL, SHARING_LABEL]}>
-            {sharing ? SHARING_LABEL : SHARE_LABEL}
+    <SharePanel
+      label="Palpite salvo"
+      title="Palpite salvo"
+      meta={solo ? 'Manda o card e chama a galera' : 'Manda pro grupo e começa a resenha'}
+      highlight
+      onToggle={onToggle}
+      action={
+        <Button
+          variant="primary"
+          size="sm"
+          aria-label={SHARE_LABEL}
+          onClick={onShare}
+          disabled={sharing}
+        >
+          <StableLabel reserve={[SHARE_SHORT_LABEL, SHARING_LABEL]}>
+            {sharing ? SHARING_LABEL : SHARE_SHORT_LABEL}
           </StableLabel>
         </Button>
-        {soloInviteCode && (
+      }
+      status={<ShareOutcome outcome={outcome} />}
+    >
+      {preview.kind !== 'failed' && (
+        <div className={styles.afterSavePreview}>
+          {preview.kind === 'ready' && (
+            <img src={preview.url} alt="Prévia do card com os seus palpites" />
+          )}
+        </div>
+      )}
+      {soloInviteCode && (
+        <div className={styles.afterSaveActions}>
           <WhatsAppShareButton
             label="WhatsApp"
             eventContext="first_prediction_solo"
@@ -129,31 +182,39 @@ export default function SavedPicksShare({
             message={buildInviteMessage(groupName)}
             onShared={(method) => trackShareInvite(method, 'first_prediction_solo')}
           />
-        )}
-      </div>
-      {outcome.kind === 'error' && (
-        <p className={styles.afterSaveError} role="alert">
-          Não foi possível gerar a imagem neste navegador.
-        </p>
+        </div>
       )}
-      {outcome.kind === 'copied' && (
-        <p className={styles.afterSaveNotice} role="status">
-          Imagem baixada e link copiado
-        </p>
-      )}
-      {outcome.kind === 'downloaded' && (
-        <p className={styles.afterSaveNotice} role="status">
-          Imagem baixada
-        </p>
-      )}
-      {outcome.kind === 'manual' && (
-        <p className={styles.afterSaveNotice} role="status">
-          Imagem baixada. Copie o link:{' '}
-          <a href={outcome.link} className={styles.afterSaveLink}>
-            {outcome.link}
-          </a>
-        </p>
-      )}
-    </section>
+    </SharePanel>
   )
+}
+
+function ShareOutcome({ outcome }: { outcome: Outcome }) {
+  if (outcome.kind === 'error')
+    return (
+      <p className={styles.afterSaveError} role="alert">
+        Não foi possível gerar a imagem neste navegador.
+      </p>
+    )
+  if (outcome.kind === 'copied')
+    return (
+      <p className={styles.afterSaveNotice} role="status">
+        Imagem baixada e link copiado
+      </p>
+    )
+  if (outcome.kind === 'downloaded')
+    return (
+      <p className={styles.afterSaveNotice} role="status">
+        Imagem baixada
+      </p>
+    )
+  if (outcome.kind === 'manual')
+    return (
+      <p className={styles.afterSaveNotice} role="status">
+        Imagem baixada. Copie o link:{' '}
+        <a href={outcome.link} className={styles.afterSaveLink}>
+          {outcome.link}
+        </a>
+      </p>
+    )
+  return null
 }

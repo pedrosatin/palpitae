@@ -204,11 +204,11 @@ describe('RoundSummary', () => {
     renderSummary(matches, [own('a', 2, 1, 3)])
     const region = screen.getByRole('region', { name: 'Resumo da rodada' })
     expect(region).toHaveAttribute('aria-busy', 'true')
-    expect(region.querySelectorAll('[aria-hidden="true"]')).toHaveLength(3)
+    expect(region.querySelectorAll('[aria-hidden="true"]:not(svg)')).toHaveLength(3)
 
     await screen.findByRole('button', { name: 'Compartilhar rodada' })
     expect(region).not.toHaveAttribute('aria-busy')
-    expect(region.querySelectorAll('[aria-hidden="true"]')).toHaveLength(0)
+    expect(region.querySelectorAll('[aria-hidden="true"]:not(svg)')).toHaveLength(0)
   })
 
   it('rodada com jogo adiado mostra o resumo parcial e o aviso', async () => {
@@ -792,5 +792,58 @@ describe('RoundSummary', () => {
     expect(region).toHaveTextContent(/3\s*pontos/)
     expect(region).toHaveTextContent(/1\s*placar exato/)
     expect(await screen.findByText(/1º de 3/)).toBeInTheDocument()
+  })
+
+  describe('acordeon', () => {
+    const groupPicks = [
+      groupPick('me', 'a', 2, 1, 3),
+      groupPick('me', 'b', 1, 1, 1),
+      groupPick('u2', 'a', 1, 0, 1),
+      groupPick('u2', 'b', 0, 0, 3),
+      groupPick('u2', 'c', 0, 2, 1),
+    ]
+    const toggle = () => screen.getByRole('button', { name: /^Resumo da rodada/ })
+    const body = () => document.getElementById(toggle().getAttribute('aria-controls') ?? '')
+
+    it('nasce fechado, com o rei e as cravadas numa linha só no cabeçalho', async () => {
+      mockGroupApi(groupPicks)
+      renderSummary(matches, [own('a', 2, 1, 3), own('b', 1, 1, 1)])
+
+      expect(toggle()).toHaveAttribute('aria-expanded', 'false')
+      expect(toggle()).toHaveTextContent('Você fez 4 pontos')
+      await waitFor(() => expect(toggle()).toHaveTextContent('Rei: Bruno · 2 cravaram'))
+      expect(body()).toHaveAttribute('data-collapsed', 'true')
+      expect(body()).toHaveTextContent('Carla ficou com a lanterna da rodada')
+    })
+
+    it('o toque no cabeçalho abre e fecha o corpo', async () => {
+      mockGroupApi(groupPicks)
+      renderSummary(matches, [own('a', 2, 1, 3), own('b', 1, 1, 1)])
+      await screen.findByRole('button', { name: 'Compartilhar rodada' })
+
+      await userEvent.click(toggle())
+      expect(toggle()).toHaveAttribute('aria-expanded', 'true')
+      await waitFor(() => expect(body()).not.toHaveAttribute('data-collapsed'))
+      expect(trackEvent).toHaveBeenCalledWith('click_resumo_rodada_expandir', { expanded: 1 })
+
+      await userEvent.click(toggle())
+      expect(toggle()).toHaveAttribute('aria-expanded', 'false')
+      await waitFor(() => expect(body()).toHaveAttribute('data-collapsed', 'true'))
+    })
+
+    it('compartilha do cabeçalho sem abrir o corpo, com o dobro cravado no corpo', async () => {
+      mockGroupApi([{ ...groupPick('me', 'a', 2, 1, 3), multiplier: 2 }])
+      renderSummary(matches, [{ ...own('a', 2, 1, 3), multiplier: 2 }])
+
+      expect(body()).toHaveTextContent('Você cravou o jogo em dobro')
+      await userEvent.click(await screen.findByRole('button', { name: 'Compartilhar rodada' }))
+      expect(toggle()).toHaveAttribute('aria-expanded', 'false')
+      expect(mockRender).toHaveBeenCalledWith(
+        expect.objectContaining({ doubledExactLine: 'BRA 2 x 1 ARG · 6 pontos' }),
+      )
+      expect(trackEvent).toHaveBeenCalledWith('click_resumo_rodada_compartilhar', {
+        doubled_exact: 1,
+      })
+    })
   })
 })
