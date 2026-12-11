@@ -103,10 +103,13 @@ describe('wrangler api config', () => {
       expect(homolog).toMatch(/^name = "palpitae-api-homolog"$/m)
       expect(homolog).toMatch(/^database_name = "palpitae-homolog"$/m)
       expect(homolog).toMatch(/^dataset = "palpitae_events_homolog"$/m)
-      expect(homolog).toContain('pattern = "api.homolog.palpitae.com.br", custom_domain = true')
       expect(homolog).not.toContain('ffd7a7ed-3434-4db8-a505-b74c1cf79d6a')
       expect(homolog).not.toMatch(/"palpitae-events"|"palpitae_events"|"palpitae"$/m)
       expect(homolog).not.toMatch(/r2_buckets/)
+    })
+
+    it('não declara rota: o token do CI não escreve rotas na zona, e o domínio já existe', () => {
+      expect(homolog).not.toMatch(/^routes\s*=/m)
     })
 
     it('redeclara as vars, porque o Wrangler não as herda', () => {
