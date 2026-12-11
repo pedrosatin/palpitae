@@ -73,3 +73,34 @@ FRONTEND_WORKER_ZONE = "palpitae-web.pages.dev"
 #   npx wrangler secret put ADMIN_GOOGLE_SUB --config ./wrangler.toml # opcional: amarra o admin ao sub do Google; ver docs/security.md
 #   npx wrangler secret put PROXY_SHARED_SECRET --config ./wrangler.toml # mesmo valor do Pages; ver docs/security.md
 # Local overrides go in .dev.vars (already has localhost values)
+
+[env.homolog]
+name = "palpitae-api-homolog"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "api.homolog.palpitae.com.br", custom_domain = true }]
+
+[[env.homolog.d1_databases]]
+binding = "DB"
+database_name = "palpitae-homolog"
+database_id = "e5b2bdf8-5c54-413e-9cf2-0a71a6b68b3d"
+migrations_dir = "migrations"
+
+[env.homolog.observability]
+enabled = true
+
+[[env.homolog.analytics_engine_datasets]]
+binding = "AE"
+dataset = "palpitae_events_homolog"
+
+[env.homolog.triggers]
+crons = []
+
+[env.homolog.vars]
+BASE_URL = "https://api.homolog.palpitae.com.br"
+FRONTEND_URL = "https://homolog.palpitae.com.br"
+FRONTEND_WORKER_ZONE = "palpitae-web-homolog.pages.dev"
+COOKIE_PREFIX = "homolog_"
+OFFLINE_MODE = "1"
+NOINDEX = "1"
+RESULT_OVERDUE_ALERT = "0"
