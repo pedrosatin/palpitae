@@ -16,7 +16,7 @@ test('dono continua o grupo na próxima temporada a 320 px', async ({ page }) =>
   await expect(page.getByRole('heading', { name: 'Bolão da Temporada Passada' })).toBeVisible()
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
 
-  await page.goto(`http://localhost:5173/grupos/${DEMO.finishedGroupId}`)
+  await page.goto(`/grupos/${DEMO.finishedGroupId}`)
   const again = page.getByRole('region', { name: 'Próxima temporada' })
   await expect(again).toContainText(/Grupo de 2027 já criado/)
   await again.getByRole('button', { name: 'Abrir grupo 2027' }).click()
