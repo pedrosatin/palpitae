@@ -7,6 +7,7 @@ import {
   PublicEntry,
 } from '../../components/PublicEntry/PublicEntry'
 import PublicGoogleLogin from '../../components/PublicEntry/PublicGoogleLogin'
+import type { CompleteOneTap } from '../../components/PublicEntry/GoogleOneTap'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { markInviteAccepted, normalizeInviteCode } from '../../lib/invite'
 import { describeScoring, type InvitePreview } from '../../lib/invitePreview'
@@ -32,13 +33,19 @@ function inviteTitle(state: InviteState): string {
  * aceito nesta aba e volta do Google em `/?convite=CODE`, onde o Dashboard faz a
  * entrada no grupo sem pedir confirmação.
  */
-export default function InvitePage() {
+export default function InvitePage({ completeOneTap }: { completeOneTap?: CompleteOneTap }) {
   const { code: rawCode } = useParams()
   const code = normalizeInviteCode(rawCode)
-  return <InviteContent key={code ?? rawCode} code={code} />
+  return <InviteContent key={code ?? rawCode} code={code} completeOneTap={completeOneTap} />
 }
 
-function InviteContent({ code }: { code: string | null }) {
+function InviteContent({
+  code,
+  completeOneTap,
+}: {
+  code: string | null
+  completeOneTap?: CompleteOneTap
+}) {
   const state = useInvitePreview(code)
 
   useDocumentTitle(inviteTitle(state))
@@ -60,7 +67,11 @@ function InviteContent({ code }: { code: string | null }) {
 
       {state.status === 'ready' && <InviteDetails preview={state.preview} />}
 
-      <InviteActions code={code} ready={state.status === 'ready'} />
+      <InviteActions
+        code={code}
+        ready={state.status === 'ready'}
+        completeOneTap={state.status === 'loading' ? undefined : completeOneTap}
+      />
 
       <Link to="/" className={styles.landingLink}>
         Conhecer o Palpitae
@@ -69,7 +80,15 @@ function InviteContent({ code }: { code: string | null }) {
   )
 }
 
-function InviteActions({ code, ready }: { code: string; ready: boolean }) {
+function InviteActions({
+  code,
+  ready,
+  completeOneTap,
+}: {
+  code: string
+  ready: boolean
+  completeOneTap?: CompleteOneTap
+}) {
   return (
     <>
       <p className={styles.free}>Grátis, entre amigos, sem apostas.</p>
@@ -77,6 +96,9 @@ function InviteActions({ code, ready }: { code: string; ready: boolean }) {
         label="Entrar com Google e participar"
         redirect={`?convite=${encodeURIComponent(code)}`}
         onBeforeRedirect={ready ? () => markInviteAccepted(code) : undefined}
+        completeOneTap={completeOneTap}
+        oneTapContext="use"
+        quickPasskey
       >
         <p className={styles.notice} aria-hidden={!ready}>
           {ready ? 'Depois do login, você já entra no grupo.' : '\u00a0'}

@@ -30,3 +30,9 @@ export function pageLoadedFromHistory(
     return false
   }
 }
+export const EMAIL_CONFLICT_NOTICE =
+  'Já existe uma conta com este e-mail. Entre com a conta Google que você usou no cadastro.'
+
+export function googleLoginTarget(pathname: string, search: string, redirect?: string): string {
+  return redirect ?? (pathname.startsWith('/grupos/') ? `${pathname}${search}` : search)
+}

@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import ErrorState from '../../components/ErrorState'
+import PasskeyLoginButton from '../../components/PasskeyLoginButton'
 import { PublicEntry } from '../../components/PublicEntry/PublicEntry'
 import PublicGoogleLogin from '../../components/PublicEntry/PublicGoogleLogin'
+import type { CompleteOneTap } from '../../components/PublicEntry/GoogleOneTap'
 import { trackEvent } from '../../analytics/ga'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { consumeLogoutUnconfirmed, consumeSessionExpired } from '../../lib/api'
@@ -19,7 +21,7 @@ function consumeLoginNotice(): string | null {
   return sessionExpired ? SESSION_EXPIRED_NOTICE : null
 }
 
-export default function LoginPage() {
+export default function LoginPage({ completeOneTap }: { completeOneTap?: CompleteOneTap }) {
   useDocumentTitle('Entrar')
 
   const [notice] = useState(consumeLoginNotice)
@@ -33,7 +35,9 @@ export default function LoginPage() {
         <p className={styles.notice}>Bolões de futebol com seus amigos</p>
       </div>
 
-      <PublicGoogleLogin />
+      <PublicGoogleLogin completeOneTap={completeOneTap}>
+        <PasskeyLoginButton completeSignIn={completeOneTap} />
+      </PublicGoogleLogin>
 
       <Link to="/" className={styles.landingLink} onClick={() => trackEvent('click_login_conheca')}>
         ← Conheça o Palpitae

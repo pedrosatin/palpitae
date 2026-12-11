@@ -1,15 +1,25 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import * as ga from '../../analytics/ga'
+import * as passkeys from '../../lib/passkeys'
 import indexHtml from '../../../index.html?raw'
 import LandingPage from './LandingPage'
 import { LANDING_GUIDE_LINKS } from './guideLinks'
 import { catalogEyebrow, catalogFaqAnswer, groupCatalog } from './competitionCatalog'
 
 vi.mock('../../analytics/ga', () => ({ trackEvent: vi.fn() }))
+vi.mock('../../lib/passkeys', async () => {
+  const actual = await vi.importActual<typeof import('../../lib/passkeys')>('../../lib/passkeys')
+  return {
+    ...actual,
+    tryImmediatePasskeyLogin: vi.fn(),
+    prefetchImmediateLoginOptions: vi.fn(),
+  }
+})
 const mockTrackEvent = vi.mocked(ga.trackEvent)
+const mockTryImmediate = vi.mocked(passkeys.tryImmediatePasskeyLogin)
 
 function renderPage() {
   return render(
@@ -44,6 +54,33 @@ describe('LandingPage – analytics', () => {
     renderPage()
     await userEvent.click(screen.getByRole('link', { name: 'Entrar' }))
     expect(mockTrackEvent).toHaveBeenCalledWith('click_nav_entrar')
+  })
+
+  it('com completeSignIn impede o segundo clique de navegar enquanto busy', async () => {
+    let resolveLogin: (value: 'ok' | 'fallback') => void = () => undefined
+    mockTryImmediate.mockImplementation(
+      () =>
+        new Promise<'ok' | 'fallback'>((resolve) => {
+          resolveLogin = resolve
+        }),
+    )
+    const completeSignIn = vi.fn().mockResolvedValue(undefined)
+    render(
+      <MemoryRouter>
+        <LandingPage completeSignIn={completeSignIn} />
+      </MemoryRouter>,
+    )
+
+    const entrar = screen.getByRole('link', { name: 'Entrar' })
+    await userEvent.click(entrar)
+    await waitFor(() => expect(mockTryImmediate).toHaveBeenCalledTimes(1))
+    expect(entrar).toHaveAttribute('aria-disabled', 'true')
+
+    await userEvent.click(entrar)
+    expect(mockTryImmediate).toHaveBeenCalledTimes(1)
+
+    resolveLogin('fallback')
+    await waitFor(() => expect(entrar).not.toHaveAttribute('aria-disabled'))
   })
 
   it('fires click_hero_ver_como_funciona when the secondary hero link is clicked', async () => {

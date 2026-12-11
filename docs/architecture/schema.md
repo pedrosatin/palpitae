@@ -25,6 +25,24 @@ erDiagram
         text nickname
         text avatar_url
     }
+    passkeys {
+        text credential_id PK
+        text user_id FK
+        blob public_key
+        integer counter
+        text transports
+        text device_type
+        integer backed_up
+        text created_at
+        text last_used_at
+    }
+    webauthn_challenges {
+        text id PK
+        text purpose
+        text user_id
+        text challenge
+        integer expires_at
+    }
     competitions {
         text id PK
         text name
@@ -105,6 +123,8 @@ erDiagram
     }
 
     users ||--o| profiles : "has"
+    users ||--o{ passkeys : "owns"
+    users ||--o{ webauthn_challenges : "register"
     users ||--o{ group_members : "joins"
     users ||--o{ predictions : "makes"
     users ||--o{ leaderboard : "ranked in"
@@ -141,6 +161,47 @@ Unique constraint: `(provider, provider_id)`
 Unique index `idx_users_email_lower` on `lower(email)` (migration `0041`): one account per e-mail,
 case-insensitive. A login whose Google e-mail belongs to another account is refused with
 `auth_error=email_conflict`; neither account changes.
+
+---
+
+### `passkeys`
+
+WebAuthn credentials for passwordless login (migration `0056`). Created only while the user is
+already signed in with Google. `POST /auth/logout-all` does not delete these rows.
+
+| Column          | Type        | Notes |
+| --------------- | ----------- | ----- |
+| `credential_id` | TEXT PK     | Base64url credential id |
+| `user_id`       | TEXT FK     | References `users.id` ON DELETE CASCADE |
+| `public_key`    | BLOB        | COSE public key |
+| `counter`       | INTEGER     | Signature counter |
+| `transports`    | TEXT        | JSON array of transports, nullable |
+| `device_type`   | TEXT        | `singleDevice` or `multiDevice` |
+| `backed_up`     | INTEGER     | 0/1 |
+| `created_at`    | TEXT        | ISO 8601 UTC |
+| `last_used_at`  | TEXT        | ISO 8601 UTC, nullable |
+
+Index `idx_passkeys_user_id` on `user_id`. Application limit: 10 passkeys per user
+(enforced in the `INSERT … SELECT … WHERE COUNT(*) < 10`).
+
+---
+
+### `webauthn_challenges`
+
+One-time WebAuthn ceremony challenges (migration `0057`). Options endpoints insert a row
+with a 300 s TTL and put only the row id in an HttpOnly cookie (`passkey_register` or
+`passkey_login`). Verify deletes the matching unexpired row atomically and refuses reuse.
+
+| Column       | Type    | Notes |
+| ------------ | ------- | ----- |
+| `id`         | TEXT PK | Random id placed in the ceremony cookie |
+| `purpose`    | TEXT    | `register` or `login` |
+| `user_id`    | TEXT    | Set for register; null for login |
+| `challenge`  | TEXT    | WebAuthn challenge bytes (base64url) |
+| `expires_at` | INTEGER | Unix seconds |
+
+Index `idx_webauthn_challenges_expires_at` on `expires_at`. Expired rows are deleted
+opportunistically when a new challenge is stored.
 
 ---
 
@@ -262,14 +323,14 @@ A private competition created by a user for a specific competition.
 | `invite_code`    | TEXT UNIQUE | Public join link token           |
 | `public_id`      | TEXT UNIQUE | Link de pedido de entrada (32 hex; migration 0051) |
 | `join_requests_enabled` | INTEGER | 1 = aceita pedidos pelo link (default) |
-| `double_match_enabled` | INTEGER | 1 = jogo em dobro ligado (default; migration 0060) |
+| `double_match_enabled` | INTEGER | 1 = jogo em dobro ligado (default; migration 0062) |
 | `payment_status` | TEXT        | `pending` \| `paid` \| `expired` |
 | `max_members`    | INTEGER     | Default 50, max 50               |
 | `created_at`     | TEXT        | ISO 8601 UTC                     |
 | `deleted_at`     | TEXT        | Exclusão pelo dono (migration 0006) |
 
 - `payment_status`: reservado, sem efeito. Nenhum código lê ou grava a coluna; todo grupo fica com o default `pending`, que não bloqueia nenhum fluxo.
-- `double_match_enabled`: opt-out do jogo em dobro (ADR-034). Nasce ligado, o dono desliga na criação ou nas configurações (`PATCH /groups/:id`), e o `MULTIPLIER_SQL` da pontuação lê o flag no mesmo `SELECT` da escolha.
+- `double_match_enabled`: opt-out do jogo em dobro (ADR-036). Nasce ligado, o dono desliga na criação ou nas configurações (`PATCH /groups/:id`), e o `MULTIPLIER_SQL` da pontuação lê o flag no mesmo `SELECT` da escolha.
 - `max_members`: só `POST /groups/join` lê o valor, no `INSERT` da entrada, e recusa quem passaria do limite. Nenhuma rota altera a coluna, então todo grupo usa o default 50.
 - `owner_user_id`: sem cascata para `users`. A exclusão de conta pelo operador (`DELETE /admin/users/:id`, ADR-026) passa o grupo ao membro ativo de `joined_at` mais antigo, sem contar banidos nem a própria conta, com desempate pelo menor `user_id`. Grupo sem outro membro ativo é apagado. Vale também para grupo com `deleted_at`.
 - `deleted_at`: `DELETE /groups/:id` grava a data. O grupo some das rotas e para de receber pontuação e ranking; pontos e ranking ficam como estavam no momento da exclusão.

@@ -394,7 +394,13 @@ function isFrontendZone(
 }
 
 function requestCategory(path: string, isRead: boolean): AnonymousCategory {
-  if (path.startsWith('/auth/google') || path.startsWith('/auth/callback')) return 'oauth'
+  if (
+    path.startsWith('/auth/google') ||
+    path.startsWith('/auth/callback') ||
+    path.startsWith('/auth/passkeys/login')
+  ) {
+    return 'oauth'
+  }
   return isRead ? 'read' : 'write'
 }
 

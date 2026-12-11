@@ -236,6 +236,59 @@ describe('GroupDetailPage, confirmação de entrada', () => {
     }
   })
 
+  it('conta o tempo da confirmação só depois que o grupo aparece', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      let release = () => {}
+      const loaded = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+        await loaded
+        return { ok: true, status: 200, json: async () => ({ group: baseGroup }) } as Response
+      })
+      renderJoined({ joinedGroupName: 'Realidade do BR' })
+
+      act(() => {
+        vi.advanceTimersByTime(7000)
+      })
+      release()
+
+      expect(await screen.findByRole('status')).toHaveTextContent('Você entrou em Realidade do BR')
+      act(() => {
+        vi.advanceTimersByTime(5000)
+      })
+      expect(screen.getByRole('status')).toHaveTextContent('Você entrou em Realidade do BR')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('não gasta o tempo da confirmação enquanto o grupo está com erro', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      mockGroupFetch()
+      vi.mocked(globalThis.fetch).mockImplementationOnce(() =>
+        Promise.resolve({ ok: false, status: 500 } as Response),
+      )
+      renderJoined({ joinedGroupName: 'Realidade do BR' })
+      await screen.findByRole('alert')
+
+      act(() => {
+        vi.advanceTimersByTime(7000)
+      })
+      await userEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+
+      expect(await screen.findByRole('status')).toHaveTextContent('Você entrou em Realidade do BR')
+      act(() => {
+        vi.advanceTimersByTime(5000)
+      })
+      expect(screen.getByRole('status')).toHaveTextContent('Você entrou em Realidade do BR')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('não mostra confirmação sem o estado de entrada', async () => {
     mockGroupFetch()
 

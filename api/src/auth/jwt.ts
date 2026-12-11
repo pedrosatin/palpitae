@@ -4,10 +4,13 @@ import { HMAC_SHA256, importHmacKey } from './crypto'
 const ALGORITHM = HMAC_SHA256
 const importKey = importHmacKey
 
+export type SessionAmr = 'google' | 'google_onetap' | 'passkey'
+
 export interface JwtPayload {
   sub: string
   email: string
   jti?: string
+  amr?: SessionAmr
   iat: number
   exp: number
 }

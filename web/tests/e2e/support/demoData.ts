@@ -15,7 +15,7 @@ export const DEMO = {
   finishedGroupId: '00000000-0000-4000-8000-000000000003',
   nextSeasonGroupId: '00000000-0000-4000-8000-000000000007',
   seasonInviteId: 'season-invite-1',
-  inviteCode: 'BOLA2026',
+  inviteCode: 'ABCD-EF23',
 } as const
 
 function teamLogo(shortName: string) {
