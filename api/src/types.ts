@@ -54,6 +54,11 @@ export type Env = {
   PROXY_SHARED_SECRET?: string
   // CF-Worker que a Cloudflare preenche no proxy do Pages, no formato `<projeto>.pages.dev`.
   FRONTEND_WORKER_ZONE?: string
+  COOKIE_PREFIX?: string
+  COOKIE_DOMAIN?: string
+  OFFLINE_MODE?: string
+  OFFLINE_TICK_TOKEN?: string
+  NOINDEX?: string
 }
 
 // Resultado da verificação do cookie de sessão guardado no contexto da requisição.

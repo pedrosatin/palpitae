@@ -46,6 +46,19 @@ vi.mock('./matches/espnWork', () => ({
 vi.mock('./matches/drainCoordinator', () => ({
   runProviderDrains: vi.fn(async () => 0),
 }))
+vi.mock('./offline/tick', () => ({
+  runOfflineTick: vi.fn(async () => ({
+    competitions: 0,
+    matchesScored: 0,
+    unfinished: 0,
+    snapshot: null,
+    failures: 0,
+  })),
+}))
+vi.mock('./offline/mode', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./offline/mode')>()),
+  installOutboundGuard: vi.fn(),
+}))
 
 import { signJwt } from './auth/jwt'
 import {
@@ -67,6 +80,8 @@ import { sendScheduleReleaseEmails } from './notifications/scheduleRelease'
 import { sendRoundReminders } from './notifications/roundReminder'
 import { exportRecentDays } from './observability/export'
 import { checkQuotaUsage } from './observability/quotaUsage'
+import { installOutboundGuard } from './offline/mode'
+import { runOfflineTick } from './offline/tick'
 import type { Env } from './types'
 
 import { DEFAULT_CACHE_CONTROL } from './security/cacheControl'
@@ -585,4 +600,92 @@ describe('GHSA-h7mg-cq63-vhpq: caminho com terminador de linha codificado passa 
       expect(await res.json()).toEqual({ error: 'Origem não autorizada' })
     },
   )
+})
+
+describe('homologação: modo offline e noindex', () => {
+  const offlineEnv = { ...env, OFFLINE_MODE: '1' } as Env
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it.each([POLLER_AND_DRAIN_CRON, DAILY_EXPORT_CRON, FIXTURE_DISCOVERY_CRON, ROUND_REMINDER_CRON])(
+    'o cron %s não chama provedor, e-mail nem export',
+    async (cron) => {
+      for (const minute of [0, 6, 5, 15]) {
+        await run(cron, Date.UTC(2026, 11, 10, 6, minute), offlineEnv)
+      }
+
+      expect(installOutboundGuard).toHaveBeenCalledWith(offlineEnv)
+      expect(pollActiveMatches).not.toHaveBeenCalled()
+      expect(runProviderDrains).not.toHaveBeenCalled()
+      expect(discoverFixtures).not.toHaveBeenCalled()
+      expect(sendScheduleReleaseEmails).not.toHaveBeenCalled()
+      expect(sendRoundReminders).not.toHaveBeenCalled()
+      expect(sendPauseReturnReminders).not.toHaveBeenCalled()
+      expect(exportRecentDays).not.toHaveBeenCalled()
+      expect(checkQuotaUsage).not.toHaveBeenCalled()
+      expect(clearExpiredSecurityRecords).toHaveBeenCalled()
+    },
+  )
+
+  it('o cron do poller vira o tick offline, que pontua e refaz a parcial', async () => {
+    const scheduledTime = Date.UTC(2026, 11, 10, 6, 30)
+    await run(POLLER_AND_DRAIN_CRON, scheduledTime, offlineEnv)
+
+    expect(runOfflineTick).toHaveBeenCalledWith(offlineEnv.DB, offlineEnv.AE, scheduledTime)
+  })
+
+  it('sem OFFLINE_MODE o poller segue como na produção', async () => {
+    await run(POLLER_AND_DRAIN_CRON, Date.UTC(2026, 11, 10, 6, 30))
+
+    expect(runOfflineTick).not.toHaveBeenCalled()
+    expect(pollActiveMatches).toHaveBeenCalledTimes(1)
+  })
+
+  it('NOINDEX = "1" põe X-Robots-Tag em toda resposta; a produção não manda', async () => {
+    const homolog = await worker.fetch(
+      new Request('http://localhost/rota-que-nao-existe'),
+      { ...env, NOINDEX: '1' } as Env,
+      ctx,
+    )
+    const production = await worker.fetch(new Request('http://localhost/health'), env, ctx)
+
+    expect(homolog.headers.get('X-Robots-Tag')).toBe('noindex')
+    expect(production.headers.get('X-Robots-Tag')).toBeNull()
+  })
+
+  describe('POST /offline/tick', () => {
+    const tick = (runEnv: Env, token?: string) =>
+      worker.fetch(
+        new Request('http://localhost/offline/tick', {
+          method: 'POST',
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        }),
+        runEnv,
+        ctx,
+      )
+
+    it('não existe fora do modo offline, nem sem token configurado', async () => {
+      expect((await tick({ ...env, OFFLINE_TICK_TOKEN: 't' } as Env, 't')).status).toBe(404)
+      expect((await tick(offlineEnv, 't')).status).toBe(404)
+      expect(runOfflineTick).not.toHaveBeenCalled()
+    })
+
+    it('recusa token errado ou ausente', async () => {
+      const runEnv = { ...offlineEnv, OFFLINE_TICK_TOKEN: 'certo' } as Env
+      expect((await tick(runEnv)).status).toBe(401)
+      expect((await tick(runEnv, 'errado')).status).toBe(401)
+      expect(runOfflineTick).not.toHaveBeenCalled()
+    })
+
+    it('com o token, roda o tick e devolve o resumo', async () => {
+      const runEnv = { ...offlineEnv, OFFLINE_TICK_TOKEN: 'certo' } as Env
+      const res = await tick(runEnv, 'certo')
+
+      expect(res.status).toBe(200)
+      expect(await res.json()).toMatchObject({ matchesScored: 0, failures: 0 })
+      expect(runOfflineTick).toHaveBeenCalledTimes(1)
+    })
+  })
 })

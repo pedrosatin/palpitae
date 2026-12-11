@@ -10,6 +10,7 @@ import {
   upsertUser,
   verifyGoogleIdToken,
 } from './google'
+import { clearCookieOptions, cookieName, cookieOptions } from './cookies'
 import { getFeatureFlags } from './permissions'
 import { signJwt } from './jwt'
 import { requireAuth, resolveSession } from './middleware'
@@ -41,31 +42,6 @@ const KNOWN_OAUTH_ERRORS = new Set([
   'temporarily_unavailable',
 ])
 
-function cookieDomain(baseUrl: string): string | undefined {
-  if (!baseUrl.startsWith('https')) return undefined
-  const hostname = new URL(baseUrl).hostname
-  const parts = hostname.split('.')
-  // api.palpitae.com.br → .palpitae.com.br (shares with palpitae.com.br)
-  return parts.length > 2 ? '.' + parts.slice(1).join('.') : undefined
-}
-
-function cookieOptions(baseUrl: string, maxAge?: number) {
-  const domain = cookieDomain(baseUrl)
-  return {
-    httpOnly: true,
-    secure: baseUrl.startsWith('https'),
-    sameSite: 'Lax' as const,
-    path: '/',
-    ...(domain && { domain }),
-    ...(maxAge !== undefined && { maxAge }),
-  }
-}
-
-function clearCookieOptions(baseUrl: string) {
-  const domain = cookieDomain(baseUrl)
-  return { path: '/', ...(domain && { domain }) }
-}
-
 /**
  * Destino pós-login aceito: só caminho que resolve para a origem do frontend.
  * Vale para a query de `/auth/google` e de novo para o cookie no callback,
@@ -89,22 +65,22 @@ function sameOriginDestination(value: string, frontendUrl: string): URL | null {
  */
 function takeOAuthContext(c: Context<AppContext>) {
   const context = {
-    state: getCookie(c, STATE_COOKIE),
-    nonce: getCookie(c, NONCE_COOKIE),
-    verifier: getCookie(c, VERIFIER_COOKIE),
-    redirect: getCookie(c, REDIRECT_COOKIE) ?? '',
+    state: getCookie(c, cookieName(c.env, STATE_COOKIE)),
+    nonce: getCookie(c, cookieName(c.env, NONCE_COOKIE)),
+    verifier: getCookie(c, cookieName(c.env, VERIFIER_COOKIE)),
+    redirect: getCookie(c, cookieName(c.env, REDIRECT_COOKIE)) ?? '',
     // O cookie vem do navegador: ausente ou fora da lista vira "desconhecida".
-    signupOrigin: parseSignupOrigin(getCookie(c, ORIGIN_COOKIE)),
+    signupOrigin: parseSignupOrigin(getCookie(c, cookieName(c.env, ORIGIN_COOKIE))),
   }
-  const clearOpts = clearCookieOptions(c.env.BASE_URL)
-  for (const name of OAUTH_COOKIES) deleteCookie(c, name, clearOpts)
+  const clearOpts = clearCookieOptions(c.env)
+  for (const name of OAUTH_COOKIES) deleteCookie(c, cookieName(c.env, name), clearOpts)
   return context
 }
 
 type LoginFailure = 'session_expired' | 'state_mismatch' | 'email_conflict' | 'exchange_failed'
 
 async function inviteCorrFromRequest(c: Context<AppContext>): Promise<string> {
-  return readInviteCorrFromCookie(getCookie(c, INVITE_FUNNEL_COOKIE))
+  return readInviteCorrFromCookie(getCookie(c, cookieName(c.env, INVITE_FUNNEL_COOKIE)))
 }
 
 /** Registra a falha do login e devolve o usuário ao frontend com o motivo. */
@@ -129,20 +105,20 @@ authRouter.get('/google', async (c) => {
     codeChallenge: challenge,
   })
 
-  const tempOpts = cookieOptions(c.env.BASE_URL, 300)
-  setCookie(c, STATE_COOKIE, state, tempOpts)
-  setCookie(c, NONCE_COOKIE, nonce, tempOpts)
-  setCookie(c, VERIFIER_COOKIE, verifier, tempOpts)
+  const tempOpts = cookieOptions(c.env, 300)
+  setCookie(c, cookieName(c.env, STATE_COOKIE), state, tempOpts)
+  setCookie(c, cookieName(c.env, NONCE_COOKIE), nonce, tempOpts)
+  setCookie(c, cookieName(c.env, VERIFIER_COOKIE), verifier, tempOpts)
 
   const origin = c.req.query('origem') ?? ''
   const originIsKnown = parseSignupOrigin(origin).category !== 'desconhecida'
-  setCookie(c, ORIGIN_COOKIE, originIsKnown ? origin : '', tempOpts)
+  setCookie(c, cookieName(c.env, ORIGIN_COOKIE), originIsKnown ? origin : '', tempOpts)
 
   const destination = sameOriginDestination(c.req.query('redirect') ?? '', c.env.FRONTEND_URL)
   const redirectPath = destination
     ? destination.pathname + destination.search + destination.hash
     : ''
-  setCookie(c, REDIRECT_COOKIE, redirectPath, tempOpts)
+  setCookie(c, cookieName(c.env, REDIRECT_COOKIE), redirectPath, tempOpts)
 
   return c.redirect(url)
 })
@@ -204,7 +180,12 @@ authRouter.get('/callback', async (c) => {
       SESSION_TTL,
     )
 
-    setCookie(c, SESSION_COOKIE, sessionToken, cookieOptions(c.env.BASE_URL, SESSION_TTL))
+    setCookie(
+      c,
+      cookieName(c.env, SESSION_COOKIE),
+      sessionToken,
+      cookieOptions(c.env, SESSION_TTL),
+    )
 
     tryLogEvent(c.env.AE, 'login_success', {
       blobs: [await hashUserId(user.id), inviteCorr],
@@ -223,9 +204,9 @@ authRouter.get('/callback', async (c) => {
 })
 
 authRouter.post('/logout', async (c) => {
-  const token = getCookie(c, SESSION_COOKIE)
+  const token = getCookie(c, cookieName(c.env, SESSION_COOKIE))
   // O cookie sai do navegador mesmo se a revogação no D1 falhar.
-  deleteCookie(c, SESSION_COOKIE, clearCookieOptions(c.env.BASE_URL))
+  deleteCookie(c, cookieName(c.env, SESSION_COOKIE), clearCookieOptions(c.env))
   if (token) {
     try {
       await revokeSession(token, c.env.JWT_SECRET, c.env.DB)
@@ -255,13 +236,13 @@ authRouter.post('/logout-all', requireAuth, async (c) => {
     )
     return c.json({ error: 'Não foi possível encerrar as sessões no servidor' }, 503)
   }
-  deleteCookie(c, SESSION_COOKIE, clearCookieOptions(c.env.BASE_URL))
+  deleteCookie(c, cookieName(c.env, SESSION_COOKIE), clearCookieOptions(c.env))
   logEvent(c.env.AE, 'logout_all', { blobs: [await hashUserId(userId)] })
   return c.json({ ok: true })
 })
 
 authRouter.get('/me', async (c) => {
-  const token = getCookie(c, SESSION_COOKIE)
+  const token = getCookie(c, cookieName(c.env, SESSION_COOKIE))
   if (!token) return c.json({ authenticated: false }, 200)
 
   const session = await resolveSession(c)

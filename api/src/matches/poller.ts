@@ -246,7 +246,7 @@ export const PENDING_SCORING_SQL = `SELECT competition_id
  * pendente mais antigo no seguinte. Se a leitura falha, valem só as
  * sincronizadas, como antes.
  */
-async function competitionsToScore(db: D1Database, synced: Set<string>): Promise<string[]> {
+export async function competitionsToScore(db: D1Database, synced: Set<string>): Promise<string[]> {
   let pending: string[] = []
   try {
     const { results } = await db.prepare(PENDING_SCORING_SQL).all<{ competition_id: string }>()
@@ -307,7 +307,7 @@ function planTasks(rows: ActiveRound[], now: number): PollerPlan {
 
 type ScoringRun = { failures: unknown[]; matchesScored: number; unfinished: number }
 
-async function scoreCompetitions(
+export async function scoreCompetitions(
   db: D1Database,
   ae: AnalyticsEngineDataset | undefined,
   budget: CallBudget,

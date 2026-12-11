@@ -3,6 +3,7 @@ import { createMiddleware } from 'hono/factory'
 import { getCookie } from 'hono/cookie'
 import type { AppContext } from '../types'
 import { HMAC_SHA256, importHmacKey } from '../auth/crypto'
+import { cookieName } from '../auth/cookies'
 import { hexEncode } from '../auth/encoding'
 import { resolveSession } from '../auth/middleware'
 import { sessionHash } from '../auth/session'
@@ -424,7 +425,7 @@ export const requestLimits = createMiddleware<AppContext>(async (c, next) => {
   if (userId) {
     if (c.req.method === 'POST' && DAILY_BUDGET_EXEMPT.has(c.req.path)) {
       category = 'revocation'
-      identity = `session:${await sessionHash(getCookie(c, 'session')!)}`
+      identity = `session:${await sessionHash(getCookie(c, cookieName(c.env, 'session'))!)}`
       limit = LIMITS[category]
     } else {
       identity = `user:${userId}`

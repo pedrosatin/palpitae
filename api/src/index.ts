@@ -28,6 +28,9 @@ import { DISCOVERY_CALL_BUDGET, discoverFixtures } from './matches/fixtureDiscov
 import { pollActiveMatches } from './matches/poller'
 import { matchesRouter } from './matches/router'
 import { notificationsRouter } from './notifications/router'
+import { installOutboundGuard, isOfflineMode } from './offline/mode'
+import { offlineRouter } from './offline/router'
+import { runOfflineTick } from './offline/tick'
 import { mailjetCredentials } from './notifications/mailjet'
 import { sendPauseReturnReminders } from './notifications/pauseReturnReminder'
 import { sendScheduleReleaseEmails } from './notifications/scheduleRelease'
@@ -63,6 +66,11 @@ function reportMissingConfig(env: Env): void {
 
 const app = new Hono<AppContext>()
 
+app.use('*', async (c, next) => {
+  installOutboundGuard(c.env)
+  await next()
+  if (c.env?.NOINDEX === '1') c.res.headers.set('X-Robots-Tag', 'noindex')
+})
 // Primeiro da fila, para cobrir também o que os middlewares seguintes respondem sozinhos.
 app.use('*', defaultCacheControl)
 app.use('*', secureHeaders())
@@ -98,6 +106,7 @@ app.route('/predictions', predictionsRouter)
 app.route('/notifications', notificationsRouter)
 app.route('/metrics', metricsRouter)
 app.route('/admin', adminRouter)
+app.route('/offline', offlineRouter)
 // Rotas sem autenticação. Devolvem só o que quem tem o link já vê (ver public/router.ts).
 app.route('/public', publicRouter)
 
@@ -121,6 +130,15 @@ export default {
         ),
       ),
     )
+
+    installOutboundGuard(env)
+    if (isOfflineMode(env)) {
+      if (controller.cron === POLLER_AND_DRAIN_CRON) {
+        ctx.waitUntil(runOfflineTick(env.DB, env.AE, controller.scheduledTime))
+      }
+      return
+    }
+
     reportMissingConfig(env)
 
     if (controller.cron === DAILY_EXPORT_CRON) {
