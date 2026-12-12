@@ -4,6 +4,8 @@ import { signJwt } from '../auth/jwt'
 import { groupsRouter } from '../groups/router'
 import { discoverFixtures } from '../matches/fixtureDiscovery'
 import { matchesRouter } from '../matches/router'
+import { syncFixtures } from '../matches/sync'
+import { PENDING_MATCHES_SQL } from '../notifications/roundReminder'
 import { sendScheduleReleaseEmails } from '../notifications/scheduleRelease'
 import { predictionsRouter } from '../predictions/router'
 import { publicRouter } from '../public/router'
@@ -172,6 +174,14 @@ it('cadastra a temporada, aceita o convite e abre os palpites só quando chega a
     await sendScheduleReleaseEmails(env)
     expect(attempted).toEqual([])
 
+    const dashboard = await (
+      await request('/groups')
+    ).json<{ groups: { pending_predictions: number; next_deadline: unknown }[] }>()
+    expect(dashboard.groups[0]).toMatchObject({ pending_predictions: 0, next_deadline: null })
+    expect(
+      sqlite.prepare(PENDING_MATCHES_SQL).all(`${year}-12-19`, `${year}-12-21`, `${year}-12-19`),
+    ).toEqual([])
+
     feed = [fixture(2, 1, year), fixture(3, 2, year)]
     await discoverFixtures(db, 'provider-stub')
     const matches = await (
@@ -217,6 +227,26 @@ it('cadastra a temporada, aceita o convite e abre os palpites só quando chega a
         .prepare('SELECT count(*) AS n FROM email_schedule_release_sends WHERE sent_at IS NOT NULL')
         .get()?.n,
     ).toBe(2)
+  } finally {
+    sqlite.close()
+  }
+})
+
+it('aceita jogo remarcado para janeiro quando a temporada do provedor é a pedida', async () => {
+  const { db, sqlite } = createSqliteD1()
+  try {
+    const year = 2027
+    const remarcado = { ...fixture(9, 1, year), utcDate: `${year + 1}-01-05T22:00:00Z` }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({ competition: { id: 2013, code: 'BSA', name: 'Série A' }, matches: [remarcado] }),
+      ),
+    )
+
+    await syncFixtures({ competitionCode: 'BSA', season: year, apiKey: 'provider-stub', db })
+
+    expect(sqlite.prepare('SELECT count(*) AS n FROM matches').get()?.n).toBe(1)
   } finally {
     sqlite.close()
   }

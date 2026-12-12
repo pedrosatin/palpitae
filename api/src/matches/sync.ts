@@ -731,10 +731,7 @@ export async function syncFixtures(opts: SyncOptions): Promise<SyncResult> {
     if (
       apiComp?.code !== 'BSA' ||
       !isBrasileirao(String(apiComp.id)) ||
-      matches.some((match) =>
-        !match.season?.startDate?.startsWith(yearPrefix) ||
-        !match.utcDate?.startsWith(yearPrefix),
-      )
+      matches.some((match) => !match.season?.startDate?.startsWith(yearPrefix))
     ) {
       throw new Error(`A football-data retornou jogos fora da temporada ${season} do Brasileirão`)
     }

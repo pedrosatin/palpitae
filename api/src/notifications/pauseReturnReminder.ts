@@ -1,4 +1,5 @@
 import type { AnalyticsEngineDataset, D1Database } from '@cloudflare/workers-types'
+import { preseasonPendingSql } from '../competitions/preseason'
 import { googleSubOf, hasPilotAccess } from '../auth/permissions'
 import { notBannedSql } from '../groups/ranking'
 import { isoSeconds } from '../matches/matchUpsert'
@@ -185,6 +186,7 @@ SELECT
   r.return_start AS return_start
 FROM returns r
 JOIN competitions c ON c.id = r.competition_id AND c.status != 'finished'
+  AND NOT (${preseasonPendingSql})
 JOIN groups g ON g.competition_id = c.id AND g.deleted_at IS NULL
 JOIN group_members gm ON gm.group_id = g.id
 JOIN users u ON u.id = gm.user_id
