@@ -101,6 +101,16 @@
         "vitest/no-focused-tests": "error",
         "vitest/valid-expect": "warn"
       }
+    },
+    {
+      "files": [
+        "**/*.test.{ts,tsx,mjs}",
+        "**/*.spec.{ts,tsx,mjs}"
+      ],
+      "rules": {
+        "eslint/max-lines-per-function": "off",
+        "eslint/max-nested-callbacks": "off"
+      }
     }
   ]
 }
