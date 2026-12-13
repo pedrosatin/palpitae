@@ -132,7 +132,9 @@ export class DrainBudget {
 
   /** Espera o próximo item em voo terminar: a reserva dele volta, abatida do que gastou. */
   nextRelease(): Promise<void> {
-    return new Promise((resolve) => this.waiters.push(resolve))
+    return new Promise((resolve) => {
+      this.waiters.push(resolve)
+    })
   }
 
   private release(item: ItemBudget): void {

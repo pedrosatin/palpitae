@@ -40,9 +40,9 @@ export function decidesOnPenalties(
 export function parsePenaltyPhases(raw: string | null | undefined): string[] {
   if (!raw) return []
   try {
-    const parsed = JSON.parse(raw)
+    const parsed: unknown = JSON.parse(raw)
     return Array.isArray(parsed)
-      ? (parsed.filter((item) => typeof item === 'string') as string[])
+      ? parsed.filter((item): item is string => typeof item === 'string')
       : []
   } catch {
     return []

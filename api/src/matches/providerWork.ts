@@ -6,7 +6,6 @@ import type { DrainBudget, ItemBudget } from './drainBudget'
 import { FD_MAX_CONCURRENT_REQUESTS } from './footballDataQuota'
 import type { SyncResult } from './matchUpsert'
 
-
 /** Tipos de trabalho. Menor prioridade executa antes. */
 export type ProviderWorkKind = 'result' | 'late' | 'manual' | 'discovery'
 
@@ -716,7 +715,9 @@ async function settleCycle(
     console.error('[drain] Gravação do estado dos itens falhou, repetindo:', err)
   }
   if (!results) {
-    await new Promise((resolve) => setTimeout(resolve, SETTLE_RETRY_MS))
+    await new Promise((resolve) => {
+      setTimeout(resolve, SETTLE_RETRY_MS)
+    })
     try {
       results = await write()
     } catch (err) {
