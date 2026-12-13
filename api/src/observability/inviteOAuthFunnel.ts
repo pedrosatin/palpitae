@@ -1,10 +1,8 @@
 import { hexEncode } from '../auth/encoding'
 
 export const INVITE_FUNNEL_COOKIE = 'invite_funnel'
-export const INVITE_CORR_HEADER = 'X-Palpitae-Invite-Corr'
-export const INVITE_SESSION_HEADER = 'X-Palpitae-Invite-Session'
 export const INVITE_FUNNEL_TTL_SECONDS = 24 * 60 * 60
-export const INVITE_CORR_HEX_RE = /^[0-9a-f]{16}$/
+const INVITE_CORR_HEX_RE = /^[0-9a-f]{16}$/
 
 export type InviteAuthFlag = 'ja_autenticado' | ''
 
