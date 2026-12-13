@@ -63,7 +63,6 @@ type LeaguePilot = {
   aliasSlugs?: string[]
   teams: [Team, Team, Team, Team]
   matchIds: [number, number, number]
-  espnFallback?: { codes: string[]; slug: string }
 }
 
 const LEAGUES: LeaguePilot[] = [
@@ -157,7 +156,6 @@ const LEAGUES: LeaguePilot[] = [
       team(343, 'Middlesbrough FC', 'MID'),
     ],
     matchIds: [341101, 341102, 341103],
-    espnFallback: { codes: ['ELC', '2016'], slug: 'eng.2' },
   },
   {
     title: 'Eredivisie',
@@ -176,7 +174,6 @@ const LEAGUES: LeaguePilot[] = [
       team(682, 'AZ Alkmaar', 'AZ'),
     ],
     matchIds: [200101, 200102, 200103],
-    espnFallback: { codes: ['DED', '2003'], slug: 'ned.1' },
   },
   {
     title: 'Ligue 1',
@@ -195,7 +192,6 @@ const LEAGUES: LeaguePilot[] = [
       team(548, 'AS Monaco FC', 'ASM'),
     ],
     matchIds: [548101, 548102, 548103],
-    espnFallback: { codes: ['FL1', '2015'], slug: 'fra.1' },
   },
 ]
 
@@ -474,13 +470,16 @@ describe.each(LEAGUES)('$title em piloto pelo football-data', (league) => {
       }),
     )
   })
+})
 
-  if (league.espnFallback) {
-    const { codes, slug } = league.espnFallback
-    it(`mantém o mapeamento ${codes.join('/')} para ${slug} no fallback da ESPN`, () => {
-      for (const code of codes) {
-        expect(FOOTBALL_DATA_TO_ESPN[code]).toBe(slug)
-      }
-    })
-  }
+describe.each([
+  { title: 'Championship', codes: ['ELC', '2016'], slug: 'eng.2' },
+  { title: 'Eredivisie', codes: ['DED', '2003'], slug: 'ned.1' },
+  { title: 'Ligue 1', codes: ['FL1', '2015'], slug: 'fra.1' },
+])('$title em piloto pelo football-data', ({ codes, slug }) => {
+  it(`mantém o mapeamento ${codes.join('/')} para ${slug} no fallback da ESPN`, () => {
+    for (const code of codes) {
+      expect(FOOTBALL_DATA_TO_ESPN[code]).toBe(slug)
+    }
+  })
 })
