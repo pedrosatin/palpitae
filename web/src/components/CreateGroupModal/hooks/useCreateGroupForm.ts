@@ -4,10 +4,10 @@ import { buildApiUrl } from '../../../config'
 import { trackEvent } from '../../../analytics/ga'
 import { getGuideOrigin } from '../../../analytics/guideOrigin'
 import { apiFetch, CONNECTION_ERROR, readApiError } from '../../../lib/api'
-import { DEFAULT_SCORING, ScoringPreset } from '../constants'
+import { DEFAULT_SCORING, type ScoringPreset } from '../constants'
 import { selectableCompetitions } from '../competitionStatus'
 import type { CompetitionSelectGroups } from '../competitionStatus'
-import { Competition, CreatedGroup } from '../types'
+import type { Competition, CreatedGroup } from '../types'
 
 interface UseCreateGroupFormProps {
   isOpen: boolean

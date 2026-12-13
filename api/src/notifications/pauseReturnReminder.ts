@@ -30,7 +30,9 @@ export const PAUSE_GAP_DAYS = 21
 
 export type FetchBudgetState = { used: number; max: number }
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+const sleep = (ms: number) => new Promise((resolve) => {
+  setTimeout(resolve, ms)
+})
 
 class SubrequestBudgetError extends Error {
   constructor() {

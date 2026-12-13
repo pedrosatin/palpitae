@@ -13,6 +13,11 @@ const config: UserConfig = {
   plugins: [react(), guidesPlugin(), sitemapPlugin()],
   test: {
     environment: 'jsdom',
+    coverage: {
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['**/*.d.ts', '**/*.test.{ts,tsx}', 'src/test-setup.ts'],
+      reporter: ['text-summary', 'lcovonly'],
+    },
     globals: true,
     exclude: [...configDefaults.exclude, 'tests/e2e/**', 'tests/prod/**'],
     setupFiles: ['./src/test-setup.ts'],

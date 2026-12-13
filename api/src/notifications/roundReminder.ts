@@ -55,7 +55,9 @@ const UNSUB_RECHECK_MS = 5_000
 
 const D1_RETRY_MS = 250
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+const sleep = (ms: number) => new Promise((resolve) => {
+  setTimeout(resolve, ms)
+})
 
 /**
  * Roda a operação do D1 e, se ela falhar, repete uma vez depois de `D1_RETRY_MS`.
