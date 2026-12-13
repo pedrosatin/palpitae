@@ -120,7 +120,7 @@
         "vitest/no-disabled-tests": "error",
         "vitest/no-focused-tests": "error",
         "vitest/valid-expect": "warn",
-        "vitest/no-conditional-tests": "warn",
+        "vitest/no-conditional-tests": "error",
         "vitest/no-conditional-in-test": "off",
         "vitest/no-standalone-expect": "error",
         "vitest/prefer-called-with": "warn",

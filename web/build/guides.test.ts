@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { captureGuideOrigin } from '../src/analytics/guideOrigin'
@@ -22,9 +22,9 @@ const CONSENT_KEY = 'palpitae:analytics-consent'
 
 function expectOgImage(path: string) {
   const image = readFileSync(join(process.cwd(), 'public', path))
-  expect(image.readUInt32BE(16), path).toBe(1200)
-  expect(image.readUInt32BE(20), path).toBe(630)
-  expect(image.length, path).toBeLessThan(300_000)
+  assert.strictEqual(image.readUInt32BE(16), 1200, path)
+  assert.strictEqual(image.readUInt32BE(20), 630, path)
+  assert.isBelow(image.length, 300_000, path)
 }
 
 function jsonLdBlocks(html: string): Record<string, unknown>[] {
@@ -75,8 +75,8 @@ describe('guide catalog', () => {
       const webpRel = (figure!.webp ?? figure!.src.replace(/\.png$/i, '.webp')).replace(/^\//, '')
       const pngPath = join(publicDir, pngRel)
       const webpPath = join(publicDir, webpRel)
-      expect(existsSync(pngPath), pngPath).toBe(true)
-      expect(existsSync(webpPath), webpPath).toBe(true)
+      assert.isTrue(existsSync(pngPath), pngPath)
+      assert.isTrue(existsSync(webpPath), webpPath)
       expect(figure!.src.endsWith('.png')).toBe(true)
       expect(webpRel.endsWith('.webp')).toBe(true)
       const { width, height } = pngSize(pngPath)
@@ -138,7 +138,7 @@ describe('guide catalog', () => {
   it('separates published from updated, with published never after updated', () => {
     for (const g of guides) {
       expect(g.published).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-      expect(g.published <= g.updated, g.slug).toBe(true)
+      assert.isTrue(g.published <= g.updated, g.slug)
     }
   })
 
@@ -214,7 +214,7 @@ describe('guia do Brasileirão 2027', () => {
     ])
     expect(renderIndex()).not.toContain('competicao')
     for (const g of guides.filter((g) => g.slug !== guide.slug)) {
-      expect(renderGuide(g), g.slug).not.toContain('competicao')
+      assert.notInclude(renderGuide(g), 'competicao', g.slug)
     }
   })
 
@@ -312,7 +312,7 @@ describe('landing guide links', () => {
   it('points only to guides that exist in the catalog', () => {
     const slugs = new Set(guides.map((g) => g.slug))
     expect(LANDING_GUIDE_LINKS.length).toBeGreaterThanOrEqual(3)
-    for (const link of LANDING_GUIDE_LINKS) expect(slugs.has(link.slug), link.slug).toBe(true)
+    for (const link of LANDING_GUIDE_LINKS) assert.isTrue(slugs.has(link.slug), link.slug)
   })
 
   it('lists every catalog guide on the landing', () => {
@@ -338,7 +338,7 @@ describe('prévias de link', () => {
     const old = ['og-image.png', 'og-image-brasileirao-2026.png', 'og-convite.png', 'og-convite.svg']
     const guideFiles = guides.flatMap((g) => [`og/guias/${g.slug}.png`, `og/guias/${g.slug}.svg`])
     for (const path of [...old, ...guideFiles]) {
-      expect(existsSync(join(process.cwd(), 'public', path)), path).toBe(false)
+      assert.isFalse(existsSync(join(process.cwd(), 'public', path)), path)
     }
   })
 })
@@ -419,12 +419,10 @@ describe('Copa do Mundo 2026 no passado', () => {
     const sentences = text.split(/(?<=[.!?])\s+|\n/)
     for (const sentence of sentences) {
       if (/Copa( do Mundo)? 2026/.test(sentence)) {
-        expect(sentence, sentence).toMatch(/terminou|encerrad/)
+        assert.match(sentence, /terminou|encerrad/, sentence)
       }
-      expect(sentence, sentence).not.toMatch(
-        /(Palpitae|app)\b[^.]*\b(cobre|suporta|tem)\b[^.]*Copa/i,
-      )
-      expect(sentence, sentence).not.toMatch(/Copa[^.]*(disponíve(l|is)|em andamento)/i)
+      assert.notMatch(sentence, /(Palpitae|app)\b[^.]*\b(cobre|suporta|tem)\b[^.]*Copa/i, sentence)
+      assert.notMatch(sentence, /Copa[^.]*(disponíve(l|is)|em andamento)/i, sentence)
     }
   })
 })
@@ -740,7 +738,7 @@ describe('marco <main> nas páginas geradas', () => {
     expect(main.querySelector('h1')).not.toBeNull()
     expect(doc.querySelectorAll('h1')).toHaveLength(1)
     for (const selector of ['header.site', 'nav.crumbs', 'footer.site', '#cookie-consent']) {
-      expect(main.querySelector(selector), selector).toBeNull()
+      assert.isNull(main.querySelector(selector), selector)
     }
     expect(doc.querySelector('header.site')).not.toBeNull()
     expect(doc.querySelector('footer.site')).not.toBeNull()
@@ -809,7 +807,7 @@ describe('acabamento das páginas estáticas', () => {
       .replace(/@media \(prefers-color-scheme: light\)\{:root:not\(\[data-theme\]\)\{[^}]*\}\}/g, '')
     expect(rules).not.toMatch(/#[0-9a-f]{3,8}\b(?![\w-]*\s*\{)|\b(?:rgba?|hsla?)\(/i)
     const used = [...rules.matchAll(/var\((--(?:color|shadow)-[\w-]+)\)/g)].map(([, name]) => name!)
-    for (const name of used) expect(css, name).toContain(`${name}:`)
+    for (const name of used) assert.include(css, `${name}:`, name)
   })
 
   it('reserva a altura das capturas antes de a imagem carregar', () => {
