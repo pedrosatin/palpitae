@@ -1,10 +1,9 @@
-import { waitFor } from '@testing-library/react'
+import { act, waitFor } from '@testing-library/react'
 import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHookWithQuery } from '../../../test-utils'
 import { useCreateGroupForm } from './useCreateGroupForm'
 import { apiFetch } from '../../../lib/api'
 import { trackEvent } from '../../../analytics/ga'
-import { act } from '@testing-library/react'
 import { captureGuideOrigin } from '../../../analytics/guideOrigin'
 
 vi.mock('../../../lib/api', async (importOriginal) => ({

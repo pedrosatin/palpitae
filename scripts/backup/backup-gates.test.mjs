@@ -5,11 +5,10 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { mkdir, mkdtemp, writeFile, rm } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { dirname } from 'node:path'
 import {
   FORBIDDEN_EXAMPLE_RECIPIENTS,
   parseRecipientsText,

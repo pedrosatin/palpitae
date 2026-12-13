@@ -3,13 +3,15 @@ import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import * as ga from '../../analytics/ga'
 import StandingsTab, {
+  FORM_SIZE,
+  GENERAL_RANKING,
+  LEAGUE,
   computeStandings,
   isGeneralRanking,
   isLeagueTable,
   isStandingsTabEligible,
   standingsBucket,
 } from './StandingsTab'
-import { GENERAL_RANKING, LEAGUE, FORM_SIZE } from './StandingsTab'
 import { type Match } from '../MatchCard/types'
 import { readStandingsDraftShare } from '../../lib/standingsDraftShare'
 import { renderWithQuery as render } from '../../test-utils'
