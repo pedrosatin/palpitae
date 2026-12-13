@@ -48,7 +48,11 @@ jobs:
         if: github.event_name == 'pull_request'
         run: npm run lint:pr
 
-      - name: Knip
+      - name: Block Knip file, dependency, resolution, and cycle findings
+        if: github.event_name == 'pull_request'
+        run: npm run lint:dead-code -- --include files,dependencies,unresolved,cycles
+
+      - name: Knip full report
         if: always() && !cancelled() && github.event_name == 'pull_request'
         continue-on-error: true
         run: npm run lint:dead-code

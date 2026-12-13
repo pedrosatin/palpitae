@@ -115,6 +115,25 @@ void describe("static-analysis-pr gate", () => {
     assert.equal(newFindings(base, headChangedSig).length, 0);
   });
 
+  void it("allows reducing Qlty nesting that still exceeds the limit", () => {
+    const [base, improved, worse] = [5, 4, 6].map((depth) =>
+      buildQltyFinding(
+        {
+          ruleId: "qlty:nested-control-flow",
+          message: { text: `Deeply nested control flow (level = ${depth})` },
+          properties: { actual: depth, threshold: 4 },
+          locations: [{ physicalLocation: { artifactLocation: { uri: "api/src/a.ts" }, region: { startLine: 10 } } }],
+        },
+        ".",
+        new Map(),
+        stubReadLine,
+      ),
+    );
+
+    assert.deepEqual(newFindings([base], [improved]), []);
+    assert.deepEqual(newFindings([base], [worse]), [worse]);
+  });
+
   void it("blocks a new duplication clone even when replacing an old clone in the same file", () => {
     const base = [
       buildQltyFinding(

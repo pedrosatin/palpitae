@@ -3,7 +3,8 @@
   "workspaces": {
     ".": {
       "project": [
-        "scripts/**/*.mjs"
+        "scripts/**/*.mjs",
+        ".github/scripts/**/*.mjs"
       ],
       "entry": [
         "scripts/backup/{backup,prune,restore-rehearsal}.mjs"
@@ -16,7 +17,8 @@
       "project": [
         "src/**/*.ts",
         "scripts/**/*.ts"
-      ]
+      ],
+      "includeEntryExports": true
     },
     "web": {
       "entry": [
