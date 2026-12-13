@@ -62,7 +62,7 @@
     "typescript/require-array-sort-compare": "warn",
     "typescript/no-redundant-type-constituents": "warn",
     "import/no-cycle": "error",
-    "import/no-duplicates": "warn",
+    "import/no-duplicates": "error",
     "promise/catch-or-return": "warn",
     "promise/no-multiple-resolved": "error",
     "promise/no-return-wrap": "error",

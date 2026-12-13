@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   buildAuthUrl,
   generateNonce,
@@ -8,7 +8,6 @@ import {
   exchangeCode, verifyGoogleIdToken,
   clearJwksCacheForTest,
 } from './google'
-import { beforeAll, vi, beforeEach, afterEach } from 'vitest'
 import { base64UrlEncode } from './encoding'
 
 describe('generateState', () => {
