@@ -49,4 +49,25 @@ describe('comments-check extractor', () => {
     assert.equal(comments.length, 1)
     assert.match(comments[0].text, /# cfg/)
   })
+
+  void it('preserva posições com templates, interpolações, regex e escapes', () => {
+    const src = [
+      '#!/usr/bin/env node',
+      'const a = `x \\` ${"//" + /* ignored */ 1} y`;',
+      'const r = /[a/b]\\/c/gi; // after regex',
+      "const u = 'unterminated",
+      '// after unterminated',
+      '/* multi',
+      'line */',
+    ].join('\n')
+    const comments = extractJsFamilyComments(src, 'x.ts')
+    assert.deepEqual(
+      comments.map((c) => ({ line: c.line, endLine: c.endLine, kind: c.kind, text: c.text })),
+      [
+        { line: 3, endLine: 3, kind: 'line', text: '// after regex' },
+        { line: 5, endLine: 5, kind: 'line', text: '// after unterminated' },
+        { line: 6, endLine: 7, kind: 'block', text: '/* multi\nline */' },
+      ],
+    )
+  })
 })
