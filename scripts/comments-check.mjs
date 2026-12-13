@@ -59,7 +59,8 @@ const TRIPLE_SLASH_REF = /^\s*\/\/\/\s*<reference\b/
 const LICENSE_MARK =
   /\b(?:copyright|spdx-license|licensed under|apache license|mit license|mozilla public license)\b/i
 
-const PUBLIC_JSDOC_TAG = /@(?:param|returns?|throws|deprecated|see|template|example|typedef|property|satisfies)\b/
+const PUBLIC_JSDOC_TAG =
+  /@(?:param|returns?|throws|deprecated|see|template|example|typedef|property|satisfies)\b/
 
 /**
  * @typedef {{ file: string, line: number, endLine: number, kind: 'line'|'block'|'hash'|'sql', text: string, exception: string|null }} Comment
@@ -102,6 +103,230 @@ export function listScopedFiles() {
 }
 
 /**
+ * @typedef {{ source: string, rel: string, i: number, line: number, comments: Comment[] }} JsLexerState
+ */
+
+/** @param {JsLexerState} state */
+function advance(state) {
+  if (state.source[state.i] === '\n') state.line++
+  state.i++
+}
+
+/** @param {JsLexerState} state */
+function consumeEscape(state) {
+  advance(state)
+  if (state.i < state.source.length) advance(state)
+}
+
+/** @param {string} before @returns {boolean} */
+function startsRegex(before) {
+  const t = before.replace(/\s+$/u, '')
+  if (t.length === 0) return true
+  const c = t[t.length - 1]
+  return (
+    /[({[=,;:!?:&|~^%*/<>+-]/.test(c) ||
+    /\b(?:return|case|throw|new|typeof|void|delete|await|yield|in|of)$/.test(t)
+  )
+}
+
+/** @param {JsLexerState} state @param {boolean} record */
+function scanLineComment(state, record) {
+  const startLine = state.line
+  const start = state.i
+  state.i += 2
+  while (state.i < state.source.length && state.source[state.i] !== '\n') state.i++
+  if (!record) return
+  state.comments.push({
+    file: state.rel,
+    line: startLine,
+    endLine: startLine,
+    kind: 'line',
+    text: state.source.slice(start, state.i),
+    exception: null,
+  })
+}
+
+/** @param {JsLexerState} state @param {boolean} record */
+function scanBlockComment(state, record) {
+  const { source } = state
+  const startLine = state.line
+  const start = state.i
+  state.i += 2
+  while (state.i < source.length && !(source[state.i] === '*' && source[state.i + 1] === '/')) {
+    advance(state)
+  }
+  if (state.i < source.length) state.i += 2
+  if (!record) return
+  state.comments.push({
+    file: state.rel,
+    line: startLine,
+    endLine: state.line,
+    kind: 'block',
+    text: source.slice(start, state.i),
+    exception: null,
+  })
+}
+
+/** @param {JsLexerState} state @param {string} quote @param {boolean} stopAtNewline */
+function scanQuotedString(state, quote, stopAtNewline) {
+  const { source } = state
+  advance(state)
+  while (state.i < source.length) {
+    const ch = source[state.i]
+    if (ch === '\\') {
+      consumeEscape(state)
+      continue
+    }
+    if (ch === quote) {
+      advance(state)
+      return
+    }
+    if (stopAtNewline && ch === '\n') return
+    advance(state)
+  }
+}
+
+/** @param {JsLexerState} state */
+function scanRegexCharClass(state) {
+  const { source } = state
+  advance(state)
+  while (state.i < source.length && source[state.i] !== ']') {
+    if (source[state.i] === '\\') {
+      consumeEscape(state)
+      continue
+    }
+    advance(state)
+  }
+  if (state.i < source.length) advance(state)
+}
+
+/** @param {JsLexerState} state */
+function scanRegexLiteral(state) {
+  const { source } = state
+  advance(state)
+  while (state.i < source.length) {
+    const ch = source[state.i]
+    if (ch === '\\') {
+      consumeEscape(state)
+      continue
+    }
+    if (ch === '[') {
+      scanRegexCharClass(state)
+      continue
+    }
+    if (ch === '/') {
+      advance(state)
+      while (state.i < source.length && /[a-z]/i.test(source[state.i])) advance(state)
+      return
+    }
+    if (ch === '\n') return
+    advance(state)
+  }
+}
+
+/** @param {JsLexerState} state */
+function scanOpaqueTemplate(state) {
+  const { source } = state
+  advance(state)
+  while (state.i < source.length && source[state.i] !== '`') {
+    if (source[state.i] === '\\') {
+      consumeEscape(state)
+      continue
+    }
+    advance(state)
+  }
+  if (state.i < source.length) advance(state)
+}
+
+/** @param {JsLexerState} state @returns {number} */
+function stepTemplateInterpolation(state) {
+  const { source } = state
+  const ch = source[state.i]
+  const next = source[state.i + 1]
+  if (ch === '/' && next === '/') {
+    scanLineComment(state, false)
+  } else if (ch === '/' && next === '*') {
+    scanBlockComment(state, false)
+  } else if (ch === "'" || ch === '"') {
+    scanQuotedString(state, ch, false)
+  } else if (ch === '`') {
+    scanOpaqueTemplate(state)
+  } else {
+    advance(state)
+    if (ch === '{') return 1
+    if (ch === '}') return -1
+  }
+  return 0
+}
+
+/** @param {JsLexerState} state */
+function scanTemplateInterpolation(state) {
+  state.i += 2
+  let depth = 1
+  while (state.i < state.source.length && depth > 0) {
+    depth += stepTemplateInterpolation(state)
+  }
+}
+
+/** @param {JsLexerState} state */
+function scanTemplateLiteral(state) {
+  const { source } = state
+  advance(state)
+  while (state.i < source.length) {
+    const ch = source[state.i]
+    if (ch === '\\') {
+      consumeEscape(state)
+      continue
+    }
+    if (ch === '`') {
+      advance(state)
+      return
+    }
+    if (ch === '$' && source[state.i + 1] === '{') {
+      scanTemplateInterpolation(state)
+      continue
+    }
+    advance(state)
+  }
+}
+
+/** @param {JsLexerState} state */
+function skipShebang(state) {
+  const { source } = state
+  if (source.length < 2 || source[0] !== '#' || source[1] !== '!') return
+  while (state.i < source.length && source[state.i] !== '\n') advance(state)
+}
+
+/** @param {JsLexerState} state */
+function stepJsLexer(state) {
+  const { source } = state
+  const c = source[state.i]
+  const c2 = source[state.i + 1]
+
+  if (c === '/' && c2 === '/') {
+    scanLineComment(state, true)
+    return
+  }
+  if (c === '/' && c2 === '*') {
+    scanBlockComment(state, true)
+    return
+  }
+  if (c === "'" || c === '"') {
+    scanQuotedString(state, c, true)
+    return
+  }
+  if (c === '`') {
+    scanTemplateLiteral(state)
+    return
+  }
+  if (c === '/' && startsRegex(source.slice(Math.max(0, state.i - 80), state.i))) {
+    scanRegexLiteral(state)
+    return
+  }
+  advance(state)
+}
+
+/**
  * Extrai comentários de um arquivo TS/JS/CSS-like com lexer que respeita
  * strings, template literals e regex literais o bastante para não contar
  * `//` dentro de strings.
@@ -110,211 +335,11 @@ export function listScopedFiles() {
  * @returns {Comment[]}
  */
 export function extractJsFamilyComments(source, rel) {
-  /** @type {Comment[]} */
-  const comments = []
-  let i = 0
-  const n = source.length
-  let line = 1
-
-  const advance = () => {
-    if (source[i] === '\n') line++
-    i++
-  }
-
-  const peek = (k = 0) => source[i + k]
-
-  const startsRegex = (before) => {
-    // Heurística: após tokens que admitem regex literal
-    const t = before.replace(/\s+$/u, '')
-    if (t.length === 0) return true
-    const c = t[t.length - 1]
-    return /[({[=,;:!?:&|~^%*/<>+-]/.test(c) || /\b(?:return|case|throw|new|typeof|void|delete|await|yield|in|of)$/.test(t)
-  }
-
-  while (i < n) {
-    const c = peek()
-    const c2 = peek(1)
-
-    // shebang only at file start
-    if (i === 0 && c === '#' && c2 === '!') {
-      while (i < n && peek() !== '\n') advance()
-      continue
-    }
-
-    // line comment
-    if (c === '/' && c2 === '/') {
-      const startLine = line
-      const start = i
-      i += 2
-      while (i < n && peek() !== '\n') i++
-      const text = source.slice(start, i)
-      comments.push({
-        file: rel,
-        line: startLine,
-        endLine: startLine,
-        kind: 'line',
-        text,
-        exception: null,
-      })
-      continue
-    }
-
-    // block comment
-    if (c === '/' && c2 === '*') {
-      const startLine = line
-      const start = i
-      i += 2
-      while (i < n && !(peek() === '*' && peek(1) === '/')) {
-        advance()
-      }
-      if (i < n) {
-        i += 2 // */
-      }
-      const endLine = line
-      const text = source.slice(start, i)
-      comments.push({
-        file: rel,
-        line: startLine,
-        endLine,
-        kind: 'block',
-        text,
-        exception: null,
-      })
-      continue
-    }
-
-    // string '
-    if (c === "'" || c === '"') {
-      const q = c
-      advance()
-      while (i < n) {
-        if (peek() === '\\') {
-          advance()
-          if (i < n) advance()
-          continue
-        }
-        if (peek() === q) {
-          advance()
-          break
-        }
-        if (peek() === '\n') break // unterminated
-        advance()
-      }
-      continue
-    }
-
-    // template literal
-    if (c === '`') {
-      advance()
-      while (i < n) {
-        if (peek() === '\\') {
-          advance()
-          if (i < n) advance()
-          continue
-        }
-        if (peek() === '`') {
-          advance()
-          break
-        }
-        if (peek() === '$' && peek(1) === '{') {
-          // skip until matching }; naive depth for nested templates is enough for comment hunt
-          i += 2
-          let depth = 1
-          while (i < n && depth > 0) {
-            if (peek() === '/' && peek(1) === '/') {
-              while (i < n && peek() !== '\n') advance()
-              continue
-            }
-            if (peek() === '/' && peek(1) === '*') {
-              i += 2
-              while (i < n && !(peek() === '*' && peek(1) === '/')) advance()
-              if (i < n) i += 2
-              continue
-            }
-            if (peek() === "'" || peek() === '"') {
-              const q = peek()
-              advance()
-              while (i < n) {
-                if (peek() === '\\') {
-                  advance()
-                  if (i < n) advance()
-                  continue
-                }
-                if (peek() === q) {
-                  advance()
-                  break
-                }
-                advance()
-              }
-              continue
-            }
-            if (peek() === '`') {
-              // nested template — recurse by consuming until close then continue
-              advance()
-              // fall through simple: treat nested as opaque until we see unbalanced braces poorly;
-              // for comment counting, nested templates with comments are rare; skip to next `
-              while (i < n && peek() !== '`') {
-                if (peek() === '\\') {
-                  advance()
-                  if (i < n) advance()
-                  continue
-                }
-                advance()
-              }
-              if (i < n) advance()
-              continue
-            }
-            if (peek() === '{') depth++
-            else if (peek() === '}') depth--
-            advance()
-          }
-          continue
-        }
-        advance()
-      }
-      continue
-    }
-
-    // regex literal
-    if (c === '/') {
-      const before = source.slice(Math.max(0, i - 80), i)
-      if (startsRegex(before)) {
-        advance()
-        while (i < n) {
-          if (peek() === '\\') {
-            advance()
-            if (i < n) advance()
-            continue
-          }
-          if (peek() === '[') {
-            advance()
-            while (i < n && peek() !== ']') {
-              if (peek() === '\\') {
-                advance()
-                if (i < n) advance()
-                continue
-              }
-              advance()
-            }
-            if (i < n) advance()
-            continue
-          }
-          if (peek() === '/') {
-            advance()
-            while (i < n && /[a-z]/i.test(peek())) advance()
-            break
-          }
-          if (peek() === '\n') break
-          advance()
-        }
-        continue
-      }
-    }
-
-    advance()
-  }
-
-  return comments
+  /** @type {JsLexerState} */
+  const state = { source, rel, i: 0, line: 1, comments: [] }
+  skipShebang(state)
+  while (state.i < source.length) stepJsLexer(state)
+  return state.comments
 }
 
 /**
