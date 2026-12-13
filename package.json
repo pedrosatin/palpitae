@@ -17,11 +17,15 @@
     "check:comments": "node scripts/comments-check.mjs",
     "typecheck": "npm --prefix api run typecheck && npm --prefix web run type-check",
     "check": "npm run lint && npm run typecheck && npm test",
-    "backup:restore": "node scripts/backup/restore.mjs"
+    "backup:restore": "node scripts/backup/restore.mjs",
+    "lint:dead-code": "knip",
+    "lint:pr": "node .github/scripts/static-analysis-pr.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.13.3",
+    "knip": "^6.55.0",
     "oxfmt": "^0.59.0",
-    "oxlint": "^1.74.0"
+    "oxlint": "^1.74.0",
+    "oxlint-tsgolint": "^7.0.2009"
   }
 }

@@ -1,7 +1,106 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "react",
+    "typescript",
+    "unicorn",
+    "oxc"
+  ],
+  "options": {
+    "typeAware": true
+  },
   "categories": {
     "correctness": "error"
   },
-  "ignorePatterns": ["dist/", "node_modules/", ".wrangler/"]
+  "rules": {
+    "typescript/no-explicit-any": "warn",
+    "typescript/ban-ts-comment": "warn",
+    "typescript/no-floating-promises": "warn",
+    "eslint/complexity": [
+      "warn",
+      20
+    ],
+    "eslint/max-depth": [
+      "warn",
+      3
+    ],
+    "eslint/max-nested-callbacks": [
+      "warn",
+      4
+    ],
+    "eslint/max-params": [
+      "warn",
+      5
+    ],
+    "eslint/max-lines-per-function": [
+      "warn",
+      {
+        "max": 150,
+        "skipBlankLines": true,
+        "skipComments": true
+      }
+    ],
+    "react/react-in-jsx-scope": "off",
+    "eslint/no-unmodified-loop-condition": "warn",
+    "eslint/preserve-caught-error": "warn",
+    "typescript/no-misused-promises": "warn",
+    "typescript/no-unsafe-assignment": "warn",
+    "react/globals": "warn",
+    "react/purity": "warn",
+    "react/refs": "warn",
+    "react/set-state-in-effect": "warn",
+    "react-hooks/exhaustive-deps": "warn",
+    "typescript/no-meaningless-void-operator": "warn",
+    "typescript/no-implied-eval": "warn",
+    "typescript/unbound-method": "warn",
+    "typescript/no-misused-spread": "warn",
+    "typescript/no-base-to-string": "warn",
+    "typescript/await-thenable": "warn",
+    "typescript/restrict-template-expressions": "warn",
+    "typescript/require-array-sort-compare": "warn",
+    "typescript/no-redundant-type-constituents": "warn"
+  },
+  "ignorePatterns": [
+    "dist/",
+    "dist-ssr/",
+    "node_modules/",
+    ".wrangler/"
+  ],
+  "overrides": [
+    {
+      "files": [
+        "api/**/*.test.ts",
+        "web/{build,functions,scripts,src,tests}/**/*.test.{ts,tsx}"
+      ],
+      "plugins": [
+        "react",
+        "typescript",
+        "unicorn",
+        "oxc",
+        "vitest"
+      ],
+      "rules": {
+        "vitest/expect-expect": [
+          "warn",
+          {
+            "assertFunctionNames": [
+              "expect",
+              "expectTypeOf",
+              "assert",
+              "assertType",
+              "screen.findBy*",
+              "expectInviteDetails",
+              "expectGoogleDataNoticeBeforeCta",
+              "expectUncertainKeepsReservation"
+            ]
+          }
+        ],
+        "vitest/no-conditional-expect": "warn",
+        "vitest/no-identical-title": "error",
+        "vitest/no-disabled-tests": "error",
+        "vitest/no-focused-tests": "error",
+        "vitest/valid-expect": "warn"
+      }
+    }
+  ]
 }

@@ -1,0 +1,37 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "workspaces": {
+    ".": {
+      "project": [
+        "scripts/**/*.mjs"
+      ],
+      "entry": [
+        "scripts/backup/{backup,prune,restore-rehearsal}.mjs"
+      ],
+      "ignoreBinaries": [
+        "sqlite3"
+      ]
+    },
+    "api": {
+      "project": [
+        "src/**/*.ts",
+        "scripts/**/*.ts"
+      ]
+    },
+    "web": {
+      "entry": [
+        "functions/**/[^_]*.ts"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx}",
+        "functions/**/*.ts",
+        "scripts/**/*.mjs",
+        "build/**/*.ts",
+        "tests/**/*.ts"
+      ],
+      "ignoreBinaries": [
+        "magick"
+      ]
+    }
+  }
+}

@@ -1,0 +1,80 @@
+name: Static analysis
+
+on:
+  workflow_call:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analysis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            api/package-lock.json
+            web/package-lock.json
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          npm ci --prefix api
+          npm ci --prefix web
+
+      - name: Install Qlty
+        run: |
+          archive="$RUNNER_TEMP/qlty.tar.xz"
+          curl -fsSL --retry 3 -o "$archive" https://github.com/qltysh/qlty/releases/download/v0.680.0/qlty-x86_64-unknown-linux-gnu.tar.xz
+          echo "ca943cabea2a7f8999d74e718ae217b9e9bd63a12f854d44a3765990fbfecf2a  $archive" | sha256sum -c -
+          tar -xJf "$archive" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/qlty-x86_64-unknown-linux-gnu" >> "$GITHUB_PATH"
+
+      - name: Block new Oxlint and Qlty findings
+        if: github.event_name == 'pull_request'
+        run: npm run lint:pr
+
+      - name: Knip
+        if: always() && !cancelled() && github.event_name == 'pull_request'
+        continue-on-error: true
+        run: npm run lint:dead-code
+
+      - name: Write full report
+        if: github.event_name != 'pull_request'
+        env:
+          NO_COLOR: '1'
+        run: |
+          report() {
+            local title="$1" status=0
+            shift
+            "$@" > "$RUNNER_TEMP/static-analysis.txt" 2>&1 || status=$?
+            sed -i -E $'s/\x1b\\[[0-9;]*[[:alpha:]]//g' "$RUNNER_TEMP/static-analysis.txt"
+            printf '\n## %s\n\n<details><summary>Exit status %s</summary>\n\n~~~~text\n' "$title" "$status"
+            head -c 180000 "$RUNNER_TEMP/static-analysis.txt"
+            printf '\n~~~~\n\n</details>\n'
+            if [ "$(wc -c < "$RUNNER_TEMP/static-analysis.txt")" -gt 180000 ]; then
+              printf '\nOutput truncated in the summary. See the job log for the full output.\n'
+              cat "$RUNNER_TEMP/static-analysis.txt" >&2
+            fi
+          }
+          {
+            printf '# Static analysis\n'
+            report Oxlint npx --no-install oxlint api web scripts -f unix
+            report Knip npm run lint:dead-code
+            report "Qlty smells" qlty smells --all --no-snippets --no-upgrade-check
+            report "Qlty complexity" qlty metrics --all --sort complexity --limit 20 --no-upgrade-check
+          } >> "$GITHUB_STEP_SUMMARY"
