@@ -16,6 +16,8 @@ const METRIC_QLTY_RULES = new Set([
   "qlty:function-complexity",
   "qlty:file-complexity",
   "qlty:nested-control-flow",
+  "qlty:return-statements",
+  "qlty:function-parameters",
   "qlty:similar-code",
   "qlty:identical-code",
 ]);
@@ -43,8 +45,8 @@ export function normalizeMetricMessage(rule, message) {
 export function extractMetricValue(rule, message, properties) {
   if (typeof properties?.actual === "number") return properties.actual;
   if (METRIC_OXLINT_RULES.has(rule)) {
-    const match = message.match(/\d+/);
-    return match ? Number(match[0]) : null;
+    const match = message.match(/(?:complexity of |\()(\d+)\)?\. Maximum/) ?? message.match(/\d+/);
+    return match ? Number(match[1] ?? match[0]) : null;
   }
   return null;
 }
