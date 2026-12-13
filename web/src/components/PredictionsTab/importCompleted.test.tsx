@@ -7,10 +7,35 @@ import { groupsListQueryOptions } from '../../lib/groupsList'
 import { makeMatch } from '../matchFixtures'
 import PredictionsTab from './PredictionsTab'
 import { usePredictionsTab } from './usePredictionsTab'
-import { createTestQueryClient, renderWithQuery as render, renderHookWithQuery as renderHook } from '../../test-utils'
+import {
+  createTestQueryClient,
+  renderWithQuery as render,
+  renderHookWithQuery as renderHook,
+} from '../../test-utils'
 
 vi.mock('../../analytics/ga', () => ({ trackEvent: vi.fn() }))
 afterEach(() => vi.restoreAllMocks())
+
+function requestUrl(input: RequestInfo | URL): string {
+  if (typeof input === 'string') return input
+  return input instanceof URL ? input.href : input.url
+}
+
+function requestJson(init?: RequestInit): unknown {
+  if (typeof init?.body !== 'string') throw new TypeError('requisição sem corpo em texto')
+  return JSON.parse(init.body)
+}
+
+function targetGroupId(body: unknown): string {
+  if (
+    typeof body === 'object' &&
+    body !== null &&
+    'target_group_id' in body &&
+    typeof body.target_group_id === 'string'
+  )
+    return body.target_group_id
+  throw new TypeError('importação sem target_group_id')
+}
 
 function setup({
   imported = 1,
@@ -23,7 +48,7 @@ function setup({
   const completed = new Set<string>()
   let posts = 0
   const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
-    const path = String(url)
+    const path = requestUrl(url)
     const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
     if (path.includes('/matches'))
       return json({ matches: [makeMatch({ id: 'm', round: '1' })], default_round: '1' })
@@ -34,7 +59,7 @@ function setup({
       if (networkDown) throw new TypeError('Failed to fetch')
       if (failed) return json({ error: 'Falha ao importar' }, 500)
       if (badGateway) return new Response('<html><h1>502 Bad Gateway</h1></html>', { status: 502 })
-      if (imported > 0) completed.add(JSON.parse(String(init?.body)).target_group_id)
+      if (imported > 0) completed.add(targetGroupId(requestJson(init)))
       return json({ imported, locked_skipped: skipped })
     }
     if (path.includes('/predictions?')) {
@@ -78,7 +103,7 @@ describe('Barra de importação', () => {
     const { fetchMock } = setup()
     const groupsCalls = () =>
       fetchMock.mock.calls.filter(([url]) => {
-        const path = String(url)
+        const path = requestUrl(url)
         return path.includes('/groups') && !path.includes('/round-standings')
       }).length
     const queryClient = createTestQueryClient()
@@ -141,7 +166,7 @@ describe('Barra de importação', () => {
     const original = fetchMock.getMockImplementation()!
     let finish!: (response: Response) => void
     fetchMock.mockImplementation((url, init) =>
-      String(url).includes('/predictions/import')
+      requestUrl(url).includes('/predictions/import')
         ? new Promise<Response>((resolve) => {
             finish = resolve
           })
@@ -181,7 +206,7 @@ describe('Barra de importação', () => {
     const original = fetchMock.getMockImplementation()!
     const pending: Array<(response: Response) => void> = []
     fetchMock.mockImplementation((url, init) =>
-      String(url).includes('/predictions?')
+      requestUrl(url).includes('/predictions?')
         ? new Promise<Response>((resolve) => {
             pending.push(resolve)
           })
@@ -213,7 +238,7 @@ describe('Barra de importação', () => {
 
     let finish!: (response: Response) => void
     fetchMock.mockImplementation((url, init) =>
-      String(url).includes('/predictions/import')
+      requestUrl(url).includes('/predictions/import')
         ? new Promise<Response>((resolve) => {
             finish = resolve
           })
@@ -240,7 +265,7 @@ describe('Barra de importação', () => {
     await waitFor(() => expect(view.result.current.importSourceId).toBe('source'))
     let finish!: (response: Response) => void
     fetchMock.mockImplementation((url, init) =>
-      String(url).includes('/predictions?group_id=target')
+      requestUrl(url).includes('/predictions?group_id=target')
         ? new Promise<Response>((resolve) => {
             finish = resolve
           })
@@ -270,11 +295,11 @@ describe('Barra de importação', () => {
     }) {
       const posts: unknown[] = []
       vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
-        const path = String(url)
+        const path = requestUrl(url)
         const json = (data: unknown) => new Response(JSON.stringify(data))
         if (init?.method === 'PUT') return json({ ok: true })
         if (path.includes('/predictions/import')) {
-          posts.push(JSON.parse(String(init?.body)))
+          posts.push(requestJson(init))
           return json({ imported: 1 })
         }
         if (path.includes('/matches'))
