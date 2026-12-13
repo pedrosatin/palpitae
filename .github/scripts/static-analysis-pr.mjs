@@ -15,6 +15,9 @@ const METRIC_OXLINT_RULES = new Set([
 const METRIC_QLTY_RULES = new Set([
   "qlty:function-complexity",
   "qlty:file-complexity",
+  "qlty:nested-control-flow",
+  "qlty:return-statements",
+  "qlty:function-parameters",
   "qlty:similar-code",
   "qlty:identical-code",
 ]);
@@ -42,8 +45,8 @@ export function normalizeMetricMessage(rule, message) {
 export function extractMetricValue(rule, message, properties) {
   if (typeof properties?.actual === "number") return properties.actual;
   if (METRIC_OXLINT_RULES.has(rule)) {
-    const match = message.match(/\d+/);
-    return match ? Number(match[0]) : null;
+    const match = message.match(/(?:complexity of |\()(\d+)\)?\. Maximum/) ?? message.match(/\d+/);
+    return match ? Number(match[1] ?? match[0]) : null;
   }
   return null;
 }
@@ -128,8 +131,8 @@ function oxlintFindings(root, cwd, renames = new Map()) {
   return JSON.parse(output).diagnostics.map((diag) => buildOxlintFinding(diag, cwd, renames));
 }
 
-function qltyFindings(cwd, targets, renames = new Map()) {
-  const output = run(process.env.QLTY_BIN ?? "qlty", ["smells", ...targets, "--quiet", "--sarif", "--no-upgrade-check"], cwd);
+function qltyFindings(cwd, renames = new Map()) {
+  const output = run(process.env.QLTY_BIN ?? "qlty", ["smells", "--all", "--quiet", "--sarif", "--no-upgrade-check"], cwd);
   return JSON.parse(output).runs.flatMap(({ results }) =>
     results.map((result) => buildQltyFinding(result, cwd, renames)),
   );
@@ -188,7 +191,7 @@ function main() {
     worktreeAdded = true;
     prepareBaseline(root, baseline);
     const oxlint = newFindings(oxlintFindings(root, baseline), oxlintFindings(root, root, renames));
-    const qlty = newFindings(qltyFindings(baseline, ["--all"]), qltyFindings(root, ["--upstream", upstream], renames));
+    const qlty = newFindings(qltyFindings(baseline), qltyFindings(root, renames));
     for (const finding of [...oxlint, ...qlty]) {
       console.error(finding.location, finding.rule, finding.message);
     }

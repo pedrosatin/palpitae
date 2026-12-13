@@ -25,3 +25,12 @@ test_patterns = [
 
 [smells]
 mode = "block"
+
+[smells.function_complexity]
+threshold = 16
+
+[smells.nested_control_flow]
+threshold = 4
+
+[smells.identical_code]
+threshold = 12
