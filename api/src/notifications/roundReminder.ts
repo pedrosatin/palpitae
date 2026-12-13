@@ -1,10 +1,9 @@
 import type { AnalyticsEngineDataset, D1Database } from '@cloudflare/workers-types'
-import { googleSubOf, hasPilotAccess } from '../auth/permissions'
+import { type PilotAccess, withPilotAccess } from '../auth/permissions'
 import { notBannedSql } from '../groups/ranking'
 import { lockedSql } from '../matches/locking'
 import { isoSeconds } from '../matches/matchUpsert'
 import { hashUserId, logEvent } from '../observability/events'
-import type { Env } from '../types'
 import { EmailError, sendEmail } from './email'
 import {
   MailjetError,
@@ -453,22 +452,6 @@ function byQueueOrder(a: Digest, b: Digest): number {
   return a.userId < b.userId ? -1 : 1
 }
 
-function withPilotAccess(rows: PendingRow[], access: PilotAccess): PendingRow[] {
-  const allowed = new Map<string, boolean>()
-  return rows.filter((row) => {
-    if (row.competition_visibility !== 'pilot') return true
-    let ok = allowed.get(row.user_id)
-    if (ok === undefined) {
-      ok = hasPilotAccess(
-        { email: row.email, googleSub: googleSubOf(row.provider, row.provider_id) },
-        access,
-      )
-      allowed.set(row.user_id, ok)
-    }
-    return ok
-  })
-}
-
 function countRounds(digests: Digest[]): number {
   const rounds = new Set<string>()
   for (const digest of digests) {
@@ -828,8 +811,6 @@ async function dispatchDigests(
 
   return { sent, matchesListed, failedUserIds, unsubscribedUserIds }
 }
-
-type PilotAccess = Pick<Env, 'ADMIN_EMAIL' | 'ADMIN_GOOGLE_SUB' | 'PILOT_EMAILS'>
 
 export type ReminderOptions = {
   fetchBudgetState?: FetchBudget
