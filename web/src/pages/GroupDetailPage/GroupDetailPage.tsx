@@ -211,9 +211,9 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
   if (joinedGroupName) lastJoinedGroupNameRef.current = joinedGroupName
 
   useEffect(() => {
-    if (!joinedGroupName) return
+    if (!(location.state as { joinedGroupName?: string } | null)?.joinedGroupName) return
     navigate({ pathname: location.pathname, search: location.search }, { replace: true })
-  }, [joinedGroupName])
+  }, [location.state, location.pathname, location.search, navigate])
 
   const groupShown = Boolean(group) && !loading && !error
   useEffect(() => {

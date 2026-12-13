@@ -105,15 +105,15 @@ function CompactPlaceholder({ rows, hasMore }: { rows: number; hasMore: boolean 
             {Array.from({ length: rows }, (_, index) => (
               <tr key={index}>
                 <td className={styles.tdPos}>{index + 1}</td>
-                <td className={styles.tdName}>
+                <td className={styles.tdName} aria-hidden="true">
                   <div className={styles.nameCell}>
                     <span className={styles.placeholderAvatar} />
                     <span className={styles.placeholderName} />
                   </div>
                 </td>
-                <td />
-                <td />
-                <td className={styles.tdExact} />
+                <td aria-hidden="true" />
+                <td aria-hidden="true" />
+                <td className={styles.tdExact} aria-hidden="true" />
               </tr>
             ))}
           </tbody>

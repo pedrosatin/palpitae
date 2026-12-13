@@ -1,5 +1,5 @@
 import CheckIcon from '../CheckIcon'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { buildApiUrl } from '../../config'
 import { type JoinGroupEntryMethod, trackJoinGroup } from '../../analytics/funnel'
 import { trackEvent } from '../../analytics/ga'
@@ -93,10 +93,12 @@ export default function JoinGroupModal({
     void submitCode(code)
   }
 
+  const submitInitialCode = useEffectEvent(() => void submitCode(initialCode))
+
   useEffect(() => {
     if (!isOpen || !autoSubmit || autoSubmitted.current) return
     autoSubmitted.current = true
-    void submitCode(initialCode)
+    submitInitialCode()
   }, [isOpen, autoSubmit])
 
   return (
