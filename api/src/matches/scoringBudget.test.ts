@@ -490,4 +490,59 @@ describe('scoreUnprocessedMatches com teto de chamadas', () => {
     expect(counted.calls()).toBe(0)
     expect(scoredIds(sqlite)).toEqual(['leg2'])
   })
+
+  it('o ranking bate com a soma dos palpites depois de cada gravação, também com execuções simultâneas', async () => {
+    const { sqlite, db } = setupTieAndLeague()
+    const RANKING = `SELECT group_id, user_id, SUM(points_awarded + penalty_points + classified_points) AS total_points,
+      SUM(CASE WHEN points_awarded = 3 THEN 1 ELSE 0 END) AS exact_hits
+      FROM predictions GROUP BY group_id, user_id ORDER BY group_id, user_id`
+    sqlite.exec(`INSERT INTO leaderboard (group_id, user_id, total_points, exact_hits)
+      SELECT group_id, user_id, SUM(points_awarded + penalty_points + classified_points),
+        SUM(CASE WHEN points_awarded = 3 THEN 1 ELSE 0 END)
+      FROM predictions GROUP BY group_id, user_id`)
+    const checked: unknown[] = []
+    const watched = new Proxy(db, {
+      get(target, prop) {
+        const value: unknown = Reflect.get(target, prop, target)
+        if (prop !== 'batch') return typeof value === 'function' ? value.bind(target) : value
+        return async (statements: D1PreparedStatement[]) => {
+          const result = await target.batch(statements)
+          checked.push(
+            sqlite
+              .prepare(`SELECT group_id, user_id, total_points, exact_hits FROM leaderboard ORDER BY group_id, user_id`)
+              .all(),
+          )
+          expect(checked.at(-1)).toEqual(sqlite.prepare(RANKING).all())
+          return result
+        }
+      },
+    })
+
+    const runs = await Promise.all([
+      scoreUnprocessedMatches('c1', watched, 6),
+      scoreUnprocessedMatches('c1', watched, 6),
+    ])
+    await scoreUnprocessedMatches('c1', watched)
+
+    expect(runs.some((run) => run.scored > 0)).toBe(true)
+    expect(checked.length).toBeGreaterThan(3)
+  })
+
+  it('recompõe também o grupo que só aparece numa gravação anterior à última', async () => {
+    const { sqlite, db } = setupTieAndLeague()
+    sqlite.exec(`
+      INSERT INTO groups (id, name, competition_id, owner_user_id, invite_code)
+        VALUES ('g2', 'Outro', 'c1', 'u002', 'INV2');
+      INSERT INTO group_members (id, group_id, user_id) VALUES ('g2-u002', 'g2', 'u002');
+      INSERT INTO predictions (id, user_id, group_id, match_id, predicted_home_score, predicted_away_score)
+        VALUES ('x1', 'u002', 'g2', 'liga1', 1, 0);
+      INSERT INTO leaderboard (group_id, user_id, total_points, exact_hits) VALUES ('g2', 'u002', 99, 0);
+    `)
+
+    expect(await scoreUnprocessedMatches('c1', db)).toEqual({ scored: 5, complete: true })
+
+    expect(
+      sqlite.prepare(`SELECT total_points, exact_hits FROM leaderboard WHERE group_id = 'g2'`).all(),
+    ).toEqual([{ total_points: 3, exact_hits: 1 }])
+  })
 })
