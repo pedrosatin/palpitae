@@ -396,6 +396,10 @@ const datasets = {
 
 type Dataset = keyof typeof datasets
 
+const sharedReads: Record<string, Read> = {
+  '/auth/passkeys': () => ({ passkeys: [] }),
+}
+
 /** Instala uma API simulada com estado isolado por página. */
 export async function mockApi(page: Page, { dataset = 'demo', latencyMs = 300 }: MockOptions = {}) {
   const api = demoRoutes(datasets[dataset]())
@@ -406,7 +410,7 @@ export async function mockApi(page: Page, { dataset = 'demo', latencyMs = 300 }:
     const path = pathname.slice('/api'.length)
 
     if (method === 'GET') {
-      const read = api.read(path, searchParams)
+      const read = api.read(path, searchParams) ?? sharedReads[path]
       if (read) return route.fulfill({ json: read() })
     } else {
       await new Promise((resolve) => setTimeout(resolve, latencyMs))

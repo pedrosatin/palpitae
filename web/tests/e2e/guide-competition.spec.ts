@@ -65,7 +65,9 @@ test.describe('Guia do Brasileirão com a competição escolhida na criação', 
     })
 
     await page.goto(`/entrar${query}`)
-    const googleRequest = page.waitForRequest('**/auth/google**')
+    const googleRequest = page.waitForRequest(
+      (request) => new URL(request.url()).pathname === '/auth/google',
+    )
     await page.getByRole('button', { name: 'Entrar com Google' }).click()
 
     const url = new URL((await googleRequest).url())
