@@ -471,15 +471,15 @@ function scorePrediction(
 }
 
 /**
- * Pontua os jogos de uma gravação. Lê os palpites, calcula os pontos e grava num
- * `batch` só, que é uma transação: os pontos, o `scored_at` de cada jogo e o
- * ranking dos grupos com palpite neles. O jogo fica marcado como pontuado junto
- * com os pontos e o ranking, ou nada muda.
+ * Pontua os jogos de uma gravação num `batch` só (uma transação): pontos, `scored_at`
+ * e ranking. Sem `recomputeRanking` o ranking soma a diferença de pontos; com ele é
+ * refeito dos palpites e corrige qualquer desvio. A execução refaz na última gravação.
  */
 async function scoreWrite(
   db: D1Database,
   matches: UnscoredMatchRow[],
   ties: Map<string, TieInfo<TieMatchRow>>,
+  recomputeRanking: boolean,
 ): Promise<void> {
   const toScore = new Map<string, MatchToScore>(
     matches.map((m) => {
@@ -512,6 +512,24 @@ async function scoreWrite(
     affectedGroups.add(p.group_id)
   }
 
+  const rankingDeltaStmt = db.prepare(
+    `INSERT INTO leaderboard (group_id, user_id, total_points, exact_hits, last_updated)
+     SELECT p.group_id, p.user_id,
+       SUM(json_extract(scored.value, '$[1]') + json_extract(scored.value, '$[2]')
+         + json_extract(scored.value, '$[3]') * g.points_classified
+         - (${PREDICTION_POINTS_SQL})),
+       SUM((CASE WHEN g.points_exact > g.points_winner
+              AND json_extract(scored.value, '$[1]') = g.points_exact THEN 1 ELSE 0 END)
+         - (${EXACT_HIT_SQL})), ?
+     FROM json_each(?) AS scored
+     JOIN predictions p ON p.id = json_extract(scored.value, '$[0]')
+     JOIN groups g ON g.id = p.group_id AND ${ACTIVE_GROUP_SQL}
+     WHERE ${UNCHANGED_RESULT_SQL}
+     GROUP BY p.group_id, p.user_id
+     ON CONFLICT (group_id, user_id) DO UPDATE SET
+       total_points = total_points + excluded.total_points,
+       exact_hits = exact_hits + excluded.exact_hits, last_updated = excluded.last_updated`,
+  )
   const updatePointsStmt = db.prepare(
     `UPDATE predictions SET points_awarded = json_extract(scored.value, '$[1]'),
        penalty_points = json_extract(scored.value, '$[2]'),
@@ -531,11 +549,13 @@ async function scoreWrite(
     const scored = pointsByMatch.get(m.id) ?? []
     for (let i = 0; i < scored.length; i += PREDICTIONS_PER_STATEMENT) {
       const chunk = scored.slice(i, i + PREDICTIONS_PER_STATEMENT)
-      statements.push(updatePointsStmt.bind(JSON.stringify(chunk), ...unchanged))
+      const json = JSON.stringify(chunk)
+      if (!recomputeRanking) statements.push(rankingDeltaStmt.bind(now, json, ...unchanged))
+      statements.push(updatePointsStmt.bind(json, ...unchanged))
     }
     statements.push(markScoredStmt.bind(now, m.id, ...unchanged))
   }
-  if (affectedGroups.size > 0) {
+  if (recomputeRanking && affectedGroups.size > 0) {
     statements.push(leaderboardRefreshStatement(db, Array.from(affectedGroups)))
   }
   await db.batch(statements)
@@ -595,9 +615,11 @@ export async function scoreUnprocessedMatches(
 
   let calls = PLAN_CALLS
   let scored = 0
-  for (const write of packWrites(buildUnits(matchesToScore, ties))) {
+  const writes = packWrites(buildUnits(matchesToScore, ties))
+  for (const [i, write] of writes.entries()) {
     if (calls + WRITE_CALLS > maxCalls) return { scored, complete: false }
-    await scoreWrite(db, write.matches, ties)
+    const lastOfRun = i === writes.length - 1 || calls + 2 * WRITE_CALLS > maxCalls
+    await scoreWrite(db, write.matches, ties, lastOfRun)
     calls += WRITE_CALLS
     scored += write.matches.length
   }
