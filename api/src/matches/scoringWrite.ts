@@ -53,6 +53,19 @@ const UNCHANGED_RESULT_SQL = `EXISTS (SELECT 1 FROM matches WHERE id = ? AND sta
 
 function unchangedResultBinds(m: ResultSnapshot, tie: { role?: string; partner?: LegSnapshot | null } | undefined) {
   const leg1 = tie?.role === 'leg2' ? tie.partner : null
+  const prior = leg1
+    ? [
+        leg1.id,
+        leg1.status,
+        leg1.home_score,
+        leg1.away_score,
+        leg1.home_team_id,
+        leg1.away_team_id,
+        leg1.phase,
+        leg1.leg,
+        leg1.start_time,
+      ]
+    : Array.from<string | number | null>({ length: 9 }).fill(null)
   return [
     m.id,
     m.home_score,
@@ -63,17 +76,9 @@ function unchangedResultBinds(m: ResultSnapshot, tie: { role?: string; partner?:
     m.phase,
     m.leg,
     m.start_time,
-    leg1?.id ?? null,
-    leg1?.status ?? null,
-    leg1?.home_score ?? null,
-    leg1?.away_score ?? null,
-    leg1?.home_team_id ?? null,
-    leg1?.away_team_id ?? null,
-    leg1?.phase ?? null,
-    leg1?.leg ?? null,
-    leg1?.start_time ?? null,
-    leg1?.id ?? null,
-    leg1?.id ?? null,
+    ...prior,
+    prior[0],
+    prior[0],
   ]
 }
 
