@@ -576,7 +576,8 @@ CREATE TABLE IF NOT EXISTS predictions (
   UNIQUE (user_id, group_id, match_id)
 );
 
-CREATE INDEX IF NOT EXISTS idx_predictions_group ON predictions(group_id);
+CREATE INDEX IF NOT EXISTS idx_predictions_group
+  ON predictions(group_id, user_id, points_awarded, penalty_points, classified_points);
 CREATE INDEX IF NOT EXISTS idx_predictions_match ON predictions(match_id);
 
 -- Leaderboard (Materialized)
