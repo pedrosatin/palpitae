@@ -472,15 +472,15 @@ function scorePrediction(
 
 /**
  * Pontua os jogos de uma gravação num `batch` só (uma transação): pontos, `scored_at`
- * e ranking. Sem `recomputeRanking` o ranking soma a diferença de pontos; com ele é
+ * e ranking. Sem `rankingGroups` o ranking soma a diferença de pontos; com ele (união dos grupos da execução) é
  * refeito dos palpites e corrige qualquer desvio. A execução refaz na última gravação.
  */
 async function scoreWrite(
   db: D1Database,
   matches: UnscoredMatchRow[],
   ties: Map<string, TieInfo<TieMatchRow>>,
-  recomputeRanking: boolean,
-): Promise<void> {
+  rankingGroups: Set<string> | null,
+): Promise<Set<string>> {
   const toScore = new Map<string, MatchToScore>(
     matches.map((m) => {
       const tie = ties.get(m.id)
@@ -550,15 +550,19 @@ async function scoreWrite(
     for (let i = 0; i < scored.length; i += PREDICTIONS_PER_STATEMENT) {
       const chunk = scored.slice(i, i + PREDICTIONS_PER_STATEMENT)
       const json = JSON.stringify(chunk)
-      if (!recomputeRanking) statements.push(rankingDeltaStmt.bind(now, json, ...unchanged))
+      if (!rankingGroups) statements.push(rankingDeltaStmt.bind(now, json, ...unchanged))
       statements.push(updatePointsStmt.bind(json, ...unchanged))
     }
     statements.push(markScoredStmt.bind(now, m.id, ...unchanged))
   }
-  if (recomputeRanking && affectedGroups.size > 0) {
-    statements.push(leaderboardRefreshStatement(db, Array.from(affectedGroups)))
+  if (rankingGroups) {
+    for (const id of affectedGroups) rankingGroups.add(id)
+    if (rankingGroups.size > 0) {
+      statements.push(leaderboardRefreshStatement(db, Array.from(rankingGroups)))
+    }
   }
   await db.batch(statements)
+  return affectedGroups
 }
 
 /**
@@ -616,10 +620,12 @@ export async function scoreUnprocessedMatches(
   let calls = PLAN_CALLS
   let scored = 0
   const writes = packWrites(buildUnits(matchesToScore, ties))
+  const touchedGroups = new Set<string>()
   for (const [i, write] of writes.entries()) {
     if (calls + WRITE_CALLS > maxCalls) return { scored, complete: false }
     const lastOfRun = i === writes.length - 1 || calls + 2 * WRITE_CALLS > maxCalls
-    await scoreWrite(db, write.matches, ties, lastOfRun)
+    const affected = await scoreWrite(db, write.matches, ties, lastOfRun ? touchedGroups : null)
+    for (const id of affected) touchedGroups.add(id)
     calls += WRITE_CALLS
     scored += write.matches.length
   }

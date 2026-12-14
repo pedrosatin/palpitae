@@ -527,4 +527,22 @@ describe('scoreUnprocessedMatches com teto de chamadas', () => {
     expect(runs.some((run) => run.scored > 0)).toBe(true)
     expect(checked.length).toBeGreaterThan(3)
   })
+
+  it('recompõe também o grupo que só aparece numa gravação anterior à última', async () => {
+    const { sqlite, db } = setupTieAndLeague()
+    sqlite.exec(`
+      INSERT INTO groups (id, name, competition_id, owner_user_id, invite_code)
+        VALUES ('g2', 'Outro', 'c1', 'u002', 'INV2');
+      INSERT INTO group_members (id, group_id, user_id) VALUES ('g2-u002', 'g2', 'u002');
+      INSERT INTO predictions (id, user_id, group_id, match_id, predicted_home_score, predicted_away_score)
+        VALUES ('x1', 'u002', 'g2', 'liga1', 1, 0);
+      INSERT INTO leaderboard (group_id, user_id, total_points, exact_hits) VALUES ('g2', 'u002', 99, 0);
+    `)
+
+    expect(await scoreUnprocessedMatches('c1', db)).toEqual({ scored: 5, complete: true })
+
+    expect(
+      sqlite.prepare(`SELECT total_points, exact_hits FROM leaderboard WHERE group_id = 'g2'`).all(),
+    ).toEqual([{ total_points: 3, exact_hits: 1 }])
+  })
 })
