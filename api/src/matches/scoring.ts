@@ -1,7 +1,15 @@
 import type { D1Database } from '@cloudflare/workers-types'
 import { decidesOnPenalties, parsePenaltyPhases } from './penalties'
 import { isKnockoutPhase } from './rounds'
-import { rankingDeltaStatement } from './scoringRankingDelta'
+import {
+  ACTIVE_GROUP_SQL,
+  EXACT_HIT_SQL,
+  isLastWrite,
+  PREDICTION_POINTS_SQL,
+  writeStatements,
+} from './scoringWrite'
+
+export { EXACT_HIT_SQL, PREDICTION_POINTS_SQL }
 import { fetchTieMatches, indexTies, type TieInfo, type TieMatch } from './ties'
 
 export function calculatePoints({
@@ -153,20 +161,6 @@ function predictionKey(matchId: string, groupId: string, userId: string): string
   return `${matchId}:${groupId}:${userId}`
 }
 
-/** Pontos de um palpite no ranking. Exige o alias `p` para `predictions`. */
-export const PREDICTION_POINTS_SQL = 'p.points_awarded + p.penalty_points + p.classified_points'
-
-/** 1 quando o palpite cravou o placar. Exige os aliases `p` (`predictions`) e `g` (`groups`). */
-export const EXACT_HIT_SQL =
-  'CASE WHEN g.points_exact > g.points_winner AND p.points_awarded = g.points_exact THEN 1 ELSE 0 END'
-
-/**
- * Grupo não excluído. A pontuação e o ranking param na exclusão: pontos e ranking de
- * um grupo excluído ficam como estavam.
- * Exige o alias `g` para `groups`.
- */
-const ACTIVE_GROUP_SQL = 'g.deleted_at IS NULL'
-
 /**
  * Ranking refeito do zero a partir dos palpites, para quando pontos saem do banco
  * (remoção de jogo). O upsert de `leaderboardRefreshStatement` só alcança quem ainda
@@ -200,41 +194,6 @@ function leaderboardRefreshStatement(db: D1Database, groupIds: string[]) {
     ON CONFLICT (group_id, user_id) DO UPDATE SET total_points = excluded.total_points,
       exact_hits = excluded.exact_hits, last_updated = excluded.last_updated`)
     .bind(new Date().toISOString(), JSON.stringify(groupIds))
-}
-
-const UNCHANGED_RESULT_SQL = `EXISTS (SELECT 1 FROM matches WHERE id = ? AND status = 'finished'
-    AND home_score = ? AND away_score = ? AND penalty_winner IS ?
-    AND home_team_id = ? AND away_team_id = ? AND phase IS ? AND leg IS ? AND start_time = ?)
-  AND NOT EXISTS (SELECT 1 FROM matches WHERE id = ?
-    AND (status IS NOT ? OR home_score IS NOT ? OR away_score IS NOT ?
-      OR home_team_id IS NOT ? OR away_team_id IS NOT ? OR phase IS NOT ?
-      OR leg IS NOT ? OR start_time IS NOT ?))
-  AND (? IS NULL OR EXISTS (SELECT 1 FROM matches WHERE id = ?))`
-
-function unchangedResultBinds(m: UnscoredMatchRow, tie: TieInfo<TieMatchRow> | undefined) {
-  const leg1 = tie?.role === 'leg2' ? tie.partner : null
-  return [
-    m.id,
-    m.home_score,
-    m.away_score,
-    m.penalty_winner,
-    m.home_team_id,
-    m.away_team_id,
-    m.phase,
-    m.leg,
-    m.start_time,
-    leg1?.id ?? null,
-    leg1?.status ?? null,
-    leg1?.home_score ?? null,
-    leg1?.away_score ?? null,
-    leg1?.home_team_id ?? null,
-    leg1?.away_team_id ?? null,
-    leg1?.phase ?? null,
-    leg1?.leg ?? null,
-    leg1?.start_time ?? null,
-    leg1?.id ?? null,
-    leg1?.id ?? null,
-  ]
 }
 
 /**
@@ -368,7 +327,6 @@ function evaluateClassifiedPointsForPrediction(
 
 const PREDICTIONS_PER_WRITE = 250
 const MATCHES_PER_WRITE = 25
-const PREDICTIONS_PER_STATEMENT = 1000
 
 const PLAN_CALLS = 2
 const WRITE_CALLS = 2
@@ -510,68 +468,25 @@ async function scorePredictions(
   return { pointsByMatch, affectedGroups }
 }
 
-function writeStatements(
-  db: D1Database,
-  matches: UnscoredMatchRow[],
-  ties: Map<string, TieInfo<TieMatchRow>>,
-  pointsByMatch: Map<string, ScoredPoints[]>,
-  withDelta: boolean,
-): ReturnType<D1Database['prepare']>[] {
-  const rankingDeltaStmt = rankingDeltaStatement(db, {
-    predictionPoints: PREDICTION_POINTS_SQL,
-    exactHit: EXACT_HIT_SQL,
-    activeGroup: ACTIVE_GROUP_SQL,
-    unchangedResult: UNCHANGED_RESULT_SQL,
-  })
-  const updatePointsStmt = db.prepare(
-    `UPDATE predictions SET points_awarded = json_extract(scored.value, '$[1]'),
-       penalty_points = json_extract(scored.value, '$[2]'),
-       classified_points = json_extract(scored.value, '$[3]')
-         * (SELECT points_classified FROM groups WHERE id = predictions.group_id)
-     FROM json_each(?) AS scored
-     WHERE predictions.id = json_extract(scored.value, '$[0]') AND ${UNCHANGED_RESULT_SQL}
-       AND EXISTS (SELECT 1 FROM groups g WHERE g.id = predictions.group_id AND ${ACTIVE_GROUP_SQL})`,
-  )
-  const markScoredStmt = db.prepare(
-    `UPDATE matches SET scored_at = ? WHERE id = ? AND ${UNCHANGED_RESULT_SQL}`,
-  )
-  const now = new Date().toISOString()
-  const statements: ReturnType<D1Database['prepare']>[] = []
-  for (const m of matches) {
-    const unchanged = unchangedResultBinds(m, ties.get(m.id))
-    const scored = pointsByMatch.get(m.id) ?? []
-    for (let i = 0; i < scored.length; i += PREDICTIONS_PER_STATEMENT) {
-      const chunk = scored.slice(i, i + PREDICTIONS_PER_STATEMENT)
-      const json = JSON.stringify(chunk)
-      if (withDelta) statements.push(rankingDeltaStmt.bind(now, json, ...unchanged))
-      statements.push(updatePointsStmt.bind(json, ...unchanged))
-    }
-    statements.push(markScoredStmt.bind(now, m.id, ...unchanged))
-  }
-  return statements
-}
-
 /**
  * Pontua os jogos de uma gravação num `batch` só (uma transação): pontos, `scored_at`
- * e ranking. Sem `rankingGroups` o ranking soma a diferença de pontos; com ele (união dos grupos da execução) é
+ * e ranking. Sem `recompute` o ranking soma a diferença de pontos; com ele (união dos grupos da execução) é
  * refeito dos palpites e corrige qualquer desvio. A execução refaz na última gravação.
  */
 async function scoreWrite(
   db: D1Database,
   matches: UnscoredMatchRow[],
   ties: Map<string, TieInfo<TieMatchRow>>,
-  rankingGroups: Set<string> | null,
-): Promise<Set<string>> {
+  touchedGroups: Set<string>,
+  recompute: boolean,
+): Promise<void> {
   const { pointsByMatch, affectedGroups } = await scorePredictions(db, matches, ties)
-  const statements = writeStatements(db, matches, ties, pointsByMatch, !rankingGroups)
-  if (rankingGroups) {
-    for (const id of affectedGroups) rankingGroups.add(id)
-    if (rankingGroups.size > 0) {
-      statements.push(leaderboardRefreshStatement(db, Array.from(rankingGroups)))
-    }
+  const statements = writeStatements(db, matches, ties, pointsByMatch, !recompute)
+  for (const id of affectedGroups) touchedGroups.add(id)
+  if (recompute && touchedGroups.size > 0) {
+    statements.push(leaderboardRefreshStatement(db, Array.from(touchedGroups)))
   }
   await db.batch(statements)
-  return affectedGroups
 }
 
 /**
@@ -632,9 +547,8 @@ export async function scoreUnprocessedMatches(
   const touchedGroups = new Set<string>()
   for (const [i, write] of writes.entries()) {
     if (calls + WRITE_CALLS > maxCalls) return { scored, complete: false }
-    const lastOfRun = i === writes.length - 1 || calls + 2 * WRITE_CALLS > maxCalls
-    const affected = await scoreWrite(db, write.matches, ties, lastOfRun ? touchedGroups : null)
-    for (const id of affected) touchedGroups.add(id)
+    const last = isLastWrite(i, writes.length, calls, maxCalls, WRITE_CALLS)
+    await scoreWrite(db, write.matches, ties, touchedGroups, last)
     calls += WRITE_CALLS
     scored += write.matches.length
   }
