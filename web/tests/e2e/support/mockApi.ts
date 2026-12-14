@@ -264,6 +264,7 @@ function demoRoutes(data: DemoData) {
       '/predictions/group': () => groupPicks(groupId),
       '/predictions/user': () => state.memberPredictions(groupId, params.get('user_id') ?? ''),
       '/notifications/preferences': () => preferences,
+      '/auth/passkeys': () => ({ passkeys: [] }),
     }
     for (const group of groups) {
       const root = `/groups/${group.id}`
