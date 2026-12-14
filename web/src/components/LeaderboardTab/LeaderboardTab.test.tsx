@@ -270,7 +270,7 @@ describe('LeaderboardTab rodada', () => {
     })
     renderWithQuery(<LeaderboardTab groupId="g1" currentUserId="u1" />)
 
-    await waitFor(() => screen.getByText('Erro ao carregar membros'))
+    expect(await screen.findByText('Erro ao carregar membros')).toBeInTheDocument()
   })
 })
 

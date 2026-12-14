@@ -87,6 +87,32 @@
   "overrides": [
     {
       "files": [
+        "**/*.mjs"
+      ],
+      "rules": {
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-argument": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-return": "off"
+      }
+    },
+    {
+      "files": [
+        "**/*.test.{ts,tsx}",
+        "**/*.spec.{ts,tsx}"
+      ],
+      "rules": {
+        "typescript/no-non-null-assertion": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-argument": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-return": "off"
+      }
+    },
+    {
+      "files": [
         "api/**/*.test.ts",
         "web/{build,functions,scripts,src,tests}/**/*.test.{ts,tsx}"
       ],
@@ -101,7 +127,7 @@
       ],
       "rules": {
         "vitest/expect-expect": [
-          "warn",
+          "error",
           {
             "assertFunctionNames": [
               "expect",
@@ -111,6 +137,7 @@
               "screen.findBy*",
               "expectInviteDetails",
               "expectGoogleDataNoticeBeforeCta",
+              "expectSecurityHeaders",
               "expectUncertainKeepsReservation"
             ]
           }
@@ -123,7 +150,6 @@
         "vitest/no-conditional-tests": "error",
         "vitest/no-conditional-in-test": "off",
         "vitest/no-standalone-expect": "error",
-        "vitest/prefer-called-with": "warn",
         "vitest/no-interpolation-in-snapshots": "error",
         "vitest/require-awaited-expect-poll": "error",
         "vitest/valid-expect-in-promise": "error",

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { reloadPage, stallWhileReloading } from './chunkRecovery'
 
-export type BaseUiOverlays = typeof import('./base-ui-overlays')
+const importBaseUiOverlays = () => import('./base-ui-overlays')
 
-const importBaseUiOverlays = (): Promise<BaseUiOverlays> => import('./base-ui-overlays')
+export type BaseUiOverlays = Awaited<ReturnType<typeof importBaseUiOverlays>>
 
 let importOverlays = importBaseUiOverlays
 let loaded: BaseUiOverlays | null = null

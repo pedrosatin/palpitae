@@ -19,7 +19,8 @@
     "check": "npm run lint && npm run typecheck && npm test",
     "backup:restore": "node scripts/backup/restore.mjs",
     "lint:dead-code": "knip",
-    "lint:pr": "node .github/scripts/static-analysis-pr.mjs"
+    "lint:pr": "node .github/scripts/static-analysis-pr.mjs",
+    "check:crap": "npm --prefix api run test:coverage >&2 && npm --prefix web run test:coverage >&2 && node scripts/crap-score.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.13.3",

@@ -82,3 +82,12 @@ jobs:
             report "Qlty smells" qlty smells --all --no-snippets --no-upgrade-check
             report "Qlty complexity" qlty metrics --all --sort complexity --limit 20 --no-upgrade-check
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Write coverage and CRAP report
+        if: github.event_name != 'pull_request'
+        continue-on-error: true
+        env:
+          VITE_API_URL: http://localhost:8787
+          VITE_AUTH_URL: http://localhost:8787
+          VITEST_MAX_WORKERS: '4'
+        run: npm run --silent check:crap >> "$GITHUB_STEP_SUMMARY"
