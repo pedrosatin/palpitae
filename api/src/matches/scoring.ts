@@ -186,10 +186,16 @@ export function leaderboardRebuildStatements(db: D1Database, groupIds: string[])
 function leaderboardRefreshStatement(db: D1Database, groupIds: string[]) {
   return db
     .prepare(`INSERT INTO leaderboard (group_id, user_id, total_points, exact_hits, last_updated)
-    SELECT p.group_id, p.user_id, SUM(${PREDICTION_POINTS_SQL}),
-      SUM(${EXACT_HIT_SQL}), ?
-    FROM predictions p JOIN groups g ON g.id = p.group_id AND ${ACTIVE_GROUP_SQL}
-    WHERE p.group_id IN (SELECT value FROM json_each(?)) GROUP BY p.group_id, p.user_id
+    SELECT g.id, json_extract(totals.value, '$[0]'), json_extract(totals.value, '$[1]'),
+      json_extract(totals.value, '$[2]'), ?
+    FROM json_each(?) AS targets CROSS JOIN groups g ON g.id = targets.value
+    CROSS JOIN json_each((
+      SELECT json_group_array(json_array(user_id, points, exacts)) FROM (
+        SELECT p.user_id, SUM(${PREDICTION_POINTS_SQL}) AS points, SUM(${EXACT_HIT_SQL}) AS exacts
+        FROM predictions p WHERE p.group_id = g.id GROUP BY p.user_id
+      )
+    )) AS totals
+    WHERE ${ACTIVE_GROUP_SQL}
     ON CONFLICT (group_id, user_id) DO UPDATE SET total_points = excluded.total_points,
       exact_hits = excluded.exact_hits, last_updated = excluded.last_updated`)
     .bind(new Date().toISOString(), JSON.stringify(groupIds))
