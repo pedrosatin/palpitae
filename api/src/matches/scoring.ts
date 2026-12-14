@@ -470,17 +470,11 @@ function scorePrediction(
   return { points, penaltyPoints, classifiedPoints }
 }
 
-/**
- * Pontua os jogos de uma gravação num `batch` só (uma transação): pontos, `scored_at`
- * e ranking. Sem `rankingGroups` o ranking soma a diferença de pontos; com ele (união dos grupos da execução) é
- * refeito dos palpites e corrige qualquer desvio. A execução refaz na última gravação.
- */
-async function scoreWrite(
+async function scorePredictions(
   db: D1Database,
   matches: UnscoredMatchRow[],
   ties: Map<string, TieInfo<TieMatchRow>>,
-  rankingGroups: Set<string> | null,
-): Promise<Set<string>> {
+): Promise<{ pointsByMatch: Map<string, ScoredPoints[]>; affectedGroups: Set<string> }> {
   const toScore = new Map<string, MatchToScore>(
     matches.map((m) => {
       const tie = ties.get(m.id)
@@ -512,7 +506,11 @@ async function scoreWrite(
     affectedGroups.add(p.group_id)
   }
 
-  const rankingDeltaStmt = db.prepare(
+  return { pointsByMatch, affectedGroups }
+}
+
+function rankingDeltaStatement(db: D1Database) {
+  return db.prepare(
     `INSERT INTO leaderboard (group_id, user_id, total_points, exact_hits, last_updated)
      SELECT p.group_id, p.user_id,
        SUM(json_extract(scored.value, '$[1]') + json_extract(scored.value, '$[2]')
@@ -530,6 +528,16 @@ async function scoreWrite(
        total_points = total_points + excluded.total_points,
        exact_hits = exact_hits + excluded.exact_hits, last_updated = excluded.last_updated`,
   )
+}
+
+function writeStatements(
+  db: D1Database,
+  matches: UnscoredMatchRow[],
+  ties: Map<string, TieInfo<TieMatchRow>>,
+  pointsByMatch: Map<string, ScoredPoints[]>,
+  withDelta: boolean,
+): ReturnType<D1Database['prepare']>[] {
+  const rankingDeltaStmt = rankingDeltaStatement(db)
   const updatePointsStmt = db.prepare(
     `UPDATE predictions SET points_awarded = json_extract(scored.value, '$[1]'),
        penalty_points = json_extract(scored.value, '$[2]'),
@@ -550,11 +558,27 @@ async function scoreWrite(
     for (let i = 0; i < scored.length; i += PREDICTIONS_PER_STATEMENT) {
       const chunk = scored.slice(i, i + PREDICTIONS_PER_STATEMENT)
       const json = JSON.stringify(chunk)
-      if (!rankingGroups) statements.push(rankingDeltaStmt.bind(now, json, ...unchanged))
+      if (withDelta) statements.push(rankingDeltaStmt.bind(now, json, ...unchanged))
       statements.push(updatePointsStmt.bind(json, ...unchanged))
     }
     statements.push(markScoredStmt.bind(now, m.id, ...unchanged))
   }
+  return statements
+}
+
+/**
+ * Pontua os jogos de uma gravação num `batch` só (uma transação): pontos, `scored_at`
+ * e ranking. Sem `rankingGroups` o ranking soma a diferença de pontos; com ele (união dos grupos da execução) é
+ * refeito dos palpites e corrige qualquer desvio. A execução refaz na última gravação.
+ */
+async function scoreWrite(
+  db: D1Database,
+  matches: UnscoredMatchRow[],
+  ties: Map<string, TieInfo<TieMatchRow>>,
+  rankingGroups: Set<string> | null,
+): Promise<Set<string>> {
+  const { pointsByMatch, affectedGroups } = await scorePredictions(db, matches, ties)
+  const statements = writeStatements(db, matches, ties, pointsByMatch, !rankingGroups)
   if (rankingGroups) {
     for (const id of affectedGroups) rankingGroups.add(id)
     if (rankingGroups.size > 0) {
