@@ -46,6 +46,7 @@ interface GuideFigure {
 interface GuideSection {
   heading: string
   body: string[]
+  items?: string[]
   figure?: GuideFigure
 }
 
@@ -201,6 +202,20 @@ export const guides: Guide[] = [
         ],
       },
       {
+        heading: 'Quantos pontos vale cada palpite no Palpitae?',
+        body: [
+          'No modo Clássico, cada palpite vale 3 pontos pelo placar exato, 1 pelo acerto do resultado (vitória ou empate) com placar diferente, ou 0 se errar o resultado. Em partidas elegíveis, acertar o vencedor nos pênaltis soma 1 ponto ao palpite de empate.',
+        ],
+        items: [
+          'Placar exato. O jogo terminou 2 a 1 e você palpitou 2 a 1. Você ganha 3 pontos.',
+          'Vencedor certo. O jogo terminou 2 a 1 e você palpitou 1 a 0. Você ganha 1 ponto porque acertou a vitória do mandante.',
+          'Empate certo. O jogo terminou 1 a 1 e você palpitou 0 a 0. Você ganha 1 ponto porque acertou o empate.',
+          'Resultado errado. O jogo terminou 2 a 1 e você palpitou 1 a 2. Você ganha 0 pontos.',
+          'Placar exato com bônus. Em uma final de jogo único, o placar foi 1 a 1 após a prorrogação e o mandante venceu nos pênaltis. Se você palpitou 1 a 1 e vitória do mandante nos pênaltis, ganha 4 pontos (3 pelo placar e 1 pelo bônus).',
+          'Empate com bônus. Nessa mesma final, se você palpitou 0 a 0 e vitória do mandante nos pênaltis, ganha 2 pontos (1 pelo empate e 1 pelo bônus).',
+        ],
+      },
+      {
         heading: 'Pontos por fase no mata-mata',
         body: [
           'Em torneios de mata-mata, alguns grupos dão mais pontos conforme as fases avançam, já que os jogos ficam mais difíceis e decisivos. Assim, acertar a final pode valer mais do que acertar um jogo da primeira fase.',
@@ -225,7 +240,7 @@ export const guides: Guide[] = [
       },
     ],
     published: '2026-06-20',
-    updated: '2026-10-05',
+    updated: '2026-12-15',
   },
   {
     slug: 'bolao-do-brasileirao',
@@ -927,8 +942,13 @@ export function renderGuide(g: Guide, gaId = ''): string {
   const sections = g.sections
     .map((s) => {
       const paragraphs = s.body.map((p) => `<p>${escapeHtml(p)}</p>`).join('\n')
+      const list = s.items?.length
+        ? `<ul>\n${s.items.map((item) => `<li>${escapeHtml(item)}</li>`).join('\n')}\n</ul>`
+        : ''
       const figure = s.figure ? renderFigure(s.figure) : ''
-      return `<h2>${escapeHtml(s.heading)}</h2>\n${paragraphs}${figure ? `\n${figure}` : ''}`
+      return [`<h2>${escapeHtml(s.heading)}</h2>`, paragraphs, list, figure]
+        .filter(Boolean)
+        .join('\n')
     })
     .join('\n')
   const faqHtml = g.faq?.length
