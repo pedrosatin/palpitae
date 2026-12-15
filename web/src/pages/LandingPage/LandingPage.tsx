@@ -8,6 +8,7 @@ import type { CompleteOneTap } from '../../components/PublicEntry/GoogleOneTap'
 import { CONTACT_EMAIL } from '../../lib/contact'
 import { EMAIL_CONFLICT_NOTICE, googleLoginTarget } from '../../lib/loginRedirect'
 import { prefetchImmediateLoginOptions, tryImmediatePasskeyLogin } from '../../lib/passkeys'
+import SkipLink, { MAIN_CONTENT_ID } from '../../components/SkipLink'
 import styles from './LandingPage.module.css'
 import { LANDING_GUIDE_LINKS } from './guideLinks'
 import { catalogEyebrow, catalogFaqAnswer, groupCatalog } from './competitionCatalog'
@@ -31,8 +32,9 @@ export default function LandingPage({
 } = {}) {
   return (
     <div className={styles.root}>
+      <SkipLink />
       <Header completeSignIn={completeSignIn} />
-      <main>
+      <main id={MAIN_CONTENT_ID} tabIndex={-1}>
         <Hero emailConflict={emailConflict} />
         <Features />
         <Competitions />
