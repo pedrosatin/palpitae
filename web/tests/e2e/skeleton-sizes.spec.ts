@@ -205,7 +205,10 @@ test.describe('resumo da rodada (GroupLinesPlaceholder + ShareActionsPlaceholder
   })
 })
 
-test.describe('simulação compartilhada (SharedDraftSkeleton) a 390 px', () => {
+test.describe(
+  'simulação compartilhada (SharedDraftSkeleton) a 390 px',
+  { tag: '@smoke' },
+  () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
 
   test('o rascunho carregado ocupa a mesma região do skeleton', async ({ page }) => {
