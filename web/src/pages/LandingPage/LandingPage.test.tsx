@@ -99,9 +99,8 @@ describe('LandingPage – analytics', () => {
 describe('LandingPage – herói', () => {
   it('diz no subtítulo que é grátis, sem apostas e entre amigos', () => {
     renderPage()
-    const subtitle = screen.getByText(/^Grátis, sem apostas, entre amigos\./)
+    const subtitle = screen.getByText(/^Grátis, sem apostas, entre amigos\.$/)
     expect(subtitle.tagName).toBe('P')
-    expect(subtitle).toHaveTextContent('Crie grupos privados')
   })
 
   it('preserva o title e a meta description da home', () => {
@@ -163,7 +162,10 @@ describe('LandingPage – preview antes do OAuth', () => {
       expect(img).toHaveAttribute('src', `${path}.png`)
       expect(img).toHaveAttribute('width', '360')
       expect(img).toHaveAttribute('height', height)
-      expect(img.closest('picture')!.querySelector('source')).toHaveAttribute('srcset', `${path}.webp`)
+      expect(img.closest('picture')!.querySelector('source')).toHaveAttribute(
+        'srcset',
+        `${path}.webp`,
+      )
     }
   })
 
@@ -171,11 +173,15 @@ describe('LandingPage – preview antes do OAuth', () => {
     renderPage()
     expect(screen.getByText('Posso entrar no meio da temporada?')).toBeInTheDocument()
     expect(
-      screen.getByText(/começa com 0 pontos no que já passou e disputa a partir das rodadas ainda abertas/),
+      screen.getByText(
+        /começa com 0 pontos no que já passou e disputa a partir das rodadas ainda abertas/,
+      ),
     ).toBeInTheDocument()
     expect(screen.getByText('Dá para importar uma planilha de bolão?')).toBeInTheDocument()
     expect(screen.getByText(/não importa planilha/i)).toBeInTheDocument()
-    expect(screen.getByText(/importação de palpites entre grupos do próprio Palpitae/i)).toBeInTheDocument()
+    expect(
+      screen.getByText(/importação de palpites entre grupos do próprio Palpitae/i),
+    ).toBeInTheDocument()
   })
 
   it('não exibe Copa 2026 nem John Doe na página', () => {

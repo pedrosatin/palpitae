@@ -101,11 +101,7 @@ function Header({ completeSignIn }: { completeSignIn?: CompleteOneTap }) {
           >
             Pontuação
           </a>
-          <a
-            href="#guias"
-            className={styles.navLink}
-            onClick={() => trackEvent('click_nav_guias')}
-          >
+          <a href="#guias" className={styles.navLink} onClick={() => trackEvent('click_nav_guias')}>
             Guias
           </a>
           <a href="#faq" className={styles.navLink} onClick={() => trackEvent('click_nav_faq')}>
@@ -139,10 +135,7 @@ function Hero({ emailConflict }: { emailConflict: boolean }) {
     <section className={styles.hero}>
       <div className={styles.heroCopy}>
         <h1 className={styles.heroTitle}>Bolões de futebol com seus amigos</h1>
-        <p className={styles.heroSubtitle}>
-          Grátis, sem apostas, entre amigos. Crie grupos privados, dê seus palpites rodada a rodada
-          e dispute o topo da classificação.
-        </p>
+        <p className={styles.heroSubtitle}>Grátis, sem apostas, entre amigos.</p>
         {emailConflict && <ErrorState message={EMAIL_CONFLICT_NOTICE} />}
         <div className={styles.heroActions}>
           <div className={styles.googleAction}>
@@ -176,10 +169,7 @@ function Features() {
       <h2 id="recursos-titulo" className={styles.sectionTitle}>
         Dê seus palpites rodada a rodada
       </h2>
-      <p className={styles.sectionLead}>
-        Ajuste o placar de cada jogo e salve a rodada num toque, com o botão no fim da tela. Se você
-        já joga o mesmo campeonato em outro grupo do Palpitae, dá para importar os palpites.
-      </p>
+      <p className={styles.sectionLead}>Ajuste o placar de cada jogo e salve a rodada num toque.</p>
       <div className={styles.features}>
         <Feature
           title="Veja a classificação do grupo ao vivo"
@@ -190,7 +180,7 @@ function Features() {
         />
         <Feature
           title="Crie ou entre em grupos privados"
-          description="Monte um bolão com a galera em segundos e compartilhe um código ou link de convite. Dá para entrar no meio da temporada: você começa com 0 pontos no que já passou e disputa só as rodadas ainda abertas."
+          description="Monte um bolão com a galera em segundos e compartilhe um código ou link de convite."
           shot="/screenshots/grupos.png"
           shotAlt="Tela de grupos do Palpitae no celular, com os palpites que faltam, o próximo prazo e a posição em cada bolão"
           shotHeight={444}
@@ -229,9 +219,7 @@ function Competitions() {
       <h2 id="campeonatos-titulo" className={styles.sectionTitle}>
         Escolha o campeonato do seu bolão
       </h2>
-      <p className={styles.sectionLead}>
-        {catalogEyebrow()}. Cada grupo acompanha um campeonato.
-      </p>
+      <p className={styles.sectionLead}>{catalogEyebrow()}. Cada grupo acompanha um campeonato.</p>
       <div className={`${styles.block} ${styles.competitionGroups}`}>
         {groupCatalog().map((group) => (
           <div key={group.region} className={styles.competitionGroup}>
@@ -275,8 +263,7 @@ function Scoring() {
         />
       </ul>
       <p className={styles.shotsNote}>
-        Esses são os valores padrão. O admin do grupo pode ajustar quanto vale cada acerto na
-        criação do bolão.
+        Valores padrão. O admin do grupo pode ajustar na criação do bolão.
       </p>
     </section>
   )
@@ -331,10 +318,7 @@ function Faq() {
           q="O Palpitae é site de apostas?"
           a="Não. O Palpitae é um bolão de palpites entre amigos e não envolve dinheiro. Ninguém deposita, aposta ou recebe prêmio pelo app."
         />
-        <FaqItem
-          q="Quais campeonatos tem no Palpitae?"
-          a={catalogFaqAnswer()}
-        />
+        <FaqItem q="Quais campeonatos tem no Palpitae?" a={catalogFaqAnswer()} />
         <FaqItem
           q="Posso entrar no meio da temporada?"
           a="Sim. Quem entra com o campeonato em andamento começa com 0 pontos no que já passou e disputa a partir das rodadas ainda abertas. A pontuação inicial é real: não há ajuste manual nem importação de placares antigos."
