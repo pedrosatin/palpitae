@@ -1,4 +1,4 @@
-import { CONTACT_EMAIL } from '../src/lib/contact'
+import { CONTACT_EMAIL } from '../src/lib/contact.ts'
 
 /**
  * Texto da página pública /privacidade, gerada no build como os guias
