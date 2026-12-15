@@ -6,6 +6,7 @@ import Collapse from '../../components/Collapse'
 import CreateGroupModal from '../../components/CreateGroupModal'
 import GroupCard, { type GroupWithStats } from '../../components/GroupCard'
 import Header from '../../components/Header'
+import SkipLink, { MAIN_CONTENT_ID } from '../../components/SkipLink'
 import JoinGroupModal from '../../components/JoinGroupModal'
 import ErrorState from '../../components/ErrorState'
 import { groupsQueryKey } from '../../lib/groupsList'
@@ -306,6 +307,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
 
   return (
     <div className={styles.root}>
+      <SkipLink />
       <Header
         user={user}
         onCreateGroup={() => setCreateOpen(true)}
@@ -313,7 +315,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
         onLogout={onLogout}
       />
 
-      <main className={styles.main}>
+      <main id={MAIN_CONTENT_ID} tabIndex={-1} className={styles.main}>
         <DashboardContent
           loading={loading || Boolean(matchedInviteGroupId) || passkeyOffer === 'checking'}
           error={error}
