@@ -649,14 +649,14 @@ function GroupStandings({
 
 function SharedDraftSkeleton() {
   return (
-    <>
+    <div className={styles.root}>
       <div className={styles.sharePlaceholder} aria-hidden="true" />
       <div className={styles.sharedShell}>
         <p className={styles.loading} role="status">
           Carregando classificação...
         </p>
       </div>
-    </>
+    </div>
   )
 }
 
