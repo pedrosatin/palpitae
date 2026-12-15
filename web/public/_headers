@@ -22,3 +22,12 @@
 # tests/headers/assetsCache.test.ts fixa as duas condições.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+https://palpitae-web.pages.dev/*
+  X-Robots-Tag: noindex
+
+https://palpitae.com.br/entrar
+  X-Robots-Tag: noindex
+
+https://palpitae.com.br/entrar/*
+  X-Robots-Tag: noindex

@@ -93,7 +93,7 @@ export const guides: Guide[] = [
     teaser:
       'O que é um bolão, como funciona a pontuação e por que disputar palpites com os amigos deixa qualquer campeonato muito mais divertido.',
     description:
-      'Bolão de futebol é uma disputa de palpites entre amigos: cada um tenta acertar os placares dos jogos e ganha pontos. Entenda como funciona, as regras e como montar o seu.',
+      'Bolão de futebol é uma disputa de palpites: cada um tenta acertar o placar dos jogos e soma pontos. Veja como funciona, as regras e como montar o seu.',
     intro:
       'Bolão de futebol é uma das formas mais divertidas de acompanhar um campeonato com os amigos. Em vez de só torcer, todo mundo arrisca os placares das partidas e disputa ponto a ponto quem entende mais de futebol. Veja o que é, como funciona a pontuação e como montar o seu.',
     sections: [
@@ -185,11 +185,11 @@ export const guides: Guide[] = [
   },
   {
     slug: 'regras-e-pontuacao-de-bolao',
-    title: 'Regras e sistema de pontuação de um bolão',
+    title: 'Regras de bolão: sistemas de pontuação comuns',
     teaser:
       'Os sistemas de pontuação mais usados nos bolões, do placar exato aos casos de pênaltis, e como escolher as regras ideais para o seu grupo.',
     description:
-      'Como pontuar um bolão de futebol? Veja os sistemas de pontuação mais usados, do placar exato ao acerto do resultado, e como escolher as regras do seu grupo.',
+      'Quantos pontos vale o placar exato? Veja as regras de bolão de futebol mais usadas, com exemplos de pontuação, e escolha a do seu grupo.',
     intro:
       'Não existe uma regra oficial de bolão, cada grupo define a sua. Mas alguns sistemas de pontuação são clássicos porque equilibram sorte e conhecimento. Veja os mais usados para escolher o do seu grupo.',
     sections: [
@@ -354,7 +354,7 @@ export const guides: Guide[] = [
     teaser:
       'Como montar um bolão da Copa do Mundo com os amigos: fase de grupos, mata-mata, pontuação por placar e como manter a galera engajada até a grande final.',
     description:
-      'Monte um bolão da Copa do Mundo com seus amigos: como organizar a fase de grupos e o mata-mata, quais regras de pontuação usar e como manter todo mundo engajado até a final.',
+      'Monte um bolão da Copa do Mundo com os amigos: fase de grupos, mata-mata, regras de pontuação e como manter todo mundo palpitando até a final.',
     intro:
       'A Copa do Mundo é o maior evento do futebol e um dos melhores momentos para fazer bolão com os amigos. São semanas de jogos diários, surpresas na fase de grupos e mata-mata até a final. Veja como organizar o seu bolão e aproveitar cada partida.',
     sections: [
@@ -393,11 +393,11 @@ export const guides: Guide[] = [
   },
   {
     slug: 'bolao-de-empresa',
-    title: 'Como fazer um bolão na empresa com os colegas de trabalho',
+    title: 'Bolão na empresa: como organizar com os colegas',
     teaser:
       'Como montar um bolão entre colegas de trabalho: quem organiza, que regras usar, como evitar atrito e como manter o clima leve até o fim do campeonato.',
     description:
-      'Como organizar um bolão grátis entre colegas de trabalho sem planilha: pontuação, convite da equipe e prêmio sem dinheiro.',
+      'Bolão de empresa grátis e sem planilha: monte o grupo da equipe, defina a pontuação e acompanhe o ranking a cada rodada. Sem dinheiro, só pontos.',
     intro:
       'Bolão no trabalho vira assunto no grupo da equipe toda segunda. Para dar certo, alguém precisa organizar, as regras precisam estar claras desde o primeiro jogo e ninguém deveria passar a semana somando pontos em planilha.',
     sections: [
@@ -629,7 +629,7 @@ export const guides: Guide[] = [
     teaser:
       'Dicas para palpitar melhor no bolão: quais placares mais saem, quando arriscar o empate e como a regra de pontuação muda a estratégia.',
     description:
-      'Dicas para acertar mais palpites no bolão de futebol: placares mais comuns, peso do mando de campo, quando arriscar o empate e como a regra de pontuação muda a estratégia.',
+      'Dicas para acertar mais palpites no bolão: placares mais comuns, peso do mando de campo, quando arriscar o empate e como a pontuação muda a estratégia.',
     intro:
       'Ninguém acerta todos os placares, e é isso que deixa o bolão divertido. Alguns hábitos aumentam a média de pontos ao longo do campeonato. As dicas abaixo valem para qualquer bolão que pontua placar exato e resultado.',
     sections: [
@@ -980,6 +980,9 @@ ${head(path, g.title, g.description, jsonLd, gaId, 'article', `${SITE_URL}${guid
 /** Render the /guias/ index that lists every guide. */
 export function renderIndex(gaId = ''): string {
   const path = '/guias/'
+  const title = 'Bolão de futebol: guias para organizar com amigos'
+  const description =
+    'Como fazer bolão de futebol online e grátis: regras de pontuação, Brasileirão, Copa do Mundo, bolão de empresa e dicas de palpite.'
   const jsonLd = [
     {
       '@context': 'https://schema.org',
@@ -1009,14 +1012,14 @@ export function renderIndex(gaId = ''): string {
   return `<!doctype html>
 <html lang="pt-BR">
   <head>
-${head(path, 'Guias de bolão de futebol', 'Guias para organizar bolão de futebol online com amigos ou colegas de trabalho: regras de pontuação, Brasileirão, Copa do Mundo, planilha e dicas de palpite.', jsonLd, gaId, 'website')}
+${head(path, title, description, jsonLd, gaId, 'website')}
   </head>
   <body>
     ${siteHeader('guias_header')}
     <div class="wrap">
       ${crumbs([['Início', '/']], 'Guias')}
       <main>
-        <h1>Guias de bolão de futebol</h1>
+        <h1>${escapeHtml(title)}</h1>
         <p class="intro">Tudo o que você precisa para organizar e disputar bolões com os amigos.</p>
         <ul class="rows">
           ${items}

@@ -57,14 +57,33 @@ function pngSize(path: string): { width: number; height: number } {
 }
 
 describe('guide catalog', () => {
-  it('has unique slugs, an ISO date and a description of search-snippet length', () => {
+  it('has unique slugs and an ISO date', () => {
     expect(new Set(guides.map((g) => g.slug)).size).toBe(guides.length)
     for (const g of guides) {
       expect(g.updated).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-      expect(g.description.length).toBeGreaterThanOrEqual(120)
-      expect(g.description.length).toBeLessThanOrEqual(175)
     }
   })
+
+  const pages = [
+    ...guides.map((guide) => ({ path: `/guias/${guide.slug}/`, html: renderGuide(guide) })),
+    { path: '/guias/', html: renderIndex() },
+  ]
+
+  it.each(pages)('respeita o limite da descrição de $path', ({ html }) => {
+    const document = new DOMParser().parseFromString(html, 'text/html')
+    const description = document.querySelector('meta[name="description"]')?.getAttribute('content')
+    expect(description?.length).toBeGreaterThanOrEqual(120)
+    expect(description?.length).toBeLessThanOrEqual(155)
+  })
+
+  it.each(pages.filter(({ path }) => path !== '/guias/como-organizar-um-bolao/'))(
+    'respeita o limite do título final de $path',
+    ({ html }) => {
+      const { title } = new DOMParser().parseFromString(html, 'text/html')
+      expect(title).toMatch(/ — Palpitae$/)
+      expect(title.length).toBeLessThanOrEqual(60)
+    },
+  )
 
   it('aponta cada figura para PNG e WebP existentes, com width/height na proporção do arquivo', () => {
     const publicDir = join(process.cwd(), 'public')
