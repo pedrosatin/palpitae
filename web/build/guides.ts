@@ -131,7 +131,7 @@ export const guides: Guide[] = [
   },
   {
     slug: 'como-organizar-um-bolao',
-    title: 'Como organizar um bolão com amigos (passo a passo)',
+    title: 'Como organizar um bolão (passo a passo)',
     teaser:
       'Passo a passo para montar um bolão: escolher o campeonato, combinar as regras, chamar a galera e acompanhar a classificação sem dor de cabeça.',
     description:
@@ -181,7 +181,7 @@ export const guides: Guide[] = [
       },
     ],
     published: '2026-06-20',
-    updated: '2026-11-25',
+    updated: '2026-12-17',
   },
   {
     slug: 'regras-e-pontuacao-de-bolao',
