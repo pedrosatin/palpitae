@@ -131,7 +131,7 @@ export const guides: Guide[] = [
   },
   {
     slug: 'como-organizar-um-bolao',
-    title: 'Como organizar um bolão com amigos (passo a passo)',
+    title: 'Como organizar um bolão (passo a passo)',
     teaser:
       'Passo a passo para montar um bolão: escolher o campeonato, combinar as regras, chamar a galera e acompanhar a classificação sem dor de cabeça.',
     description:
