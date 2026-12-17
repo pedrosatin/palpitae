@@ -7,13 +7,14 @@ import Header from '../../components/Header'
 import SkipLink, { MAIN_CONTENT_ID } from '../../components/SkipLink'
 import JoinGroupModal from '../../components/JoinGroupModal'
 import GroupRulesModal from '../../components/GroupRulesModal'
-import GroupHeader, {
+import {
+  GroupHeader,
   GroupHeaderPlaceholder,
   GroupTestingNotice,
   type GroupAccount,
 } from './GroupHeader'
 import { lazyWithReload } from '../../lib/chunkRecovery'
-import RenameGroupModal from './RenameGroupModal'
+import { RenameGroupModal } from './RenameGroupModal'
 import Button from '../../components/Button'
 import ErrorState from '../../components/ErrorState'
 import ErrorBoundary, { TabError } from '../../components/ErrorBoundary'
