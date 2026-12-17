@@ -198,7 +198,7 @@ describe('ga', () => {
 
       ;(window as any).dataLayer = []
 
-      window.gtag('event', 'test_event', { value: 1 })
+      window.gtag?.('event', 'test_event', { value: 1 })
 
       expect((window as any).dataLayer.length).toBe(1)
       expect(Array.from((window as any).dataLayer[0])).toEqual([
@@ -220,7 +220,7 @@ describe('ga', () => {
     })
 
     afterEach(() => {
-      Reflect.deleteProperty(window, 'gtag')
+      delete window.gtag
     })
 
     it('should forward only allow-listed params for known events and drop extra params', () => {
@@ -267,7 +267,7 @@ describe('ga', () => {
     })
 
     it('should not throw an error when window.gtag is undefined', () => {
-      Reflect.deleteProperty(window, 'gtag')
+      delete window.gtag
 
       expect(() => trackEvent('test_event_no_gtag')).not.toThrow()
     })
