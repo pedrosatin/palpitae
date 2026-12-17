@@ -25,7 +25,7 @@ import { THEME_BOOTSTRAP_SCRIPT, THEME_COLOR } from '../src/lib/theme.ts'
 const SITE_URL = 'https://palpitae.com.br'
 const SITE_IMAGE_ALT = 'Palpitae | Bolão de futebol online grátis com os amigos'
 const OG_IMAGE_URL = `${SITE_URL}/og-home-2026-12.png`
-export const guideOgImagePath = (slug: string) => `/og/guias/${slug}-2026-12.png`
+const guideOgImagePath = (slug: string) => `/og/guias/${slug}-2026-12.png`
 const LOGIN_PATH = '/entrar'
 
 function loginHref(from: string, competitionSlug?: string): string {

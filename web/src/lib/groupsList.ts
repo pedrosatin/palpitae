@@ -8,7 +8,7 @@ export type GroupsListResponse = {
   matched_invite_group_id: string | null
 }
 
-export const GROUPS_STALE_TIME_MS = 30_000
+const GROUPS_STALE_TIME_MS = 30_000
 
 export const groupsQueryKey = ['groups'] as const
 

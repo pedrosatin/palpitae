@@ -1,7 +1,3 @@
-export type CompetitionTestingMarker = {
-  testing_notice: boolean
-}
-
 export type PromoteBodyResult =
   | { ok: true; earlyTesting: boolean }
   | { ok: false; error: string }

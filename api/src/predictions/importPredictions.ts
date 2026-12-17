@@ -19,7 +19,7 @@ export type ImportPredictionsError = {
   status: ImportErrorStatus
 }
 
-export type ImportPredictionsSuccess = {
+type ImportPredictionsSuccess = {
   ok: true
   imported: number
   locked_skipped: number

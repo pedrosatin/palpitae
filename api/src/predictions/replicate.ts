@@ -56,7 +56,7 @@ type ExistingRow = {
   predicted_penalty_winner: 'home' | 'away' | null
 }
 
-export type ReplicateGroupResult = {
+type ReplicateGroupResult = {
   group_id: string
   saved: number
   replaced: number

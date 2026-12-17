@@ -35,8 +35,6 @@ import styles from './StandingsTab.module.css'
 
 export {
   type CompetitionType,
-  type FormEntry,
-  type TeamStanding,
   FORM_SIZE,
   GENERAL_RANKING,
   LEAGUE,

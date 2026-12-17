@@ -28,7 +28,7 @@ export function applyDefaultRound(
  * dias. A API tira essa rodada do `default_round` mesmo com jogo futuro; o front
  * usa a mesma regra para avisar do jogo remarcado que ficou nela.
  */
-export const LEFTOVER_ROUND_AGE_DAYS = 7
+const LEFTOVER_ROUND_AGE_DAYS = 7
 
 const DAY_MS = 24 * 60 * 60 * 1000
 

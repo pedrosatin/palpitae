@@ -13,8 +13,8 @@
 
 import { sha256Buffer } from './integrity.mjs'
 
-export const SEALED_META_KIND = 'palpitae-d1-backup-meta'
-export const SEALED_META_VERSION = 1
+const SEALED_META_KIND = 'palpitae-d1-backup-meta'
+const SEALED_META_VERSION = 1
 
 /**
  * @param {{

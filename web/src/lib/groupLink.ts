@@ -5,7 +5,7 @@
  * automática. Qualquer membro pode compartilhar; o dono aprova na aba Membros.
  */
 
-export const GROUP_LINK_PATH_PREFIX = '/grupo/'
+const GROUP_LINK_PATH_PREFIX = '/grupo/'
 
 const PUBLIC_ID_RE = /^[a-f0-9]{32}$/
 

@@ -21,7 +21,7 @@ export const JOIN_REQUEST_REJECT_COOLDOWN_DAYS = 7
 export const JOIN_REQUESTS_LIST_LIMIT = 100
 
 /** Formato do identificador público: 32 hex minúsculos (UUID sem hífens). */
-export const PUBLIC_ID_RE = /^[a-f0-9]{32}$/
+const PUBLIC_ID_RE = /^[a-f0-9]{32}$/
 
 export function normalizePublicId(raw: string | null | undefined): string | null {
   const value = raw?.trim().toLowerCase() ?? ''
@@ -32,8 +32,6 @@ export function normalizePublicId(raw: string | null | undefined): string | null
 export function generatePublicId(): string {
   return crypto.randomUUID().replace(/-/g, '')
 }
-
-export type JoinRequestStatus = 'pending' | 'approved' | 'rejected'
 
 /** Resposta 404 quando `public_id` falta, tem tipo errado ou não segue o formato. */
 export const JOIN_REQUEST_INVALID_LINK = 'Link do grupo inválido'

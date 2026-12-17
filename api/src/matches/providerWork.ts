@@ -9,7 +9,7 @@ import type { SyncResult } from './matchUpsert'
 /** Tipos de trabalho. Menor prioridade executa antes. */
 export type ProviderWorkKind = 'result' | 'late' | 'manual' | 'discovery'
 
-export const WORK_PRIORITY: Record<ProviderWorkKind, number> = {
+const WORK_PRIORITY: Record<ProviderWorkKind, number> = {
   result: 0,
   late: 1,
   manual: 1,
@@ -32,13 +32,13 @@ export const WORK_BUSY_RETRY_MS = 60_000
 export const WORK_LEASE_MS = 5 * 60_000
 
 /** Syncs de um dreno em voo (o mesmo teto do poller). */
-export const DRAIN_CONCURRENCY = FD_MAX_CONCURRENT_REQUESTS
+const DRAIN_CONCURRENCY = FD_MAX_CONCURRENT_REQUESTS
 
 /** Itens reclamados por ciclo do dreno. */
 export const DRAIN_MAX_ITEMS = 16
 
 /** Ciclos do dreno por execução. */
-export const DRAIN_MAX_CYCLES = 4
+const DRAIN_MAX_CYCLES = 4
 
 export type ProviderWorkItem = {
   kind: ProviderWorkKind
@@ -70,7 +70,7 @@ export type NewWorkItem = {
 }
 
 /** Falha do pós-sync no item já sincronizado (não repete o sync). */
-export type PostSyncFailure =
+type PostSyncFailure =
   | { kind: 'error'; message: string }
   | { kind: 'silent_error'; message: string }
 
@@ -100,7 +100,7 @@ export type WorkOutcome =
   | { item: ProviderWorkItem; status: 'retry'; error: string }
 
 /** Por que o dreno parou antes de esvaziar a fila: falta de saldo ou provedor sem vaga. */
-export type DrainStop = 'budget' | 'provider'
+type DrainStop = 'budget' | 'provider'
 
 /** Total de um dreno, com os resultados de cada item reclamado. */
 export type DrainRun = {
@@ -204,7 +204,7 @@ export async function enqueueProviderWork(
  * 429 ou 403, coleta suspensa), o prazo de retomada é esse; os demais usam a
  * espera conservadora de uma janela.
  */
-export function retryAtOf(error: unknown, now: number): number {
+function retryAtOf(error: unknown, now: number): number {
   const retryAt = (error as { retryAt?: unknown } | null)?.retryAt
   return typeof retryAt === 'number' ? retryAt : now + WORK_BUSY_RETRY_MS
 }
@@ -657,7 +657,7 @@ function tally(run: DrainRun, cycle: CycleResult): void {
 }
 
 /** Espera antes de repetir a gravação do estado: dá tempo de uma falha transitória do D1 passar. */
-export const SETTLE_RETRY_MS = 250
+const SETTLE_RETRY_MS = 250
 
 /**
  * Liberação mínima: um único `UPDATE` que devolve a `pending`, sem lease e sem

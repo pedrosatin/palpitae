@@ -2,15 +2,15 @@
  * Formato dos vetores de ouro do mata-mata em `test-vectors/mata-mata.json`.
  * O mesmo arquivo é lido pelo teste do web e pelo da API.
  */
-export type MataMataSide = 'home' | 'away'
+type MataMataSide = 'home' | 'away'
 
-export type MataMataScorePair = {
+type MataMataScorePair = {
   home: number
   away: number
 }
 
 /** Papel no confronto; `null` = fora do mata-mata (sem `tie_role` no payload). */
-export type MataMataRole = 'leg1' | 'leg2' | 'single' | null
+type MataMataRole = 'leg1' | 'leg2' | 'single' | null
 
 export type MataMataVectorInput = {
   role: MataMataRole

@@ -89,7 +89,7 @@ const RESULT_LABELS: Record<'v' | 'e' | 'd', string> = {
 }
 
 /** Resultado de um jogo na forma recente do time, mais antigo → mais recente. */
-export interface FormEntry {
+interface FormEntry {
   result: 'v' | 'e' | 'd'
   label: string
 }
