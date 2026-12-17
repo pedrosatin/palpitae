@@ -2,7 +2,7 @@
 const RESEND_API = 'https://api.resend.com/emails'
 const FROM = 'Palpitae <lembretes@palpitae.com.br>'
 /** Tempo máximo de um envio antes de abortar. Quem chama trata como erro de rede. */
-export const RESEND_TIMEOUT_MS = 10_000
+const RESEND_TIMEOUT_MS = 10_000
 
 export type EmailMessage = {
   to: string

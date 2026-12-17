@@ -14,7 +14,7 @@ import { logError, tryLogEvent } from './events'
 export const CF_GRAPHQL_URL = 'https://api.cloudflare.com/client/v4/graphql'
 
 /** Tempo máximo da consulta GraphQL antes de abortar. */
-export const QUOTA_QUERY_TIMEOUT_MS = 15_000
+const QUOTA_QUERY_TIMEOUT_MS = 15_000
 
 /**
  * Cotas diárias do plano Free, conferidas em 14/11/2026:
@@ -41,7 +41,7 @@ export const QUOTA_METRICS: readonly QuotaMetric[] = [
 ]
 
 /** Faixas de alerta em % da cota, da maior para a menor. */
-export const QUOTA_ALERT_THRESHOLDS = [80, 50] as const
+const QUOTA_ALERT_THRESHOLDS = [80, 50] as const
 
 export type QuotaThreshold = (typeof QUOTA_ALERT_THRESHOLDS)[number]
 

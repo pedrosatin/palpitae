@@ -11,7 +11,7 @@ import { CONTACT_EMAIL } from '../src/lib/contact.ts'
  * guides.test.ts barra antes da publicação.
  */
 
-export interface PrivacySection {
+interface PrivacySection {
   heading: string
   body: string[]
 }

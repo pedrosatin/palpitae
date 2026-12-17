@@ -58,7 +58,7 @@ export const WORST_TEAMS: Extreme<[name: string, short: string]>[] = [
   { value: ['Celta de Vigo', 'CEL'], origin: LONG_CLUB },
 ]
 
-export const MISSING_CREST: Extreme<string> = {
+const MISSING_CREST: Extreme<string> = {
   value: '/escudo-inexistente.png',
   origin: `${CATALOG}, Images and media, "Avatar URL that 404s"`,
 }
@@ -108,7 +108,7 @@ export const WORST_REQUESTS: Extreme<string>[] = [
   { value: '🏳️‍🌈 Alex', origin: `${PEOPLE}, emoji ZWJ de bandeira` },
 ]
 
-export const WORST_GROUP_NAMES: Extreme<string>[] = [
+const WORST_GROUP_NAMES: Extreme<string>[] = [
   { value: 'Resenha Futebol Clube Paulista', origin: `${GROUP_NAME}, no limite` },
   {
     value: '#BolãoDosCriasRumoAoHexa2026!!',
@@ -117,7 +117,7 @@ export const WORST_GROUP_NAMES: Extreme<string>[] = [
   { value: '⚽🍻 Bolão do Bar do Zé 2025 🏆', origin: `${GROUP_NAME}, no limite e com emoji` },
 ]
 
-export const WORST_COUNTS = {
+const WORST_COUNTS = {
   members: { value: 50, origin: MAX_MEMBERS },
   totalPoints: { value: 3800, origin: `${MAX_POINTS} x 380 jogos de uma liga de 20 times` },
   exactHits: { value: 380, origin: 'um exato por jogo, 380 jogos de uma liga de 20 times' },

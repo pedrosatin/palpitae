@@ -28,7 +28,7 @@ const MAX_SEND_ATTEMPTS = 3
 /** Gap mínimo em dias entre jogos consecutivos para contar como pausa (janela FIFA). */
 export const PAUSE_GAP_DAYS = 21
 
-export type FetchBudgetState = { used: number; max: number }
+type FetchBudgetState = { used: number; max: number }
 
 const sleep = (ms: number) => new Promise((resolve) => {
   setTimeout(resolve, ms)
@@ -149,7 +149,7 @@ export function pauseReturnWeek(nowMs: number): PauseReturnWeek {
  * BRT corrente. Só entram jogos com times definidos e sem adiamento: o calendário
  * confirmado no D1 define a semana; sem esse retorno, a consulta devolve vazio.
  */
-export const PAUSE_RETURN_CANDIDATES_SQL = `WITH ordered AS (
+const PAUSE_RETURN_CANDIDATES_SQL = `WITH ordered AS (
   SELECT
     m.competition_id,
     m.start_time,

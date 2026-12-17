@@ -8,7 +8,7 @@ export const appQueryDefaults = {
 }
 
 /** Cliente da árvore do browser. O `App` limpa o cache na troca de sessão para não mostrar dados de outra conta. */
-export function createAppQueryClient(): QueryClient {
+function createAppQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {
       queries: {

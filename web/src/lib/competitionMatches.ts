@@ -9,7 +9,7 @@ export type CompetitionMatchesResponse = {
   default_round: string | null
 }
 
-export const MATCHES_STALE_TIME_MS = 30_000
+const MATCHES_STALE_TIME_MS = 30_000
 
 /** Busca a lista de partidas da competição. */
 export function fetchCompetitionMatches(

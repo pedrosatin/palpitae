@@ -146,7 +146,7 @@ export function userHandleFromUserId(userId: string): string {
   return bufferToBase64URLString(new TextEncoder().encode(userId).buffer)
 }
 
-export async function signalUnknownCredential(credentialId: string): Promise<void> {
+async function signalUnknownCredential(credentialId: string): Promise<void> {
   const cred = globalThis.PublicKeyCredential as typeof PublicKeyCredential &
     PublicKeyCredentialSignals
   if (typeof cred?.signalUnknownCredential !== 'function') return

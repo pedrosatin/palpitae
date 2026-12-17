@@ -75,8 +75,6 @@ export const createGroupSchema = v.pipe(
   })),
 )
 
-export type CreateGroupBody = v.InferOutput<typeof createGroupSchema>
-
 /**
  * Mensagem de 400 do POST /groups. Responde a primeira falha nesta ordem:
  * obrigatórios, regra do nome, pontuação 0-10, exato≥vencedor, soma zero e
@@ -120,8 +118,6 @@ export const joinGroupSchema = v.object({
   entry_method: v.optional(v.unknown()),
 })
 
-export type JoinGroupBody = v.InferOutput<typeof joinGroupSchema>
-
 export function mapJoinGroupError(_data: unknown, _issues: readonly Issue[]): string {
   return JOIN_REQUIRED_MSG
 }
@@ -145,8 +141,6 @@ export const patchGroupSchema = v.pipe(
     PATCH_EMPTY_MSG,
   ),
 )
-
-export type PatchGroupBody = v.InferOutput<typeof patchGroupSchema>
 
 /**
  * Responde a primeira falha nesta ordem: `points_classified`,

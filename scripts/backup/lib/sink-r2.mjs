@@ -4,11 +4,8 @@
  * never a local-only rm, and never a recursive "sync --delete" of an unrelated tree.
  */
 
-import { createWriteStream } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import { pipeline } from 'node:stream/promises'
-import { Readable } from 'node:stream'
 import { parseCiphertextKey } from './naming.mjs'
 import { createR2Client, readR2Env } from './r2-client.mjs'
 
@@ -189,13 +186,4 @@ export function createR2Sink(opts = {}) {
       return { deleted, skipped }
     },
   }
-}
-
-/**
- * @param {string} dest
- * @param {Buffer} buf
- */
-export async function writeBufferFile(dest, buf) {
-  await mkdir(dirname(dest), { recursive: true, mode: 0o700 })
-  await pipeline(Readable.from(buf), createWriteStream(dest, { mode: 0o600 }))
 }

@@ -22,12 +22,7 @@ import {
   type WorkOutcome,
 } from './providerWork'
 
-export {
-  advanceCompetitionStatus,
-  httpContextOf,
-  logPostSyncFailures,
-  scoreWithinBudget,
-} from './postSync'
+export { advanceCompetitionStatus, scoreWithinBudget } from './postSync'
 
 /**
  * Teto de `match_missing_from_feed` por execução, somando os itens (cada

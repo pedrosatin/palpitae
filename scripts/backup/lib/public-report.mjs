@@ -91,7 +91,7 @@ export function sanitizeErrorMessage(message) {
 /**
  * @param {unknown} countGate
  */
-export function sanitizeCountGate(countGate) {
+function sanitizeCountGate(countGate) {
   if (!countGate || typeof countGate !== 'object') return countGate
   const gate = /** @type {Record<string, unknown>} */ (countGate)
   return {
@@ -143,7 +143,7 @@ export function sanitizeDumpValidation(dumpValidation) {
 /**
  * @param {unknown} publicCounts
  */
-export function sanitizePublicCounts(publicCounts) {
+function sanitizePublicCounts(publicCounts) {
   if (!publicCounts || typeof publicCounts !== 'object') return publicCounts
   const pc = /** @type {Record<string, unknown>} */ (publicCounts)
   return {

@@ -4,7 +4,7 @@
  * pedaço recebido e cancela o corpo no pedaço que passa do orçamento; aí o
  * resultado sai parcial.
  */
-export const ARCHIVE_QUERY_MAX_BYTES = 64 * 1024 * 1024
+const ARCHIVE_QUERY_MAX_BYTES = 64 * 1024 * 1024
 
 /** Maior intervalo aceito pela consulta, em dias. */
 export const MAX_QUERY_SPAN_DAYS = 92

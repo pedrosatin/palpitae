@@ -20,8 +20,6 @@ import type { SyncResult } from './matchUpsert'
 import { syncFixtures } from './sync'
 import { runSyncTasks } from './syncTasks'
 
-export { MISSING_EVENTS_PER_DISCOVERY }
-
 /**
  * Saldo de subrequests da descoberta: o ramo de 45 chamadas da invocação (a limpeza
  * de registros expirados do `scheduled` e a folga ficam por fora, como no dreno e no
