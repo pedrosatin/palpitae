@@ -178,5 +178,3 @@ export function RenameGroupModal({
     </Modal>
   )
 }
-
-export default RenameGroupModal

@@ -17,10 +17,10 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Connect, Plugin } from 'vite'
-import { analyticsHead, consentBanner, CONSENT_CSS, normalizeGaId } from './analytics'
-import { PRIVACY_PATH, privacyPolicy } from './privacy'
-import { CONTACT_EMAIL } from '../src/lib/contact'
-import { THEME_BOOTSTRAP_SCRIPT, THEME_COLOR } from '../src/lib/theme'
+import { analyticsHead, consentBanner, CONSENT_CSS, normalizeGaId } from './analytics.ts'
+import { PRIVACY_PATH, privacyPolicy } from './privacy.ts'
+import { CONTACT_EMAIL } from '../src/lib/contact.ts'
+import { THEME_BOOTSTRAP_SCRIPT, THEME_COLOR } from '../src/lib/theme.ts'
 
 const SITE_URL = 'https://palpitae.com.br'
 const SITE_IMAGE_ALT = 'Palpitae | Bolão de futebol online grátis com os amigos'
@@ -131,7 +131,7 @@ export const guides: Guide[] = [
   },
   {
     slug: 'como-organizar-um-bolao',
-    title: 'Como organizar um bolão com amigos (passo a passo)',
+    title: 'Como organizar um bolão (passo a passo)',
     teaser:
       'Passo a passo para montar um bolão: escolher o campeonato, combinar as regras, chamar a galera e acompanhar a classificação sem dor de cabeça.',
     description:
@@ -181,7 +181,7 @@ export const guides: Guide[] = [
       },
     ],
     published: '2026-06-20',
-    updated: '2026-11-25',
+    updated: '2026-12-17',
   },
   {
     slug: 'regras-e-pontuacao-de-bolao',

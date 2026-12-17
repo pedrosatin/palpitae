@@ -76,7 +76,7 @@ describe('guide catalog', () => {
     expect(description?.length).toBeLessThanOrEqual(155)
   })
 
-  it.each(pages.filter(({ path }) => path !== '/guias/como-organizar-um-bolao/'))(
+  it.each(pages)(
     'respeita o limite do título final de $path',
     ({ html }) => {
       const { title } = new DOMParser().parseFromString(html, 'text/html')
