@@ -338,5 +338,3 @@ export function GroupTestingNotice({ group }: { group: GroupHeaderProps['group']
     </p>
   )
 }
-
-export default GroupHeader

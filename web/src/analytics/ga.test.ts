@@ -220,8 +220,7 @@ describe('ga', () => {
     })
 
     afterEach(() => {
-      // @ts-ignore
-      delete window.gtag
+      Reflect.deleteProperty(window, 'gtag')
     })
 
     it('should forward only allow-listed params for known events and drop extra params', () => {
@@ -268,8 +267,7 @@ describe('ga', () => {
     })
 
     it('should not throw an error when window.gtag is undefined', () => {
-      // @ts-ignore
-      delete window.gtag
+      Reflect.deleteProperty(window, 'gtag')
 
       expect(() => trackEvent('test_event_no_gtag')).not.toThrow()
     })
