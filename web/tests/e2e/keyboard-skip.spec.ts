@@ -17,11 +17,13 @@ test('primeiro Tab na landing mostra o skip link e Enter foca o conteúdo', asyn
   await page.goto('/')
 
   const skip = page.getByRole('link', { name: 'Ir para o conteúdo' })
-  await expect(skip).not.toBeVisible()
+  await expect(skip).toBeAttached()
+  await expect(page.locator('main#conteudo')).toBeAttached()
+  await expect.poll(async () => (await skip.boundingBox())?.y ?? 0).toBeLessThan(0)
 
   await page.keyboard.press('Tab')
   await expect(skip).toBeFocused()
-  await expect(skip).toBeVisible()
+  await expect.poll(async () => (await skip.boundingBox())?.y ?? -1).toBeGreaterThanOrEqual(0)
 
   await page.keyboard.press('Enter')
   const main = page.locator('main#conteudo')
