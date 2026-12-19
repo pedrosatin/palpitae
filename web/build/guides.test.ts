@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { captureGuideOrigin } from '../src/analytics/guideOrigin'
 import { LANDING_GUIDE_LINKS } from '../src/pages/LandingPage/guideLinks'
+import { catalogFaqAnswer, COMPETITION_CATALOG } from '../src/pages/LandingPage/competitionCatalog'
 import { normalizeGaId } from './analytics'
 import {
   guides,
@@ -322,8 +323,17 @@ describe('llms.txt', () => {
     expect(txt).toContain('gratuito')
     expect(txt).toContain('não é casa de apostas')
     expect(txt).toContain('grupo privado')
-    expect(txt).toContain('Brasileirão Série A')
+    expect(txt).toContain(catalogFaqAnswer())
     expect(txt).not.toMatch(/maio|dezembro/i)
+  })
+
+  it('lista na seção Campeonatos só os do catálogo, fora a Copa encerrada', () => {
+    const section = renderLlmsTxt().split('## Campeonatos')[1].split('\n## ')[0]
+    const listed = section
+      .split('\n')
+      .filter((line) => line.startsWith('- ') && !/Copa do Mundo 2026, encerrada/.test(line))
+      .map((line) => line.replace(/^- /, '').replace(/ \(.*\)\.$/, ''))
+    expect(listed).toEqual(COMPETITION_CATALOG.map((c) => c.name))
   })
 })
 

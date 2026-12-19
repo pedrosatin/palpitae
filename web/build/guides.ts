@@ -20,6 +20,7 @@ import type { Connect, Plugin } from 'vite'
 import { analyticsHead, consentBanner, CONSENT_CSS, normalizeGaId } from './analytics.ts'
 import { PRIVACY_PATH, privacyPolicy } from './privacy.ts'
 import { CONTACT_EMAIL } from '../src/lib/contact.ts'
+import { catalogFaqAnswer, groupCatalog } from '../src/pages/LandingPage/competitionCatalog.ts'
 import { THEME_BOOTSTRAP_SCRIPT, THEME_COLOR } from '../src/lib/theme.ts'
 
 const SITE_URL = 'https://palpitae.com.br'
@@ -1110,12 +1111,14 @@ export function renderLlmsTxt(): string {
 - O Palpitae é um app de bolão de futebol gratuito. Criar grupo, palpitar e ver a classificação não custa nada.
 - O Palpitae não é casa de apostas. O app não recebe depósitos, não usa odds e não paga prêmios em dinheiro.
 - Cada bolão é um grupo privado de até 50 pessoas, e só entra quem recebe o link ou o código de convite.
-- O campeonato com jogos em andamento no Palpitae é o Brasileirão Série A 2026. A Copa do Mundo 2026 terminou, e os grupos dela mostram a classificação final.
+- ${catalogFaqAnswer()} A Copa do Mundo 2026 terminou, e os grupos dela mostram a classificação final.
 - A pontuação padrão dá 3 pontos pelo placar exato e 1 ponto pelo resultado, e quem cria o grupo pode mudar esses valores.
 
 ## Campeonatos
 
-- Brasileirão Série A 2026, em pontos corridos, com 20 times e 38 rodadas ao longo da temporada.
+${groupCatalog()
+  .flatMap((group) => group.names.map((name) => `- ${name} (${group.label}).`))
+  .join('\n')}
 - Copa do Mundo 2026, encerrada. Os grupos criados para ela continuam com a classificação final.
 
 ## Como funciona
