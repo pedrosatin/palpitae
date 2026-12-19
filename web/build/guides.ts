@@ -1110,7 +1110,7 @@ export function renderLlmsTxt(): string {
 
 - O Palpitae é um app de bolão de futebol gratuito. Criar grupo, palpitar e ver a classificação não custa nada.
 - O Palpitae não é casa de apostas. O app não recebe depósitos, não usa odds e não paga prêmios em dinheiro.
-- Cada bolão é um grupo privado de até 50 pessoas, e só entra quem recebe o link ou o código de convite.
+- Cada bolão é um grupo privado de até 50 pessoas, e só entra quem recebe o convite ou tem o pedido de entrada aprovado por quem criou o grupo.
 - ${catalogFaqAnswer()} A Copa do Mundo 2026 terminou, e os grupos dela mostram a classificação final.
 - A pontuação padrão dá 3 pontos pelo placar exato e 1 ponto pelo resultado, e quem cria o grupo pode mudar esses valores.
 

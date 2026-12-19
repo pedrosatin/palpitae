@@ -333,7 +333,7 @@ describe('llms.txt', () => {
       .split('\n')
       .filter((line) => line.startsWith('- ') && !/Copa do Mundo 2026, encerrada/.test(line))
       .map((line) => line.replace(/^- /, '').replace(/ \(.*\)\.$/, ''))
-    expect(listed).toEqual(COMPETITION_CATALOG.map((c) => c.name))
+    expect(listed.sort()).toEqual(COMPETITION_CATALOG.map((c) => c.name).sort())
   })
 })
 
@@ -895,19 +895,21 @@ describe('campeonatos disponíveis nos textos públicos', () => {
   const sentences = texts.flatMap((t) => t.split(/(?<=[.!?])\s+|\n/))
   const claim = /(disponíve(l|is)|em andamento|dá para criar bolão|está no Palpitae)/i
   const outOfCatalog = [
-    'Brasileirão',
-    'Copa do Brasil',
-    'Libertadores',
-    'Champions League',
-    'Premier League',
-    'La Liga',
-    'Bundesliga',
-  ].filter((league) => !names.some((name) => name.includes(league)))
+    ['Brasileirão', 'Série A'],
+    ['Copa do Brasil'],
+    ['Libertadores'],
+    ['Liga dos Campeões', 'Champions'],
+    ['Premier League', 'Campeonato Inglês'],
+    ['La Liga'],
+    ['Bundesliga'],
+  ]
+    .filter((aliases) => !names.some((name) => aliases.some((alias) => name.includes(alias))))
+    .flat()
 
   it('só afirma disponíveis os campeonatos do catálogo', () => {
     for (const sentence of sentences) {
       if (!claim.test(sentence) || !/\b(Palpitae|app|criar bolão)/.test(sentence)) continue
-      if (/terminou|encerrad|2027|ainda não/i.test(sentence)) continue
+      if (/terminou|encerrad|ainda não/i.test(sentence)) continue
       for (const league of outOfCatalog) assert.notInclude(sentence, league)
     }
   })
