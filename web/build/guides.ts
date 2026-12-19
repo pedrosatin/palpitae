@@ -236,10 +236,10 @@ export const guides: Guide[] = [
     description:
       'Como criar um bolão do Brasileirão 2027 grátis no Palpitae: passo a passo com pontuação, WhatsApp e tabela. Sem dinheiro. Não é casa de apostas.',
     intro:
-      'No Palpitae você cria um bolão do Brasileirão grátis, sem depósito, Pix, odds ou prêmio em dinheiro. A disputa é só de pontos entre amigos. Entre com a conta Google, escolha a Série A disponível, defina a pontuação e chame a turma pelo WhatsApp.',
+      'O bolão do Brasileirão no Palpitae é grátis, sem depósito, Pix, odds ou prêmio em dinheiro. A disputa é só de pontos entre amigos. Quando a Série A estiver na lista de competições, entre com a conta Google, escolha o campeonato, defina a pontuação e chame a turma pelo WhatsApp.',
     cta: {
       heading: 'Entre e crie o grupo do bolão',
-      text: 'Depois de entrar com a conta Google, o formulário abre com a Série A 2027 escolhida quando ela estiver na lista. Enquanto a Série A 2026 estiver na lista, dá para criar o grupo e palpitar as rodadas que faltam.',
+      text: 'Depois de entrar com a conta Google, o formulário abre com a Série A 2027 escolhida quando ela estiver na lista.',
       label: 'Criar bolão no Palpitae',
     },
     competitionSlug: 'campeonato-brasileiro-serie-a-2027',
@@ -247,7 +247,7 @@ export const guides: Guide[] = [
       {
         heading: 'Como criar o bolão do Brasileirão no Palpitae',
         body: [
-          'Você entra com a conta Google, abre Criar grupo, dá um nome ao bolão e escolhe a Série A disponível na lista de competições. Em seguida marca a pontuação e a visibilidade dos palpites e cria o grupo.',
+          'Você entra com a conta Google, abre Criar grupo, dá um nome ao bolão e escolhe a Série A, quando ela estiver na lista de competições. Em seguida marca a pontuação e a visibilidade dos palpites e cria o grupo.',
           'Cada participante entra pelo convite, palpita até o apito inicial de cada jogo e acompanha o ranking do grupo ao lado da tabela do campeonato.',
         ],
         figure: {
@@ -255,7 +255,7 @@ export const guides: Guide[] = [
           webp: '/screenshots/guias/criar-grupo-pontuacao.webp',
           alt: 'Formulário Criar grupo do Palpitae com Brasileirão Série A 2026, modos Clássico, Só placar exato, Só vencedor e Personalizado, e visibilidade Oculto ou Sempre visível',
           caption:
-            'No formulário de criação você escolhe a Série A disponível, a pontuação e se os palpites ficam ocultos até o jogo começar.',
+            'No formulário de criação você escolhe o campeonato, a pontuação e se os palpites ficam ocultos até o jogo começar.',
           width: 328,
           height: 834,
         },
@@ -295,8 +295,8 @@ export const guides: Guide[] = [
       {
         heading: 'Quando o Brasileirão 2027 entra no Palpitae',
         body: [
-          'O calendário divulgado pela CBF marca o início da Série A em 27 de janeiro de 2027. A tabela com os confrontos e os horários de cada rodada ainda não tinha sido publicada na última atualização deste guia, em novembro de 2026.',
-          'A lista traz a Série A 2026 até o fim da temporada, em dezembro. A Série A 2027 entra nessa lista depois da publicação da tabela. Enquanto a Série A 2027 não aparecer na lista de competições do formulário de criação, não dá para criar o grupo dessa temporada. Cada grupo acompanha uma competição.',
+          'O calendário divulgado pela CBF marca o início da Série A em 27 de janeiro de 2027. A data e o horário de cada jogo dependem da tabela da CBF.',
+          `A Série A 2027 só entra na lista de competições do formulário de criação depois da publicação da tabela. Enquanto ela não aparecer ali, não dá para criar o grupo dessa temporada. ${catalogFaqAnswer()}`,
         ],
       },
       {
@@ -347,7 +347,7 @@ export const guides: Guide[] = [
       },
     ],
     published: '2026-07-12',
-    updated: '2026-11-18',
+    updated: '2026-12-19',
   },
   {
     slug: 'bolao-copa-do-mundo',

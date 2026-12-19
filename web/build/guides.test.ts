@@ -239,8 +239,11 @@ describe('guia do Brasileirão 2027', () => {
   })
 
   it('condiciona a temporada 2027 à publicação da tabela', () => {
-    expect(pageText).toContain('A Série A 2027 entra nessa lista depois da publicação da tabela.')
-    expect(pageText).toContain('A lista traz a Série A 2026 até o fim da temporada, em dezembro.')
+    expect(pageText).toContain(
+      'A Série A 2027 só entra na lista de competições do formulário de criação depois da publicação da tabela.',
+    )
+    expect(pageText).toContain(catalogFaqAnswer())
+    expect(pageText).not.toContain('Série A 2026')
     expect(pageText).not.toMatch(/2027[^.]*(já está|disponível)/)
   })
 
@@ -881,19 +884,26 @@ describe('acabamento das páginas estáticas', () => {
 
 describe('campeonatos disponíveis nos textos públicos', () => {
   const names = COMPETITION_CATALOG.map((c) => c.name)
+  const home = new DOMParser().parseFromString(
+    readFileSync(join(process.cwd(), 'index.html'), 'utf8'),
+    'text/html',
+  )
   const texts = [
     renderLlmsTxt(),
+    ...[...home.querySelectorAll('meta[content]')].map((meta) => meta.getAttribute('content')!),
     ...guides.flatMap((g) => [
       g.title,
       g.teaser,
       g.description,
       g.intro,
-      ...g.sections.flatMap((s) => [s.heading, ...s.body]),
+      g.cta?.text ?? '',
+      ...g.sections.flatMap((s) => [s.heading, ...s.body, s.figure?.caption ?? '']),
       ...(g.faq ?? []).flatMap((f) => [f.question, f.answer]),
     ]),
   ]
   const sentences = texts.flatMap((t) => t.split(/(?<=[.!?])\s+|\n/))
-  const claim = /(disponíve(l|is)|em andamento|dá para criar bolão|está no Palpitae)/i
+  const claim =
+    /disponíve(l|is)|em andamento|(dá para criar|você cria) (um )?bolão|está no Palpitae|dê palpites n[oa]|a lista traz|rodadas que faltam/i
   const outOfCatalog = [
     ['Brasileirão', 'Série A'],
     ['Copa do Mundo'],
@@ -909,7 +919,7 @@ describe('campeonatos disponíveis nos textos públicos', () => {
 
   it('só afirma disponíveis os campeonatos do catálogo', () => {
     for (const sentence of sentences) {
-      if (!claim.test(sentence) || !/\b(Palpitae|app|criar bolão)/.test(sentence)) continue
+      if (!claim.test(sentence) || sentence.endsWith('?')) continue
       for (const league of outOfCatalog) assert.notInclude(sentence, league)
     }
   })
