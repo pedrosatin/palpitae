@@ -127,6 +127,16 @@ describe('guide catalog', () => {
     expect(html).not.toContain('alt="a"<b>"')
   })
 
+  it('renderiza os itens da seção como uma lista de texto escapado', () => {
+    const html = renderGuide({
+      ...guides[0],
+      sections: [{ heading: 'Exemplos', body: ['Parágrafo.'], items: ['2 a 1 & <b>3 pontos</b>'] }],
+    })
+    expect(html).toContain(
+      '<h2>Exemplos</h2>\n<p>Parágrafo.</p>\n<ul>\n<li>2 a 1 &amp; &lt;b&gt;3 pontos&lt;/b&gt;</li>\n</ul>',
+    )
+  })
+
   it('emits a valid FAQPage JSON-LD mirroring the visible FAQ', () => {
     const withFaq = guides.filter((g) => g.faq?.length)
     expect(withFaq.length).toBeGreaterThan(0)
@@ -435,7 +445,7 @@ describe('Copa do Mundo 2026 no passado', () => {
       g.teaser,
       g.description,
       g.intro,
-      ...g.sections.flatMap((s) => [s.heading, ...s.body]),
+      ...g.sections.flatMap((s) => [s.heading, ...s.body, ...(s.items ?? [])]),
       ...(g.faq ?? []).flatMap((f) => [f.question, f.answer]),
     ])
     .join('\n')
