@@ -106,15 +106,16 @@ describe('LandingPage – herói', () => {
   it('preserva o title e repete a mesma descrição na meta, no og e no twitter', () => {
     const doc = new DOMParser().parseFromString(indexHtml, 'text/html')
     expect(doc.title).toBe('Palpitae | Bolão de futebol online grátis com os amigos')
-    for (const selector of [
+    const descriptions = [
       'meta[name="description"]',
       'meta[property="og:description"]',
       'meta[name="twitter:description"]',
-    ]) {
-      expect(doc.querySelector(selector)?.getAttribute('content'), selector).toBe(
+    ].map((selector) => doc.querySelector(selector)?.getAttribute('content'))
+    expect(descriptions).toEqual(
+      Array(3).fill(
         'Bolão de futebol online e grátis. Crie um grupo privado com os amigos, dê palpites rodada a rodada e veja a classificação atualizada a cada jogo.',
-      )
-    }
+      ),
+    )
   })
 })
 
