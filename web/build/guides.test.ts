@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { captureGuideOrigin } from '../src/analytics/guideOrigin'
 import { LANDING_GUIDE_LINKS } from '../src/pages/LandingPage/guideLinks'
+import { catalogFaqAnswer, COMPETITION_CATALOG } from '../src/pages/LandingPage/competitionCatalog'
 import { normalizeGaId } from './analytics'
 import {
   guides,
@@ -322,8 +323,17 @@ describe('llms.txt', () => {
     expect(txt).toContain('gratuito')
     expect(txt).toContain('não é casa de apostas')
     expect(txt).toContain('grupo privado')
-    expect(txt).toContain('Brasileirão Série A')
+    expect(txt).toContain(catalogFaqAnswer())
     expect(txt).not.toMatch(/maio|dezembro/i)
+  })
+
+  it('lista na seção Campeonatos só os do catálogo, fora a Copa encerrada', () => {
+    const section = renderLlmsTxt().split('## Campeonatos')[1].split('\n## ')[0]
+    const listed = section
+      .split('\n')
+      .filter((line) => line.startsWith('- ') && !/Copa do Mundo 2026, encerrada/.test(line))
+      .map((line) => line.replace(/^- /, '').replace(/ \(.*\)\.$/, ''))
+    expect(listed.sort()).toEqual(COMPETITION_CATALOG.map((c) => c.name).sort())
   })
 })
 
@@ -867,4 +877,40 @@ describe('acabamento das páginas estáticas', () => {
       }
     },
   )
+})
+
+describe('campeonatos disponíveis nos textos públicos', () => {
+  const names = COMPETITION_CATALOG.map((c) => c.name)
+  const texts = [
+    renderLlmsTxt(),
+    ...guides.flatMap((g) => [
+      g.title,
+      g.teaser,
+      g.description,
+      g.intro,
+      ...g.sections.flatMap((s) => [s.heading, ...s.body]),
+      ...(g.faq ?? []).flatMap((f) => [f.question, f.answer]),
+    ]),
+  ]
+  const sentences = texts.flatMap((t) => t.split(/(?<=[.!?])\s+|\n/))
+  const claim = /(disponíve(l|is)|em andamento|dá para criar bolão|está no Palpitae)/i
+  const outOfCatalog = [
+    ['Brasileirão', 'Série A'],
+    ['Copa do Mundo'],
+    ['Copa do Brasil'],
+    ['Libertadores'],
+    ['Liga dos Campeões', 'Champions'],
+    ['Premier League', 'Campeonato Inglês'],
+    ['La Liga'],
+    ['Bundesliga'],
+  ]
+    .filter((aliases) => !names.some((name) => aliases.some((alias) => name.includes(alias))))
+    .flat()
+
+  it('só afirma disponíveis os campeonatos do catálogo', () => {
+    for (const sentence of sentences) {
+      if (!claim.test(sentence) || !/\b(Palpitae|app|criar bolão)/.test(sentence)) continue
+      for (const league of outOfCatalog) assert.notInclude(sentence, league)
+    }
+  })
 })

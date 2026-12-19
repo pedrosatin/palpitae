@@ -20,6 +20,7 @@ import type { Connect, Plugin } from 'vite'
 import { analyticsHead, consentBanner, CONSENT_CSS, normalizeGaId } from './analytics.ts'
 import { PRIVACY_PATH, privacyPolicy } from './privacy.ts'
 import { CONTACT_EMAIL } from '../src/lib/contact.ts'
+import { catalogFaqAnswer, groupCatalog } from '../src/pages/LandingPage/competitionCatalog.ts'
 import { THEME_BOOTSTRAP_SCRIPT, THEME_COLOR } from '../src/lib/theme.ts'
 
 const SITE_URL = 'https://palpitae.com.br'
@@ -384,12 +385,12 @@ export const guides: Guide[] = [
         heading: 'Bolão da Copa no Palpitae',
         body: [
           'No Palpitae você cria um grupo privado gratuito e convida os amigos por link. Cada um dá seus palpites antes de cada jogo, e a pontuação é calculada automaticamente a cada resultado. A classificação do grupo atualiza sozinha.',
-          'A Copa do Mundo 2026 terminou. Os bolões dela no Palpitae tiveram fase de grupos, chaveamento do mata-mata e palpite de pênaltis. Hoje o campeonato com jogos em andamento no app é o Brasileirão Série A.',
+          `A Copa do Mundo 2026 terminou. Os bolões dela no Palpitae tiveram fase de grupos, chaveamento do mata-mata e palpite de pênaltis. ${catalogFaqAnswer()}`,
         ],
       },
     ],
     published: '2026-08-02',
-    updated: '2026-10-05',
+    updated: '2026-12-19',
   },
   {
     slug: 'bolao-de-empresa',
@@ -543,7 +544,7 @@ export const guides: Guide[] = [
       {
         question: 'Quais campeonatos estão disponíveis?',
         answer:
-          'O campeonato com jogos em andamento no Palpitae é o Brasileirão Série A 2026. A Copa do Mundo 2026 terminou, e os grupos dela mostram a classificação final.',
+          `${catalogFaqAnswer()} A Copa do Mundo 2026 terminou, e os grupos dela mostram a classificação final.`,
       },
       {
         question: 'Dá para mudar o palpite depois de enviado?',
@@ -552,7 +553,7 @@ export const guides: Guide[] = [
       },
     ],
     published: '2026-10-05',
-    updated: '2026-10-05',
+    updated: '2026-12-19',
   },
   {
     slug: 'planilha-de-bolao',
@@ -1109,13 +1110,15 @@ export function renderLlmsTxt(): string {
 
 - O Palpitae é um app de bolão de futebol gratuito. Criar grupo, palpitar e ver a classificação não custa nada.
 - O Palpitae não é casa de apostas. O app não recebe depósitos, não usa odds e não paga prêmios em dinheiro.
-- Cada bolão é um grupo privado de até 50 pessoas, e só entra quem recebe o link ou o código de convite.
-- O campeonato com jogos em andamento no Palpitae é o Brasileirão Série A 2026. A Copa do Mundo 2026 terminou, e os grupos dela mostram a classificação final.
+- Cada bolão é um grupo privado de até 50 pessoas, e só entra quem recebe o convite ou tem o pedido de entrada aprovado por quem criou o grupo.
+- ${catalogFaqAnswer()} A Copa do Mundo 2026 terminou, e os grupos dela mostram a classificação final.
 - A pontuação padrão dá 3 pontos pelo placar exato e 1 ponto pelo resultado, e quem cria o grupo pode mudar esses valores.
 
 ## Campeonatos
 
-- Brasileirão Série A 2026, em pontos corridos, com 20 times e 38 rodadas ao longo da temporada.
+${groupCatalog()
+  .flatMap((group) => group.names.map((name) => `- ${name} (${group.label}).`))
+  .join('\n')}
 - Copa do Mundo 2026, encerrada. Os grupos criados para ela continuam com a classificação final.
 
 ## Como funciona
