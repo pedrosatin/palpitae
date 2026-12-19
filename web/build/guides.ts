@@ -385,12 +385,12 @@ export const guides: Guide[] = [
         heading: 'Bolão da Copa no Palpitae',
         body: [
           'No Palpitae você cria um grupo privado gratuito e convida os amigos por link. Cada um dá seus palpites antes de cada jogo, e a pontuação é calculada automaticamente a cada resultado. A classificação do grupo atualiza sozinha.',
-          'A Copa do Mundo 2026 terminou. Os bolões dela no Palpitae tiveram fase de grupos, chaveamento do mata-mata e palpite de pênaltis. Hoje o campeonato com jogos em andamento no app é o Brasileirão Série A.',
+          `A Copa do Mundo 2026 terminou. Os bolões dela no Palpitae tiveram fase de grupos, chaveamento do mata-mata e palpite de pênaltis. ${catalogFaqAnswer()}`,
         ],
       },
     ],
     published: '2026-08-02',
-    updated: '2026-10-05',
+    updated: '2026-12-19',
   },
   {
     slug: 'bolao-de-empresa',
@@ -544,7 +544,7 @@ export const guides: Guide[] = [
       {
         question: 'Quais campeonatos estão disponíveis?',
         answer:
-          'O campeonato com jogos em andamento no Palpitae é o Brasileirão Série A 2026. A Copa do Mundo 2026 terminou, e os grupos dela mostram a classificação final.',
+          `${catalogFaqAnswer()} A Copa do Mundo 2026 terminou, e os grupos dela mostram a classificação final.`,
       },
       {
         question: 'Dá para mudar o palpite depois de enviado?',
@@ -553,7 +553,7 @@ export const guides: Guide[] = [
       },
     ],
     published: '2026-10-05',
-    updated: '2026-10-05',
+    updated: '2026-12-19',
   },
   {
     slug: 'planilha-de-bolao',
