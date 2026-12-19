@@ -909,7 +909,6 @@ describe('campeonatos disponíveis nos textos públicos', () => {
   it('só afirma disponíveis os campeonatos do catálogo', () => {
     for (const sentence of sentences) {
       if (!claim.test(sentence) || !/\b(Palpitae|app|criar bolão)/.test(sentence)) continue
-      if (/terminou|encerrad|ainda não/i.test(sentence)) continue
       for (const league of outOfCatalog) assert.notInclude(sentence, league)
     }
   })
