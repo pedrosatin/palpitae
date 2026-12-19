@@ -896,6 +896,7 @@ describe('campeonatos disponíveis nos textos públicos', () => {
   const claim = /(disponíve(l|is)|em andamento|dá para criar bolão|está no Palpitae)/i
   const outOfCatalog = [
     ['Brasileirão', 'Série A'],
+    ['Copa do Mundo'],
     ['Copa do Brasil'],
     ['Libertadores'],
     ['Liga dos Campeões', 'Champions'],
