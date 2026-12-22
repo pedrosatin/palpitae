@@ -48,7 +48,7 @@ export default function GroupSoloInviteBanner({
           message={buildInviteMessage(groupName)}
           onShared={(method) => trackShareInvite(method, 'group_solo_banner')}
         />
-        <Button variant="secondary" size="sm" onClick={copyLink}>
+        <Button variant="secondary" size="sm" onClick={() => void copyLink()}>
           <StableLabel reserve={['Copiado!', 'Copiar link']}>
             {copied ? 'Copiado!' : 'Copiar link'}
           </StableLabel>

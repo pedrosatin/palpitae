@@ -23,7 +23,7 @@ export default function SeasonInvitesPanel() {
     try {
       const group = await acceptSeasonInvite(invite.id)
       removeInvite(invite.id)
-      navigate(`/grupos/${group.id}`, { state: { joinedGroupName: group.name } })
+      void navigate(`/grupos/${group.id}`, { state: { joinedGroupName: group.name } })
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Não foi possível aceitar')
       setBusyId(null)

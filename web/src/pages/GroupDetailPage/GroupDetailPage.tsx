@@ -239,7 +239,7 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
     if (!group?.next_season) return
     if (group.next_season.successor_group_id) {
       trackEvent('click_group_open_next_season')
-      navigate(`/grupos/${group.next_season.successor_group_id}`)
+      void navigate(`/grupos/${group.next_season.successor_group_id}`)
       return
     }
     trackEvent('click_group_continue_season')
@@ -253,7 +253,7 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
             }
           : prev,
       )
-      navigate(`/grupos/${result.group.id}`)
+      void navigate(`/grupos/${result.group.id}`)
     } catch (err) {
       window.alert(err instanceof Error ? err.message : 'Não foi possível continuar o grupo')
     }

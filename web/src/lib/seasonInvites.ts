@@ -36,7 +36,7 @@ export function parseNextSeason(value: unknown): NextSeasonInfo | undefined {
     competition_name: row.competition_name as string,
     season: row.season as string,
     successor_group_id:
-      row.successor_group_id == null ? null : String(row.successor_group_id),
+      typeof row.successor_group_id === 'string' ? row.successor_group_id : null,
   }
 }
 

@@ -263,7 +263,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
     pendingCreatedGroupIdRef.current = null
     if (createdId) {
       void queryClient.invalidateQueries({ queryKey: groupsQueryKey, refetchType: 'none' })
-      navigate(`/grupos/${createdId}`)
+      void navigate(`/grupos/${createdId}`)
     }
   }
 
