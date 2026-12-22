@@ -376,12 +376,12 @@ export const guides: Guide[] = [
     teaser:
       'A temporada 2026 é a última do Cartola. Monte a liga de amigos no Palpitaê: bolão de placar exato, grátis, com convite pelo WhatsApp.',
     description:
-      'Monte um bolão de placar grátis com sua liga de amigos. Reserve o Brasileirão 2027 na pré-temporada ou escolha outro campeonato.',
+      'Monte um bolão de placar grátis com sua liga de amigos. Comece por um campeonato com jogos ou reserve o Brasileirão 2027 quando ele entrar na lista.',
     intro:
       'Se você organizava a liga de amigos, de trabalho ou de família no Cartola, a temporada 2026 é a última. O Palpitaê é um bolão de placar exato entre amigos: cada um registra o placar dos jogos, ganha pontos e disputa o ranking do grupo. O app é gratuito, não movimenta dinheiro e não tem escalação de jogadores. Abaixo está o passo a passo para montar a liga e duas formas de começar.',
     cta: {
       heading: 'Escolha como começar a liga',
-      text: 'Crie o grupo do Brasileirão 2027 em pré-temporada, sem jogos ainda, ou comece já na Premier League ou na Liga dos Campeões. Depois do login com Google, o formulário abre com a competição escolhida.',
+      text: 'Comece já na Premier League ou na Liga dos Campeões, ou reserve o grupo do Brasileirão 2027 na pré-temporada, ainda sem jogos. Depois do login com Google, o formulário abre com a competição escolhida quando ela estiver na lista.',
       label: 'Reservar Brasileirão 2027',
       buttons: [
         {
@@ -415,7 +415,7 @@ export const guides: Guide[] = [
         ],
         items: [
           'Conferir a parcial no meio da rodada: com jogo em andamento, o ranking mostra os pontos provisórios de cada pessoa.',
-          'Premiar quem foi melhor em cada fase: nos pontos corridos, o ranking tem recorte por turno. Em qualquer competição, tem recorte por mês.',
+          'Destacar quem foi melhor em cada fase: nos pontos corridos, o ranking tem recorte por turno. Em qualquer competição, tem recorte por mês.',
           'Ter um jogo que vale mais: cada pessoa escolhe um jogo da rodada para valer o dobro dos pontos. Quem organiza pode desligar.',
           'Zoar no fim da rodada: o resumo mostra o rei da rodada, a lanterna e quem cravou placar, com uma imagem pronta para o WhatsApp.',
           'Impedir a cópia de palpite: por padrão, os palpites dos outros só aparecem quando o jogo começa.',
