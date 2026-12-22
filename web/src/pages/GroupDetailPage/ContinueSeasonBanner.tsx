@@ -25,7 +25,7 @@ export default function ContinueSeasonBanner({
   async function handleContinue() {
     if (hasSuccessor && nextSeason.successor_group_id) {
       trackEvent('click_group_open_next_season')
-      navigate(`/grupos/${nextSeason.successor_group_id}`)
+      void navigate(`/grupos/${nextSeason.successor_group_id}`)
       return
     }
 
@@ -35,7 +35,7 @@ export default function ContinueSeasonBanner({
     try {
       const result = await continueGroupSeason(groupId)
       onContinued?.(result.group.id)
-      navigate(`/grupos/${result.group.id}`)
+      void navigate(`/grupos/${result.group.id}`)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível continuar o grupo')
       setBusy(false)
@@ -59,7 +59,7 @@ export default function ContinueSeasonBanner({
       <Button
         variant="primary"
         size="sm"
-        onClick={handleContinue}
+        onClick={() => void handleContinue()}
         disabled={busy}
         aria-busy={busy || undefined}
       >

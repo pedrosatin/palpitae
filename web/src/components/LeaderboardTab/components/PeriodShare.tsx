@@ -148,7 +148,7 @@ export default function PeriodShare({
 
   return (
     <div className={styles.periodShare}>
-      <Button variant="outline" size="sm" onClick={onShare} disabled={sharing}>
+      <Button variant="outline" size="sm" onClick={() => void onShare()} disabled={sharing}>
         <StableLabel reserve={[SHARE_LABEL, SHARING_LABEL]}>
           {sharing ? SHARING_LABEL : SHARE_LABEL}
         </StableLabel>

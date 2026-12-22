@@ -157,7 +157,7 @@ export default function SavedPicksShare({
             variant="primary"
             size="sm"
             aria-label={SHARE_LABEL}
-            onClick={onShare}
+            onClick={() => void onShare()}
             disabled={sharing}
           >
             <StableLabel reserve={[SHARE_SHORT_LABEL, SHARING_LABEL]}>

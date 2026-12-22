@@ -155,7 +155,7 @@ export default function MembersTab({
             member={member}
             currentUserId={currentUserId}
             removing={removing}
-            onRemove={canManage ? removeMember : undefined}
+            onRemove={canManage ? (userId, name) => void removeMember(userId, name) : undefined}
           />
         ))}
       </ul>
