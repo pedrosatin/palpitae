@@ -24,8 +24,8 @@ describe('r2 client helpers', () => {
   })
 })
 
-describe('object names in the R2 listing', () => {
-  it('returns names that contain XML entities exactly as stored', async () => {
+void describe('object names in the R2 listing', () => {
+  void it('returns names that contain XML entities exactly as stored', async () => {
     const sim = createSimulatedR2()
     const client = createR2Client({
       accountId: sim.accountId,
