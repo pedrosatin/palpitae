@@ -17,10 +17,9 @@ import {
 } from './crons'
 import { jsonError, jsonNotFound } from './errorHandlers'
 import { groupsRouter } from './groups/router'
-import {
-  LIVE_SNAPSHOT_MAX_CALLS,
-  refreshLiveRoundSnapshots,
-} from './groups/liveRoundSnapshots'
+import { refreshLiveRoundSnapshots } from './groups/liveRoundSnapshots'
+import { countD1Calls } from './matches/callBudget'
+import { DRAIN_CALL_BUDGET } from './matches/drainBudget'
 import { runProviderDrains } from './matches/drainCoordinator'
 import { espnDrain } from './matches/espnWork'
 import { footballDataDrain } from './matches/fdWork'
@@ -222,12 +221,13 @@ export default {
               espnDrain({ ae: env.AE }),
             ],
             { ae: env.AE },
-          ).then(async () => {
+          ).then(async (used) => {
+            const budget = { limit: DRAIN_CALL_BUDGET, used }
             try {
               await refreshLiveRoundSnapshots(
-                env.DB,
+                countD1Calls(env.DB, budget),
                 new Date(controller.scheduledTime).toISOString(),
-                { limit: LIVE_SNAPSHOT_MAX_CALLS, used: 0 },
+                budget,
               )
             } catch (err) {
               logError(

@@ -4,7 +4,6 @@ import { CallBudgetExhaustedError, callsLeft, type CallBudget } from '../matches
 import { notBannedSql } from './ranking'
 
 export const LIVE_SNAPSHOT_MIN_CALLS = 2
-export const LIVE_SNAPSHOT_MAX_CALLS = 10
 
 export interface LiveSnapshotOutcome {
   upserted: number
@@ -153,18 +152,13 @@ function pointsForPrediction(match: MatchScoreRow, prediction: PredictionRow): n
   }) * multiplier
 }
 
-function isExactHit(
-  match: MatchScoreRow,
-  prediction: PredictionRow,
-  points: number,
-): boolean {
+function isExactHit(match: MatchScoreRow, prediction: PredictionRow): boolean {
   if (match.home_score === null || match.away_score === null) return false
   if (prediction.points_exact <= prediction.points_winner) return false
   if (match.status === 'finished' && match.scored_at !== null) {
     return prediction.points_awarded === prediction.points_exact
   }
   return (
-    points === prediction.points_exact &&
     prediction.predicted_home_score === match.home_score &&
     prediction.predicted_away_score === match.away_score
   )
@@ -186,7 +180,7 @@ export function computeLivePartialStandings(
     if (!match || !total) continue
     const points = pointsForPrediction(match, prediction)
     total.points += points
-    if (isExactHit(match, prediction, points)) total.exact += 1
+    if (isExactHit(match, prediction)) total.exact += 1
   }
 
   return [...totals.entries()]

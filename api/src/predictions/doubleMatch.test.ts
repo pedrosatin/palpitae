@@ -312,6 +312,15 @@ describe('jogo em dobro: desligado no grupo', () => {
     ).toBe(422)
   })
 
+  it('jogo que trava entre a checagem e a gravação recusa com 422 de travado', async () => {
+    const { choose, sqlite } = setup()
+    sqlite.exec(`CREATE TRIGGER lost_race BEFORE INSERT ON double_matches
+      BEGIN SELECT RAISE(IGNORE); END`)
+    const put = await choose('m1')
+    expect(put.status).toBe(422)
+    expect(await put.json()).toEqual({ error: DOUBLE_MATCH_LOCKED_MSG })
+  })
+
   it('quem não é membro continua recebendo 403 antes do flag', async () => {
     const { choose, sqlite } = setup()
     disable(sqlite)

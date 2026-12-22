@@ -248,6 +248,22 @@ describe('refreshLiveRoundSnapshots', () => {
     ).toEqual({ n: 0 })
   })
 
+  it('com o saldo do dreno esgotado não faz chamada, e o tick seguinte grava', async () => {
+    const { sqlite, db } = setup()
+    const count = () =>
+      sqlite.prepare('SELECT count(*) AS n FROM live_round_snapshots').get()!.n as number
+    const spent = { limit: 45, used: 44 }
+    const outcome = await refreshLiveRoundSnapshots(countD1Calls(db, spent), undefined, spent)
+    expect(outcome.skipped).toBe(true)
+    expect(spent.used).toBe(44)
+    expect(count()).toBe(0)
+
+    const next = { limit: 45, used: 10 }
+    await refreshLiveRoundSnapshots(countD1Calls(db, next), undefined, next)
+    expect(count()).toBe(1)
+    expect(next.used).toBeLessThanOrEqual(next.limit)
+  })
+
   it('dobro dobra a parcial do jogo ao vivo e do jogo já pontuado', async () => {
     const { sqlite, db } = setup()
     sqlite.exec(
@@ -262,7 +278,7 @@ describe('refreshLiveRoundSnapshots', () => {
     const payload = JSON.parse(row.payload) as {
       standings: { user_id: string; round_points: number }[]
     }
-    expect(payload.standings[0]).toMatchObject({ user_id: 'ana', round_points: 9 })
+    expect(payload.standings[0]).toMatchObject({ user_id: 'ana', round_points: 9, round_exact: 2 })
 
     sqlite.exec(`
       UPDATE predictions SET multiplier = 2, points_awarded = 3 WHERE id = 'p-ana-live';
