@@ -4,7 +4,7 @@ export const ESPN_DISCOVERY_DATE_COUNT = 9
 /** Limites compartilhados entre o poller primário e o resgate de resultados. */
 export const EARLIEST_RESULT_MS = 115 * 60 * 1000
 export const ACTIVE_RESULT_WINDOW_MS = 200 * 60 * 1000
-export const RESCUE_WINDOW_MS = 24 * 60 * 60 * 1000
+const RESCUE_WINDOW_MS = 24 * 60 * 60 * 1000
 
 /** Intervalo entre execuções do poller (minutos 0 e 30 do `POLLER_AND_DRAIN_CRON`). */
 export const POLLER_TICK_MS = 30 * 60 * 1000
@@ -15,7 +15,7 @@ export const POLLER_TICK_MS = 30 * 60 * 1000
  * do último horário conhecido, a cada 3 h, uma rodada (football-data) ou um dia
  * (ESPN) por vez.
  */
-export const LATE_SWEEP_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
+const LATE_SWEEP_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
 export const LATE_SWEEP_INTERVAL_MS = 3 * 60 * 60 * 1000
 
 export const DAY_MS = 24 * 60 * 60 * 1000

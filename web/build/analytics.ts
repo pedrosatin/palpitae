@@ -1,5 +1,5 @@
 
-import { PRIVACY_PATH } from './privacy'
+import { PRIVACY_PATH } from './privacy.ts'
 
 const CONSENT_KEY = 'palpitae:analytics-consent'
 const DENIED_EXPIRY_MS = 30 * 24 * 60 * 60 * 1000

@@ -14,7 +14,7 @@ export const UNLIKELY_EXACT_MIN_TIPSTERS = 10
 export const UNLIKELY_EXACT_MIN_OUTSIDE_TIPSTERS = 10
 
 /** TTL da reserva `computing` em `match_score_rarity` (segundos). */
-export const RARITY_RESERVE_TTL_SECONDS = 60
+const RARITY_RESERVE_TTL_SECONDS = 60
 
 /** Candidato a gravar: membro do grupo com placar exato raro na rodada. */
 export interface UnlikelyExactCandidate {
@@ -384,7 +384,7 @@ export async function ensureMatchScoreRarity(
  * depois da primeira abertura. A lista de snapshots é relida a cada jogo do
  * laço, para não trabalhar com uma captura defasada por reservas concorrentes.
  */
-export async function ensureRoundMatchRarities(
+async function ensureRoundMatchRarities(
   db: D1Database,
   groupId: string,
   referenceRound: string,
@@ -445,7 +445,7 @@ async function fetchInGroupTipstersByMatch(
  * Descobre candidatos da rodada lendo só agregados da rodada e palpites do
  * próprio grupo (mais a contagem in-group por jogo).
  */
-export async function findUnlikelyCandidates(
+async function findUnlikelyCandidates(
   db: D1Database,
   groupId: string,
   referenceRound: string,

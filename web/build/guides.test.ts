@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { captureGuideOrigin } from '../src/analytics/guideOrigin'
 import { LANDING_GUIDE_LINKS } from '../src/pages/LandingPage/guideLinks'
+import { catalogFaqAnswer, COMPETITION_CATALOG } from '../src/pages/LandingPage/competitionCatalog'
 import { normalizeGaId } from './analytics'
 import {
   guides,
@@ -22,9 +23,9 @@ const CONSENT_KEY = 'palpitae:analytics-consent'
 
 function expectOgImage(path: string) {
   const image = readFileSync(join(process.cwd(), 'public', path))
-  expect(image.readUInt32BE(16), path).toBe(1200)
-  expect(image.readUInt32BE(20), path).toBe(630)
-  expect(image.length, path).toBeLessThan(300_000)
+  assert.strictEqual(image.readUInt32BE(16), 1200, path)
+  assert.strictEqual(image.readUInt32BE(20), 630, path)
+  assert.isBelow(image.length, 300_000, path)
 }
 
 function jsonLdBlocks(html: string): Record<string, unknown>[] {
@@ -57,14 +58,33 @@ function pngSize(path: string): { width: number; height: number } {
 }
 
 describe('guide catalog', () => {
-  it('has unique slugs, an ISO date and a description of search-snippet length', () => {
+  it('has unique slugs and an ISO date', () => {
     expect(new Set(guides.map((g) => g.slug)).size).toBe(guides.length)
     for (const g of guides) {
       expect(g.updated).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-      expect(g.description.length).toBeGreaterThanOrEqual(120)
-      expect(g.description.length).toBeLessThanOrEqual(175)
     }
   })
+
+  const pages = [
+    ...guides.map((guide) => ({ path: `/guias/${guide.slug}/`, html: renderGuide(guide) })),
+    { path: '/guias/', html: renderIndex() },
+  ]
+
+  it.each(pages)('respeita o limite da descrição de $path', ({ html }) => {
+    const document = new DOMParser().parseFromString(html, 'text/html')
+    const description = document.querySelector('meta[name="description"]')?.getAttribute('content')
+    expect(description?.length).toBeGreaterThanOrEqual(120)
+    expect(description?.length).toBeLessThanOrEqual(155)
+  })
+
+  it.each(pages)(
+    'respeita o limite do título final de $path',
+    ({ html }) => {
+      const { title } = new DOMParser().parseFromString(html, 'text/html')
+      expect(title).toMatch(/ — Palpitae$/)
+      expect(title.length).toBeLessThanOrEqual(60)
+    },
+  )
 
   it('aponta cada figura para PNG e WebP existentes, com width/height na proporção do arquivo', () => {
     const publicDir = join(process.cwd(), 'public')
@@ -75,8 +95,8 @@ describe('guide catalog', () => {
       const webpRel = (figure!.webp ?? figure!.src.replace(/\.png$/i, '.webp')).replace(/^\//, '')
       const pngPath = join(publicDir, pngRel)
       const webpPath = join(publicDir, webpRel)
-      expect(existsSync(pngPath), pngPath).toBe(true)
-      expect(existsSync(webpPath), webpPath).toBe(true)
+      assert.isTrue(existsSync(pngPath), pngPath)
+      assert.isTrue(existsSync(webpPath), webpPath)
       expect(figure!.src.endsWith('.png')).toBe(true)
       expect(webpRel.endsWith('.webp')).toBe(true)
       const { width, height } = pngSize(pngPath)
@@ -105,6 +125,16 @@ describe('guide catalog', () => {
     })
     expect(html).toContain('alt="a&quot;&lt;b&gt;"')
     expect(html).not.toContain('alt="a"<b>"')
+  })
+
+  it('renderiza os itens da seção como uma lista de texto escapado', () => {
+    const html = renderGuide({
+      ...guides[0],
+      sections: [{ heading: 'Exemplos', body: ['Parágrafo.'], items: ['2 a 1 & <b>3 pontos</b>'] }],
+    })
+    expect(html).toContain(
+      '<h2>Exemplos</h2>\n<p>Parágrafo.</p>\n<ul>\n<li>2 a 1 &amp; &lt;b&gt;3 pontos&lt;/b&gt;</li>\n</ul>',
+    )
   })
 
   it('emits a valid FAQPage JSON-LD mirroring the visible FAQ', () => {
@@ -138,7 +168,7 @@ describe('guide catalog', () => {
   it('separates published from updated, with published never after updated', () => {
     for (const g of guides) {
       expect(g.published).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-      expect(g.published <= g.updated, g.slug).toBe(true)
+      assert.isTrue(g.published <= g.updated, g.slug)
     }
   })
 
@@ -215,13 +245,16 @@ describe('guia do Brasileirão 2027', () => {
     expect(renderIndex()).not.toContain('competicao')
     const withCompetition = new Set(['bolao-do-brasileirao', 'leve-sua-liga'])
     for (const g of guides.filter((g) => !withCompetition.has(g.slug))) {
-      expect(renderGuide(g), g.slug).not.toContain('competicao')
+      assert.notInclude(renderGuide(g), 'competicao', g.slug)
     }
   })
 
   it('condiciona a temporada 2027 à publicação da tabela', () => {
-    expect(pageText).toContain('A Série A 2027 entra nessa lista depois da publicação da tabela.')
-    expect(pageText).toContain('A lista traz a Série A 2026 até o fim da temporada, em dezembro.')
+    expect(pageText).toContain(
+      'A Série A 2027 só entra na lista de competições do formulário de criação depois da publicação da tabela.',
+    )
+    expect(pageText).toContain(catalogFaqAnswer())
+    expect(pageText).not.toContain('Série A 2026')
     expect(pageText).not.toMatch(/2027[^.]*(já está|disponível)/)
   })
 
@@ -368,8 +401,17 @@ describe('llms.txt', () => {
     expect(txt).toContain('gratuito')
     expect(txt).toContain('não é casa de apostas')
     expect(txt).toContain('grupo privado')
-    expect(txt).toContain('Brasileirão Série A')
+    expect(txt).toContain(catalogFaqAnswer())
     expect(txt).not.toMatch(/maio|dezembro/i)
+  })
+
+  it('lista na seção Campeonatos só os do catálogo, fora a Copa encerrada', () => {
+    const section = renderLlmsTxt().split('## Campeonatos')[1].split('\n## ')[0]
+    const listed = section
+      .split('\n')
+      .filter((line) => line.startsWith('- ') && !/Copa do Mundo 2026, encerrada/.test(line))
+      .map((line) => line.replace(/^- /, '').replace(/ \(.*\)\.$/, ''))
+    expect(listed.sort()).toEqual(COMPETITION_CATALOG.map((c) => c.name).sort())
   })
 })
 
@@ -377,7 +419,7 @@ describe('landing guide links', () => {
   it('points only to guides that exist in the catalog', () => {
     const slugs = new Set(guides.map((g) => g.slug))
     expect(LANDING_GUIDE_LINKS.length).toBeGreaterThanOrEqual(3)
-    for (const link of LANDING_GUIDE_LINKS) expect(slugs.has(link.slug), link.slug).toBe(true)
+    for (const link of LANDING_GUIDE_LINKS) assert.isTrue(slugs.has(link.slug), link.slug)
   })
 
   it('lists every catalog guide on the landing', () => {
@@ -403,7 +445,7 @@ describe('prévias de link', () => {
     const old = ['og-image.png', 'og-image-brasileirao-2026.png', 'og-convite.png', 'og-convite.svg']
     const guideFiles = guides.flatMap((g) => [`og/guias/${g.slug}.png`, `og/guias/${g.slug}.svg`])
     for (const path of [...old, ...guideFiles]) {
-      expect(existsSync(join(process.cwd(), 'public', path)), path).toBe(false)
+      assert.isFalse(existsSync(join(process.cwd(), 'public', path)), path)
     }
   })
 })
@@ -468,7 +510,7 @@ describe('Copa do Mundo 2026 no passado', () => {
       g.teaser,
       g.description,
       g.intro,
-      ...g.sections.flatMap((s) => [s.heading, ...s.body]),
+      ...g.sections.flatMap((s) => [s.heading, ...s.body, ...(s.items ?? [])]),
       ...(g.faq ?? []).flatMap((f) => [f.question, f.answer]),
     ])
     .join('\n')
@@ -484,12 +526,10 @@ describe('Copa do Mundo 2026 no passado', () => {
     const sentences = text.split(/(?<=[.!?])\s+|\n/)
     for (const sentence of sentences) {
       if (/Copa( do Mundo)? 2026/.test(sentence)) {
-        expect(sentence, sentence).toMatch(/terminou|encerrad/)
+        assert.match(sentence, /terminou|encerrad/, sentence)
       }
-      expect(sentence, sentence).not.toMatch(
-        /(Palpitae|app)\b[^.]*\b(cobre|suporta|tem)\b[^.]*Copa/i,
-      )
-      expect(sentence, sentence).not.toMatch(/Copa[^.]*(disponíve(l|is)|em andamento)/i)
+      assert.notMatch(sentence, /(Palpitae|app)\b[^.]*\b(cobre|suporta|tem)\b[^.]*Copa/i, sentence)
+      assert.notMatch(sentence, /Copa[^.]*(disponíve(l|is)|em andamento)/i, sentence)
     }
   })
 })
@@ -805,7 +845,7 @@ describe('marco <main> nas páginas geradas', () => {
     expect(main.querySelector('h1')).not.toBeNull()
     expect(doc.querySelectorAll('h1')).toHaveLength(1)
     for (const selector of ['header.site', 'nav.crumbs', 'footer.site', '#cookie-consent']) {
-      expect(main.querySelector(selector), selector).toBeNull()
+      assert.isNull(main.querySelector(selector), selector)
     }
     expect(doc.querySelector('header.site')).not.toBeNull()
     expect(doc.querySelector('footer.site')).not.toBeNull()
@@ -874,7 +914,7 @@ describe('acabamento das páginas estáticas', () => {
       .replace(/@media \(prefers-color-scheme: light\)\{:root:not\(\[data-theme\]\)\{[^}]*\}\}/g, '')
     expect(rules).not.toMatch(/#[0-9a-f]{3,8}\b(?![\w-]*\s*\{)|\b(?:rgba?|hsla?)\(/i)
     const used = [...rules.matchAll(/var\((--(?:color|shadow)-[\w-]+)\)/g)].map(([, name]) => name!)
-    for (const name of used) expect(css, name).toContain(`${name}:`)
+    for (const name of used) assert.include(css, `${name}:`, name)
   })
 
   it('reserva a altura das capturas antes de a imagem carregar', () => {
@@ -915,4 +955,47 @@ describe('acabamento das páginas estáticas', () => {
       }
     },
   )
+})
+
+describe('campeonatos disponíveis nos textos públicos', () => {
+  const names = COMPETITION_CATALOG.map((c) => c.name)
+  const home = new DOMParser().parseFromString(
+    readFileSync(join(process.cwd(), 'index.html'), 'utf8'),
+    'text/html',
+  )
+  const texts = [
+    renderLlmsTxt(),
+    ...[...home.querySelectorAll('meta[content]')].map((meta) => meta.getAttribute('content')!),
+    ...guides.flatMap((g) => [
+      g.title,
+      g.teaser,
+      g.description,
+      g.intro,
+      g.cta?.text ?? '',
+      ...g.sections.flatMap((s) => [s.heading, ...s.body, s.figure?.caption ?? '']),
+      ...(g.faq ?? []).flatMap((f) => [f.question, f.answer]),
+    ]),
+  ]
+  const sentences = texts.flatMap((t) => t.split(/(?<=[.!?])\s+|\n/))
+  const claim =
+    /disponíve(l|is)|em andamento|(dá para criar|você cria) (um )?bolão|está no Palpitae|dê palpites n[oa]|a lista traz|rodadas que faltam/i
+  const outOfCatalog = [
+    ['Brasileirão', 'Série A'],
+    ['Copa do Mundo'],
+    ['Copa do Brasil'],
+    ['Libertadores'],
+    ['Liga dos Campeões', 'Champions'],
+    ['Premier League', 'Campeonato Inglês'],
+    ['La Liga'],
+    ['Bundesliga'],
+  ]
+    .filter((aliases) => !names.some((name) => aliases.some((alias) => name.includes(alias))))
+    .flat()
+
+  it('só afirma disponíveis os campeonatos do catálogo', () => {
+    for (const sentence of sentences) {
+      if (!claim.test(sentence) || sentence.endsWith('?')) continue
+      for (const league of outOfCatalog) assert.notInclude(sentence, league)
+    }
+  })
 })

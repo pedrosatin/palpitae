@@ -8,6 +8,7 @@ import Collapse from '../../components/Collapse'
 import { useConfirm } from '../../components/ConfirmModal'
 import ErrorState from '../../components/ErrorState'
 import Header from '../../components/Header'
+import SkipLink, { MAIN_CONTENT_ID } from '../../components/SkipLink'
 import Modal from '../../components/Modal'
 import { buildApiUrl } from '../../config'
 import { apiFetch } from '../../lib/api'
@@ -186,6 +187,7 @@ export default function SettingsPage({ user, onLogout, onLogoutAll }: SettingsPa
 
   return (
     <>
+      <SkipLink />
       <Header
         user={user}
         onCreateGroup={() => navigate('/')}
@@ -193,7 +195,7 @@ export default function SettingsPage({ user, onLogout, onLogoutAll }: SettingsPa
         onLogout={onLogout}
       />
 
-      <main className={styles.root}>
+      <main id={MAIN_CONTENT_ID} tabIndex={-1} className={styles.root}>
         <div className={styles.content}>
           <h1 className={styles.title}>Configurações</h1>
 

@@ -1,0 +1,47 @@
+name: Mutation testing
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 5 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  mutation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+
+      - run: npm ci --prefix api
+      - run: npm --prefix api run test:mutation
+
+      - name: Summarize mutation score
+        run: |
+          node --input-type=module <<'JS' >> "$GITHUB_STEP_SUMMARY"
+          import { readFileSync } from 'node:fs'
+          const { files } = JSON.parse(readFileSync('api/reports/mutation/mutation.json', 'utf8'))
+          const mutants = Object.values(files).flatMap(({ mutants }) => mutants)
+          const count = (...statuses) => mutants.filter(({ status }) => statuses.includes(status)).length
+          const detected = count('Killed', 'Timeout')
+          const valid = detected + count('Survived', 'NoCoverage')
+          const score = valid ? `${((100 * detected) / valid).toFixed(2)}%` : 'unavailable'
+          console.log(`## Mutation score\n\n**${score}** (${detected}/${valid} valid mutants detected)\n`)
+          JS
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-report
+          path: api/reports/mutation/index.html
+          if-no-files-found: error
+          retention-days: 7

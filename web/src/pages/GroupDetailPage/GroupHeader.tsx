@@ -128,11 +128,11 @@ function GroupMenu({
                     href={membersHref}
                     onClick={onMembersClick}
                     aria-current={membersActive ? 'page' : undefined}
-                  />
+                  >
+                    Membros{pendingCount > 0 && ` · ${pendingLabel}`}
+                  </a>
                 }
-              >
-                Membros{pendingCount > 0 && ` · ${pendingLabel}`}
-              </Menu.LinkItem>
+              />
             )}
             {onOpenRules && (
               <Menu.Item
@@ -350,5 +350,3 @@ export function GroupTestingNotice({ group }: { group: GroupHeaderProps['group']
     </p>
   )
 }
-
-export default GroupHeader

@@ -58,7 +58,7 @@ export function lastPassedBoundary(boundaries: readonly string[], nowMs: number)
 }
 
 /** Rótulo da rodada com a concordância que a API manda junto. */
-export interface RoundName {
+interface RoundName {
   label: string
   agreement: RoundAgreement
 }
@@ -67,7 +67,7 @@ export interface RoundName {
  * Rótulo e concordância, só quando os dois vêm da API. Rótulo sem concordância
  * (rodada desconhecida ou API antiga) fica fora do resumo.
  */
-export function roundName(
+function roundName(
   label: string | null | undefined,
   agreement: RoundAgreement | null | undefined,
 ): RoundName | null {

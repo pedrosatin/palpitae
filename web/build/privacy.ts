@@ -1,4 +1,4 @@
-import { CONTACT_EMAIL } from '../src/lib/contact'
+import { CONTACT_EMAIL } from '../src/lib/contact.ts'
 
 /**
  * Texto da página pública /privacidade, gerada no build como os guias
@@ -11,7 +11,7 @@ import { CONTACT_EMAIL } from '../src/lib/contact'
  * guides.test.ts barra antes da publicação.
  */
 
-export interface PrivacySection {
+interface PrivacySection {
   heading: string
   body: string[]
 }

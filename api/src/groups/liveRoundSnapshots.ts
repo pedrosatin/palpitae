@@ -1,6 +1,5 @@
 import type { D1Database, D1PreparedStatement } from '@cloudflare/workers-types'
-import { calculatePoints } from '../matches/scoring'
-import { MULTIPLIER_SQL } from '../matches/scoring'
+import { calculatePoints, MULTIPLIER_SQL } from '../matches/scoring'
 import { CallBudgetExhaustedError, callsLeft, type CallBudget } from '../matches/callBudget'
 import { notBannedSql } from './ranking'
 
@@ -20,7 +19,7 @@ export interface LivePartialStanding {
   round_exact: number
 }
 
-export interface LivePartialPayload {
+interface LivePartialPayload {
   round: string
   standings: LivePartialStanding[]
 }

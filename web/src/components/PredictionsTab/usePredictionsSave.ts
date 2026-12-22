@@ -49,7 +49,7 @@ type Tokens = Map<string, number>
  * vencida, tempo esgotado e limite de envios deixam o mesmo palpite valer numa
  * nova tentativa, como falha de rede e 5xx.
  */
-export function isRefusal(status: number): boolean {
+function isRefusal(status: number): boolean {
   return status >= 400 && status < 500 && !RETRYABLE_STATUS.has(status)
 }
 

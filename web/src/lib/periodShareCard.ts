@@ -27,7 +27,7 @@ import {
 
 export type SharePeriod = 'mes' | 'turno-1' | 'turno-2'
 
-export interface PeriodShareRow {
+interface PeriodShareRow {
   position: number
   display: string
   points: number

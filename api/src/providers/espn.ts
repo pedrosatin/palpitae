@@ -122,7 +122,7 @@ export class EspnUnavailableError extends Error {
 }
 
 /** Resposta 200 sem o que o scoreboard sempre traz: não confirma nada. */
-export class EspnIncompleteResponseError extends Error {
+class EspnIncompleteResponseError extends Error {
   constructor(slug: string) {
     super(`ESPN respondeu sem a lista de eventos em ${slug}: resposta incompleta`)
     this.name = 'EspnIncompleteResponseError'
@@ -219,7 +219,7 @@ export type EspnScoreboardEvent = {
 }
 
 /** Entrada de `leagues[]` — fatia que o radar usa (nome, logo, temporada). */
-export type EspnScoreboardLeague = {
+type EspnScoreboardLeague = {
   name?: string
   logos?: { href?: string }[]
   season?: EspnSeason
@@ -261,7 +261,9 @@ function isRetryable(status: number): boolean {
 }
 
 function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms))
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms)
+  })
 }
 
 /**

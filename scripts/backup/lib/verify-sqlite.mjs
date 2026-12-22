@@ -121,7 +121,7 @@ export const MIN_PLAINTEXT_BYTES = 64
  * Evidence modes for the pre-encrypt count gate.
  * A legally empty table is valid when the evidence says it should be empty.
  */
-export const COUNT_GATE_MODES = Object.freeze({
+const COUNT_GATE_MODES = Object.freeze({
   /** Fixture / explicit opt-in: dump counts are recorded; no external baseline. */
   self: 'self',
   /** Compare dump counts to a previous sealed baseline. */
@@ -135,7 +135,7 @@ export const COUNT_GATE_MODES = Object.freeze({
  * @param {string} sql
  * @returns {string}
  */
-export function sqliteQuery(dbPath, sql) {
+function sqliteQuery(dbPath, sql) {
   const result = runSqlite3([dbPath, sql])
   if (result.error) throw result.error
   if (result.status !== 0) {
@@ -210,7 +210,7 @@ export function verifyRowCounts(dbPath, expectations) {
  *
  * @param {string} sqlText
  */
-export function inspectSqlDumpText(sqlText) {
+function inspectSqlDumpText(sqlText) {
   const trimmed = sqlText.replace(/\uFEFF/g, '').trimEnd()
   const hasCreate = /CREATE\s+TABLE/i.test(sqlText)
   const hasInsert = /INSERT\s+INTO/i.test(sqlText)
@@ -239,7 +239,7 @@ export function inspectSqlDumpText(sqlText) {
  * Accepts numeric counts (legacy v1) or boolean nonEmpty (v2).
  * @param {unknown} prev
  */
-export function baselineWasNonEmpty(prev) {
+function baselineWasNonEmpty(prev) {
   if (typeof prev === 'boolean') return prev
   if (typeof prev === 'number' && Number.isFinite(prev)) return prev > 0
   return false
@@ -249,7 +249,7 @@ export function baselineWasNonEmpty(prev) {
  * Whether baseline evidence is present for a table.
  * @param {unknown} prev
  */
-export function baselineValuePresent(prev) {
+function baselineValuePresent(prev) {
   if (typeof prev === 'boolean') return true
   return typeof prev === 'number' && Number.isFinite(prev)
 }
@@ -494,7 +494,7 @@ export function listMissingTables(dbPath, tables = ESSENTIAL_TABLES) {
  * @param {string} dbPath
  * @returns {string[]}
  */
-export function listPresentTables(dbPath) {
+function listPresentTables(dbPath) {
   const raw = sqliteQuery(
     dbPath,
     "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name;",

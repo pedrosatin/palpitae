@@ -5,7 +5,6 @@ import { parsePreseason, type Preseason } from '../../lib/preseason'
 import { parseNextSeason, type NextSeasonInfo } from '../../lib/seasonInvites'
 
 export type { User } from '../../types'
-export type { NextSeasonInfo }
 
 export interface GroupDetail {
   id: string

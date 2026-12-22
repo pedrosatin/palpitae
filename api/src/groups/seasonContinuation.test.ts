@@ -5,12 +5,15 @@ import worker from '../index'
 import { signJwt } from '../auth/jwt'
 import { createSqliteD1 } from '../testing/sqliteD1'
 import { sendSeasonContinuationEmails } from '../notifications/seasonContinuationEmail'
+import { sendScheduleReleaseEmails } from '../notifications/scheduleRelease'
 import type { Env } from '../types'
 
 const JWT_SECRET = 'test-season-continuation'
 
 const handles: DatabaseSync[] = []
-afterEach(() => {
+const pending: Promise<unknown>[] = []
+afterEach(async () => {
+  await Promise.all(pending.splice(0))
   for (const sqlite of handles.splice(0)) sqlite.close()
   vi.unstubAllGlobals()
 })
@@ -55,7 +58,10 @@ async function fixture(opts?: { withNext?: boolean; withMember?: boolean }) {
   `)
 
   const writeDataPoint = vi.fn()
-  const waitUntil = vi.fn((p: Promise<unknown>) => p)
+  const waitUntil = vi.fn((p: Promise<unknown>) => {
+    pending.push(p)
+    return p
+  })
   const fetchMock = vi.fn(async () => new Response('{"id":"email-1"}', { status: 200 }))
   vi.stubGlobal('fetch', fetchMock)
 
@@ -445,4 +451,51 @@ describe('continuar grupo na próxima temporada', () => {
       .all(body.group.id)
     expect(newPredictions).toHaveLength(0)
   })
+})
+
+it('continua o grupo antes da tabela e entrega uma vez cada convite e aviso de abertura', async () => {
+  const { request, sqlite, db, waitUntil, fetchMock } = await fixture()
+  sqlite.exec("UPDATE competitions SET preseason = 1 WHERE id = 'comp-2027'")
+  const env = {
+    DB: db,
+    JWT_SECRET,
+    BASE_URL: 'https://api.example.test',
+    FRONTEND_URL: 'https://example.test',
+    RESEND_API_KEY: 'stub',
+  }
+  for (let i = 0; i < 2; i++) {
+    const response = await request('/groups/group-2026/continue-season', 'owner', 'POST')
+    expect(response.ok).toBe(true)
+    await Promise.all(waitUntil.mock.calls.map(([p]) => p))
+  }
+  const invitations = await request('/groups/season-invites', 'member')
+  const { invites } = (await invitations.json()) as { invites: { id: string }[] }
+  expect(invites).toHaveLength(1)
+  const joined = await request(`/groups/season-invites/${invites[0]!.id}/accept`, 'member', 'POST')
+  expect(joined.status).toBe(200)
+  await sendScheduleReleaseEmails(env)
+  const deliveries = () =>
+    (fetchMock.mock.calls as unknown as [string, { body: string }][]).filter(([url]) =>
+      String(url).startsWith('https://api.resend.com/'),
+    )
+  expect(deliveries()).toHaveLength(2)
+  sqlite.exec(`
+    INSERT INTO teams (id,name,slug) VALUES ('home','A','home'),('away','B','away');
+    INSERT INTO matches (id,competition_id,external_id,provider,home_team_id,away_team_id,start_time,status,round)
+    VALUES ('first','comp-2027','fixture','football-data','home','away','2027-01-27T19:00:00Z','scheduled','1');
+  `)
+  const now = Date.now()
+  await Promise.all([sendScheduleReleaseEmails(env, now), sendScheduleReleaseEmails(env, now)])
+  await sendScheduleReleaseEmails(env, now + 3600000)
+  const messages = deliveries().map(
+    ([, init]) => JSON.parse(init.body) as { to: string; subject: string },
+  )
+  expect(messages).toHaveLength(4)
+  const recipients = (release: boolean) =>
+    messages
+      .filter((m) => m.subject.startsWith('Saiu a tabela') === release)
+      .map((m) => m.to)
+      .sort()
+  expect(recipients(false)).toEqual(['member2@example.com', 'member@example.com'])
+  expect(recipients(true)).toEqual(['member@example.com', 'owner@example.com'])
 })

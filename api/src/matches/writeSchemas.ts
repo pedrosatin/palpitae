@@ -36,8 +36,6 @@ export const syncBodySchema = v.object(
   SYNC_REQUIRED_MSG,
 )
 
-export type SyncBody = v.InferOutput<typeof syncBodySchema>
-
 /**
  * Mensagem de 400 do POST /matches/sync. Responde a primeira falha nesta ordem:
  * obrigatórios, season numérico e dates YYYYMMDD. Issue sem mensagem conhecida

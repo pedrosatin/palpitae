@@ -5,14 +5,20 @@ test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true
 
 const owner = `/grupos/${DEMO.ownerGroupId}`
 
-function look(button: Locator) {
-  return button.evaluate(async (el) => {
-    await Promise.all(
+function settled(control: Locator) {
+  return control.evaluate((el) =>
+    Promise.all(
       el
         .getAnimations()
         .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
         .map((animation) => animation.finished),
-    )
+    ),
+  )
+}
+
+async function look(button: Locator) {
+  await settled(button)
+  return button.evaluate((el) => {
     const style = getComputedStyle(el)
     const root = getComputedStyle(document.documentElement)
     const probe = document.body.appendChild(document.createElement('span'))
@@ -40,7 +46,8 @@ function look(button: Locator) {
 
 const transparent = 'rgba(0, 0, 0, 0)'
 
-function colorContrast(locator: Locator, against?: string) {
+async function colorContrast(locator: Locator, against?: string) {
+  await settled(locator)
   return locator.evaluate((el, background) => {
     const context = document.createElement('canvas').getContext('2d')!
     function luminance(color: string) {

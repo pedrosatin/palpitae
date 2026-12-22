@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import { fetchSeasonInvites, type SeasonInvite } from '../../../lib/seasonInvites'
 
-export const seasonInvitesQueryKey = ['season-invites'] as const
+const seasonInvitesQueryKey = ['season-invites'] as const
 
 const SEASON_INVITES_STALE_TIME_MS = 30_000
 

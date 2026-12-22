@@ -3,9 +3,9 @@ import { buildApiUrl } from '../config'
 import { apiFetch } from './api'
 import { isRecord, UNEXPECTED_RESPONSE } from './responseShape'
 
-export const GROUP_PREDICTIONS_STALE_TIME_MS = 30_000
+const GROUP_PREDICTIONS_STALE_TIME_MS = 30_000
 
-export const groupPredictionsQueryPrefix = ['groups', 'predictions'] as const
+const groupPredictionsQueryPrefix = ['groups', 'predictions'] as const
 
 export function groupPredictionsQueryKey(groupId: string) {
   return ['groups', 'predictions', groupId] as const

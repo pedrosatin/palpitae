@@ -1,0 +1,1 @@
+ALTER TABLE email_schedule_release_sends ADD COLUMN mailjet_attempt_at INTEGER;

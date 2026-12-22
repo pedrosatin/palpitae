@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { buildApiUrl } from '../config'
 import { apiFetch } from '../lib/api'
 
-export interface LivePartialStanding {
+interface LivePartialStanding {
   user_id: string
   position: number
   round_points: number

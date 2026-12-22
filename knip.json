@@ -1,0 +1,45 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "ignoreIssues": {
+    "api/src/groups/unlikelyExacts.ts": ["exports"],
+    "api/src/predictions/copiaVectors.ts": ["types"],
+    "web/src/lib/copiaVectors.ts": ["types"],
+    "scripts/backup/lib/{inventory,counts-baseline}.mjs": ["exports"]
+  },
+  "workspaces": {
+    ".": {
+      "project": [
+        "scripts/**/*.mjs",
+        ".github/scripts/**/*.mjs"
+      ],
+      "entry": [
+        "scripts/backup/{backup,prune,restore-rehearsal}.mjs"
+      ],
+      "ignoreBinaries": [
+        "sqlite3"
+      ]
+    },
+    "api": {
+      "project": [
+        "src/**/*.ts",
+        "scripts/**/*.ts"
+      ],
+      "includeEntryExports": true
+    },
+    "web": {
+      "entry": [
+        "functions/**/[^_]*.ts"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx}",
+        "functions/**/*.ts",
+        "scripts/**/*.mjs",
+        "build/**/*.ts",
+        "tests/**/*.ts"
+      ],
+      "ignoreBinaries": [
+        "magick"
+      ]
+    }
+  }
+}

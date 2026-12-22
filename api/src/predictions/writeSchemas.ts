@@ -36,8 +36,6 @@ export const putPredictionSchema = v.object({
   predicted_penalty_winner: v.optional(v.nullable(v.unknown())),
 })
 
-export type PutPredictionBody = v.InferOutput<typeof putPredictionSchema>
-
 /** Mensagem de 400 do PUT singular. Campo ausente tem prioridade sobre placar fora da faixa. */
 export function mapPutPredictionError(
   _data: unknown,

@@ -9,8 +9,8 @@ import {
 } from './groupCaps'
 import { generatePublicId } from './joinRequests'
 
-export const SEASON_CONTINUE_OWNER_ONLY = 'Só o dono do grupo pode continuar na próxima temporada'
-export const SEASON_CONTINUE_NO_NEXT =
+const SEASON_CONTINUE_OWNER_ONLY = 'Só o dono do grupo pode continuar na próxima temporada'
+const SEASON_CONTINUE_NO_NEXT =
   'A próxima temporada desta competição ainda não está disponível'
 export const SEASON_CONTINUE_INVITE_NOT_FOUND = 'Convite não encontrado'
 export const SEASON_CONTINUE_INVITE_GONE = 'Este convite não está mais pendente'

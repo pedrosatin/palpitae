@@ -615,6 +615,10 @@ export const DEFAULT_BASE_URL = nodeEnv?.E2E_BASE_URL || 'http://localhost:5173'
 
 type Dataset = keyof typeof datasets
 
+const sharedReads: Record<string, Read> = {
+  '/auth/passkeys': () => ({ passkeys: [] }),
+}
+
 /** Instala uma API simulada com estado isolado por página. */
 export async function mockApi(
   page: Page,
@@ -643,7 +647,7 @@ export async function mockApi(
     const path = pathname.slice('/api'.length)
 
     if (method === 'GET') {
-      const read = api.read(path, searchParams)
+      const read = api.read(path, searchParams) ?? sharedReads[path]
       if (read) return route.fulfill({ json: read() })
     } else {
       await new Promise((resolve) => setTimeout(resolve, latencyMs))

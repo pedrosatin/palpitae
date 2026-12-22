@@ -3,7 +3,7 @@ import { roundLabel } from '../matches/rounds'
 export const REMINDER_TIME_ZONE = 'America/Sao_Paulo'
 export const MAX_DIGEST_GROUPS = 10
 
-export type DigestMatch = {
+type DigestMatch = {
   home: string
   away: string
   homeLogo: string | null

@@ -2,7 +2,7 @@ import { trackEvent } from '../../../analytics/ga'
 import InfoHint from '../../InfoHint/InfoHint'
 import styles from '../CreateGroupModal.module.css'
 import shared from '../../modal-shared.module.css'
-import { PRESET_LABELS, PRESET_VALUES, SCORING_HELP_TEXT, ScoringPreset } from '../constants'
+import { PRESET_LABELS, PRESET_VALUES, SCORING_HELP_TEXT, type ScoringPreset } from '../constants'
 
 const MAX_POINTS = 10
 

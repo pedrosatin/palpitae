@@ -126,7 +126,7 @@ export function publicCountsBody(counts) {
  * @param {Record<string, unknown>} values
  * @returns {Record<string, number | boolean>}
  */
-export function normalizeBaselineValues(values) {
+function normalizeBaselineValues(values) {
   /** @type {Record<string, number | boolean>} */
   const out = {}
   for (const [k, v] of Object.entries(values)) {
@@ -427,7 +427,7 @@ export function classifySinkReadError(err) {
  * object. Everything else on the candidate under evaluation is fail-closed.
  * @param {string} reason
  */
-export function isSoftBaselineSkipReason(reason) {
+function isSoftBaselineSkipReason(reason) {
   return (
     reason === 'baseline-manifest-missing' ||
     reason === 'baseline-sealed-meta-missing' ||

@@ -61,7 +61,7 @@ export function serverConfirmsLock(match: Match, memberPicks: MemberPrediction[]
  * neles. Os palpites dos outros membros só chegam numa nova busca. Cada jogo vem como
  * `id@start_time`, e um jogo remarcado conta de novo no horário novo.
  */
-export function unrevealedStarts(
+function unrevealedStarts(
   roundMatches: Match[],
   picks: GroupPicksResponse | null,
   now: number,

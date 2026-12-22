@@ -60,7 +60,7 @@ test.describe('com toque', () => {
     await page.getByRole('button', { name: 'Salvar 1 palpite' }).tap()
     const feedback = page.getByRole('region', { name: 'Foi fácil salvar seus palpites?' })
     await feedback.getByRole('button', { name: 'Sim' }).tap()
-    const comment = feedback.getByRole('textbox', { name: 'Comentário opcional' })
+    const comment = feedback.getByRole('textbox', { name: 'Comentário' })
     await expect.poll(() => px(comment, 'font-size')).toBeGreaterThanOrEqual(16)
 
     await page.getByRole('link', { name: 'Grupo', exact: true }).tap()

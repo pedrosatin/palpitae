@@ -18,11 +18,11 @@ function escapeHtml(s: string): string {
     .replace(/'/g, '&#39;')
 }
 
-export function seasonContinuationSubject(competitionName: string, season: string): string {
+function seasonContinuationSubject(competitionName: string, season: string): string {
   return `${competitionName} ${season}: seu grupo continua no Palpitaê`
 }
 
-export function buildSeasonContinuationHtml({
+function buildSeasonContinuationHtml({
   competitionName,
   season,
   invites,

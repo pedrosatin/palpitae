@@ -290,3 +290,60 @@ describe('jogo em dobro cravado', () => {
     expect(exactValue!.y).toBeLessThan(footer!.y - 30)
   })
 })
+
+function loggingContext() {
+  const log: string[] = []
+  const state: Record<string, unknown> = {}
+  const ctx = new Proxy(state, {
+    get: (target, prop: string) => {
+      if (prop in target) return target[prop]
+      return (...args: unknown[]) => {
+        log.push(`${prop}(${args.map((a) => JSON.stringify(a)).join(', ')})`)
+        return prop === 'measureText' ? { width: String(args[0]).length * 20 } : undefined
+      }
+    },
+    set: (target, prop: string, value) => {
+      target[prop] = value
+      log.push(`${prop} = ${JSON.stringify(value)}`)
+      return true
+    },
+  }) as unknown as CanvasRenderingContext2D
+  return { ctx, log }
+}
+
+const onePointStandings = [
+  standing('Maximiliano-Bartolomeu-de-Albuquerque Neto', 3, 1),
+  standing('Bruno Lima', 1, 2, true),
+]
+
+describe('drawRoundShareCard: sequência completa no canvas', () => {
+  it.each([
+    ['líder sem sequência', build(leaderInput)],
+    ['quatro linhas, sequência e aviso', build({ streak: 5, postponed: 1 })],
+    [
+      'sequência no mínimo, um ponto, nome truncado',
+      build({
+        streak: 3,
+        standings: onePointStandings,
+        self: { points: 1, exact: 0, correct: 1, missed: 0, position: 2 },
+      }),
+    ],
+    ['sequência abaixo do mínimo', build({ streak: 2 })],
+    [
+      'mais de quatro linhas no dado',
+      {
+        ...build(),
+        standings: [1, 2, 3, 4, 5].map((n) => ({
+          position: n,
+          display: `Membro ${n}`,
+          points: 10 - n,
+          isYou: n === 5,
+        })),
+      },
+    ],
+  ])('%s', (_name, data) => {
+    const { ctx, log } = loggingContext()
+    drawRoundShareCard(ctx, data)
+    expect(log).toMatchSnapshot()
+  })
+})

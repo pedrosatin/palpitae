@@ -6,7 +6,7 @@ type Env = Record<string, string | undefined>
 
 export const HOMOLOG_ROBOTS_TXT = 'User-agent: *\nDisallow: /\n'
 
-export const HOMOLOG_CSS = `.homolog-banner {
+const HOMOLOG_CSS = `.homolog-banner {
   margin: 0;
   padding: calc(env(safe-area-inset-top, 0px) + var(--space-1)) var(--space-4) var(--space-1);
   background-color: var(--color-warning);

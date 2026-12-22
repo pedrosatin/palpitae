@@ -32,7 +32,7 @@ function tableLabel(group: string): string {
   return `Grupo ${group}`
 }
 
-export function columnEdges(widths: number[], zoneWidth: number): number[] {
+function columnEdges(widths: number[], zoneWidth: number): number[] {
   let limit = SHARE_CARD_WIDTH - PAD - (zoneWidth > 0 ? zoneWidth + COLUMN_GAP : 0)
   const edges = [...COLUMNS]
   for (let i = COLUMNS.length - 1; i >= 0; i--) {

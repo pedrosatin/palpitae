@@ -4,7 +4,7 @@
  * 100 binds com "too many SQL variables". Este wrapper rejeita a execução da
  * instrução que passar do teto. Só para testes.
  */
-export const D1_BINDS_PER_STATEMENT = 100
+const D1_BINDS_PER_STATEMENT = 100
 
 const STATEMENT_CALLS = new Set<PropertyKey>(['first', 'run', 'all', 'raw'])
 

@@ -133,15 +133,15 @@ function PlaceholderTable({ rows, round }: { rows: number; round: null | undefin
           {Array.from({ length: rows }, (_, index) => (
             <tr key={index}>
               <td className={styles.tdPos}>{index + 1}</td>
-              <td className={styles.tdName}>
+              <td aria-hidden="true" className={styles.tdName}>
                 <div className={styles.nameCell}>
                   <span className={styles.placeholderAvatar} />
                   <span className={styles.placeholderName} />
                 </div>
               </td>
-              {round !== null && <td />}
-              <td />
-              <td className={styles.tdExact} />
+              {round !== null && <td aria-hidden="true" />}
+              <td aria-hidden="true" />
+              <td aria-hidden="true" className={styles.tdExact} />
             </tr>
           ))}
         </tbody>

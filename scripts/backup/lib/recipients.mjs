@@ -13,7 +13,7 @@ import { readFile } from 'node:fs/promises'
 import { recipientFingerprint, sha256Buffer } from './integrity.mjs'
 
 /** Basename that must never be used as a live recipients file. */
-export const EXAMPLE_RECIPIENTS_BASENAME = 'recipients.example'
+const EXAMPLE_RECIPIENTS_BASENAME = 'recipients.example'
 
 /**
  * Public keys that appeared in docs/examples and must not encrypt real data.

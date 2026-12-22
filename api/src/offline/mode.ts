@@ -4,7 +4,7 @@ import type { Env } from '../types'
  * Hosts que o modo offline ainda alcança: só o login com Google. O resto
  * (football-data, ESPN, Resend, Mailjet, Wikipedia, API da Cloudflare) é recusado.
  */
-export const OFFLINE_ALLOWED_HOSTS: ReadonlySet<string> = new Set([
+const OFFLINE_ALLOWED_HOSTS: ReadonlySet<string> = new Set([
   'accounts.google.com',
   'oauth2.googleapis.com',
   'www.googleapis.com',

@@ -8,10 +8,10 @@ import {
 
 const TICK_MS = 60_000
 /** Folga depois do horário: menor e maior. Espalha os painéis abertos no tempo. */
-export const REFRESH_DELAY_MIN_MS = 3_000
-export const REFRESH_DELAY_MAX_MS = 10_000
+const REFRESH_DELAY_MIN_MS = 3_000
+const REFRESH_DELAY_MAX_MS = 10_000
 /** Espera da segunda tentativa, quando a resposta ainda traz o horário passado. */
-export const REFRESH_RETRY_MS = 30_000
+const REFRESH_RETRY_MS = 30_000
 
 function refreshDelay(): number {
   return REFRESH_DELAY_MIN_MS + Math.random() * (REFRESH_DELAY_MAX_MS - REFRESH_DELAY_MIN_MS)

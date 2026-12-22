@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import shared from './admin-shared.module.css'
 
-export interface AdminPillOption<T extends string | number> {
+interface AdminPillOption<T extends string | number> {
   value: T
   label: ReactNode
   disabled?: boolean

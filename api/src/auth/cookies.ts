@@ -12,7 +12,7 @@ export function cookieName(env: Pick<Env, 'COOKIE_PREFIX'>, name: string): strin
  * rótulo: `api.palpitae.com.br` vira `.palpitae.com.br`, que o site também lê.
  * Sem HTTPS (dev local) o cookie fica preso ao host.
  */
-export function cookieDomain(env: CookieEnv): string | undefined {
+function cookieDomain(env: CookieEnv): string | undefined {
   if (!env.BASE_URL.startsWith('https')) return undefined
   const configured = env.COOKIE_DOMAIN?.trim()
   if (configured) return configured
