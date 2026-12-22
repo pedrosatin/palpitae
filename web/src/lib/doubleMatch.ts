@@ -17,13 +17,13 @@ export type DoubleMatchRoundState = {
   choose: (matchId: string | null) => void
 }
 
-export const DOUBLE_MATCH_SAVE_ERROR = 'Não deu para salvar o jogo em dobro.'
+const DOUBLE_MATCH_SAVE_ERROR = 'Não deu para salvar o jogo em dobro.'
 
 export function doubleMatchQueryKey(groupId: string) {
   return ['double-matches', groupId] as const
 }
 
-export async function fetchDoubleMatches(groupId: string): Promise<DoubleMatchPick[]> {
+async function fetchDoubleMatches(groupId: string): Promise<DoubleMatchPick[]> {
   const res = await apiFetch(
     buildApiUrl('/predictions/double', new URLSearchParams({ group_id: groupId })),
   )

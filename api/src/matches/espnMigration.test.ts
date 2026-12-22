@@ -18,9 +18,18 @@ const read = (file: string) => readFileSync(new URL(file, MIGRATIONS), 'utf8')
 describe('migration 0047 (coordenação da ESPN)', () => {
   const index = files.findIndex((file) => file.startsWith('0047_'))
 
-  it('é a primeira depois de 0046, sem número repetido', () => {
+  it('é a primeira depois de 0046', () => {
     expect(files[index - 1]).toMatch(/^0046_/)
-    const numbers = files.map((file) => file.slice(0, 4))
+  })
+
+  it('só admite os dois arquivos 0058 já aplicados em bancos diferentes', () => {
+    expect(files.filter((file) => file.startsWith('0058_'))).toEqual([
+      '0058_predictions_group_covering.sql',
+      '0058_preseason.sql',
+    ])
+    const numbers = files
+      .filter((file) => file !== '0058_preseason.sql')
+      .map((file) => file.slice(0, 4))
     expect(new Set(numbers).size).toBe(numbers.length)
   })
 

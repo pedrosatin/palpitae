@@ -163,7 +163,7 @@ function predictionKey(matchId: string, groupId: string, userId: string): string
   return `${matchId}:${groupId}:${userId}`
 }
 
-export const DOUBLE_MATCH_MULTIPLIER = 2
+const DOUBLE_MATCH_MULTIPLIER = 2
 
 export const MULTIPLIER_SQL = `CASE WHEN g.double_match_enabled = 1 AND EXISTS (SELECT 1 FROM double_matches d
     WHERE d.group_id = p.group_id AND d.user_id = p.user_id AND d.match_id = p.match_id)

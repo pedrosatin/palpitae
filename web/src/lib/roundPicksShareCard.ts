@@ -18,7 +18,7 @@ import {
   truncate,
 } from './shareCardParts'
 
-export interface PickTeam {
+interface PickTeam {
   name: string
   shortName: string
   logo: string | null
@@ -245,7 +245,7 @@ function loadCrest(src: string): Promise<HTMLImageElement | null> {
   })
 }
 
-export async function loadCrests(data: RoundPicksShareCardData): Promise<CrestImages> {
+async function loadCrests(data: RoundPicksShareCardData): Promise<CrestImages> {
   const sources = new Set<string>()
   for (const pick of data.picks) {
     if (pick.home.logo) sources.add(pick.home.logo)

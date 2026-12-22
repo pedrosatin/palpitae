@@ -475,7 +475,7 @@ it('continua o grupo antes da tabela e entrega uma vez cada convite e aviso de a
   expect(joined.status).toBe(200)
   await sendScheduleReleaseEmails(env)
   const deliveries = () =>
-    (fetchMock.mock.calls as unknown as [string, RequestInit][]).filter(([url]) =>
+    (fetchMock.mock.calls as unknown as [string, { body: string }][]).filter(([url]) =>
       String(url).startsWith('https://api.resend.com/'),
     )
   expect(deliveries()).toHaveLength(2)
@@ -488,7 +488,7 @@ it('continua o grupo antes da tabela e entrega uma vez cada convite e aviso de a
   await Promise.all([sendScheduleReleaseEmails(env, now), sendScheduleReleaseEmails(env, now)])
   await sendScheduleReleaseEmails(env, now + 3600000)
   const messages = deliveries().map(
-    ([, init]) => JSON.parse(String(init.body)) as { to: string; subject: string },
+    ([, init]) => JSON.parse(init.body) as { to: string; subject: string },
   )
   expect(messages).toHaveLength(4)
   const recipients = (release: boolean) =>

@@ -3,7 +3,7 @@ import { KNOCKOUT_PHASES } from '../matches/rounds'
 import { EXACT_HIT_SQL, PREDICTION_POINTS_SQL } from '../matches/scoring'
 import { notBannedSql } from './ranking'
 
-export interface PeriodStandingRow {
+interface PeriodStandingRow {
   user_id: string
   points: number
   exact_hits: number
@@ -81,7 +81,7 @@ export const PERIOD_AGGREGATE_SQL = `WITH agg AS MATERIALIZED (
         LEFT JOIN agg a ON a.user_id = gm.user_id
         WHERE gm.group_id = ? AND ${notBannedSql('gm')}`
 
-export const MIN_LINEAR_ROUNDS = 2
+const MIN_LINEAR_ROUNDS = 2
 
 /**
  * Corte do turno: metade das rodadas lineares, para cima. 38 rodadas cortam na

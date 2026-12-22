@@ -97,3 +97,23 @@ it('uma falha de rede seguida de recusa não autoriza outro provedor', async () 
     sqlite.close()
   }
 })
+
+it('para na primeira recusa de cota dos dois provedores e preserva o restante da fila', async () => {
+  const { env, sqlite, send } = setup()
+  try {
+    sqlite.exec(`
+      INSERT INTO users (id,email,provider,provider_id) VALUES ('b','b@example.test','google','b');
+      INSERT INTO group_members (id,group_id,user_id) VALUES ('m2','g','b');
+    `)
+    send.mockResolvedValueOnce(new Response('', { status: 403 }))
+    send.mockResolvedValueOnce(new Response('', { status: 429 }))
+    await sendScheduleReleaseEmails(env)
+    expect(send).toHaveBeenCalledTimes(2)
+    expect(
+      sqlite.prepare("SELECT count(*) n FROM email_schedule_release_sends WHERE user_id='b'").get()
+        ?.n,
+    ).toBe(0)
+  } finally {
+    sqlite.close()
+  }
+})

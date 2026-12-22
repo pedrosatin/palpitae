@@ -57,7 +57,7 @@ function parseInvite(value: unknown): SeasonInvite | null {
   return value as SeasonInvite
 }
 
-export function parseSeasonInvites(body: unknown): SeasonInvite[] {
+function parseSeasonInvites(body: unknown): SeasonInvite[] {
   if (!isRecord(body) || !Array.isArray(body.invites)) return []
   return body.invites.map(parseInvite).filter((invite): invite is SeasonInvite => invite !== null)
 }

@@ -4,7 +4,7 @@ import { apiFetch } from '../lib/api'
 import { parsePeriodStandings, type PeriodStandings } from '../lib/periodStandings'
 import { UNEXPECTED_RESPONSE } from '../lib/responseShape'
 
-export function periodStandingsQueryKey(groupId: string) {
+function periodStandingsQueryKey(groupId: string) {
   return ['groups', 'period-standings', groupId] as const
 }
 
