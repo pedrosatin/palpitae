@@ -110,7 +110,7 @@ export async function sendSeasonContinuationEmails(
   const leaseCutoff = now - LEASE_SECONDS
   const retryCutoff = now - RETRY_SECONDS
   const home = withoutTrailingSlashes(env.FRONTEND_URL || 'https://palpitae.com.br')
-  const api = env.BASE_URL && withoutTrailingSlashes(env.BASE_URL)
+  const api = withoutTrailingSlashes(env.BASE_URL ?? '')
   const uniqueUserIds = [...new Set(userIds)]
 
   for (const userId of uniqueUserIds) {

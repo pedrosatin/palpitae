@@ -44,7 +44,7 @@ type ScheduleReleaseEnv = Pick<
 async function releaseMessage(env: ScheduleReleaseEnv, row: Recipient, email: string) {
   const { competition_id, user_id, competition_name, season } = row
   const home = withoutTrailingSlashes(env.FRONTEND_URL || 'https://palpitae.com.br')
-  const api = env.BASE_URL && withoutTrailingSlashes(env.BASE_URL)
+  const api = withoutTrailingSlashes(env.BASE_URL ?? '')
   const unsubscribeUrl = api
     ? `${api}/notifications/unsubscribe?token=${await signUnsubToken(user_id, unsubSigningSecret(env))}`
     : undefined
