@@ -29,7 +29,7 @@ declare global {
   interface Window {
     google_tag_manager?: Record<string, unknown>
     dataLayer: unknown[]
-    gtag: (...args: unknown[]) => void
+    gtag?: (...args: unknown[]) => void
     [key: `ga-disable-${string}`]: boolean
   }
 }

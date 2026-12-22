@@ -7,7 +7,6 @@
  */
 
 import { createHash, createHmac } from 'node:crypto'
-import { createReadStream } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 
 const REGION = 'auto'
@@ -16,19 +15,8 @@ const SERVICE = 's3'
 /**
  * @param {Buffer | string} data
  */
-export function sha256Hex(data) {
+function sha256Hex(data) {
   return createHash('sha256').update(data).digest('hex')
-}
-
-/**
- * @param {string} filePath
- */
-export async function sha256File(filePath) {
-  const hash = createHash('sha256')
-  for await (const chunk of createReadStream(filePath)) {
-    hash.update(chunk)
-  }
-  return hash.digest('hex')
 }
 
 /**

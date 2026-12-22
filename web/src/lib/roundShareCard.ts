@@ -138,12 +138,14 @@ function statsLine(data: RoundShareCardData): string {
   return parts.join('  ·  ')
 }
 
+function badgeStreak({ streak }: RoundShareCardData): number | null {
+  return streak !== undefined && streak >= STREAK_BADGE_MIN ? streak : null
+}
+
 /** Texto que acompanha a imagem no compartilhamento. */
 export function roundShareText(data: RoundShareCardData): string {
-  const sequence =
-    data.streak !== undefined && data.streak >= STREAK_BADGE_MIN
-      ? ` ${streakLabel(data.streak)}.`
-      : ''
+  const streak = badgeStreak(data)
+  const sequence = streak === null ? '' : ` ${streakLabel(streak)}.`
   const title = data.isRoundLeader ? ' Levei o título de rei da rodada.' : ''
   const lantern = data.isRoundLantern ? ' Fiquei com a lanterna.' : ''
   const doubled = data.doubledExactLine ? ' Cravei o jogo em dobro.' : ''
@@ -210,7 +212,7 @@ export function drawRoundShareCard(ctx: CanvasRenderingContext2D, data: RoundSha
   ctx.font = `700 34px ${FONT}`
   ctx.fillText(data.roundLabel.toUpperCase(), W / 2, 280)
 
-  const showStreak = data.streak !== undefined && data.streak >= STREAK_BADGE_MIN
+  const showStreak = badgeStreak(data) !== null
   const heroY = showStreak ? 440 : 470
   ctx.textBaseline = 'middle'
   ctx.fillStyle = LIME

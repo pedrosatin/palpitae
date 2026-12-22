@@ -17,15 +17,16 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Connect, Plugin } from 'vite'
-import { analyticsHead, consentBanner, CONSENT_CSS, normalizeGaId } from './analytics'
-import { PRIVACY_PATH, privacyPolicy } from './privacy'
-import { CONTACT_EMAIL } from '../src/lib/contact'
-import { THEME_BOOTSTRAP_SCRIPT, THEME_COLOR } from '../src/lib/theme'
+import { analyticsHead, consentBanner, CONSENT_CSS, normalizeGaId } from './analytics.ts'
+import { PRIVACY_PATH, privacyPolicy } from './privacy.ts'
+import { CONTACT_EMAIL } from '../src/lib/contact.ts'
+import { catalogFaqAnswer, groupCatalog } from '../src/pages/LandingPage/competitionCatalog.ts'
+import { THEME_BOOTSTRAP_SCRIPT, THEME_COLOR } from '../src/lib/theme.ts'
 
 const SITE_URL = 'https://palpitae.com.br'
 const SITE_IMAGE_ALT = 'Palpitae | Bolão de futebol online grátis com os amigos'
 const OG_IMAGE_URL = `${SITE_URL}/og-home-2026-12.png`
-export const guideOgImagePath = (slug: string) => `/og/guias/${slug}-2026-12.png`
+const guideOgImagePath = (slug: string) => `/og/guias/${slug}-2026-12.png`
 const LOGIN_PATH = '/entrar'
 
 function loginHref(from: string, competitionSlug?: string): string {
@@ -46,6 +47,7 @@ interface GuideFigure {
 interface GuideSection {
   heading: string
   body: string[]
+  items?: string[]
   figure?: GuideFigure
 }
 
@@ -99,7 +101,7 @@ export const guides: Guide[] = [
     teaser:
       'O que é um bolão, como funciona a pontuação e por que disputar palpites com os amigos deixa qualquer campeonato muito mais divertido.',
     description:
-      'Bolão de futebol é uma disputa de palpites entre amigos: cada um tenta acertar os placares dos jogos e ganha pontos. Entenda como funciona, as regras e como montar o seu.',
+      'Bolão de futebol é uma disputa de palpites: cada um tenta acertar o placar dos jogos e soma pontos. Veja como funciona, as regras e como montar o seu.',
     intro:
       'Bolão de futebol é uma das formas mais divertidas de acompanhar um campeonato com os amigos. Em vez de só torcer, todo mundo arrisca os placares das partidas e disputa ponto a ponto quem entende mais de futebol. Veja o que é, como funciona a pontuação e como montar o seu.',
     sections: [
@@ -137,7 +139,7 @@ export const guides: Guide[] = [
   },
   {
     slug: 'como-organizar-um-bolao',
-    title: 'Como organizar um bolão com amigos (passo a passo)',
+    title: 'Como organizar um bolão (passo a passo)',
     teaser:
       'Passo a passo para montar um bolão: escolher o campeonato, combinar as regras, chamar a galera e acompanhar a classificação sem dor de cabeça.',
     description:
@@ -187,15 +189,15 @@ export const guides: Guide[] = [
       },
     ],
     published: '2026-06-20',
-    updated: '2026-11-25',
+    updated: '2026-12-17',
   },
   {
     slug: 'regras-e-pontuacao-de-bolao',
-    title: 'Regras e sistema de pontuação de um bolão',
+    title: 'Regras de bolão: sistemas de pontuação comuns',
     teaser:
       'Os sistemas de pontuação mais usados nos bolões, do placar exato aos casos de pênaltis, e como escolher as regras ideais para o seu grupo.',
     description:
-      'Como pontuar um bolão de futebol? Veja os sistemas de pontuação mais usados, do placar exato ao acerto do resultado, e como escolher as regras do seu grupo.',
+      'Quantos pontos vale o placar exato? Veja as regras de bolão de futebol mais usadas, com exemplos de pontuação, e escolha a do seu grupo.',
     intro:
       'Não existe uma regra oficial de bolão, cada grupo define a sua. Mas alguns sistemas de pontuação são clássicos porque equilibram sorte e conhecimento. Veja os mais usados para escolher o do seu grupo.',
     sections: [
@@ -204,6 +206,20 @@ export const guides: Guide[] = [
         body: [
           'O sistema mais comum separa dois tipos de acerto. Cravar o placar exato (por exemplo, 2 a 1) vale mais pontos, e acertar só o resultado, quem venceu ou empate, vale menos.',
           'Esse modelo premia quem arrisca um placar certeiro, mas ainda dá chance a quem só sentiu o vencedor. Uma distribuição típica é 3 pontos para o placar exato e 1 ponto para o resultado (o Palpitae é assim).',
+        ],
+      },
+      {
+        heading: 'Quantos pontos vale cada palpite no Palpitae?',
+        body: [
+          'No modo Clássico, cada palpite vale 3 pontos pelo placar exato, 1 pelo acerto do resultado (vitória ou empate) com placar diferente, ou 0 se errar o resultado. Em partidas elegíveis, acertar o vencedor nos pênaltis soma 1 ponto ao palpite de empate.',
+        ],
+        items: [
+          'Placar exato. O jogo terminou 2 a 1 e você palpitou 2 a 1. Você ganha 3 pontos.',
+          'Vencedor certo. O jogo terminou 2 a 1 e você palpitou 1 a 0. Você ganha 1 ponto porque acertou a vitória do mandante.',
+          'Empate certo. O jogo terminou 1 a 1 e você palpitou 0 a 0. Você ganha 1 ponto porque acertou o empate.',
+          'Resultado errado. O jogo terminou 2 a 1 e você palpitou 1 a 2. Você ganha 0 pontos.',
+          'Placar exato com bônus. Em uma final de jogo único, o placar foi 1 a 1 após a prorrogação e o mandante venceu nos pênaltis. Se você palpitou 1 a 1 e vitória do mandante nos pênaltis, ganha 4 pontos (3 pelo placar e 1 pelo bônus).',
+          'Empate com bônus. Nessa mesma final, se você palpitou 0 a 0 e vitória do mandante nos pênaltis, ganha 2 pontos (1 pelo empate e 1 pelo bônus).',
         ],
       },
       {
@@ -231,7 +247,7 @@ export const guides: Guide[] = [
       },
     ],
     published: '2026-06-20',
-    updated: '2026-10-05',
+    updated: '2026-12-15',
   },
   {
     slug: 'bolao-do-brasileirao',
@@ -241,10 +257,10 @@ export const guides: Guide[] = [
     description:
       'Como criar um bolão do Brasileirão 2027 grátis no Palpitae: passo a passo com pontuação, WhatsApp e tabela. Sem dinheiro. Não é casa de apostas.',
     intro:
-      'No Palpitae você cria um bolão do Brasileirão grátis, sem depósito, Pix, odds ou prêmio em dinheiro. A disputa é só de pontos entre amigos. Entre com a conta Google, escolha a Série A disponível, defina a pontuação e chame a turma pelo WhatsApp.',
+      'O bolão do Brasileirão no Palpitae é grátis, sem depósito, Pix, odds ou prêmio em dinheiro. A disputa é só de pontos entre amigos. Quando a Série A estiver na lista de competições, entre com a conta Google, escolha o campeonato, defina a pontuação e chame a turma pelo WhatsApp.',
     cta: {
       heading: 'Entre e crie o grupo do bolão',
-      text: 'Depois de entrar com a conta Google, o formulário abre com a Série A 2027 escolhida quando ela estiver na lista. Enquanto a Série A 2026 estiver na lista, dá para criar o grupo e palpitar as rodadas que faltam.',
+      text: 'Depois de entrar com a conta Google, o formulário abre com a Série A 2027 escolhida quando ela estiver na lista.',
       label: 'Criar bolão no Palpitae',
     },
     competitionSlug: 'campeonato-brasileiro-serie-a-2027',
@@ -252,7 +268,7 @@ export const guides: Guide[] = [
       {
         heading: 'Como criar o bolão do Brasileirão no Palpitae',
         body: [
-          'Você entra com a conta Google, abre Criar grupo, dá um nome ao bolão e escolhe a Série A disponível na lista de competições. Em seguida marca a pontuação e a visibilidade dos palpites e cria o grupo.',
+          'Você entra com a conta Google, abre Criar grupo, dá um nome ao bolão e escolhe a Série A, quando ela estiver na lista de competições. Em seguida marca a pontuação e a visibilidade dos palpites e cria o grupo.',
           'Cada participante entra pelo convite, palpita até o apito inicial de cada jogo e acompanha o ranking do grupo ao lado da tabela do campeonato.',
         ],
         figure: {
@@ -260,7 +276,7 @@ export const guides: Guide[] = [
           webp: '/screenshots/guias/criar-grupo-pontuacao.webp',
           alt: 'Formulário Criar grupo do Palpitae com Brasileirão Série A 2026, modos Clássico, Só placar exato, Só vencedor e Personalizado, e visibilidade Oculto ou Sempre visível',
           caption:
-            'No formulário de criação você escolhe a Série A disponível, a pontuação e se os palpites ficam ocultos até o jogo começar.',
+            'No formulário de criação você escolhe o campeonato, a pontuação e se os palpites ficam ocultos até o jogo começar.',
           width: 328,
           height: 834,
         },
@@ -300,8 +316,8 @@ export const guides: Guide[] = [
       {
         heading: 'Quando o Brasileirão 2027 entra no Palpitae',
         body: [
-          'O calendário divulgado pela CBF marca o início da Série A em 27 de janeiro de 2027. A tabela com os confrontos e os horários de cada rodada ainda não tinha sido publicada na última atualização deste guia, em novembro de 2026.',
-          'A lista traz a Série A 2026 até o fim da temporada, em dezembro. A Série A 2027 entra nessa lista depois da publicação da tabela. Enquanto a Série A 2027 não aparecer na lista de competições do formulário de criação, não dá para criar o grupo dessa temporada. Cada grupo acompanha uma competição.',
+          'O calendário divulgado pela CBF marca o início da Série A em 27 de janeiro de 2027. A data e o horário de cada jogo dependem da tabela da CBF.',
+          `A Série A 2027 só entra na lista de competições do formulário de criação depois da publicação da tabela. Enquanto ela não aparecer ali, não dá para criar o grupo dessa temporada. ${catalogFaqAnswer()}`,
         ],
       },
       {
@@ -352,7 +368,7 @@ export const guides: Guide[] = [
       },
     ],
     published: '2026-07-12',
-    updated: '2026-11-18',
+    updated: '2026-12-19',
   },
   {
     slug: 'leve-sua-liga',
@@ -360,7 +376,7 @@ export const guides: Guide[] = [
     teaser:
       'A temporada 2026 é a última do Cartola. Monte a liga de amigos no Palpitaê: bolão de placar exato, grátis, com convite pelo WhatsApp.',
     description:
-      'Para quem organizava liga no Cartola: monte o bolão de placar no Palpitaê, grátis e sem dinheiro. Reserve o Brasileirão 2027 ou jogue uma competição em andamento.',
+      'Monte um bolão de placar grátis com sua liga de amigos. Reserve o Brasileirão 2027 na pré-temporada ou escolha outro campeonato.',
     intro:
       'Se você organizava a liga de amigos, de trabalho ou de família no Cartola, a temporada 2026 é a última. O Palpitaê é um bolão de placar exato entre amigos: cada um registra o placar dos jogos, ganha pontos e disputa o ranking do grupo. O app é gratuito, não movimenta dinheiro e não tem escalação de jogadores. Abaixo está o passo a passo para montar a liga e duas formas de começar.',
     cta: {
@@ -473,7 +489,7 @@ export const guides: Guide[] = [
     teaser:
       'Como montar um bolão da Copa do Mundo com os amigos: fase de grupos, mata-mata, pontuação por placar e como manter a galera engajada até a grande final.',
     description:
-      'Monte um bolão da Copa do Mundo com seus amigos: como organizar a fase de grupos e o mata-mata, quais regras de pontuação usar e como manter todo mundo engajado até a final.',
+      'Monte um bolão da Copa do Mundo com os amigos: fase de grupos, mata-mata, regras de pontuação e como manter todo mundo palpitando até a final.',
     intro:
       'A Copa do Mundo é o maior evento do futebol e um dos melhores momentos para fazer bolão com os amigos. São semanas de jogos diários, surpresas na fase de grupos e mata-mata até a final. Veja como organizar o seu bolão e aproveitar cada partida.',
     sections: [
@@ -503,20 +519,20 @@ export const guides: Guide[] = [
         heading: 'Bolão da Copa no Palpitae',
         body: [
           'No Palpitae você cria um grupo privado gratuito e convida os amigos por link. Cada um dá seus palpites antes de cada jogo, e a pontuação é calculada automaticamente a cada resultado. A classificação do grupo atualiza sozinha.',
-          'A Copa do Mundo 2026 terminou. Os bolões dela no Palpitae tiveram fase de grupos, chaveamento do mata-mata e palpite de pênaltis. Hoje o campeonato com jogos em andamento no app é o Brasileirão Série A.',
+          `A Copa do Mundo 2026 terminou. Os bolões dela no Palpitae tiveram fase de grupos, chaveamento do mata-mata e palpite de pênaltis. ${catalogFaqAnswer()}`,
         ],
       },
     ],
     published: '2026-08-02',
-    updated: '2026-10-05',
+    updated: '2026-12-19',
   },
   {
     slug: 'bolao-de-empresa',
-    title: 'Como fazer um bolão na empresa com os colegas de trabalho',
+    title: 'Bolão na empresa: como organizar com os colegas',
     teaser:
       'Como montar um bolão entre colegas de trabalho: quem organiza, que regras usar, como evitar atrito e como manter o clima leve até o fim do campeonato.',
     description:
-      'Como organizar um bolão grátis entre colegas de trabalho sem planilha: pontuação, convite da equipe e prêmio sem dinheiro.',
+      'Bolão de empresa grátis e sem planilha: monte o grupo da equipe, defina a pontuação e acompanhe o ranking a cada rodada. Sem dinheiro, só pontos.',
     intro:
       'Bolão no trabalho vira assunto no grupo da equipe toda segunda. Para dar certo, alguém precisa organizar, as regras precisam estar claras desde o primeiro jogo e ninguém deveria passar a semana somando pontos em planilha.',
     sections: [
@@ -662,7 +678,7 @@ export const guides: Guide[] = [
       {
         question: 'Quais campeonatos estão disponíveis?',
         answer:
-          'O campeonato com jogos em andamento no Palpitae é o Brasileirão Série A 2026. A Copa do Mundo 2026 terminou, e os grupos dela mostram a classificação final.',
+          `${catalogFaqAnswer()} A Copa do Mundo 2026 terminou, e os grupos dela mostram a classificação final.`,
       },
       {
         question: 'Dá para mudar o palpite depois de enviado?',
@@ -671,7 +687,7 @@ export const guides: Guide[] = [
       },
     ],
     published: '2026-10-05',
-    updated: '2026-10-05',
+    updated: '2026-12-19',
   },
   {
     slug: 'planilha-de-bolao',
@@ -748,7 +764,7 @@ export const guides: Guide[] = [
     teaser:
       'Dicas para palpitar melhor no bolão: quais placares mais saem, quando arriscar o empate e como a regra de pontuação muda a estratégia.',
     description:
-      'Dicas para acertar mais palpites no bolão de futebol: placares mais comuns, peso do mando de campo, quando arriscar o empate e como a regra de pontuação muda a estratégia.',
+      'Dicas para acertar mais palpites no bolão: placares mais comuns, peso do mando de campo, quando arriscar o empate e como a pontuação muda a estratégia.',
     intro:
       'Ninguém acerta todos os placares, e é isso que deixa o bolão divertido. Alguns hábitos aumentam a média de pontos ao longo do campeonato. As dicas abaixo valem para qualquer bolão que pontua placar exato e resultado.',
     sections: [
@@ -911,6 +927,8 @@ nav.crumbs a{color:var(--color-text-secondary);text-decoration:underline;text-un
 h1{font-size:1.875rem;line-height:1.25;margin:12px 0 16px;text-wrap:balance}
 h2{font-size:1.25rem;line-height:1.3;margin:36px 0 12px}
 p{margin:0 0 16px}
+article ul{margin:0 0 16px;padding-left:20px}
+article li+li{margin-top:8px}
 .intro{color:var(--color-text-secondary);font-size:1.125rem}
 .cta{margin:32px 0 8px;padding:20px;background:var(--color-surface);border-radius:1rem}
 .cta strong{display:block;font-size:1.125rem;line-height:1.35}
@@ -1048,8 +1066,13 @@ export function renderGuide(g: Guide, gaId = ''): string {
   const sections = g.sections
     .map((s) => {
       const paragraphs = s.body.map((p) => `<p>${escapeHtml(p)}</p>`).join('\n')
+      const list = s.items?.length
+        ? `<ul>\n${s.items.map((item) => `<li>${escapeHtml(item)}</li>`).join('\n')}\n</ul>`
+        : ''
       const figure = s.figure ? renderFigure(s.figure) : ''
-      return `<h2>${escapeHtml(s.heading)}</h2>\n${paragraphs}${figure ? `\n${figure}` : ''}`
+      return [`<h2>${escapeHtml(s.heading)}</h2>`, paragraphs, list, figure]
+        .filter(Boolean)
+        .join('\n')
     })
     .join('\n')
   const faqHtml = g.faq?.length
@@ -1110,6 +1133,9 @@ ${head(path, g.title, g.description, jsonLd, gaId, 'article', `${SITE_URL}${guid
 /** Render the /guias/ index that lists every guide. */
 export function renderIndex(gaId = ''): string {
   const path = '/guias/'
+  const title = 'Bolão de futebol: guias para organizar com amigos'
+  const description =
+    'Como fazer bolão de futebol online e grátis: regras de pontuação, Brasileirão, Copa do Mundo, bolão de empresa e dicas de palpite.'
   const jsonLd = [
     {
       '@context': 'https://schema.org',
@@ -1139,14 +1165,14 @@ export function renderIndex(gaId = ''): string {
   return `<!doctype html>
 <html lang="pt-BR">
   <head>
-${head(path, 'Guias de bolão de futebol', 'Guias para organizar bolão de futebol online com amigos ou colegas de trabalho: regras de pontuação, Brasileirão, Copa do Mundo, planilha e dicas de palpite.', jsonLd, gaId, 'website')}
+${head(path, title, description, jsonLd, gaId, 'website')}
   </head>
   <body>
     ${siteHeader('guias_header')}
     <div class="wrap">
       ${crumbs([['Início', '/']], 'Guias')}
       <main>
-        <h1>Guias de bolão de futebol</h1>
+        <h1>${escapeHtml(title)}</h1>
         <p class="intro">Tudo o que você precisa para organizar e disputar bolões com os amigos.</p>
         <ul class="rows">
           ${items}
@@ -1236,13 +1262,15 @@ export function renderLlmsTxt(): string {
 
 - O Palpitae é um app de bolão de futebol gratuito. Criar grupo, palpitar e ver a classificação não custa nada.
 - O Palpitae não é casa de apostas. O app não recebe depósitos, não usa odds e não paga prêmios em dinheiro.
-- Cada bolão é um grupo privado de até 50 pessoas, e só entra quem recebe o link ou o código de convite.
-- O campeonato com jogos em andamento no Palpitae é o Brasileirão Série A 2026. A Copa do Mundo 2026 terminou, e os grupos dela mostram a classificação final.
+- Cada bolão é um grupo privado de até 50 pessoas, e só entra quem recebe o convite ou tem o pedido de entrada aprovado por quem criou o grupo.
+- ${catalogFaqAnswer()} A Copa do Mundo 2026 terminou, e os grupos dela mostram a classificação final.
 - A pontuação padrão dá 3 pontos pelo placar exato e 1 ponto pelo resultado, e quem cria o grupo pode mudar esses valores.
 
 ## Campeonatos
 
-- Brasileirão Série A 2026, em pontos corridos, com 20 times e 38 rodadas ao longo da temporada.
+${groupCatalog()
+  .flatMap((group) => group.names.map((name) => `- ${name} (${group.label}).`))
+  .join('\n')}
 - Copa do Mundo 2026, encerrada. Os grupos criados para ela continuam com a classificação final.
 
 ## Como funciona

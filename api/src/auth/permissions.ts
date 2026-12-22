@@ -51,10 +51,9 @@ export function isAdminUser(identity: AccountIdentity, env: AdminEnv): boolean {
   return !adminSub || identity.googleSub === adminSub
 }
 
-export function hasPilotAccess(
-  identity: AccountIdentity,
-  env: AdminEnv & Pick<Env, 'PILOT_EMAILS'>,
-): boolean {
+export type PilotAccess = AdminEnv & Pick<Env, 'PILOT_EMAILS'>
+
+export function hasPilotAccess(identity: AccountIdentity, env: PilotAccess): boolean {
   const normalizedEmail = identity.email?.trim().toLowerCase()
   if (!normalizedEmail) return false
   if (isAdminUser(identity, env)) return true
@@ -65,4 +64,28 @@ export function hasPilotAccess(
     .filter(Boolean)
 
   return pilotEmails.includes(normalizedEmail)
+}
+
+type PilotRow = {
+  user_id: string
+  email: string
+  provider: string | null
+  provider_id: string | null
+  competition_visibility: string | null
+}
+
+export function withPilotAccess<Row extends PilotRow>(rows: Row[], access: PilotAccess): Row[] {
+  const allowed = new Map<string, boolean>()
+  return rows.filter((row) => {
+    if (row.competition_visibility !== 'pilot') return true
+    let ok = allowed.get(row.user_id)
+    if (ok === undefined) {
+      ok = hasPilotAccess(
+        { email: row.email, googleSub: googleSubOf(row.provider, row.provider_id) },
+        access,
+      )
+      allowed.set(row.user_id, ok)
+    }
+    return ok
+  })
 }

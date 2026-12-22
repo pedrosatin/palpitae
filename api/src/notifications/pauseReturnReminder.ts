@@ -1,10 +1,9 @@
 import type { AnalyticsEngineDataset, D1Database } from '@cloudflare/workers-types'
 import { preseasonPendingSql } from '../competitions/preseason'
-import { googleSubOf, hasPilotAccess } from '../auth/permissions'
+import { type PilotAccess, withPilotAccess } from '../auth/permissions'
 import { notBannedSql } from '../groups/ranking'
 import { isoSeconds } from '../matches/matchUpsert'
 import { hashUserId, logEvent } from '../observability/events'
-import type { Env } from '../types'
 import { EmailError, sendEmail } from './email'
 import {
   MailjetError,
@@ -30,9 +29,11 @@ const MAX_SEND_ATTEMPTS = 3
 /** Gap mínimo em dias entre jogos consecutivos para contar como pausa (janela FIFA). */
 export const PAUSE_GAP_DAYS = 21
 
-export type FetchBudgetState = { used: number; max: number }
+type FetchBudgetState = { used: number; max: number }
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+const sleep = (ms: number) => new Promise((resolve) => {
+  setTimeout(resolve, ms)
+})
 
 class SubrequestBudgetError extends Error {
   constructor() {
@@ -149,7 +150,7 @@ export function pauseReturnWeek(nowMs: number): PauseReturnWeek {
  * BRT corrente. Só entram jogos com times definidos e sem adiamento: o calendário
  * confirmado no D1 define a semana; sem esse retorno, a consulta devolve vazio.
  */
-export const PAUSE_RETURN_CANDIDATES_SQL = `WITH ordered AS (
+const PAUSE_RETURN_CANDIDATES_SQL = `WITH ordered AS (
   SELECT
     m.competition_id,
     m.start_time,
@@ -209,24 +210,6 @@ type CandidateRow = {
   competition_name: string
   competition_visibility: string | null
   return_start: string
-}
-
-type PilotAccess = Pick<Env, 'ADMIN_EMAIL' | 'ADMIN_GOOGLE_SUB' | 'PILOT_EMAILS'>
-
-function withPilotAccess(rows: CandidateRow[], access: PilotAccess): CandidateRow[] {
-  const allowed = new Map<string, boolean>()
-  return rows.filter((row) => {
-    if (row.competition_visibility !== 'pilot') return true
-    let ok = allowed.get(row.user_id)
-    if (ok === undefined) {
-      ok = hasPilotAccess(
-        { email: row.email, googleSub: googleSubOf(row.provider, row.provider_id) },
-        access,
-      )
-      allowed.set(row.user_id, ok)
-    }
-    return ok
-  })
 }
 
 function buildDigests(rows: CandidateRow[]): PauseReturnDigest[] {
@@ -369,6 +352,31 @@ function failureReason(err: unknown): string {
   return 'unknown'
 }
 
+type FailedSend = {
+  userId: string
+  hashedId: string
+  pendingClaims: Set<string>
+  recordFailure: (reason: string) => void
+}
+
+function settleSendError(
+  err: unknown,
+  { userId, hashedId, pendingClaims, recordFailure }: FailedSend,
+): boolean {
+  if (err instanceof UnsubscribedError) return false
+  let budgetExhausted = err instanceof SubrequestBudgetError
+  if (err instanceof UncertainResendError) {
+    pendingClaims.delete(userId)
+    budgetExhausted = err.budgetExhausted
+    console.error(`[pauseReturnReminder] Entrega incerta para ${hashedId}:`, err.cause)
+  } else if (!budgetExhausted) {
+    console.error(`[pauseReturnReminder] Falha ao enviar para ${hashedId}:`, err)
+  }
+  recordFailure(failureReason(err))
+  if (budgetExhausted) console.error(`[pauseReturnReminder] Teto de subrequests: encerra fila.`)
+  return budgetExhausted
+}
+
 export type PauseReturnOptions = {
   fetchBudgetState?: FetchBudgetState
   fetchBudget?: number
@@ -429,6 +437,7 @@ export async function sendPauseReturnReminders(
   const pendingClaims = new Set(claimed)
   let sent = 0
   let failed = 0
+  let budgetExhausted = false
 
   try {
     const apiBaseUrl = unsub?.apiBaseUrl ? unsub.apiBaseUrl.replace(/\/+$/, '') : undefined
@@ -441,6 +450,11 @@ export async function sendPauseReturnReminders(
           blobs: [hashedId, week.monday, reason],
           doubles: [digest.groups.length],
         })
+      }
+
+      if (budgetExhausted) {
+        recordFailure('subrequest_budget')
+        continue
       }
 
       try {
@@ -509,40 +523,12 @@ export async function sendPauseReturnReminders(
           doubles: [digest.groups.length],
         })
       } catch (err) {
-        if (err instanceof UnsubscribedError) {
-          void 0
-        } else if (err instanceof UncertainResendError) {
-          pendingClaims.delete(digest.userId)
-          recordFailure(failureReason(err))
-          console.error(`[pauseReturnReminder] Entrega incerta para ${hashedId}:`, err.cause)
-          if (err.budgetExhausted) {
-            console.error(`[pauseReturnReminder] Teto de subrequests: encerra fila.`)
-            for (const rest of recipients.slice(recipients.indexOf(digest) + 1)) {
-              failed++
-              const restHash = await hashUserId(rest.userId).catch(() => '<hash-error>')
-              logEvent(ae, 'email_pause_return_failed', {
-                blobs: [restHash, week.monday, 'subrequest_budget'],
-                doubles: [rest.groups.length],
-              })
-            }
-            break
-          }
-        } else {
-          recordFailure(failureReason(err))
-          if (err instanceof SubrequestBudgetError) {
-            console.error(`[pauseReturnReminder] Teto de subrequests: encerra fila.`)
-            for (const rest of recipients.slice(recipients.indexOf(digest) + 1)) {
-              failed++
-              const restHash = await hashUserId(rest.userId).catch(() => '<hash-error>')
-              logEvent(ae, 'email_pause_return_failed', {
-                blobs: [restHash, week.monday, 'subrequest_budget'],
-                doubles: [rest.groups.length],
-              })
-            }
-            break
-          }
-          console.error(`[pauseReturnReminder] Falha ao enviar para ${hashedId}:`, err)
-        }
+        budgetExhausted = settleSendError(err, {
+          userId: digest.userId,
+          hashedId,
+          pendingClaims,
+          recordFailure,
+        })
       }
     }
   } finally {

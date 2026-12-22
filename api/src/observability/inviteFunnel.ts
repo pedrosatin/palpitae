@@ -3,15 +3,10 @@
  * de métricas. Ver "Funil de convite" em docs/observability.md.
  */
 
-/** Métodos que o cliente pode mandar em `POST /groups/join`. Sem `request`. */
-export const CLIENT_ENTRY_METHODS = ['convite_link', 'convite_antigo', 'codigo'] as const
+const CLIENT_ENTRY_METHODS = ['convite_link', 'convite_antigo', 'codigo'] as const
 export type ClientEntryMethod = (typeof CLIENT_ENTRY_METHODS)[number]
 
-/**
- * Métodos que o painel e o Analytics Engine contam. `request` só é gravado pela
- * aprovação de pedido no servidor; o cliente não pode forjá-lo no join.
- */
-export const ENTRY_METHODS = [...CLIENT_ENTRY_METHODS, 'request'] as const
+const ENTRY_METHODS = [...CLIENT_ENTRY_METHODS, 'request'] as const
 export type EntryMethod = (typeof ENTRY_METHODS)[number]
 
 /** Método aceito do cliente, ou '' quando não informou um valor conhecido. */
@@ -24,12 +19,7 @@ export function parseEntryMethod(raw: unknown): EntryMethod | '' {
   return ENTRY_METHODS.find((method) => method === raw) ?? ''
 }
 
-/**
- * Convidado novo: a conta nasceu menos de 1 h antes da entrada no grupo. Fica em
- * SQL, sobre `group_members gm` e `users u`, para a flag gravada no evento e a
- * contagem do D1 no painel serem a mesma conta sobre os mesmos valores.
- */
-export const RECENT_SIGNUP_SQL = '(julianday(gm.joined_at) - julianday(u.created_at)) * 24 < 1'
+const RECENT_SIGNUP_SQL = '(julianday(gm.joined_at) - julianday(u.created_at)) * 24 < 1'
 
 /** `1` = conta com menos de 1 h, `0` = mais antiga, '' = não deu para saber. */
 export type RecentSignupFlag = '1' | '0' | ''

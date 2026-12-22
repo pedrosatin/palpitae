@@ -443,7 +443,7 @@ export default function StandingsDraft({
   }
   const updateScore = (game: DraftMatch, score: PickScore, keyboard: boolean) => {
     setMessage('')
-    const updated = new Map(overrides)
+    const updated = new Map<string, PickScore | null>(overrides)
     setDraftScore(updated, game, score)
     updateDraft(updated, keyboard ? 'keyboard' : 'step')
   }

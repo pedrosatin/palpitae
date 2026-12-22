@@ -1,4 +1,3 @@
-
 /** Limite documentado do free tier (requests por minuto). */
 export const FD_FREE_REQUESTS_PER_MINUTE = 10
 
@@ -157,6 +156,8 @@ export async function waitForFootballDataQuota(): Promise<void> {
     const waitMs = pausedUntil - Date.now()
     if (waitMs <= 0) return
     if (waitMs > FD_QUOTA_MAX_WAIT_MS) throw new FootballDataQuotaError(pausedUntil)
-    await new Promise((resolve) => setTimeout(resolve, waitMs))
+    await new Promise((resolve) => {
+      setTimeout(resolve, waitMs)
+    })
   }
 }

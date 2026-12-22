@@ -3,8 +3,8 @@
  * de métricas. Ver "Origem do cadastro" em docs/observability.md.
  */
 
-export const SIGNUP_ORIGINS = ['convite', 'guia', 'busca', 'direto', 'desconhecida'] as const
-export type SignupOriginCategory = (typeof SIGNUP_ORIGINS)[number]
+const SIGNUP_ORIGINS = ['convite', 'guia', 'busca', 'direto', 'desconhecida'] as const
+type SignupOriginCategory = (typeof SIGNUP_ORIGINS)[number]
 
 export interface SignupOrigin {
   category: SignupOriginCategory

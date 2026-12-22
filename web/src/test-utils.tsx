@@ -78,7 +78,9 @@ export function watchUnhandledRejections() {
   const { process } = globalThis as unknown as RejectionHost
   process.on('unhandledRejection', listener)
   return async function settle() {
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0)
+    })
     process.off('unhandledRejection', listener)
     return reasons
   }

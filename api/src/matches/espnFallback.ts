@@ -68,7 +68,7 @@ const KICKOFF_TOLERANCE_MS = 150 * 60 * 1000
  * entre 24 h e 115 min atrás, menos de 24 h de intervalo, então caem em até 2 dias
  * UTC; cada dia pede ele e o anterior, e os dois dias juntos pedem 3 datas.
  */
-export const FALLBACK_MAX_DATES = 3
+const FALLBACK_MAX_DATES = 3
 
 /**
  * Custo completo do fallback de uma competição, que ela reserva antes de começar

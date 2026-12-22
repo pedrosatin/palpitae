@@ -1,26 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { gaEnabled, getStoredConsent, setConsent } from '../../analytics/ga'
 import styles from './CookieConsent.module.css'
 
-/**
- * Aviso de cookies do GA e botão de preferências no rodapé. O aviso abre sozinho
- * sem escolha salva e reabre pelo botão.
- * A leitura do storage fica no efeito para preservar a hidratação da landing:
- * tanto o HTML pré-renderizado quanto o primeiro render começam sem o aviso.
- */
-export default function CookieConsent() {
-  const openedFromPreferences = useRef(false)
-  const preferencesRef = useRef<HTMLButtonElement>(null)
-  const rejectRef = useRef<HTMLButtonElement>(null)
-  const bannerRef = useRef<HTMLDivElement>(null)
-  const [visible, setVisible] = useState(false)
-
+function useBannerHeight(bannerRef: RefObject<HTMLDivElement | null>, visible: boolean) {
   useEffect(() => {
-    if (gaEnabled && getStoredConsent() === null) setVisible(true)
-  }, [])
-
-  useEffect(() => {
-    if (visible && openedFromPreferences.current) rejectRef.current?.focus()
     const banner = bannerRef.current
     if (!visible || !banner) return
     const updateHeight = () => {
@@ -39,13 +22,46 @@ export default function CookieConsent() {
       window.removeEventListener('resize', updateHeight)
       document.documentElement.style.removeProperty('--consent-banner-height')
     }
-  }, [visible])
+  }, [bannerRef, visible])
+}
 
-  function dismiss() {
+/**
+ * Aviso de cookies do GA e botão de preferências no rodapé. O aviso abre sozinho
+ * sem escolha salva e reabre pelo botão.
+ * A leitura do storage fica no efeito para preservar a hidratação da landing:
+ * tanto o HTML pré-renderizado quanto o primeiro render começam sem o aviso.
+ */
+export default function CookieConsent() {
+  const openedFromPreferences = useRef(false)
+  const preferencesRef = useRef<HTMLButtonElement>(null)
+  const rejectRef = useRef<HTMLButtonElement>(null)
+  const bannerRef = useRef<HTMLDivElement>(null)
+  const [visible, setVisible] = useState(false)
+
+  useEffect(() => {
+    if (gaEnabled && getStoredConsent() === null) setVisible(true)
+  }, [])
+
+  const dismiss = useCallback(() => {
     setVisible(false)
     if (openedFromPreferences.current) preferencesRef.current?.focus({ preventScroll: true })
     openedFromPreferences.current = false
-  }
+  }, [])
+
+  useEffect(() => {
+    if (visible && openedFromPreferences.current) rejectRef.current?.focus()
+    const banner = bannerRef.current
+    if (!visible || !banner) return
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.stopPropagation()
+      dismiss()
+    }
+    banner.addEventListener('keydown', closeOnEscape)
+    return () => banner.removeEventListener('keydown', closeOnEscape)
+  }, [visible, dismiss])
+
+  useBannerHeight(bannerRef, visible)
 
   if (!gaEnabled) return null
 
@@ -72,12 +88,6 @@ export default function CookieConsent() {
           role="dialog"
           aria-label="Aviso de cookies"
           aria-live="polite"
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              event.stopPropagation()
-              dismiss()
-            }
-          }}
         >
           <p className={styles.text}>
             Cookies do Google Analytics medem o uso para melhorar o site. Você decide. <a href="/privacidade">Política de privacidade</a>.

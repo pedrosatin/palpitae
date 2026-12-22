@@ -90,7 +90,7 @@ export function runCommand(command, args, opts = {}) {
  * Prefer a disk-backed cache dir over /tmp (tmpfs) so large dumps do not
  * exhaust RAM. Override with PALPITAE_BACKUP_TMP.
  */
-export function defaultBackupTmpRoot() {
+function defaultBackupTmpRoot() {
   if (process.env.PALPITAE_BACKUP_TMP) return process.env.PALPITAE_BACKUP_TMP
   const home = process.env.HOME || homedir()
   if (home) return join(home, '.cache/scratch/palpitae-backup-tmp')
@@ -136,7 +136,7 @@ export async function scrubFile(path) {
  * @param {string} inputPath
  * @param {string} outputPath
  */
-export async function gzipFile(inputPath, outputPath) {
+async function gzipFile(inputPath, outputPath) {
   await mkdir(dirname(outputPath), { recursive: true })
   await pipeline(createReadStream(inputPath), createGzip({ level: 9 }), createWriteStream(outputPath, { mode: 0o600 }))
 }

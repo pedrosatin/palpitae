@@ -22,6 +22,20 @@ function rules(file: string): Map<string, Record<string, string>> {
 
 const RULES = rules(headersFile)
 
+describe('indexação em public/_headers', () => {
+  it('restringe o noindex do espelho ao host palpitae-web.pages.dev e cobre a entrada', () => {
+    const robotsRules = [...RULES]
+      .filter(([, headers]) => 'x-robots-tag' in headers)
+      .map(([pattern, headers]) => [pattern, headers['x-robots-tag']])
+
+    expect(robotsRules).toEqual([
+      ['https://palpitae-web.pages.dev/*', 'noindex'],
+      ['https://palpitae.com.br/entrar', 'noindex'],
+      ['https://palpitae.com.br/entrar/*', 'noindex'],
+    ])
+  })
+})
+
 describe('cache dos assets em public/_headers', () => {
   it('/assets/* fica em cache por um ano, sem revalidar', () => {
     expect(RULES.get('/assets/*')?.['cache-control']).toBe('public, max-age=31536000, immutable')

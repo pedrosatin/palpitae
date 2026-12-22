@@ -1,11 +1,10 @@
 import type { AnalyticsEngineDataset, D1Database } from '@cloudflare/workers-types'
 import { preseasonPendingSql } from '../competitions/preseason'
-import { googleSubOf, hasPilotAccess } from '../auth/permissions'
+import { type PilotAccess, withPilotAccess } from '../auth/permissions'
 import { notBannedSql } from '../groups/ranking'
 import { lockedSql } from '../matches/locking'
 import { isoSeconds } from '../matches/matchUpsert'
 import { hashUserId, logEvent } from '../observability/events'
-import type { Env } from '../types'
 import { EmailError, sendEmail } from './email'
 import {
   MailjetError,
@@ -57,7 +56,9 @@ const UNSUB_RECHECK_MS = 5_000
 
 const D1_RETRY_MS = 250
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+const sleep = (ms: number) => new Promise((resolve) => {
+  setTimeout(resolve, ms)
+})
 
 /**
  * Roda a operação do D1 e, se ela falhar, repete uma vez depois de `D1_RETRY_MS`.
@@ -77,7 +78,7 @@ async function withD1Retry<T>(
   }
 }
 
-export type FetchBudget = { used: number; max: number }
+type FetchBudget = { used: number; max: number }
 
 class SubrequestBudgetError extends Error {
   constructor() {
@@ -187,7 +188,7 @@ function isTransientEmailError(err: unknown): boolean {
  * A tentativa anterior pode ter sido aceita (timeout/5xx/rede); o status final
  * não autoriza fallback nem reenvio às cegas.
  */
-export class UncertainResendError extends Error {
+class UncertainResendError extends Error {
   readonly cause: unknown
 
   constructor(cause: unknown) {
@@ -455,22 +456,6 @@ function byQueueOrder(a: Digest, b: Digest): number {
   return a.userId < b.userId ? -1 : 1
 }
 
-function withPilotAccess(rows: PendingRow[], access: PilotAccess): PendingRow[] {
-  const allowed = new Map<string, boolean>()
-  return rows.filter((row) => {
-    if (row.competition_visibility !== 'pilot') return true
-    let ok = allowed.get(row.user_id)
-    if (ok === undefined) {
-      ok = hasPilotAccess(
-        { email: row.email, googleSub: googleSubOf(row.provider, row.provider_id) },
-        access,
-      )
-      allowed.set(row.user_id, ok)
-    }
-    return ok
-  })
-}
-
 function countRounds(digests: Digest[]): number {
   const rounds = new Set<string>()
   for (const digest of digests) {
@@ -570,13 +555,13 @@ function reminderCorrelationId(userId: string, reminderDate: string): string {
   return `lembrete-diario/${userId}/${reminderDate}`
 }
 
-function isDefinitiveResendRefusal(err: unknown): err is EmailError {
+export function isDefinitiveResendRefusal(err: unknown): err is EmailError {
   if (!(err instanceof EmailError)) return false
   if (err.status === 409) return false
   return !isTransientEmailError(err)
 }
 
-function marksResendUnavailable(err: EmailError): boolean {
+export function marksResendUnavailable(err: EmailError): boolean {
   return err.quotaExceeded || err.status === 401 || err.status === 403
 }
 
@@ -830,8 +815,6 @@ async function dispatchDigests(
 
   return { sent, matchesListed, failedUserIds, unsubscribedUserIds }
 }
-
-type PilotAccess = Pick<Env, 'ADMIN_EMAIL' | 'ADMIN_GOOGLE_SUB' | 'PILOT_EMAILS'>
 
 export type ReminderOptions = {
   fetchBudgetState?: FetchBudget

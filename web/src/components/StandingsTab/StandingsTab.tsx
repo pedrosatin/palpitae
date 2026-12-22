@@ -35,8 +35,6 @@ import styles from './StandingsTab.module.css'
 
 export {
   type CompetitionType,
-  type FormEntry,
-  type TeamStanding,
   FORM_SIZE,
   GENERAL_RANKING,
   LEAGUE,
@@ -649,14 +647,14 @@ function GroupStandings({
 
 function SharedDraftSkeleton() {
   return (
-    <>
+    <div className={styles.root}>
       <div className={styles.sharePlaceholder} aria-hidden="true" />
       <div className={styles.sharedShell}>
         <p className={styles.loading} role="status">
           Carregando classificação...
         </p>
       </div>
-    </>
+    </div>
   )
 }
 

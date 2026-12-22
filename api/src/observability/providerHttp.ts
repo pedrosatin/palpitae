@@ -18,7 +18,7 @@ import { logEvent } from './events'
  * (UUID interno). Nunca URL, query, slug, chave de API nem corpo da resposta.
  */
 
-export type ProviderName = 'espn' | 'football-data'
+type ProviderName = 'espn' | 'football-data'
 
 /** Quem disparou a tentativa. */
 export type ProviderHttpContext = 'poller' | 'discovery' | 'fallback' | 'sync'

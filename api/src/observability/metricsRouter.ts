@@ -8,6 +8,7 @@ import {
 } from '../matches/resultOverdue'
 import { radarRouter } from '../radar/router'
 import type { AppContext } from '../types'
+import { activation24h } from './activation'
 import { runAeSql } from './aeSql'
 import { MAX_QUERY_SPAN_DAYS, daysInRange, queryArchive } from './archiveQuery'
 import { countInviteJoinsInD1, summarizeInviteEvents } from './inviteFunnel'
@@ -937,7 +938,8 @@ metricsRouter.get('/business', async (c) => {
   const db = c.env.DB
   const overdueHours = overdueResultHours(c.env.RESULT_OVERDUE_HOURS)
 
-  const [rollupCounts, groupMembership, competitions] = await Promise.all([
+  const [activation, rollupCounts, groupMembership, competitions] = await Promise.all([
+    activation24h(db),
     db
       .prepare(
         `SELECT
@@ -1029,6 +1031,7 @@ metricsRouter.get('/business', async (c) => {
 
   return c.json({
     days,
+    activation24h: activation,
     usersTotal: rollupCounts?.usersTotal ?? 0,
     usersInGroup: rollupCounts?.usersInGroup ?? 0,
     usersWhoPredicted: rollupCounts?.usersWhoPredicted ?? 0,

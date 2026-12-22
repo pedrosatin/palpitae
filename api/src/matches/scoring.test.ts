@@ -375,7 +375,7 @@ function buildFakeDb(
             })) as unknown as T[]
           return { results }
         }
-        if (sql.includes('FROM predictions') && sql.includes('GROUP BY p.group_id, p.user_id')) {
+        if (sql.includes('FROM predictions') && sql.includes('GROUP BY p.user_id')) {
           const groupIdsStr = params[0] as string
           const groupIds = JSON.parse(groupIdsStr) as string[]
           const grouped = new Map<

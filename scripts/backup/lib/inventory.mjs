@@ -24,7 +24,7 @@
  * fail closed.
  */
 
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createWorkDir, scrubFile } from './pipeline.mjs'
 import { sha256Buffer, sha256File } from './integrity.mjs'
@@ -478,38 +478,6 @@ export function inventoryFingerprint(listed) {
 }
 
 /**
- * Persist a small classification report (no ciphertext bytes).
- * @param {string} path
- * @param {Awaited<ReturnType<typeof classifyBackupInventory>>} classification
- */
-export async function writeClassificationReport(path, classification) {
-  const body = {
-    validatedCount: classification.validated.length,
-    unvalidatedCount: classification.unvalidated.length,
-    incomplete: classification.incomplete,
-    hardErrors: classification.hardErrors,
-    fingerprint: classification.fingerprint,
-    verifyMode: classification.verifyMode,
-    egressBytes: classification.egressBytes,
-    egressEstimate: classification.egressEstimate,
-    unvalidated: classification.unvalidated.map((u) => ({
-      key: u.key,
-      reason: u.reason,
-      verification: u.verification,
-      createdAt: u.createdAt.toISOString(),
-    })),
-    validated: classification.validated.map((v) => ({
-      key: v.key,
-      createdAt: v.createdAt.toISOString(),
-      reason: v.reason,
-      verification: v.verification,
-    })),
-  }
-  await writeFile(path, `${JSON.stringify(body, null, 2)}\n`, { mode: 0o600 })
-  return body
-}
-
-/**
  * Require that a specific ciphertext was fully hash-validated.
  * @param {Awaited<ReturnType<typeof classifyBackupInventory>>} classification
  * @param {string} ciphertextKey
@@ -549,7 +517,7 @@ export function assertNewObjectFullyValidated(classification, ciphertextKey) {
 }
 
 /** Exact reasons that indicate ciphertext/manifest/companion corruption or tampering. */
-export const CORRUPTION_REASONS = Object.freeze([
+const CORRUPTION_REASONS = Object.freeze([
   'ciphertext-hash-mismatch',
   'ciphertext-size-mismatch',
   'manifest-json-invalid',

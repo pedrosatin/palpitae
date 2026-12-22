@@ -8,7 +8,9 @@
     "dev:cron": "wrangler dev --config ./wrangler.toml --test-scheduled --port 8787",
     "deploy": "wrangler deploy --config ./wrangler.toml",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.scripts.json"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.scripts.json",
+    "test:coverage": "vitest run --coverage",
+    "test:mutation": "stryker run stryker.config.mjs"
   },
   "dependencies": {
     "@hono/standard-validator": "^0.4.1",
@@ -18,7 +20,10 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20260819.1",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
     "@types/node": "^24.13.3",
+    "@vitest/coverage-v8": "4.1.11",
     "tsx": "^4.23.12",
     "typescript": "^7.0.2",
     "vitest": "^4.1.8",

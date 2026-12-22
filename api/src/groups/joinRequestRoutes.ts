@@ -4,8 +4,7 @@
  * Montadas em `/groups`. O dono é o `sub` do JWT (`userId`), como nas demais
  * ações de admin do grupo (`owner_user_id !== userId` → 403).
  */
-import type { Hono } from 'hono'
-import type { Context } from 'hono'
+import type { Context, Hono } from 'hono'
 import { hasPilotAccess } from '../auth/permissions'
 import { requireAuth } from '../auth/middleware'
 import { validateJson } from '../http/validateJson'
@@ -20,7 +19,6 @@ import type { AppContext } from '../types'
 import { getGroupMembership, isPilotGroupBlocked, memberDisplaySql } from './membership'
 import { tryInsertGroupMember } from './joinMember'
 import {
-  generatePublicId,
   JOIN_REQUEST_ALREADY_MEMBER,
   JOIN_REQUEST_ALREADY_PENDING,
   JOIN_REQUEST_APPROVE_MEMBERSHIP_CAP,
@@ -540,6 +538,3 @@ export function registerJoinRequestRoutes(router: GroupsApp): void {
   router.post('/:id/join-requests/:requestId/approve', requireAuth, approveJoinRequest)
   router.post('/:id/join-requests/:requestId/reject', requireAuth, rejectJoinRequest)
 }
-
-/** Usado na criação de grupo: garante public_id único. */
-export { generatePublicId }

@@ -88,7 +88,7 @@ export function checkBackupTools(opts = {}) {
  *   isFixture?: boolean,
  * }} opts
  */
-export async function preflightSinkAndBaseline(opts) {
+async function preflightSinkAndBaseline(opts) {
   const requireBaseline = opts.requireBaseline !== false
   const listed = await opts.sink.listBackups({
     prefix: opts.prefix || '',

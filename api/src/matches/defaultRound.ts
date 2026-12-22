@@ -27,7 +27,7 @@
  * (`rescheduledOpenByRound`) para a dica de jogo remarcado. A rodada padrão
  * chega pronta no `default_round`.
  */
-export const LEFTOVER_ROUND_AGE_DAYS = 7
+const LEFTOVER_ROUND_AGE_DAYS = 7
 
 const DAY_MS = 24 * 60 * 60 * 1000
 

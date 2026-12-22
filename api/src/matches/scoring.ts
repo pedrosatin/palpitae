@@ -1,6 +1,15 @@
 import type { D1Database } from '@cloudflare/workers-types'
 import { decidesOnPenalties, parsePenaltyPhases } from './penalties'
 import { isKnockoutPhase } from './rounds'
+import {
+  ACTIVE_GROUP_SQL,
+  EXACT_HIT_SQL,
+  isLastWrite,
+  PREDICTION_POINTS_SQL,
+  writeStatements,
+} from './scoringWrite'
+
+export { EXACT_HIT_SQL, PREDICTION_POINTS_SQL }
 import { fetchTieMatches, indexTies, type TieInfo, type TieMatch } from './ties'
 
 export function calculatePoints({
@@ -154,31 +163,11 @@ function predictionKey(matchId: string, groupId: string, userId: string): string
   return `${matchId}:${groupId}:${userId}`
 }
 
-/** Pontos de um palpite no ranking. Exige o alias `p` para `predictions`. */
-export const PREDICTION_POINTS_SQL =
-  '(p.points_awarded + p.penalty_points + p.classified_points) * p.multiplier'
-
 export const DOUBLE_MATCH_MULTIPLIER = 2
 
-/** 1 quando o palpite cravou o placar. Exige os aliases `p` (`predictions`) e `g` (`groups`). */
-export const EXACT_HIT_SQL =
-  'CASE WHEN g.points_exact > g.points_winner AND p.points_awarded = g.points_exact THEN 1 ELSE 0 END'
-
-/**
- * Multiplicador do jogo em dobro no momento da leitura: vale só quando o grupo
- * mantém o dobro ligado e o membro escolheu o jogo. Exige os aliases `p`
- * (`predictions`) e `g` (`groups`).
- */
 export const MULTIPLIER_SQL = `CASE WHEN g.double_match_enabled = 1 AND EXISTS (SELECT 1 FROM double_matches d
     WHERE d.group_id = p.group_id AND d.user_id = p.user_id AND d.match_id = p.match_id)
   THEN ${DOUBLE_MATCH_MULTIPLIER} ELSE 1 END`
-
-/**
- * Grupo não excluído. A pontuação e o ranking param na exclusão: pontos e ranking de
- * um grupo excluído ficam como estavam.
- * Exige o alias `g` para `groups`.
- */
-const ACTIVE_GROUP_SQL = 'g.deleted_at IS NULL'
 
 /**
  * Ranking refeito do zero a partir dos palpites, para quando pontos saem do banco
@@ -200,48 +189,19 @@ export function leaderboardRebuildStatements(db: D1Database, groupIds: string[])
 function leaderboardRefreshStatement(db: D1Database, groupIds: string[]) {
   return db
     .prepare(`INSERT INTO leaderboard (group_id, user_id, total_points, exact_hits, last_updated)
-    SELECT p.group_id, p.user_id, SUM(${PREDICTION_POINTS_SQL}),
-      SUM(${EXACT_HIT_SQL}), ?
-    FROM predictions p JOIN groups g ON g.id = p.group_id AND ${ACTIVE_GROUP_SQL}
-    WHERE p.group_id IN (SELECT value FROM json_each(?)) GROUP BY p.group_id, p.user_id
+    SELECT g.id, json_extract(totals.value, '$[0]'), json_extract(totals.value, '$[1]'),
+      json_extract(totals.value, '$[2]'), ?
+    FROM json_each(?) AS targets CROSS JOIN groups g ON g.id = targets.value
+    CROSS JOIN json_each((
+      SELECT json_group_array(json_array(user_id, points, exacts)) FROM (
+        SELECT p.user_id, SUM(${PREDICTION_POINTS_SQL}) AS points, SUM(${EXACT_HIT_SQL}) AS exacts
+        FROM predictions p WHERE p.group_id = g.id GROUP BY p.user_id
+      )
+    )) AS totals
+    WHERE ${ACTIVE_GROUP_SQL}
     ON CONFLICT (group_id, user_id) DO UPDATE SET total_points = excluded.total_points,
       exact_hits = excluded.exact_hits, last_updated = excluded.last_updated`)
     .bind(new Date().toISOString(), JSON.stringify(groupIds))
-}
-
-const UNCHANGED_RESULT_SQL = `EXISTS (SELECT 1 FROM matches WHERE id = ? AND status = 'finished'
-    AND home_score = ? AND away_score = ? AND penalty_winner IS ?
-    AND home_team_id = ? AND away_team_id = ? AND phase IS ? AND leg IS ? AND start_time = ?)
-  AND NOT EXISTS (SELECT 1 FROM matches WHERE id = ?
-    AND (status IS NOT ? OR home_score IS NOT ? OR away_score IS NOT ?
-      OR home_team_id IS NOT ? OR away_team_id IS NOT ? OR phase IS NOT ?
-      OR leg IS NOT ? OR start_time IS NOT ?))
-  AND (? IS NULL OR EXISTS (SELECT 1 FROM matches WHERE id = ?))`
-
-function unchangedResultBinds(m: UnscoredMatchRow, tie: TieInfo<TieMatchRow> | undefined) {
-  const leg1 = tie?.role === 'leg2' ? tie.partner : null
-  return [
-    m.id,
-    m.home_score,
-    m.away_score,
-    m.penalty_winner,
-    m.home_team_id,
-    m.away_team_id,
-    m.phase,
-    m.leg,
-    m.start_time,
-    leg1?.id ?? null,
-    leg1?.status ?? null,
-    leg1?.home_score ?? null,
-    leg1?.away_score ?? null,
-    leg1?.home_team_id ?? null,
-    leg1?.away_team_id ?? null,
-    leg1?.phase ?? null,
-    leg1?.leg ?? null,
-    leg1?.start_time ?? null,
-    leg1?.id ?? null,
-    leg1?.id ?? null,
-  ]
 }
 
 /**
@@ -376,7 +336,6 @@ function evaluateClassifiedPointsForPrediction(
 
 const PREDICTIONS_PER_WRITE = 250
 const MATCHES_PER_WRITE = 25
-const PREDICTIONS_PER_STATEMENT = 1000
 
 const PLAN_CALLS = 2
 const WRITE_CALLS = 2
@@ -486,17 +445,11 @@ function scorePrediction(
   return { points, penaltyPoints, classifiedPoints, multiplier }
 }
 
-/**
- * Pontua os jogos de uma gravação. Lê os palpites, calcula os pontos e grava num
- * `batch` só, que é uma transação: os pontos, o `scored_at` de cada jogo e o
- * ranking dos grupos com palpite neles. O jogo fica marcado como pontuado junto
- * com os pontos e o ranking, ou nada muda.
- */
-async function scoreWrite(
+async function scorePredictions(
   db: D1Database,
   matches: UnscoredMatchRow[],
   ties: Map<string, TieInfo<TieMatchRow>>,
-): Promise<void> {
+): Promise<{ pointsByMatch: Map<string, ScoredPoints[]>; affectedGroups: Set<string> }> {
   const toScore = new Map<string, MatchToScore>(
     matches.map((m) => {
       const tie = ties.get(m.id)
@@ -532,32 +485,26 @@ async function scoreWrite(
     affectedGroups.add(p.group_id)
   }
 
-  const updatePointsStmt = db.prepare(
-    `UPDATE predictions SET points_awarded = json_extract(scored.value, '$[1]'),
-       penalty_points = json_extract(scored.value, '$[2]'),
-       classified_points = json_extract(scored.value, '$[3]')
-         * (SELECT points_classified FROM groups WHERE id = predictions.group_id),
-       multiplier = json_extract(scored.value, '$[4]')
-     FROM json_each(?) AS scored
-     WHERE predictions.id = json_extract(scored.value, '$[0]') AND ${UNCHANGED_RESULT_SQL}
-       AND EXISTS (SELECT 1 FROM groups g WHERE g.id = predictions.group_id AND ${ACTIVE_GROUP_SQL})`,
-  )
-  const markScoredStmt = db.prepare(
-    `UPDATE matches SET scored_at = ? WHERE id = ? AND ${UNCHANGED_RESULT_SQL}`,
-  )
-  const now = new Date().toISOString()
-  const statements: ReturnType<D1Database['prepare']>[] = []
-  for (const m of matches) {
-    const unchanged = unchangedResultBinds(m, ties.get(m.id))
-    const scored = pointsByMatch.get(m.id) ?? []
-    for (let i = 0; i < scored.length; i += PREDICTIONS_PER_STATEMENT) {
-      const chunk = scored.slice(i, i + PREDICTIONS_PER_STATEMENT)
-      statements.push(updatePointsStmt.bind(JSON.stringify(chunk), ...unchanged))
-    }
-    statements.push(markScoredStmt.bind(now, m.id, ...unchanged))
-  }
-  if (affectedGroups.size > 0) {
-    statements.push(leaderboardRefreshStatement(db, Array.from(affectedGroups)))
+  return { pointsByMatch, affectedGroups }
+}
+
+/**
+ * Pontua os jogos de uma gravação num `batch` só (uma transação): pontos, `scored_at`
+ * e ranking. Sem `recompute` o ranking soma a diferença de pontos; com ele (união dos grupos da execução) é
+ * refeito dos palpites e corrige qualquer desvio. A execução refaz na última gravação.
+ */
+async function scoreWrite(
+  db: D1Database,
+  matches: UnscoredMatchRow[],
+  ties: Map<string, TieInfo<TieMatchRow>>,
+  touchedGroups: Set<string>,
+  recompute: boolean,
+): Promise<void> {
+  const { pointsByMatch, affectedGroups } = await scorePredictions(db, matches, ties)
+  const statements = writeStatements(db, matches, ties, pointsByMatch, !recompute)
+  for (const id of affectedGroups) touchedGroups.add(id)
+  if (recompute && touchedGroups.size > 0) {
+    statements.push(leaderboardRefreshStatement(db, Array.from(touchedGroups)))
   }
   await db.batch(statements)
 }
@@ -616,9 +563,12 @@ export async function scoreUnprocessedMatches(
 
   let calls = PLAN_CALLS
   let scored = 0
-  for (const write of packWrites(buildUnits(matchesToScore, ties))) {
+  const writes = packWrites(buildUnits(matchesToScore, ties))
+  const touchedGroups = new Set<string>()
+  for (const [i, write] of writes.entries()) {
     if (calls + WRITE_CALLS > maxCalls) return { scored, complete: false }
-    await scoreWrite(db, write.matches, ties)
+    const last = isLastWrite(i, writes.length, calls, maxCalls, WRITE_CALLS)
+    await scoreWrite(db, write.matches, ties, touchedGroups, last)
     calls += WRITE_CALLS
     scored += write.matches.length
   }

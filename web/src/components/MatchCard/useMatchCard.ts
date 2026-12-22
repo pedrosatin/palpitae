@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { needsPenaltyPick } from '../../lib/predictedTie'
 import { trackEvent } from '../../analytics/ga'
 import { isMatchLocked } from '../../lib/predictionDrafts'
@@ -106,7 +106,7 @@ function useMatchDraft(
     if (!keepsEdits(lastPersisted.current)) resetToPersisted()
   }
 
-  useEffect(() => {
+  const syncPersisted = useEffectEvent(() => {
     const rolledBack = lastRollbackSeq.current !== rollbackSeq
     lastRollbackSeq.current = rollbackSeq
     const prev = lastPersisted.current
@@ -114,17 +114,11 @@ function useMatchDraft(
     lastPersisted.current = persisted
     if (keepsEdits(prev)) return
     resetToPersisted()
-  }, [
-    persistedKey,
-    persistedHome,
-    persistedAway,
-    persistedPenalty,
-    activeDraft,
-    home,
-    away,
-    penaltyWinner,
-    rollbackSeq,
-  ])
+  })
+
+  useEffect(() => {
+    syncPersisted()
+  }, [persistedKey, rollbackSeq])
 
   return {
     home,

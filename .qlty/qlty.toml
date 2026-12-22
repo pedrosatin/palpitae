@@ -1,0 +1,36 @@
+config_version = "0"
+
+exclude_patterns = [
+  "**/node_modules/**",
+  "**/dist/**",
+  "**/dist-ssr/**",
+  "**/.wrangler/**",
+  "**/graphify-out/**",
+  "**/test-vectors/**",
+  "**/.scratch/**",
+  "**/coverage/**",
+  "**/playwright-report/**",
+  "**/test-results/**",
+  "**/package-lock.json",
+  "**/*.min.*",
+  "**/*.d.ts",
+]
+
+test_patterns = [
+  "**/*.test.*",
+  "**/*.spec.*",
+  "**/testing/**",
+  "**/tests/**",
+]
+
+[smells]
+mode = "block"
+
+[smells.function_complexity]
+threshold = 16
+
+[smells.nested_control_flow]
+threshold = 4
+
+[smells.identical_code]
+threshold = 12
