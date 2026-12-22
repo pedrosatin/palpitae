@@ -71,8 +71,10 @@ test('grupo solo: card do palpite e convite no mesmo painel a 320 px', async ({ 
   await expect(panel).toBeVisible()
   await expect(panel).toContainText('Manda o card e chama a galera')
   await expect(panel.getByRole('button', { name: 'Compartilhar palpite' })).toBeVisible()
-  await expect(panel.getByRole('button', { name: 'WhatsApp' })).toBeHidden()
-  await panel.getByRole('button', { name: /^Palpite salvo/ }).tap()
+  await expect(panel.getByRole('button', { name: /^Palpite salvo/ })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  )
   await expect(panel.getByRole('button', { name: 'WhatsApp' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Palpite salvo' })).toHaveCount(1)
   await expectFits(page)

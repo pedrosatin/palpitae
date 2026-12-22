@@ -32,12 +32,12 @@ export default defineConfig({
   ].slice(0, smoke ? 1 : undefined),
   webServer: [
     {
-      command: `VITE_API_URL=${e2eBaseUrl}/api VITE_TBBC_SITE_KEY=e2e npm run dev -- --port ${e2ePort} --strictPort`,
+      command: `VITE_API_URL=${e2eBaseUrl}/api VITE_TBBC_SITE_KEY=e2e npm run dev -- --port ${e2ePort} --strictPort --bypass-lock`,
       url: e2eBaseUrl,
       reuseExistingServer: !process.env.CI,
     },
     {
-      command: `VITE_GA_MEASUREMENT_ID=${process.env.REAL_GTAG_ID || 'G-TEST123'} VITE_API_URL=${consentUrl}/api VITE_AUTH_URL=${consentUrl} npm run dev -- --port ${consentPort} --strictPort`,
+      command: `VITE_GA_MEASUREMENT_ID=${process.env.REAL_GTAG_ID || 'G-TEST123'} VITE_API_URL=${consentUrl}/api VITE_AUTH_URL=${consentUrl} npm run dev -- --port ${consentPort} --strictPort --bypass-lock`,
       url: consentUrl,
       reuseExistingServer: !process.env.CI,
     },
