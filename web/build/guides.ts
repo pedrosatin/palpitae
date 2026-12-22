@@ -268,17 +268,17 @@ export const guides: Guide[] = [
       {
         heading: 'Como criar o bolão do Brasileirão no Palpitae',
         body: [
-          'Você entra com a conta Google, abre Criar grupo, dá um nome ao bolão e escolhe a Série A, quando ela estiver na lista de competições. Em seguida marca a pontuação e a visibilidade dos palpites e cria o grupo.',
+          'Você entra com a conta Google, abre Criar grupo, dá um nome ao bolão e escolhe a Série A, quando ela estiver na lista de competições. As regras já vêm preenchidas no modo Clássico. Para mudar a pontuação ou a visibilidade dos palpites, abra Regras do grupo antes de criar.',
           'Cada participante entra pelo convite, palpita até o apito inicial de cada jogo e acompanha o ranking do grupo ao lado da tabela do campeonato.',
         ],
         figure: {
           src: '/screenshots/guias/criar-grupo-pontuacao.png',
           webp: '/screenshots/guias/criar-grupo-pontuacao.webp',
-          alt: 'Formulário Criar grupo do Palpitae com Brasileirão Série A 2026, modos Clássico, Só placar exato, Só vencedor e Personalizado, e visibilidade Oculto ou Sempre visível',
+          alt: 'Formulário Criar grupo do Palpitae com Brasileirão Série A 2027 em pré-temporada e as Regras do grupo abertas: modos Clássico, Só placar exato, Só vencedor e Personalizado, visibilidade dos palpites e jogo em dobro',
           caption:
-            'No formulário de criação você escolhe o campeonato, a pontuação e se os palpites ficam ocultos até o jogo começar.',
+            'Em Regras do grupo você escolhe a pontuação, a visibilidade dos palpites e o jogo em dobro.',
           width: 328,
-          height: 834,
+          height: 1034,
         },
       },
       {
@@ -299,7 +299,7 @@ export const guides: Guide[] = [
       {
         heading: 'Pontuação recomendada para 38 rodadas',
         body: [
-          'O formulário oferece quatro modos. Clássico: 3 pontos no placar exato e 1 no resultado. Só placar exato: 3 e 0. Só vencedor: 0 e 1, com palpite em Casa, Empate ou Fora. Personalizado: valores livres de 0 a 10. Para 38 rodadas, o Clássico já vem marcado no formulário.',
+          'Em Regras do grupo há quatro modos. Clássico: 3 pontos no placar exato e 1 no resultado. Só placar exato: 3 e 0. Só vencedor: 0 e 1, com palpite em Casa, Empate ou Fora. Personalizado: valores livres de 0 a 10. Para 38 rodadas, o Clássico já vem marcado no formulário.',
           'Na mesma tela você escolhe a visibilidade: Oculto até o jogo começar, para ninguém copiar o placar do amigo, ou Sempre visível. Cada palpite trava no horário de início do próprio jogo, o que importa no Brasileirão porque a rodada se espalha entre sexta e segunda.',
           'A página do grupo junta o ranking do bolão e a tabela do Brasileirão, e os dois se atualizam sozinhos. Em 380 jogos, isso elimina a conta manual de pontos e de classificação.',
         ],
@@ -317,7 +317,7 @@ export const guides: Guide[] = [
         heading: 'Quando o Brasileirão 2027 entra no Palpitae',
         body: [
           'O calendário divulgado pela CBF marca o início da Série A em 27 de janeiro de 2027. A data e o horário de cada jogo dependem da tabela da CBF.',
-          `A Série A 2027 só entra na lista de competições do formulário de criação depois da publicação da tabela. Enquanto ela não aparecer ali, não dá para criar o grupo dessa temporada. ${catalogFaqAnswer()}`,
+          `Quando a Série A 2027 aparecer na lista de competições do formulário de criação, você reserva o grupo, mesmo antes da tabela. Na pré-temporada ele fica pronto sem jogos, e as partidas entram quando a tabela for publicada. ${catalogFaqAnswer()}`,
         ],
       },
       {
@@ -349,7 +349,7 @@ export const guides: Guide[] = [
       {
         question: 'Já dá para criar o bolão do Brasileirão 2027?',
         answer:
-          'Só quando a Série A 2027 aparecer na lista de competições do formulário de criação. O Palpitae carrega os jogos depois da publicação da tabela. Enquanto isso, a lista mostra as competições com jogos em andamento ou por começar.',
+          'Assim que a Série A 2027 aparecer na lista de competições do formulário de criação. Não é preciso esperar os jogos: na pré-temporada o grupo fica pronto, e as partidas entram quando a tabela for publicada.',
       },
       {
         question: 'Quantos jogos tem o Brasileirão Série A?',
@@ -368,7 +368,7 @@ export const guides: Guide[] = [
       },
     ],
     published: '2026-07-12',
-    updated: '2026-12-19',
+    updated: '2026-12-21',
   },
   {
     slug: 'leve-sua-liga',
@@ -381,7 +381,7 @@ export const guides: Guide[] = [
       'Se você organizava a liga de amigos, de trabalho ou de família no Cartola, a temporada 2026 é a última. O Palpitaê é um bolão de placar exato entre amigos: cada um registra o placar dos jogos, ganha pontos e disputa o ranking do grupo. O app é gratuito, não movimenta dinheiro e não tem escalação de jogadores. Abaixo está o passo a passo para montar a liga e duas formas de começar.',
     cta: {
       heading: 'Escolha como começar a liga',
-      text: 'Crie o grupo do Brasileirão 2027 em pré-temporada, sem jogos ainda, ou comece já na Copa do Brasil 2026 ou na Premier League 2026. Depois do login com Google, o formulário abre com a competição escolhida.',
+      text: 'Crie o grupo do Brasileirão 2027 em pré-temporada, sem jogos ainda, ou comece já na Premier League ou na Liga dos Campeões. Depois do login com Google, o formulário abre com a competição escolhida.',
       label: 'Reservar Brasileirão 2027',
       buttons: [
         {
@@ -389,12 +389,12 @@ export const guides: Guide[] = [
           competitionSlug: 'campeonato-brasileiro-serie-a-2027',
         },
         {
-          label: 'Jogar a Copa do Brasil agora',
-          competitionSlug: 'copa-do-brasil-2026',
-        },
-        {
           label: 'Jogar a Premier League agora',
           competitionSlug: 'premier-league-2026',
+        },
+        {
+          label: 'Jogar a Liga dos Campeões agora',
+          competitionSlug: 'uefa-champions-league-2026',
         },
       ],
     },
@@ -409,20 +409,34 @@ export const guides: Guide[] = [
         ],
       },
       {
+        heading: 'O que o bolão da sua liga tinha e como fica aqui',
+        body: [
+          'Cada liga tem seus costumes. Estes são os mais comuns num bolão de placar entre amigos e o que o Palpitaê faz com cada um:',
+        ],
+        items: [
+          'Conferir a parcial no meio da rodada: com jogo em andamento, o ranking mostra os pontos provisórios de cada pessoa.',
+          'Premiar quem foi melhor em cada fase: nos pontos corridos, o ranking tem recorte por turno. Em qualquer competição, tem recorte por mês.',
+          'Ter um jogo que vale mais: cada pessoa escolhe um jogo da rodada para valer o dobro dos pontos. Quem organiza pode desligar.',
+          'Zoar no fim da rodada: o resumo mostra o rei da rodada, a lanterna e quem cravou placar, com uma imagem pronta para o WhatsApp.',
+          'Impedir a cópia de palpite: por padrão, os palpites dos outros só aparecem quando o jogo começa.',
+          'Somar os pontos na planilha: o app calcula sozinho quando o jogo termina.',
+        ],
+      },
+      {
         heading: 'Três passos para montar a liga',
         body: [
-          '1. Entre com a conta Google e abra Criar grupo. Dê um nome à liga, escolha a competição e a regra de pontuação. O modo Clássico dá 3 pontos no placar exato e 1 no resultado.',
+          '1. Entre com a conta Google e abra Criar grupo. Dê um nome à liga e escolha a competição. As regras começam no modo Clássico, com 3 pontos no placar exato e 1 no resultado. Para mudar, abra Regras do grupo.',
           '2. Depois que o grupo existe, use o botão Chamar a galera no WhatsApp. No celular ele abre o compartilhamento nativo; no computador monta a mensagem com o link do convite. Também dá para copiar o link ou o código.',
           '3. Cada amigo entra pelo convite, registra os palpites até o apito inicial de cada jogo e acompanha o ranking do grupo. Em competição de pré-temporada, o grupo fica pronto e os jogos aparecem quando a tabela for publicada.',
         ],
         figure: {
           src: '/screenshots/guias/criar-grupo-pontuacao.png',
           webp: '/screenshots/guias/criar-grupo-pontuacao.webp',
-          alt: 'Formulário Criar grupo do Palpitae com competição, modos de pontuação e visibilidade dos palpites',
+          alt: 'Formulário Criar grupo do Palpitae com a Série A 2027 em pré-temporada e as Regras do grupo abertas, com pontuação, visibilidade dos palpites e jogo em dobro',
           caption:
-            'Na criação você escolhe a competição, a pontuação e se os palpites ficam ocultos até o jogo começar.',
+            'Em Regras do grupo você escolhe a pontuação, a visibilidade dos palpites e o jogo em dobro.',
           width: 328,
-          height: 834,
+          height: 1034,
         },
       },
       {
@@ -443,8 +457,8 @@ export const guides: Guide[] = [
       {
         heading: 'Duas formas de começar',
         body: [
-          'Se a liga gira em torno do Brasileirão, crie já o grupo da Série A 2027. Em pré-temporada o grupo existe sem jogos; quando a tabela sair, os confrontos entram e o app avisa. Assim a turma fica reunida antes da primeira rodada.',
-          'Se a liga quer jogar agora, escolha uma competição que já tenha jogos. Em dezembro de 2026 o Palpitaê lista a Copa do Brasil 2026 e a Premier League 2026. Quem chega no meio da temporada começa com zero pontos no que já passou e disputa a partir das rodadas ainda abertas.',
+          'Se a liga gira em torno do Brasileirão, reserve o grupo da Série A 2027 assim que ela aparecer na lista. Em pré-temporada o grupo existe sem jogos; quando a tabela sair, os confrontos entram e o app avisa. Assim a turma fica reunida antes da primeira rodada.',
+          `Se a liga quer jogar agora, escolha uma competição que já tenha jogos. ${catalogFaqAnswer()} Quem chega no meio da temporada começa com zero pontos no que já passou e disputa a partir das rodadas ainda abertas.`,
         ],
       },
     ],
@@ -467,12 +481,12 @@ export const guides: Guide[] = [
       {
         question: 'Dá para criar o grupo do Brasileirão 2027 antes dos jogos?',
         answer:
-          'Sim. Em pré-temporada você cria o grupo da Série A 2027 sem jogos na tabela. Quando a tabela for publicada, os confrontos entram no grupo e os membros passam a palpitar.',
+          'Sim, assim que a Série A 2027 aparecer na lista de competições. Em pré-temporada o grupo fica sem jogos na tabela. Quando a tabela for publicada, os confrontos entram no grupo e os membros passam a palpitar.',
       },
       {
         question: 'Quais competições dá para jogar agora?',
         answer:
-          'Em dezembro de 2026 o formulário de criação lista a Copa do Brasil 2026 e a Premier League 2026. A lista muda conforme as temporadas avançam.',
+          `${catalogFaqAnswer()} A lista muda conforme as temporadas avançam.`,
       },
       {
         question: 'O Palpitaê movimenta dinheiro?',
@@ -481,7 +495,7 @@ export const guides: Guide[] = [
       },
     ],
     published: '2026-12-09',
-    updated: '2026-12-09',
+    updated: '2026-12-21',
   },
   {
     slug: 'bolao-copa-do-mundo',

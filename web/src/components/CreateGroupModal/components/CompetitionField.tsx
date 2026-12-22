@@ -11,6 +11,7 @@ import type { Competition } from '../types'
 const UNAVAILABLE_HINT_ID = 'group-competition-unavailable'
 const ONGOING_HINT_ID = 'group-competition-ongoing'
 const TESTING_HINT_ID = 'group-competition-testing'
+const PRESEASON_HINT_ID = 'group-competition-preseason'
 
 interface CompetitionFieldProps {
   form: CreateGroupForm
@@ -20,7 +21,7 @@ function renderOptions(list: Competition[]) {
   return list.map((c) => (
     <option key={c.id} value={c.id}>
       {c.name}
-      {c.season ? (c.preseason ? ` (começa em ${c.season})` : ` ${c.season}`) : ''}
+      {c.season ? ` ${c.season}` : ''}
     </option>
   ))
 }
@@ -43,6 +44,7 @@ export default function CompetitionField({ form }: CompetitionFieldProps) {
     [
       preferredCompetitionUnavailable && UNAVAILABLE_HINT_ID,
       selectedOngoing && ONGOING_HINT_ID,
+      selected?.preseason && PRESEASON_HINT_ID,
       selectedTesting && TESTING_HINT_ID,
     ]
       .filter(Boolean)
@@ -89,6 +91,11 @@ export default function CompetitionField({ form }: CompetitionFieldProps) {
       {selectedOngoing && (
         <p id={ONGOING_HINT_ID} role="status" className={styles.statusHint}>
           Esse campeonato já começou — dá para criar o grupo e palpitar as rodadas que faltam.
+        </p>
+      )}
+      {selected?.preseason && (
+        <p id={PRESEASON_HINT_ID} role="status" className={styles.statusHint}>
+          Pré-temporada: o grupo já pode ser criado, e os jogos entram quando a tabela sair.
         </p>
       )}
       {selectedTesting && (

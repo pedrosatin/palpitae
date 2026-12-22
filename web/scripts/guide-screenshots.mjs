@@ -36,7 +36,7 @@ let browser
 try {
   browser = await chromium.launch()
   const context = await browser.newContext({
-    viewport: { width, height: 1100 },
+    viewport: { width, height: 1300 },
     deviceScaleFactor: 2,
     colorScheme: 'dark',
     reducedMotion: 'reduce',
@@ -55,7 +55,14 @@ try {
     route.fulfill({
       json: {
         competitions: [
-          { ...demoData().competition, name: 'Brasileirão Série A', has_penalty_phases: false },
+          {
+            ...demoData().competition,
+            name: 'Brasileirão Série A',
+            season: '2027',
+            status: 'upcoming',
+            preseason: true,
+            has_penalty_phases: false,
+          },
         ],
       },
     }),
@@ -94,8 +101,10 @@ try {
   await dialog.getByLabel('Nome do grupo').fill('Resenha de Domingo')
   await dialog
     .getByLabel('Competição')
-    .getByText('Brasileirão Série A 2026')
+    .getByText('Brasileirão Série A 2027')
     .waitFor({ state: 'attached' })
+  await dialog.getByRole('button', { name: /^Regras do grupo/ }).click()
+  await dialog.getByText('Visibilidade dos palpites').waitFor()
   await capture('criar-grupo-pontuacao')
 
   await dialog.getByRole('button', { name: 'Criar grupo', exact: true }).click()
