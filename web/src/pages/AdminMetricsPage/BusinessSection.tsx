@@ -312,7 +312,7 @@ function Activation({ data }: { data: NonNullable<BusinessResponse['activation24
   ] as const
   return (
     <>
-      <h3>Ativação em 24 horas · últimos 30 dias</h3>
+      <h3 className={styles.subTitle}>Ativação em 24 horas · últimos 30 dias</h3>
       <div className={styles.kpiRow}>
         {stages.map(([label, { total, converted, percent }]) => (
           <KpiCard
@@ -323,7 +323,7 @@ function Activation({ data }: { data: NonNullable<BusinessResponse['activation24
           />
         ))}
       </div>
-      <p>
+      <p className={styles.hint}>
         Contamos apenas períodos completos de 24 horas a partir do cadastro, da criação do grupo ou
         da entrada. Entradas sem jogos disponíveis para palpitar, inclusive na pré-temporada, ficam
         fora do último cálculo ({formatNumber(data.noSchedule.total)}). Membros removidos e palpites

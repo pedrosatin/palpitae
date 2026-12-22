@@ -1260,6 +1260,7 @@ describe('GET /metrics/business', () => {
   it('fecha 24 h por etapa e separa entradas sem tabela de jogos', async () => {
     const db = createBusinessFixture(`
       UPDATE users SET created_at = datetime('now','-12 hours') WHERE id = 'erin';
+      UPDATE users SET created_at = datetime('now','-60 hours') WHERE id = 'carol';
       UPDATE users SET created_at = datetime('now','-4 days') WHERE id = 'bob';
       UPDATE group_members SET joined_at = datetime('now','-47 hours') WHERE id IN ('gm-3','gm-4','gm-7','gm-5');
       UPDATE matches SET created_at = datetime('now','-4 days'), start_time = strftime('%Y-%m-%dT%H:%M:%SZ','now','+2 days')
@@ -1274,7 +1275,7 @@ describe('GET /metrics/business', () => {
     )
     expect(await res.json()).toMatchObject({
       activation24h: {
-        signup: { total: 2, converted: 0, percent: 0 },
+        signup: { total: 2, converted: 1, percent: 50 },
         group: { total: 1, converted: 1, percent: 100 },
         prediction: { total: 2, converted: 1, percent: 50 },
         noSchedule: { total: 1 },
