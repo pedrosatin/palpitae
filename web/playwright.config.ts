@@ -3,6 +3,8 @@ import { defineConfig, devices } from '@playwright/test'
 const consentPort = process.env.CONSENT_TEST_PORT || '5174'
 const consentUrl = `http://localhost:${consentPort}`
 const smoke = !!process.env.E2E_SMOKE
+const e2eBaseUrl = process.env.E2E_BASE_URL || 'http://localhost:5173'
+const e2ePort = new URL(e2eBaseUrl).port || '5173'
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -13,7 +15,7 @@ export default defineConfig({
   workers: process.env.CI ? 4 : undefined,
   reporter: [['list'], ['html', { outputFolder: 'playwright-report', open: 'never' }]],
   use: {
-    baseURL: 'http://localhost:5173',
+    baseURL: e2eBaseUrl,
     trace: 'on-first-retry',
   },
   projects: [
@@ -30,8 +32,8 @@ export default defineConfig({
   ].slice(0, smoke ? 1 : undefined),
   webServer: [
     {
-      command: 'VITE_API_URL=http://localhost:5173/api VITE_TBBC_SITE_KEY=e2e npm run dev',
-      url: 'http://localhost:5173',
+      command: `VITE_API_URL=${e2eBaseUrl}/api VITE_TBBC_SITE_KEY=e2e npm run dev -- --port ${e2ePort} --strictPort`,
+      url: e2eBaseUrl,
       reuseExistingServer: !process.env.CI,
     },
     {

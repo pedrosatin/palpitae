@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import type { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { LIVE_SNAPSHOT_MIN_CALLS } from '../groups/liveRoundSnapshots'
 import { POLLER_AND_DRAIN_CRON } from '../crons'
 import worker from '../index'
 import { D1_CALLS_PER_INVOCATION, limitD1Calls } from '../testing/d1CallLimit'
@@ -27,6 +28,10 @@ const POLLER_TICKS = [
 ] as const
 const CLEANUP_CALLS = 1
 const POLLER_BUDGET = 45
+
+function pollerCalls(limited: { calls(): number }): number {
+  return limited.calls() - CLEANUP_CALLS - LIVE_SNAPSHOT_MIN_CALLS
+}
 
 function followingTicks(tick: number): number[] {
   const minutes = [0, 5, 10, 20, 25, 30, 35, 40, 50, 55]
@@ -390,7 +395,7 @@ describe.each(POLLER_TICKS)(
       // Antes: 52 chamadas tentadas, 9 fetches e o tick rejeitado com D1_ERROR.
       expect(failures).toEqual([])
       expect(h.limited.calls()).toBeLessThan(D1_CALLS_PER_INVOCATION)
-      expect(h.limited.calls() - CLEANUP_CALLS).toBeLessThanOrEqual(POLLER_BUDGET)
+      expect(pollerCalls(h.limited)).toBeLessThanOrEqual(POLLER_BUDGET)
       expect(h.events('football_api_error')).toEqual([])
       expect(h.events('poller_run').map((e) => e.blobs[1])).toEqual(['ok'])
       // 4 rodadas cabem no saldo (38 chamadas, 8 cada) e as 2 outras ficam na fila sem request. As 4
@@ -422,7 +427,7 @@ describe.each(POLLER_TICKS)(
 
       expect(await runTick(h, tick)).toEqual([])
 
-      expect(h.limited.calls() - CLEANUP_CALLS).toBeLessThanOrEqual(POLLER_BUDGET)
+      expect(pollerCalls(h.limited)).toBeLessThanOrEqual(POLLER_BUDGET)
       expect(h.events('football_api_error')).toEqual([])
       expect(h.fetches.fd).toBe(4)
       expect(finishedMatches(h.sqlite)).toBe(40)
@@ -433,7 +438,7 @@ describe.each(POLLER_TICKS)(
       // rodadas (7 chamadas cada) e o enfileiramento das outras 2, sobram 10 chamadas além da
       // reserva da pontuação, menos que as 11 de uma competição no fallback da ESPN: ele espera o
       // próximo tick sem consultar o D1, e o tick fica em 38.
-      expect(h.limited.calls()).toBe(38)
+      expect(h.limited.calls()).toBe(38 + LIVE_SNAPSHOT_MIN_CALLS)
       expect(h.fetches.espn).toBe(0)
 
       await drainUntilExpected(h, tick)
@@ -448,7 +453,7 @@ describe.each(POLLER_TICKS)(
       // recusada com D1_ERROR, engolido no relatório final.
       expect(failures).toEqual([])
       expect(h.limited.calls()).toBeLessThanOrEqual(D1_CALLS_PER_INVOCATION)
-      expect(h.limited.calls() - CLEANUP_CALLS).toBeLessThanOrEqual(POLLER_BUDGET)
+      expect(pollerCalls(h.limited)).toBeLessThanOrEqual(POLLER_BUDGET)
       expectNoD1Error(h)
       expect(h.events('football_api_error')).toEqual([])
       expect(h.events('poller_run').map((e) => e.blobs[1])).toEqual(['ok'])
@@ -493,15 +498,15 @@ describe('poller da football-data: as rodadas adiadas pontuam no dreno', () => {
     expect(snapshot(h.sqlite)).toEqual(expectedSnapshot(h.options))
     // O dreno gasta 24: a limpeza, a sondagem do coordenador, reclamar, as 2 rodadas (7 do sync e
     // 3 da pontuação cada) e o estado.
-    expect(h.limited.calls()).toBe(24)
+    expect(h.limited.calls()).toBe(24 + LIVE_SNAPSHOT_MIN_CALLS)
     expect(h.fetches.fd).toBe(6)
   })
 })
 
 describe('poller da football-data: o caso comum não muda', () => {
   it.each([
-    [1, 15],
-    [2, 22],
+    [1, 15 + LIVE_SNAPSHOT_MIN_CALLS],
+    [2, 22 + LIVE_SNAPSHOT_MIN_CALLS],
   ])(
     '%i rodada(s): tudo sincronizado e pontuado no tick, nada adiado, %i chamadas com a limpeza',
     async (rounds, calls) => {
@@ -527,7 +532,7 @@ describe('poller da football-data: o caso comum não muda', () => {
     expect(await runTick(h, tick)).toEqual([])
 
     // As mesmas 28 chamadas de antes: as 2 rodadas e os 2 retries, sem nada adiado.
-    expect(h.limited.calls()).toBe(28)
+    expect(h.limited.calls()).toBe(28 + LIVE_SNAPSHOT_MIN_CALLS)
     expect(h.fetches.fd).toBe(4)
     expect(workCount(h.sqlite, `1 = 1`)).toBe(0)
     expect(snapshot(h.sqlite)).toEqual(expectedSnapshot(h.options))

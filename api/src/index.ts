@@ -10,12 +10,16 @@ import { competitionsRouter } from './competitions/router'
 import {
   DAILY_EXPORT_CRON,
   FIXTURE_DISCOVERY_CRON,
+  FIXTURE_DISCOVERY_UTC_HOUR,
   isResultPollerTick,
   POLLER_AND_DRAIN_CRON,
   ROUND_REMINDER_CRON,
 } from './crons'
 import { jsonError, jsonNotFound } from './errorHandlers'
 import { groupsRouter } from './groups/router'
+import { refreshLiveRoundSnapshots } from './groups/liveRoundSnapshots'
+import { countD1Calls } from './matches/callBudget'
+import { DRAIN_CALL_BUDGET } from './matches/drainBudget'
 import { runProviderDrains } from './matches/drainCoordinator'
 import { espnDrain } from './matches/espnWork'
 import { footballDataDrain } from './matches/fdWork'
@@ -23,8 +27,12 @@ import { DISCOVERY_CALL_BUDGET, discoverFixtures } from './matches/fixtureDiscov
 import { pollActiveMatches } from './matches/poller'
 import { matchesRouter } from './matches/router'
 import { notificationsRouter } from './notifications/router'
+import { installOutboundGuard, isOfflineMode } from './offline/mode'
+import { offlineRouter } from './offline/router'
+import { runOfflineTick } from './offline/tick'
 import { mailjetCredentials } from './notifications/mailjet'
 import { sendPauseReturnReminders } from './notifications/pauseReturnReminder'
+import { sendScheduleReleaseEmails } from './notifications/scheduleRelease'
 import { reminderFetchBudget, sendRoundReminders } from './notifications/roundReminder'
 import { unsubSigningSecret } from './notifications/unsubscribeToken'
 import { logError, tryLogEvent } from './observability/events'
@@ -57,6 +65,11 @@ function reportMissingConfig(env: Env): void {
 
 const app = new Hono<AppContext>()
 
+app.use('*', async (c, next) => {
+  installOutboundGuard(c.env)
+  await next()
+  if (c.env?.NOINDEX === '1') c.res.headers.set('X-Robots-Tag', 'noindex')
+})
 // Primeiro da fila, para cobrir também o que os middlewares seguintes respondem sozinhos.
 app.use('*', defaultCacheControl)
 app.use('*', secureHeaders())
@@ -92,6 +105,7 @@ app.route('/predictions', predictionsRouter)
 app.route('/notifications', notificationsRouter)
 app.route('/metrics', metricsRouter)
 app.route('/admin', adminRouter)
+app.route('/offline', offlineRouter)
 // Rotas sem autenticação. Devolvem só o que quem tem o link já vê (ver public/router.ts).
 app.route('/public', publicRouter)
 
@@ -115,6 +129,15 @@ export default {
         ),
       ),
     )
+
+    installOutboundGuard(env)
+    if (isOfflineMode(env)) {
+      if (controller.cron === POLLER_AND_DRAIN_CRON) {
+        ctx.waitUntil(runOfflineTick(env.DB, env.AE, controller.scheduledTime))
+      }
+      return
+    }
+
     reportMissingConfig(env)
 
     if (controller.cron === DAILY_EXPORT_CRON) {
@@ -125,6 +148,11 @@ export default {
     }
 
     if (controller.cron === FIXTURE_DISCOVERY_CRON) {
+      if (new Date(controller.scheduledTime).getUTCHours() !== FIXTURE_DISCOVERY_UTC_HOUR) {
+        ctx.waitUntil(sendScheduleReleaseEmails(env, controller.scheduledTime))
+        return
+      }
+
       ctx.waitUntil(
         // O saldo de subrequests da invocação vale para a football-data e a ESPN juntas.
         discoverFixtures(env.DB, env.FOOTBALL_API_KEY ?? '', env.AE, controller.scheduledTime, {
@@ -193,7 +221,24 @@ export default {
               espnDrain({ ae: env.AE }),
             ],
             { ae: env.AE },
-          ),
+          ).then(async (used) => {
+            const budget = { limit: DRAIN_CALL_BUDGET, used }
+            try {
+              await refreshLiveRoundSnapshots(
+                countD1Calls(env.DB, budget),
+                new Date(controller.scheduledTime).toISOString(),
+                budget,
+              )
+            } catch (err) {
+              logError(
+                env.AE,
+                'live_round_snapshot_error',
+                '[drain] Snapshot da parcial falhou:',
+                err,
+                { blobs: [''] },
+              )
+            }
+          }),
         )
       }
       return

@@ -127,7 +127,7 @@ export type MatchUpsertRow = {
   homeTeamId: string
   awayTeamId: string
   startTime: string
-  status: 'scheduled' | 'finished'
+  status: 'scheduled' | 'live' | 'finished'
   homeScore: number | null
   awayScore: number | null
   phase: string | null

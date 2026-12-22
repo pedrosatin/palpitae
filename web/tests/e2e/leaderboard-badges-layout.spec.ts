@@ -72,6 +72,8 @@ async function mockGroupRanking(page: Page) {
           },
         ],
       }
+    } else if (url.pathname.endsWith('/live-partial')) {
+      json = { status: 'none' }
     } else if (url.pathname.endsWith(`/groups/${GROUP_ID}`)) {
       json = {
         group: {

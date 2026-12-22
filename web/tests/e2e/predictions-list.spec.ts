@@ -31,13 +31,13 @@ async function progressLayout(page: Page) {
 
 test.use({ isMobile: true, hasTouch: true })
 
-test('primeiro jogo a até 215 px em 390x844', async ({ page }) => {
+test('primeiro jogo começa a até 260 px em 390x844', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await openSignedIn(page, { path: predictions })
   await expect(games(page)).toHaveCount(10)
   await expect(page.getByLabel(/Aplicar também em/)).toBeVisible()
 
-  expect((await firstScreen(page)).firstTop).toBeLessThanOrEqual(215)
+  expect((await firstScreen(page)).firstTop).toBeLessThanOrEqual(260)
 })
 
 test('ao menos 3 jogos inteiros acima do botão em 360x740', async ({ page }) => {

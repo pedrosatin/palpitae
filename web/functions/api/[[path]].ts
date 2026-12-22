@@ -1,5 +1,5 @@
 
-const API_BASE = 'https://api.palpitae.com.br'
+import { apiBaseUrl, type DeployEnv } from '../_deployEnv'
 
 export const CLIENT_IP_HEADER = 'X-Palpitae-Client-IP'
 export const PROXY_SECRET_HEADER = 'X-Palpitae-Proxy-Secret'
@@ -12,7 +12,7 @@ export const INVITE_OPEN_HEADER = 'X-Palpitae-Invite-Open'
 export const INVITE_CORR_HEADER = 'X-Palpitae-Invite-Corr'
 export const INVITE_SESSION_HEADER = 'X-Palpitae-Invite-Session'
 
-export interface Env {
+export interface Env extends DeployEnv {
   PROXY_SHARED_SECRET?: string
 }
 
@@ -20,10 +20,11 @@ export async function onRequest(context: { request: Request; env?: Env }): Promi
   const url = new URL(context.request.url)
 
   const apiPath = url.pathname.replace(/^\/api/, '') || '/'
-  const targetUrl = `${API_BASE}${apiPath}${url.search}`
+  const apiBase = apiBaseUrl(context.env)
+  const targetUrl = `${apiBase}${apiPath}${url.search}`
 
   const headers = new Headers(context.request.headers)
-  headers.set('host', 'api.palpitae.com.br')
+  headers.set('host', new URL(apiBase).host)
   headers.delete(CLIENT_IP_HEADER)
   headers.delete(PROXY_SECRET_HEADER)
   headers.delete(INVITE_OPEN_HEADER)

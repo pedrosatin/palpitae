@@ -1,3 +1,5 @@
+import { buildInviteLink } from './invite'
+
 /**
  * Link público do grupo para pedido de entrada.
  *
@@ -28,4 +30,14 @@ export function buildGroupLinkMessage(groupName?: string): string {
   return name
     ? `Pede pra entrar no bolão "${name}" no Palpitae:`
     : 'Pede pra entrar no meu bolão no Palpitae:'
+}
+
+export function groupShareLink(input: {
+  isOwner: boolean
+  inviteCode?: string | null
+  publicId?: string | null
+}): string | null {
+  if (input.isOwner && input.inviteCode) return buildInviteLink(input.inviteCode)
+  if (input.publicId) return buildGroupLink(input.publicId)
+  return null
 }

@@ -55,12 +55,12 @@ describe('CreateGroupSuccessView', () => {
     expect(screen.getAllByText(`${window.location.origin}/convite/TEST1234`)[0]).toBeInTheDocument()
   })
 
-  it('puts the WhatsApp action first and Pronto last', () => {
+  it('puts the WhatsApp action first and Ir para o grupo last', () => {
     render(<CreateGroupSuccessView {...defaultProps} />)
 
     const buttons = screen.getAllByRole('button')
     expect(buttons[0]).toHaveAccessibleName(WHATSAPP_ACTION)
-    expect(buttons[buttons.length - 1]).toHaveAccessibleName('Pronto')
+    expect(buttons[buttons.length - 1]).toHaveAccessibleName('Ir para o grupo')
   })
 
   it('does not repeat the WhatsApp icon below the main action', () => {
@@ -230,11 +230,11 @@ describe('CreateGroupSuccessView', () => {
     expect(ga.trackEvent).toHaveBeenCalledWith('click_create_group_copiar_link')
   })
 
-  it('tracks Pronto and closes the modal', () => {
+  it('tracks Ir para o grupo and closes the modal', () => {
     render(<CreateGroupSuccessView {...defaultProps} />)
-    const prontoButton = screen.getByRole('button', { name: 'Pronto' })
+    const doneButton = screen.getByRole('button', { name: 'Ir para o grupo' })
 
-    fireEvent.click(prontoButton)
+    fireEvent.click(doneButton)
 
     expect(ga.trackEvent).toHaveBeenCalledWith('click_create_group_pronto')
     expect(defaultProps.onClose).toHaveBeenCalled()

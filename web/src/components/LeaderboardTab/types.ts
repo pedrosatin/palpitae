@@ -9,6 +9,7 @@ export interface UserPrediction {
   points_awarded: number | null
   penalty_points?: number | null
   classified_points?: number | null
+  multiplier?: number | null
   predicted_classified?: 'home' | 'away' | null
   match_status: string
   match_start_time: string

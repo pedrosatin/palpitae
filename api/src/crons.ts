@@ -40,8 +40,9 @@ export const POLLER_AND_DRAIN_CRON = '0,5,10,20,25,30,35,40,50,55 * * * *'
 export const DAILY_EXPORT_CRON = '5 0 * * *'
 /** Lembrete de jogos de hoje sem palpite. */
 export const ROUND_REMINDER_CRON = '0 10 * * *'
-/** Descoberta de jogos: 06:15 UTC (03:15 BRT), fora dos minutos do poller e do drenador. */
-export const FIXTURE_DISCOVERY_CRON = '15 6 * * *'
+/** Descoberta às 06:15 UTC. Avisos de tabela nos demais horários, com orçamento próprio. */
+export const FIXTURE_DISCOVERY_CRON = '15 * * * *'
+export const FIXTURE_DISCOVERY_UTC_HOUR = 6
 
 export const SCHEDULED_CRONS = [
   POLLER_AND_DRAIN_CRON,

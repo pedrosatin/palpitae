@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildOxlintFinding, buildQltyFinding, newFindings } from "../.github/scripts/static-analysis-pr.mjs";
+import { analysisUpstream, buildOxlintFinding, buildQltyFinding, newFindings } from "../.github/scripts/static-analysis-pr.mjs";
 
 const stubReadLine = () => "function extract() {";
 
@@ -162,5 +162,13 @@ void describe("static-analysis-pr gate", () => {
       ),
     ];
     assert.equal(newFindings(base, head).length, 1);
+  });
+});
+
+void describe("base da análise estática", () => {
+  void it("compara com o destino da PR e usa main na execução local", () => {
+    assert.equal(analysisUpstream("dev"), "origin/dev");
+    assert.equal(analysisUpstream("main"), "origin/main");
+    assert.equal(analysisUpstream(""), "origin/main");
   });
 });

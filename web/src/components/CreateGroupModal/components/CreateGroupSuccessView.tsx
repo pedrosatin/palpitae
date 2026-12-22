@@ -97,7 +97,7 @@ export default function CreateGroupSuccessView({ created, onClose }: CreateGroup
         />
 
         <Button variant="secondary" className={styles.doneBtn} onClick={handleDone}>
-          Pronto
+          Ir para o grupo
         </Button>
       </div>
     </div>

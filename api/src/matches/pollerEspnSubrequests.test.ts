@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import type { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { LIVE_SNAPSHOT_MIN_CALLS } from '../groups/liveRoundSnapshots'
 import { POLLER_AND_DRAIN_CRON } from '../crons'
 import worker from '../index'
 import template from '../providers/__fixtures__/espn-conmebol-sudamericana-scoreboard.json'
@@ -289,7 +290,7 @@ describe('poller com a ESPN no limite de 50 subrequests', () => {
     // Antes: 52 chamadas tentadas, a 51 e a 52 recusadas, 4 jogos encerrados e sem pontuação.
     expect(failures).toEqual([])
     expect(h.limited.calls()).toBeLessThanOrEqual(D1_CALLS_PER_INVOCATION)
-    expect(h.limited.calls() - CLEANUP_CALLS).toBeLessThanOrEqual(45)
+    expect(h.limited.calls() - CLEANUP_CALLS - LIVE_SNAPSHOT_MIN_CALLS).toBeLessThanOrEqual(45)
     expectNoProviderError(h)
     // Resultados da janela ativa primeiro: 3 competições cabem (3 tarefas de 12), e a 4ª, que não
     // cabe, espera na fila. Os 6 requests são os das 3 admitidas, e o tick gasta 45 com a limpeza.
@@ -322,11 +323,11 @@ describe('poller com a ESPN no limite de 50 subrequests', () => {
     // Antes: 55 chamadas tentadas e o tick rejeitado com D1_ERROR, sem nenhuma pendência gravada.
     expect(failures).toEqual([])
     expect(h.limited.calls()).toBeLessThanOrEqual(D1_CALLS_PER_INVOCATION)
-    expect(h.limited.calls() - CLEANUP_CALLS).toBeLessThanOrEqual(45)
+    expect(h.limited.calls() - CLEANUP_CALLS - LIVE_SNAPSHOT_MIN_CALLS).toBeLessThanOrEqual(45)
     expectNoProviderError(h)
     // 2 competições cabem (2 tarefas de 16, 3 datas cada); as outras 2 estão na fila, uma linha por
     // data, sem tentativa gasta, e o tick gasta 43 com a limpeza.
-    expect(h.limited.calls()).toBe(43)
+    expect(h.limited.calls()).toBe(43 + LIVE_SNAPSHOT_MIN_CALLS)
     expect(h.fetches.espn).toBe(6)
     expect(workCount(h.sqlite, `provider = 'espn' AND status = 'pending'`)).toBe(6)
     expect(workCount(h.sqlite, `attempts > 0 OR status IN ('failed', 'running')`)).toBe(0)
@@ -344,14 +345,14 @@ describe('poller com a ESPN no limite de 50 subrequests', () => {
 
     expect(failures).toEqual([])
     expect(h.limited.calls()).toBeLessThanOrEqual(D1_CALLS_PER_INVOCATION)
-    expect(h.limited.calls() - CLEANUP_CALLS).toBeLessThanOrEqual(45)
+    expect(h.limited.calls() - CLEANUP_CALLS - LIVE_SNAPSHOT_MIN_CALLS).toBeLessThanOrEqual(45)
     // A football-data segue como estava: as duas rodadas foram sincronizadas no tick.
     expect(h.fetches.fd).toBe(2)
     expect(workCount(h.sqlite, `provider = 'football-data'`)).toBe(0)
     expectNoProviderError(h)
     // 39 com a limpeza: as 2 rodadas e 1 competição ESPN (2 datas) no tick; as outras 2
     // competições ficam na fila, uma linha por data, sem tentativa gasta.
-    expect(h.limited.calls()).toBe(39)
+    expect(h.limited.calls()).toBe(39 + LIVE_SNAPSHOT_MIN_CALLS)
     expect(h.fetches.espn).toBe(2)
     expect(workCount(h.sqlite, `provider = 'espn' AND status = 'pending' AND attempts = 0`)).toBe(4)
 
@@ -420,7 +421,7 @@ describe('poller com a ESPN no limite de 50 subrequests', () => {
     // O mesmo número que o poller gastava antes da admissão por custo: a leitura dos jogos, as 2
     // datas (vaga, fetch e registro cada), a gravação, a leitura das pendências de pontuação, a
     // pontuação, o relatório e a limpeza do `scheduled`.
-    expect(h.limited.calls()).toBe(20)
+    expect(h.limited.calls()).toBe(20 + LIVE_SNAPSHOT_MIN_CALLS)
     expect(h.fetches.espn).toBe(2)
     expect(workCount(h.sqlite, `1 = 1`)).toBe(0)
     expect(settled(h.sqlite)).toBe(true)
@@ -446,9 +447,9 @@ describe('poller com a ESPN: varredura de atrasados', () => {
 
 describe('poller com a ESPN: números por tick', () => {
   it.each([
-    [1, 20],
-    [2, 36],
-    [3, 44],
+    [1, 20 + LIVE_SNAPSHOT_MIN_CALLS],
+    [2, 36 + LIVE_SNAPSHOT_MIN_CALLS],
+    [3, 44 + LIVE_SNAPSHOT_MIN_CALLS],
   ])(
     '%i competições da ESPN com 1 jogo na janela cabem inteiras: %i chamadas com a limpeza',
     async (comps, calls) => {

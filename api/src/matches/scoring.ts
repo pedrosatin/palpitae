@@ -139,6 +139,8 @@ type ScoredPredictionRow = {
   points_classified: number
 }
 
+type ScoringPredictionRow = ScoredPredictionRow & { multiplier: number }
+
 type TieMatchRow = TieMatch & {
   status: string
   home_score: number | null
@@ -160,6 +162,12 @@ type Leg1PredictionInfo = {
 function predictionKey(matchId: string, groupId: string, userId: string): string {
   return `${matchId}:${groupId}:${userId}`
 }
+
+const DOUBLE_MATCH_MULTIPLIER = 2
+
+export const MULTIPLIER_SQL = `CASE WHEN g.double_match_enabled = 1 AND EXISTS (SELECT 1 FROM double_matches d
+    WHERE d.group_id = p.group_id AND d.user_id = p.user_id AND d.match_id = p.match_id)
+  THEN ${DOUBLE_MATCH_MULTIPLIER} ELSE 1 END`
 
 /**
  * Ranking refeito do zero a partir dos palpites, para quando pontos saem do banco
@@ -203,18 +211,19 @@ function leaderboardRefreshStatement(db: D1Database, groupIds: string[]) {
 async function fetchPredictions(
   db: D1Database,
   matchIds: string[],
-): Promise<ScoredPredictionRow[]> {
+): Promise<ScoringPredictionRow[]> {
   const { results } = await db
     .prepare(
       `SELECT p.id, p.match_id, p.group_id, p.user_id,
               p.predicted_home_score, p.predicted_away_score, p.predicted_penalty_winner,
-              g.points_exact, g.points_winner, g.points_penalty, g.points_classified
+              g.points_exact, g.points_winner, g.points_penalty, g.points_classified,
+              ${MULTIPLIER_SQL} AS multiplier
        FROM predictions p
        JOIN groups g ON g.id = p.group_id AND ${ACTIVE_GROUP_SQL}
        WHERE p.match_id IN (SELECT value FROM json_each(?))`,
     )
     .bind(JSON.stringify(matchIds))
-    .all<ScoredPredictionRow>()
+    .all<ScoringPredictionRow>()
   return results
 }
 
@@ -341,7 +350,13 @@ export type ScoringOutcome = {
 
 type ScoringUnit = { matches: PlannedMatch[]; predictions: number }
 
-type ScoredPoints = [id: string, points: number, penalty: number, classified: number]
+type ScoredPoints = [
+  id: string,
+  points: number,
+  penalty: number,
+  classified: number,
+  multiplier: number,
+]
 
 function buildUnits(
   matches: PlannedMatch[],
@@ -393,9 +408,9 @@ type MatchToScore = {
  */
 function scorePrediction(
   ctx: MatchToScore,
-  p: ScoredPredictionRow,
+  p: ScoringPredictionRow,
   leg1PredByKey: Map<string, Leg1PredictionInfo>,
-): { points: number; penaltyPoints: number; classifiedPoints: number } {
+): { points: number; penaltyPoints: number; classifiedPoints: number; multiplier: number } {
   const { match, tie } = ctx
   const points = calculatePoints({
     actualHome: match.home_score,
@@ -426,7 +441,8 @@ function scorePrediction(
     tie,
     leg1PredByKey,
   )
-  return { points, penaltyPoints, classifiedPoints }
+  const multiplier = p.multiplier === DOUBLE_MATCH_MULTIPLIER ? DOUBLE_MATCH_MULTIPLIER : 1
+  return { points, penaltyPoints, classifiedPoints, multiplier }
 }
 
 async function scorePredictions(
@@ -458,9 +474,13 @@ async function scorePredictions(
     const ctx = toScore.get(p.match_id)
     if (!ctx) continue
 
-    const { points, penaltyPoints, classifiedPoints } = scorePrediction(ctx, p, leg1PredByKey)
+    const { points, penaltyPoints, classifiedPoints, multiplier } = scorePrediction(
+      ctx,
+      p,
+      leg1PredByKey,
+    )
     const scored = pointsByMatch.get(p.match_id) ?? []
-    scored.push([p.id, points, penaltyPoints, classifiedPoints])
+    scored.push([p.id, points, penaltyPoints, classifiedPoints, multiplier])
     pointsByMatch.set(p.match_id, scored)
     affectedGroups.add(p.group_id)
   }

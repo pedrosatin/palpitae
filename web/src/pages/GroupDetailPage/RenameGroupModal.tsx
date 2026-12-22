@@ -17,9 +17,11 @@ interface RenameGroupModalProps {
   currentName: string
   currentPointsClassified?: number
   currentJoinRequestsEnabled?: boolean
+  currentDoubleMatchEnabled?: boolean
   onPointsClassifiedChanged?: (points: number) => void | Promise<void>
   onRenamed: (newName: string) => void
   onJoinRequestsEnabledChanged?: (enabled: boolean) => void
+  onDoubleMatchEnabledChanged?: (enabled: boolean) => void
 }
 
 export function RenameGroupModal({
@@ -30,13 +32,18 @@ export function RenameGroupModal({
   onRenamed,
   currentPointsClassified,
   currentJoinRequestsEnabled,
+  currentDoubleMatchEnabled,
   onPointsClassifiedChanged,
   onJoinRequestsEnabledChanged,
+  onDoubleMatchEnabledChanged,
 }: RenameGroupModalProps) {
   const queryClient = useQueryClient()
   const [pointsClassified, setPointsClassified] = useState(currentPointsClassified ?? 0)
   const [joinRequestsEnabled, setJoinRequestsEnabled] = useState(
     currentJoinRequestsEnabled ?? true,
+  )
+  const [doubleMatchEnabled, setDoubleMatchEnabled] = useState(
+    currentDoubleMatchEnabled ?? true,
   )
   const [renameValue, setRenameValue] = useState(currentName)
   const [renaming, setRenaming] = useState(false)
@@ -47,9 +54,16 @@ export function RenameGroupModal({
       setRenameValue(currentName)
       setPointsClassified(currentPointsClassified ?? 0)
       setJoinRequestsEnabled(currentJoinRequestsEnabled ?? true)
+      setDoubleMatchEnabled(currentDoubleMatchEnabled ?? true)
       setRenameError(null)
     }
-  }, [isOpen, currentName, currentPointsClassified, currentJoinRequestsEnabled])
+  }, [
+    isOpen,
+    currentName,
+    currentPointsClassified,
+    currentJoinRequestsEnabled,
+    currentDoubleMatchEnabled,
+  ])
 
   async function submitRename(event: React.FormEvent) {
     event.preventDefault()
@@ -71,6 +85,8 @@ export function RenameGroupModal({
     const joinRequestsChanged =
       currentJoinRequestsEnabled !== undefined &&
       currentJoinRequestsEnabled !== joinRequestsEnabled
+    const doubleMatchChanged =
+      currentDoubleMatchEnabled !== undefined && currentDoubleMatchEnabled !== doubleMatchEnabled
 
     try {
       const res = await apiFetch(buildApiUrl(`/groups/${encodeURIComponent(groupId)}`), {
@@ -82,6 +98,7 @@ export function RenameGroupModal({
             ? { points_classified: pointsClassified }
             : {}),
           ...(joinRequestsChanged ? { join_requests_enabled: joinRequestsEnabled } : {}),
+          ...(doubleMatchChanged ? { double_match_enabled: doubleMatchEnabled } : {}),
         }),
       }).catch(() => {
         throw new Error(CONNECTION_ERROR)
@@ -93,6 +110,7 @@ export function RenameGroupModal({
       void invalidateGroupsList(queryClient)
       onRenamed(name)
       if (joinRequestsChanged) onJoinRequestsEnabledChanged?.(joinRequestsEnabled)
+      if (doubleMatchChanged) onDoubleMatchEnabledChanged?.(doubleMatchEnabled)
       if (currentPointsClassified !== undefined && currentPointsClassified !== pointsClassified) {
         void queryClient.invalidateQueries({
           predicate: (query) => query.queryKey[0] !== 'groups' || query.queryKey[1] !== 'detail',
@@ -163,6 +181,22 @@ export function RenameGroupModal({
               onChange={(e) => setJoinRequestsEnabled(e.target.checked)}
             />
             Aceitar pedidos de entrada pelo link do grupo
+          </label>
+        )}
+        {currentDoubleMatchEnabled !== undefined && (
+          <label htmlFor="edit-double-match" className={styles.joinRequestsLabel}>
+            <input
+              id="edit-double-match"
+              type="checkbox"
+              checked={doubleMatchEnabled}
+              onChange={(e) => {
+                trackEvent('click_configurar_grupo_jogo_em_dobro', {
+                  enabled: e.target.checked,
+                })
+                setDoubleMatchEnabled(e.target.checked)
+              }}
+            />
+            Jogo em dobro (um jogo da rodada vale o dobro dos pontos)
           </label>
         )}
         {renameError && <p className={styles.renameError}>{renameError}</p>}

@@ -87,6 +87,7 @@ test('Libertadores: ordem em Palpitar, Grupo e modal', async ({ page }) => {
         ],
       }
     else if (url.pathname.endsWith('/round-standings')) json = { round: null, standings: [] }
+    else if (url.pathname.endsWith('/live-partial')) json = { status: 'none' }
     else if (url.pathname.endsWith(`/groups/${GROUP_ID}`))
       json = {
         group: {

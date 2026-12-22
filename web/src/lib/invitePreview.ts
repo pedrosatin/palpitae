@@ -1,4 +1,5 @@
 import { buildApiUrl } from '../config'
+import { parsePreseason, type Preseason } from './preseason'
 
 /**
  * Dados do convite que um visitante sem conta pode ver. Vêm de
@@ -8,6 +9,7 @@ import { buildApiUrl } from '../config'
 export interface InvitePreview {
   groupName: string
   competitionName: string | null
+  preseason?: Preseason
   memberCount: number
   adminName: string | null
   pointsExact: number | null
@@ -33,9 +35,11 @@ export function parseInvitePreview(body: unknown): InvitePreview | null {
   const groupName = optionalText(invite?.group_name)
   if (!invite || !groupName) return null
   const count = Number(invite.member_count)
+  const preseason = parsePreseason(invite.preseason)
   return {
     groupName,
     competitionName: optionalText(invite.competition_name),
+    ...(preseason ? { preseason } : {}),
     memberCount: Number.isFinite(count) && count > 0 ? Math.floor(count) : 0,
     adminName: optionalText(invite.admin_name),
     pointsExact: points(invite.points_exact),

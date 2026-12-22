@@ -2,6 +2,7 @@ import type { StandardSchemaV1 } from '@standard-schema/spec'
 import { describe, expect, it } from 'vitest'
 import { JOIN_REQUEST_INVALID_LINK } from './joinRequests'
 import {
+  CREATE_DOUBLE_FLAG_MSG,
   CREATE_EXACT_GE_WINNER_MSG,
   CREATE_POINTS_MSG,
   CREATE_REQUIRED_MSG,
@@ -15,6 +16,7 @@ import {
   mapCreateJoinRequestError,
   mapJoinGroupError,
   mapPatchGroupError,
+  PATCH_DOUBLE_FLAG_MSG,
   PATCH_EMPTY_MSG,
   PATCH_JOIN_FLAG_MSG,
   PATCH_POINTS_MSG,
@@ -103,6 +105,30 @@ describe('mapCreateGroupError', () => {
       ),
     ).toBe(CREATE_SUM_ZERO_MSG)
   })
+
+  it('rejeita double_match_enabled com tipo errado e aplica o padrão ligado', () => {
+    expect(
+      mapCreateGroupError(
+        { name: 'Grupo', competition_id: 'c', double_match_enabled: 'sim' },
+        issuesOf(createGroupSchema, {
+          name: 'Grupo',
+          competition_id: 'c',
+          double_match_enabled: 'sim',
+        }),
+      ),
+    ).toBe(CREATE_DOUBLE_FLAG_MSG)
+    const defaults = createGroupSchema['~standard'].validate({
+      name: 'Grupo',
+      competition_id: 'c',
+    }) as { value: { double_match_enabled: boolean } }
+    expect(defaults.value.double_match_enabled).toBe(true)
+    const off = createGroupSchema['~standard'].validate({
+      name: 'Grupo',
+      competition_id: 'c',
+      double_match_enabled: false,
+    }) as { value: { double_match_enabled: boolean } }
+    expect(off.value.double_match_enabled).toBe(false)
+  })
 })
 
 describe('mapJoinGroupError', () => {
@@ -118,7 +144,7 @@ describe('mapJoinGroupError', () => {
 })
 
 describe('mapPatchGroupError', () => {
-  it('prioriza pontuação, depois flag e corpo vazio', () => {
+  it('prioriza pontuação, depois flags e corpo vazio', () => {
     expect(mapPatchGroupError({}, issuesOf(patchGroupSchema, {}))).toBe(PATCH_EMPTY_MSG)
     expect(
       mapPatchGroupError(
@@ -132,6 +158,12 @@ describe('mapPatchGroupError', () => {
         issuesOf(patchGroupSchema, { join_requests_enabled: 'x' }),
       ),
     ).toBe(PATCH_JOIN_FLAG_MSG)
+    expect(
+      mapPatchGroupError(
+        { double_match_enabled: 'x' },
+        issuesOf(patchGroupSchema, { double_match_enabled: 'x' }),
+      ),
+    ).toBe(PATCH_DOUBLE_FLAG_MSG)
     expect(
       mapPatchGroupError(
         { points_classified: 11, join_requests_enabled: 'x' },

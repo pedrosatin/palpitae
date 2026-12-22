@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import type { Context } from 'hono'
+import { preseasonFields, preseasonPendingSql } from '../competitions/preseason'
 import { hasFeatureAccess, hasPilotAccess } from '../auth/permissions'
 import { validateJson } from '../http/validateJson'
 import { requireAuth } from '../auth/middleware'
@@ -36,11 +37,17 @@ import { fetchDeadlineMatches, groupsListBinds, groupsListSql, type DeadlineMatc
 import { fetchLiveMatchesByCompetition } from './liveMatches'
 import { competitionStatusSql } from './competitionStatus'
 import { toTestingNoticeFlag } from '../competitions/testingNotice'
+import { getPeriodStandings } from './periodStandings'
+import { readLivePartial } from './liveRoundSnapshots'
 import { getRoundStandings } from './roundStandings'
 import { notBannedSql, rankingOrderSql, userPositionSql } from './ranking'
 import { tryInsertGroupMember } from './joinMember'
 import { generatePublicId } from './joinRequests'
 import { registerJoinRequestRoutes } from './joinRequestRoutes'
+import {
+  nextSeasonForOwnerGroup,
+  registerSeasonContinuationRoutes,
+} from './seasonContinuationRoutes'
 
 const router = new Hono<AppContext>()
 
@@ -486,6 +493,7 @@ router.post(
       points_penalty,
       points_classified,
       predictions_visibility,
+      double_match_enabled,
     } = body
 
     const db = c.env.DB
@@ -512,8 +520,8 @@ router.post(
         const [group] = await db.batch([
           db
             .prepare(
-              `INSERT INTO groups (id, name, competition_id, owner_user_id, invite_code, public_id, points_exact, points_winner, points_penalty, points_classified, predictions_visibility)
-             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+              `INSERT INTO groups (id, name, competition_id, owner_user_id, invite_code, public_id, points_exact, points_winner, points_penalty, points_classified, predictions_visibility, double_match_enabled)
+             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
               WHERE ${ACTIVE_GROUPS_OWNED_COUNT_SQL} < ?
                 AND ${ACTIVE_MEMBERSHIPS_COUNT_SQL} < ?`,
             )
@@ -529,6 +537,7 @@ router.post(
               points_penalty,
               points_classified,
               predictions_visibility,
+              double_match_enabled ? 1 : 0,
               userId,
               MAX_ACTIVE_GROUPS_OWNED,
               userId,
@@ -639,6 +648,7 @@ router.post(
 )
 
 registerJoinRequestRoutes(router)
+registerSeasonContinuationRoutes(router)
 
 /**
  * GET /groups/:id
@@ -664,6 +674,10 @@ router.get('/:id', requireAuth, async (c) => {
          c.type AS competition_type,
          c.external_id AS competition_code,
          c.testing_notice AS competition_testing_notice,
+         ${preseasonPendingSql} AS preseason_pending,
+         c.schedule_expected_on,
+         c.preseason = 1 AND NOT EXISTS (SELECT 1 FROM leaderboard b WHERE b.group_id = g.id)
+           AS ranking_pending,
          ${competitionStatusSql('g', 'c')} AS competition_status,
          g.owner_user_id AS admin_id,
          g.invite_code,
@@ -675,6 +689,7 @@ router.get('/:id', requireAuth, async (c) => {
          g.points_penalty,
          g.points_classified,
          g.predictions_visibility,
+         g.double_match_enabled,
          COUNT(DISTINCT gm.user_id) AS member_count,
          COALESCE(l.total_points, 0) AS user_points,
          COALESCE(l.exact_hits, 0) AS exact_hits,
@@ -694,11 +709,15 @@ router.get('/:id', requireAuth, async (c) => {
         public_id: string | null
         join_requests_enabled: number
         competition_testing_notice: number | null
+        preseason_pending: number | null
+        schedule_expected_on: string | null
+        ranking_pending: number | null
         points_exact: number
         points_winner: number
         points_penalty: number
         points_classified: number
         predictions_visibility: string
+        double_match_enabled: number
         user_points: number
         exact_hits: number
         user_position: number | null
@@ -711,6 +730,18 @@ router.get('/:id', requireAuth, async (c) => {
   }
 
   const isAdmin = group.admin_id === userId
+  const next_season = isAdmin
+    ? await nextSeasonForOwnerGroup(
+        db,
+        {
+          id: group.id,
+          competition_id: group.competition_id,
+          owner_user_id: group.admin_id,
+        },
+        userId,
+        hasPilotAccess(c.get('userIdentity'), c.env),
+      )
+    : null
 
   return c.json({
     group: {
@@ -721,6 +752,8 @@ router.get('/:id', requireAuth, async (c) => {
       competition_type: group.competition_type ?? null,
       competition_code: group.competition_code ?? null,
       competition_testing_notice: toTestingNoticeFlag(group.competition_testing_notice),
+      ...preseasonFields(group),
+      ...(group.ranking_pending ? { ranking_pending: true } : {}),
       competition_status: group.competition_status ?? null,
       is_admin: isAdmin,
       invite_code: isAdmin ? group.invite_code : null,
@@ -733,10 +766,12 @@ router.get('/:id', requireAuth, async (c) => {
       points_penalty: group.points_penalty,
       points_classified: group.points_classified,
       predictions_visibility: group.predictions_visibility,
+      double_match_enabled: Boolean(group.double_match_enabled),
       member_count: group.member_count,
       user_points: group.user_points,
       exact_hits: group.exact_hits,
       user_position: group.user_position,
+      ...(next_season ? { next_season } : {}),
     },
   })
 })
@@ -747,8 +782,8 @@ router.get('/:id', requireAuth, async (c) => {
  * Updates a group name or classified bonus. Only the owner may do this.
  * Existing scored predictions and rankings are recalculated when the bonus changes.
  *
- * Body: { name?: string, points_classified?: number, join_requests_enabled?: boolean }
- * Response 200: { group: { id, name?, points_classified?, join_requests_enabled? } }
+ * Body: { name?: string, points_classified?: number, join_requests_enabled?: boolean, double_match_enabled?: boolean }
+ * Response 200: { group: { id, name?, points_classified?, join_requests_enabled?, double_match_enabled? } }
  */
 router.patch(
   '/:id',
@@ -791,6 +826,10 @@ router.patch(
       updates.push('join_requests_enabled = ?')
       values.push(body.join_requests_enabled ? 1 : 0)
     }
+    if (body.double_match_enabled !== undefined) {
+      updates.push('double_match_enabled = ?')
+      values.push(body.double_match_enabled ? 1 : 0)
+    }
     const updateGroup = db
       .prepare(`UPDATE groups SET ${updates.join(', ')} WHERE id = ?`)
       .bind(...values, groupId)
@@ -831,6 +870,9 @@ router.patch(
         ...(pointsClassified !== undefined ? { points_classified: pointsClassified } : {}),
         ...(body.join_requests_enabled !== undefined
           ? { join_requests_enabled: body.join_requests_enabled }
+          : {}),
+        ...(body.double_match_enabled !== undefined
+          ? { double_match_enabled: body.double_match_enabled }
           : {}),
       },
     })
@@ -964,6 +1006,18 @@ router.get('/:id/round-standings', requireAuth, async (c) => {
   const gate = await requireGroupMembership(c)
   if ('error' in gate) return gate.error
   return c.json(await getRoundStandings(gate.db, gate.groupId))
+})
+
+router.get('/:id/period-standings', requireAuth, async (c) => {
+  const gate = await requireGroupMembership(c)
+  if ('error' in gate) return gate.error
+  return c.json(await getPeriodStandings(gate.db, gate.groupId))
+})
+
+router.get('/:id/live-partial', requireAuth, async (c) => {
+  const gate = await requireGroupMembership(c)
+  if ('error' in gate) return gate.error
+  return c.json(await readLivePartial(gate.db, gate.groupId))
 })
 
 /**

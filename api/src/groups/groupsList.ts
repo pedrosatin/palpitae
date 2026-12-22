@@ -1,4 +1,5 @@
 import { openRoundsSql, roundRuleBinds } from '../matches/defaultRound'
+import { preseasonPendingSql } from '../competitions/preseason'
 import { roundAgreement, roundLabel, type RoundAgreement } from '../matches/rounds'
 import { competitionStatusSql } from './competitionStatus'
 import { pendingSummaryBinds, pendingSummarySql } from './pendingPredictions'
@@ -32,6 +33,7 @@ export function groupsListSql(canSeePilot: boolean): string {
             c.penalty_phases,
             c.status AS raw_competition_status,
             c.provider AS competition_provider,
+            (${preseasonPendingSql}) AS preseason_pending,
             g.owner_user_id AS admin_id,
             g.points_exact,
             g.invite_code,
@@ -50,17 +52,18 @@ export function groupsListSql(canSeePilot: boolean): string {
             competition_id,
             competition_type AS type,
             competition_provider AS provider,
-            raw_competition_status AS status
+            raw_competition_status AS status,
+            preseason_pending
           FROM user_groups
         ),
         competition_info AS MATERIALIZED (
           SELECT
             uc.competition_id,
             ${competitionStatusSql('uc', 'uc', 'uc.competition_id')} AS competition_status,
-            (
+            CASE WHEN uc.preseason_pending THEN '[]' ELSE (
               SELECT json_group_array(json_object('round', orr.round, 'position', orr.position))
               FROM (${openRoundsSql('uc.competition_id', 'mr')}) orr
-            ) AS open_rounds_json
+            ) END AS open_rounds_json
           FROM user_competitions uc
         )
         SELECT

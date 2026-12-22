@@ -228,14 +228,14 @@ async function runEspn(steps: Step[]): Promise<Projection> {
 const SCENARIOS: [string, Step[], Projection][] = [
   ['agendado', [AGENDADO], projection({})],
   [
-    'em andamento: trava e não grava o placar parcial',
+    'em andamento: trava e grava o placar parcial',
     [AGENDADO, EM_ANDAMENTO],
-    projection({ locked: true }),
+    projection({ status: 'live', locked: true, home_score: 1, away_score: 0 }),
   ],
   [
-    'na prorrogação: trava e não grava o placar parcial',
+    'na prorrogação: trava e grava o placar parcial',
     [AGENDADO, PRORROGACAO],
-    projection({ locked: true }),
+    projection({ status: 'live', locked: true, home_score: 1, away_score: 1 }),
   ],
   [
     'encerrado com placar',

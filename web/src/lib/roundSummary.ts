@@ -1,6 +1,6 @@
 import { formatPoints } from './formatPoints'
 import type { Match } from '../components/MatchCard/types'
-import { joinNames, type GroupMember } from './groupReminder'
+import type { GroupMember } from './groupReminder'
 import { isGroupStageRound } from './rounds'
 
 /** Campos de um palpite que o resumo lê. Servem ao palpite próprio e ao do grupo. */
@@ -11,6 +11,7 @@ export interface RoundPick {
   points_awarded: number
   penalty_points?: number | null
   classified_points?: number | null
+  multiplier?: number | null
 }
 
 export interface GroupRoundPick extends RoundPick {
@@ -51,7 +52,9 @@ export function roundScope(roundMatches: Match[]): RoundScope | null {
 
 /** Pontos do palpite no jogo, a mesma soma que o chip do card mostra. */
 export function pickPoints(p: RoundPick): number {
-  return p.points_awarded + (p.penalty_points ?? 0) + (p.classified_points ?? 0)
+  return (
+    (p.points_awarded + (p.penalty_points ?? 0) + (p.classified_points ?? 0)) * (p.multiplier ?? 1)
+  )
 }
 
 export interface RoundTally {
@@ -86,6 +89,33 @@ export function tallyRound(finished: Match[], picks: RoundPick[], pointsExact: n
     }
   }
   return tally
+}
+
+const DOUBLE_MULTIPLIER = 2
+
+export interface DoubledExact {
+  match: Match
+  points: number
+}
+
+export function doubledExact(
+  finished: Match[],
+  picks: RoundPick[],
+  pointsExact: number,
+): DoubledExact | null {
+  if (pointsExact <= 0) return null
+  const byMatch = new Map(picks.map((p) => [p.match_id, p]))
+  for (const match of finished) {
+    const pick = byMatch.get(match.id)
+    if (!pick || pick.multiplier !== DOUBLE_MULTIPLIER) continue
+    if (
+      pick.predicted_home_score === match.home_score &&
+      pick.predicted_away_score === match.away_score
+    ) {
+      return { match, points: pickPoints(pick) }
+    }
+  }
+  return null
 }
 
 export interface RoundStanding extends RoundTally {
@@ -139,6 +169,28 @@ export function roundLeaders(standings: RoundStanding[]): RoundStanding[] {
   return standings.filter((s) => s.points === top.points)
 }
 
+/**
+ * Quem ficou por último na rodada. Vazio em grupo solo, quando todos empatam ou
+ * quando ninguém pontuou (aí também não há rei).
+ */
+export function roundLanterns(standings: RoundStanding[]): RoundStanding[] {
+  if (standings.length < 2) return []
+  const top = standings[0]
+  const last = standings[standings.length - 1]
+  if (!top || !last || top.points <= 0 || top.points === last.points) return []
+  return standings.filter((s) => s.points === last.points)
+}
+
+/** Quem cravou ao menos um placar na rodada, do maior número de exatos para o menor. */
+export function roundExactScorers(standings: RoundStanding[]): RoundStanding[] {
+  return standings
+    .filter((s) => s.exact > 0)
+    .sort(
+      (a, b) =>
+        b.exact - a.exact || a.display.localeCompare(b.display, 'pt-BR'),
+    )
+}
+
 export const STREAK_BADGE_MIN = 3
 
 export function streakLabel(streak: number): string {
@@ -148,24 +200,8 @@ export function streakLabel(streak: number): string {
 export const STREAK_HELP =
   'A sequência conta rodadas encerradas com palpites em pelo menos 80% dos jogos exigidos, arredondado para cima: 8 de 10 ou 4 de 5. Abaixo disso, quebra. Rodadas abertas ou sem jogos exigidos não contam nem quebram. Não dá pontos extras.'
 
-const LEADER_NAMES = 3
-
 export function pointsLabel(n: number): string {
   return `${formatPoints(n)} ${n === 1 ? 'ponto' : 'pontos'}`
-}
-
-/**
- * Frase do destaque da rodada. Empate lista até 3 nomes e some o resto em "e mais N".
- * Quem vê a tela aparece primeiro, como "você".
- */
-export function highlightText(leaders: RoundStanding[]): string | null {
-  if (leaders.length === 0) return null
-  const ordered = [...leaders.filter((l) => l.isYou), ...leaders.filter((l) => !l.isYou)]
-  const names = ordered.map((l) => (l.isYou ? 'você' : l.display))
-  const subject = joinNames(names, LEADER_NAMES)
-  const verb = leaders.length === 1 ? 'levou' : 'dividiram'
-  const text = `${subject} ${verb} o título de rei da rodada, com ${pointsLabel(leaders[0].points)}`
-  return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
 /** Aviso do jogo adiado, como `1 jogo adiado ainda vale pontos`. */

@@ -4,8 +4,8 @@ import { buildApiUrl } from '../../../config'
 import { trackEvent } from '../../../analytics/ga'
 import { getGuideOrigin } from '../../../analytics/guideOrigin'
 import { apiFetch, CONNECTION_ERROR, readApiError } from '../../../lib/api'
-import { DEFAULT_SCORING, type ScoringPreset } from '../constants'
-import { selectableCompetitions } from '../competitionStatus'
+import { DEFAULT_SCORING, MAX_POINTS, type ScoringPreset } from '../constants'
+import { initialCompetition, selectableCompetitions } from '../competitionStatus'
 import type { CompetitionSelectGroups } from '../competitionStatus'
 import type { Competition, CreatedGroup } from '../types'
 
@@ -37,6 +37,29 @@ function competitionsQueryOptions(enabled: boolean) {
   }
 }
 
+function scoringError(
+  pointsExact: number,
+  pointsWinner: number,
+  pointsClassified: number,
+): string | null {
+  if (pointsExact > 0 && pointsExact < pointsWinner) {
+    return 'Pontos por placar exato deve ser maior ou igual a pontos por vencedor'
+  }
+  if (pointsExact + pointsWinner === 0) {
+    return 'Pelo menos um tipo de pontuação deve ser maior que zero'
+  }
+  if (
+    !Number.isInteger(pointsClassified) ||
+    pointsClassified < 0 ||
+    pointsClassified > MAX_POINTS
+  ) {
+    return `Bônus classificado deve ser um número inteiro de 0 a ${MAX_POINTS}`
+  }
+  return null
+}
+
+export type CreateGroupForm = ReturnType<typeof useCreateGroupForm>
+
 export function useCreateGroupForm({
   isOpen,
   onClose,
@@ -58,8 +81,11 @@ export function useCreateGroupForm({
   const [pointsPenalty, setPointsPenalty] = useState(DEFAULT_SCORING.penalty)
   const [pointsClassified, setPointsClassified] = useState(DEFAULT_SCORING.classified)
   const [predictionsVisibility, setPredictionsVisibility] = useState<'hidden' | 'public'>('hidden')
+  const [doubleMatchEnabled, setDoubleMatchEnabled] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [rulesError, setRulesError] = useState<string | null>(null)
+  const [rulesOpen, setRulesOpen] = useState(false)
 
   const [created, setCreated] = useState<CreatedGroup | null>(null)
 
@@ -69,7 +95,8 @@ export function useCreateGroupForm({
   const preferredCompetition = preferredCompetitionSlug
     ? competitions.find((c) => c.slug === preferredCompetitionSlug)
     : undefined
-  const competitionId = chosenCompetitionId || (preferredCompetition ?? competitions[0])?.id || ''
+  const competitionId =
+    chosenCompetitionId || initialCompetition(competitions, preferredCompetition)?.id || ''
   const preferredCompetitionUnavailable =
     Boolean(preferredCompetitionSlug) && competitions.length > 0 && !preferredCompetition
 
@@ -93,7 +120,10 @@ export function useCreateGroupForm({
     setPointsPenalty(DEFAULT_SCORING.penalty)
     setPointsClassified(DEFAULT_SCORING.classified)
     setPredictionsVisibility('hidden')
+    setDoubleMatchEnabled(true)
     setError(null)
+    setRulesError(null)
+    setRulesOpen(false)
     setCreated(null)
     setSubmitting(false)
   }
@@ -107,12 +137,12 @@ export function useCreateGroupForm({
     e.preventDefault()
     if (inFlightRef.current) return
 
-    if (pointsExact > 0 && pointsExact < pointsWinner) {
-      setError('Pontos por placar exato deve ser maior ou igual a pontos por vencedor')
-      return
-    }
-    if (pointsExact + pointsWinner === 0) {
-      setError('Pelo menos um tipo de pontuação deve ser maior que zero')
+    const classified = showPenaltyField ? pointsClassified : 0
+    const invalidRules = scoringError(pointsExact, pointsWinner, classified)
+    setRulesError(invalidRules)
+    if (invalidRules) {
+      setError(null)
+      setRulesOpen(true)
       return
     }
 
@@ -132,8 +162,9 @@ export function useCreateGroupForm({
           points_exact: pointsExact,
           points_winner: pointsWinner,
           points_penalty: showPenaltyField ? pointsPenalty : 1,
-          points_classified: showPenaltyField ? pointsClassified : 0,
+          points_classified: classified,
           predictions_visibility: predictionsVisibility,
+          double_match_enabled: doubleMatchEnabled,
         }),
       })
 
@@ -181,8 +212,13 @@ export function useCreateGroupForm({
     setPointsPenalty,
     predictionsVisibility,
     setPredictionsVisibility,
+    doubleMatchEnabled,
+    setDoubleMatchEnabled,
     submitting,
     error: displayError,
+    rulesError,
+    rulesOpen,
+    setRulesOpen,
     created,
     showPenaltyField,
     handleClose,

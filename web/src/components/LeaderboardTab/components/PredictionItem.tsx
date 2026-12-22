@@ -21,7 +21,9 @@ export function PredictionItem({ prediction: p }: PredictionItemProps) {
   const isFinished = p.match_status === 'finished'
   const hasPrediction = p.predicted_home_score !== null
   const isScheduled = p.match_status === 'scheduled'
-  const totalPoints = (p.points_awarded ?? 0) + (p.penalty_points ?? 0) + (p.classified_points ?? 0)
+  const totalPoints =
+    ((p.points_awarded ?? 0) + (p.penalty_points ?? 0) + (p.classified_points ?? 0)) *
+    (p.multiplier ?? 1)
   const classifiedTeam =
     p.predicted_classified === 'home'
       ? p.home_team_short_name

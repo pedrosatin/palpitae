@@ -41,15 +41,58 @@ type RoundStandingsBody = {
   }[]
 }
 
-const noRound: RoundStandingsBody = { round: null, standings: [] }
+type PeriodStandingsBody = {
+  turno: { cut_round: number; last_round: number } | null
+  months: string[]
+  standings: Record<string, { user_id: string; points: number; exact_hits: number }[]>
+}
 
-function mockFetch(roundStandings: RoundStandingsBody | Error | Promise<Response> = noRound) {
+type LivePartialBody =
+  | { status: 'none' }
+  | {
+      status: 'live'
+      round: string
+      updated_at: string
+      standings: {
+        user_id: string
+        position: number
+        round_points: number
+        round_exact: number
+        season_position?: number
+        season_points?: number
+        season_exact?: number
+      }[]
+    }
+
+const noRound: RoundStandingsBody = { round: null, standings: [] }
+const noPartial: LivePartialBody = { status: 'none' }
+
+function mockFetch(
+  roundStandings: RoundStandingsBody | Error | Promise<Response> = noRound,
+  periodOrPartial?: PeriodStandingsBody | LivePartialBody | Error,
+  membersOverride?: typeof members,
+) {
   vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
     const u = url.toString()
     if (u.includes('/predictions/user')) {
       return Promise.resolve({
         ok: true,
         json: async () => ({ predictions: [] }),
+      } as Response)
+    }
+    if (u.includes('/period-standings')) {
+      if (!periodOrPartial) return Promise.reject(new Error(`Unexpected fetch: ${u}`))
+      if (periodOrPartial instanceof Error) return Promise.reject(periodOrPartial)
+      return Promise.resolve({
+        ok: true,
+        json: async () => periodOrPartial,
+      } as Response)
+    }
+    if (u.includes('/live-partial')) {
+      if (periodOrPartial instanceof Error) return Promise.reject(periodOrPartial)
+      return Promise.resolve({
+        ok: true,
+        json: async () => periodOrPartial ?? noPartial,
       } as Response)
     }
     if (u.includes('/round-standings')) {
@@ -63,7 +106,7 @@ function mockFetch(roundStandings: RoundStandingsBody | Error | Promise<Response
     if (u.includes('/members')) {
       return Promise.resolve({
         ok: true,
-        json: async () => ({ members }),
+        json: async () => ({ members: membersOverride ?? members }),
       } as Response)
     }
     return Promise.reject(new Error(`Unexpected fetch: ${u}`))
@@ -119,6 +162,71 @@ describe('LeaderboardTab rodada', () => {
   function rowOf(name: string) {
     return screen.getByText(name).closest('tr') as HTMLElement
   }
+
+  it('mostra a parcial provisória e ordena pela temporada já com os pontos ao vivo', async () => {
+    mockFetch(round34, {
+      status: 'live',
+      round: '35',
+      updated_at: '2026-03-01T15:30:00.000Z',
+      standings: [
+        {
+          user_id: 'u2',
+          position: 1,
+          round_points: 9,
+          round_exact: 2,
+          season_position: 2,
+          season_points: 19,
+          season_exact: 3,
+        },
+        {
+          user_id: 'u1',
+          position: 2,
+          round_points: 1,
+          round_exact: 0,
+          season_position: 1,
+          season_points: 21,
+          season_exact: 3,
+        },
+      ],
+    })
+    renderWithQuery(<LeaderboardTab groupId="g1" currentUserId="u1" />)
+
+    await waitFor(() => {
+      expect(screen.getAllByText(/Parcial provisória/).length).toBeGreaterThan(0)
+    })
+    expect(screen.getByText(/atualizada às/)).toBeInTheDocument()
+    expect(
+      screen.getByRole('columnheader', { name: 'Pontos provisórios na rodada 35' }),
+    ).toBeInTheDocument()
+    const rows = screen.getAllByRole('row').slice(1)
+    expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringMatching(/^1.*Pedro.*\+1.*213$/),
+      expect.stringMatching(/^2.*Ana.*\+9.*193$/),
+    ])
+    expect(screen.queryByText(/As setas comparam/)).not.toBeInTheDocument()
+  })
+
+  it('mantém a ordem do grupo quando a parcial vem sem os totais da temporada', async () => {
+    mockFetch(round34, {
+      status: 'live',
+      round: '35',
+      updated_at: '2026-03-01T15:30:00.000Z',
+      standings: [{ user_id: 'u2', position: 1, round_points: 9, round_exact: 2 }],
+    })
+    renderWithQuery(<LeaderboardTab groupId="g1" currentUserId="u1" />)
+    await screen.findByText(/atualizada às/)
+    const rows = screen.getAllByRole('row').slice(1)
+    expect(within(rows[0]).getByText('Pedro')).toBeInTheDocument()
+    expect(within(rows[0]).getByText('20')).toBeInTheDocument()
+  })
+
+  it('esconde a parcial quando a API devolve none', async () => {
+    mockFetch(round34, { status: 'none' })
+    renderWithQuery(<LeaderboardTab groupId="g1" currentUserId="u1" />)
+    await waitFor(() => screen.getByText('Ana'))
+    expect(screen.queryByText(/Parcial provisória/)).not.toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Pontos na rodada 34' })).toBeInTheDocument()
+  })
 
   it('mostra a coluna da rodada entre Nome e Pontos, com nome completo para leitor de tela', async () => {
     mockFetch(round34)
@@ -393,6 +501,12 @@ describe('LeaderboardTab selos da rodada', () => {
     ]
     vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
       const u = url.toString()
+      if (u.includes('/live-partial')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => noPartial,
+        } as Response)
+      }
       if (u.includes('/round-standings')) {
         return Promise.resolve({
           ok: true,
@@ -437,6 +551,12 @@ describe('LeaderboardTab selos da rodada', () => {
     ]
     vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
       const u = url.toString()
+      if (u.includes('/live-partial')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => noPartial,
+        } as Response)
+      }
       if (u.includes('/round-standings')) {
         return Promise.resolve({
           ok: true,
@@ -607,7 +727,11 @@ describe('LeaderboardTab compacto', () => {
     }))
     vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
       const u = url.toString()
-      const body = u.includes('/round-standings') ? noRound : { members: many }
+      const body = u.includes('/live-partial')
+        ? noPartial
+        : u.includes('/round-standings')
+          ? noRound
+          : { members: many }
       return Promise.resolve({ ok: true, json: async () => body } as Response)
     })
     renderWithQuery(<LeaderboardTab groupId="g1" currentUserId="m0" compact />)
@@ -647,4 +771,320 @@ describe('LeaderboardTab compacto', () => {
       expect(screen.queryByRole('table')).not.toBeInTheDocument()
     },
   )
+})
+
+describe('LeaderboardTab recortes de turno e mês', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+    mockTrackEvent.mockClear()
+  })
+
+  const periodBody: PeriodStandingsBody = {
+    turno: { cut_round: 19, last_round: 38 },
+    months: ['2026-11', '2026-10'],
+    standings: {
+      'turno-1': [
+        { user_id: 'u2', points: 12, exact_hits: 3 },
+        { user_id: 'u1', points: 8, exact_hits: 1 },
+      ],
+      'turno-2': [
+        { user_id: 'u1', points: 15, exact_hits: 5 },
+        { user_id: 'u2', points: 9, exact_hits: 2 },
+      ],
+      '2026-11': [
+        { user_id: 'u1', points: 10, exact_hits: 2 },
+        { user_id: 'u2', points: 4, exact_hits: 0 },
+      ],
+      '2026-10': [
+        { user_id: 'u2', points: 6, exact_hits: 1 },
+        { user_id: 'u1', points: 2, exact_hits: 0 },
+      ],
+    },
+  }
+
+  function fetchUrls() {
+    return vi.mocked(globalThis.fetch).mock.calls.map((call) => call[0].toString())
+  }
+
+  function rowOf(name: string) {
+    return within(screen.getByText(name).closest('tr') as HTMLElement)
+  }
+
+  it('liga com pontos mostra Temporada, Turno e Mês, sem buscar o recorte antes do toque', async () => {
+    mockFetch(noRound, periodBody)
+    renderWithQuery(
+      <LeaderboardTab groupId="g1" currentUserId="u1" competitionType="league" />,
+    )
+
+    await waitFor(() => screen.getByText('Ana'))
+    const group = screen.getByRole('group', { name: 'Recorte do ranking' })
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Temporada',
+      'Turno',
+      'Mês',
+    ])
+    expect(within(group).getByRole('button', { name: 'Temporada' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(fetchUrls().some((u) => u.includes('/period-standings'))).toBe(false)
+  })
+
+  it('enquanto o recorte carrega, mostra o seletor de turno e o esqueleto com uma linha por membro', async () => {
+    mockFetch(noRound, periodBody)
+    const loaded = vi.mocked(globalThis.fetch).getMockImplementation()
+    vi.mocked(globalThis.fetch).mockImplementation((url, init) =>
+      url.toString().includes('/period-standings')
+        ? new Promise<Response>(() => {})
+        : (loaded as typeof fetch)(url, init),
+    )
+    const { container } = renderWithQuery(
+      <LeaderboardTab groupId="g1" currentUserId="u1" competitionType="league" />,
+    )
+    await waitFor(() => screen.getByText('Ana'))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Turno' }))
+
+    const turnos = screen.getByRole('group', { name: 'Qual turno' })
+    expect(within(turnos).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      '1º turno',
+      '2º turno',
+    ])
+    expect(screen.getByText('Carregando recorte...')).toBeInTheDocument()
+    expect(screen.queryByText('Ana')).not.toBeInTheDocument()
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(members.length)
+  })
+
+  it('enquanto o recorte do mês carrega, o seletor de mês fica no lugar, desabilitado', async () => {
+    mockFetch(noRound, periodBody)
+    const loaded = vi.mocked(globalThis.fetch).getMockImplementation()
+    vi.mocked(globalThis.fetch).mockImplementation((url, init) =>
+      url.toString().includes('/period-standings')
+        ? new Promise<Response>(() => {})
+        : (loaded as typeof fetch)(url, init),
+    )
+    renderWithQuery(<LeaderboardTab groupId="g1" currentUserId="u1" competitionType="league" />)
+    await waitFor(() => screen.getByText('Ana'))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Mês' }))
+
+    expect(screen.getByRole('combobox', { name: 'Mês do recorte' })).toBeDisabled()
+  })
+
+  it('troca para o turno com ponto, mostra as rodadas do recorte e esconde a coluna da rodada', async () => {
+    mockFetch(noRound, periodBody)
+    renderWithQuery(
+      <LeaderboardTab groupId="g1" currentUserId="u1" competitionType="league" />,
+    )
+    await waitFor(() => screen.getByText('Ana'))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Turno' }))
+
+    expect(screen.getByText('2º turno')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Pontos das rodadas 20 a 38.')).toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: /rodada/ })).not.toBeInTheDocument()
+
+    const pedro = rowOf('Pedro')
+    expect(pedro.getByText('15')).toBeInTheDocument()
+    expect(pedro.getByText('(você)')).toBeInTheDocument()
+    expect(rowOf('Ana').getByText('9')).toBeInTheDocument()
+    expect(mockTrackEvent).toHaveBeenCalledWith('click_leaderboard_periodo', { period: 'turno' })
+  })
+
+  it('troca para o 1º turno pelo seletor e mantém a escolha ao voltar do mês', async () => {
+    mockFetch(noRound, periodBody)
+    renderWithQuery(
+      <LeaderboardTab groupId="g1" currentUserId="u1" competitionType="league" />,
+    )
+    await waitFor(() => screen.getByText('Ana'))
+    await userEvent.click(screen.getByRole('button', { name: 'Turno' }))
+    await waitFor(() => screen.getByText('2º turno'))
+
+    await userEvent.click(screen.getByRole('button', { name: '1º turno' }))
+    expect(screen.getByText('Pontos das rodadas 1 a 19.')).toBeInTheDocument()
+    expect(rowOf('Ana').getByText('12')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Mês' }))
+    await waitFor(() => screen.getByRole('combobox', { name: 'Mês do recorte' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Turno' }))
+
+    expect(screen.getByText('Pontos das rodadas 1 a 19.')).toBeInTheDocument()
+    expect(mockTrackEvent).toHaveBeenCalledWith('click_leaderboard_periodo', { period: 'turno-1' })
+  })
+
+  it('abre o mês mais recente e troca de mês pelo seletor', async () => {
+    mockFetch(noRound, periodBody)
+    renderWithQuery(
+      <LeaderboardTab groupId="g1" currentUserId="u1" competitionType="league" />,
+    )
+    await waitFor(() => screen.getByText('Ana'))
+    await userEvent.click(screen.getByRole('button', { name: 'Mês' }))
+
+    const monthSelect = await screen.findByRole('combobox', { name: 'Mês do recorte' })
+    expect(monthSelect).toHaveValue('2026-11')
+    expect(rowOf('Pedro').getByText('10')).toBeInTheDocument()
+
+    await userEvent.selectOptions(monthSelect, '2026-10')
+
+    expect(rowOf('Ana').getByText('6')).toBeInTheDocument()
+    expect(mockTrackEvent).toHaveBeenCalledWith('click_leaderboard_periodo', {
+      period: '2026-10',
+    })
+  })
+
+  it('volta para a temporada e devolve a tabela da temporada', async () => {
+    mockFetch(noRound, periodBody)
+    renderWithQuery(
+      <LeaderboardTab groupId="g1" currentUserId="u1" competitionType="league" />,
+    )
+    await waitFor(() => screen.getByText('Ana'))
+    await userEvent.click(screen.getByRole('button', { name: 'Turno' }))
+    await waitFor(() => screen.getByText('2º turno'))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Temporada' }))
+
+    expect(screen.queryByText(/turno/)).not.toBeInTheDocument()
+    expect(rowOf('Pedro').getByText('20')).toBeInTheDocument()
+    expect(mockTrackEvent).toHaveBeenCalledWith('click_leaderboard_periodo', {
+      period: 'temporada',
+    })
+  })
+
+  it('copa sem rodada linear não oferece Turno e explica por quê', async () => {
+    mockFetch(noRound, periodBody)
+    renderWithQuery(<LeaderboardTab groupId="g1" currentUserId="u1" competitionType="cup" />)
+    await waitFor(() => screen.getByText('Ana'))
+
+    const group = screen.getByRole('group', { name: 'Recorte do ranking' })
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Temporada',
+      'Mês',
+    ])
+    expect(screen.queryByText('Sem turno: esta competição não tem rodadas corridas.')).not.toBeInTheDocument()
+
+    await userEvent.click(within(group).getByRole('button', { name: 'Mês' }))
+    expect(await screen.findByText('Sem turno: esta competição não tem rodadas corridas.')).toBeInTheDocument()
+  })
+
+  it('liga cuja resposta não traz turno explica no estado vazio, sem tabela', async () => {
+    mockFetch(noRound, {
+      turno: null,
+      months: ['2026-11'],
+      standings: {
+        '2026-11': [{ user_id: 'u1', points: 10, exact_hits: 2 }],
+      },
+    })
+    renderWithQuery(
+      <LeaderboardTab groupId="g1" currentUserId="u1" competitionType="league" />,
+    )
+    await waitFor(() => screen.getByText('Ana'))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Turno' }))
+
+    expect(
+      await screen.findByText(
+        'O turno aparece quando a tabela da competição tiver rodadas numeradas.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  })
+
+  it('grupo sem pontos ainda oferece Mês e explica no estado vazio', async () => {
+    const zeroMembers = members.map((member) => ({ ...member, total_points: 0, exact_hits: 0 }))
+    mockFetch(
+      noRound,
+      {
+        turno: { cut_round: 19, last_round: 38 },
+        months: [],
+        standings: { 'turno-1': [], 'turno-2': [] },
+      },
+      zeroMembers,
+    )
+    renderWithQuery(
+      <LeaderboardTab groupId="g1" currentUserId="u1" competitionType="league" />,
+    )
+    await waitFor(() => screen.getByText('Ana'))
+
+    const group = screen.getByRole('group', { name: 'Recorte do ranking' })
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Temporada',
+      'Turno',
+      'Mês',
+    ])
+
+    await userEvent.click(screen.getByRole('button', { name: 'Mês' }))
+
+    expect(
+      await screen.findByText('Pontos por mês aparecem depois que os primeiros jogos forem pontuados.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  })
+
+  it('erro ao carregar o recorte avisa e mantém o seletor, e a temporada continua acessível', async () => {
+    mockFetch(noRound, new Error('falhou no recorte'))
+    renderWithQuery(
+      <LeaderboardTab groupId="g1" currentUserId="u1" competitionType="league" />,
+    )
+    await waitFor(() => screen.getByText('Ana'))
+    await userEvent.click(screen.getByRole('button', { name: 'Turno' }))
+
+    expect(
+      await screen.findByText('Não foi possível carregar este recorte. Tente de novo mais tarde.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Temporada' }))
+    expect(await screen.findByText('Ana')).toBeInTheDocument()
+    expect(screen.queryByText(/Não foi possível carregar/)).not.toBeInTheDocument()
+  })
+  it('compartilhar ranking aparece só no recorte com ponto e registra o período', async () => {
+    mockFetch(noRound, periodBody)
+    renderWithQuery(
+      <LeaderboardTab
+        groupId="g1"
+        currentUserId="u1"
+        competitionType="league"
+        groupName="Os Craques"
+        shareLink="https://palpitae.com.br/grupo/abc"
+      />,
+    )
+    await waitFor(() => screen.getByText('Ana'))
+    expect(screen.queryByRole('button', { name: 'Compartilhar ranking' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Mês' }))
+    const share = await screen.findByRole('button', { name: 'Compartilhar ranking' })
+    await userEvent.click(share)
+
+    expect(mockTrackEvent).toHaveBeenCalledWith('click_leaderboard_compartilhar_periodo', {
+      period: 'mes',
+    })
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível gerar a imagem neste navegador.',
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Turno' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Compartilhar ranking' }))
+    expect(mockTrackEvent).toHaveBeenCalledWith('click_leaderboard_compartilhar_periodo', {
+      period: 'turno-2',
+    })
+  })
+
+  it('recorte zerado não oferece o card', async () => {
+    mockFetch(noRound, {
+      ...periodBody,
+      standings: {
+        ...periodBody.standings,
+        '2026-11': [
+          { user_id: 'u1', points: 0, exact_hits: 0 },
+          { user_id: 'u2', points: 0, exact_hits: 0 },
+        ],
+      },
+    })
+    renderWithQuery(<LeaderboardTab groupId="g1" currentUserId="u1" competitionType="league" />)
+    await waitFor(() => screen.getByText('Ana'))
+    await userEvent.click(screen.getByRole('button', { name: 'Mês' }))
+
+    expect(await screen.findByText('Nenhum jogo deste recorte foi pontuado ainda.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Compartilhar ranking' })).not.toBeInTheDocument()
+  })
 })

@@ -167,12 +167,16 @@ Eventos da config de pontuação/visibilidade no grupo (CreateGroupModal + Match
 
 | Evento | Disparo | Params |
 |---|---|---|
+| `click_create_group_regras` | abre ou recolhe "Regras do grupo" no formulário de criação | `{ open }` |
 | `click_create_group_preset_selecionado` | seleção de preset de pontuação | `{ preset }` (`classic`/`exact_only`/`winner_only`/`custom`) |
 | `click_create_group_visibilidade_publica` | seleção de visibilidade "Sempre visível" | — |
 | `click_create_group_visibilidade_oculta` | seleção de visibilidade "Oculto até o jogo começar" | — |
+| `click_create_group_jogo_em_dobro` | toque no toggle "Jogo em dobro" do formulário de criação | `{ enabled }` (`true` ligado, `false` desligado) |
+| `click_configurar_grupo_jogo_em_dobro` | toque no toggle "Jogo em dobro" nas configurações do grupo (admin) | `{ enabled }` (`true` ligado, `false` desligado) |
 | `click_create_group_ajuda_pontuacao` | toque no (i) ao lado de Placar exato/Vencedor | `{ campo }` (`exact`/`winner`) |
 | `click_matchcard_resultado` | clique em Casa/Empate/Fora (grupos `points_exact = 0`) | `{ match_id, outcome }` (`home`/`draw`/`away`) |
 | `click_prediction_penalty_winner` | seleção do vencedor dos pênaltis num palpite de empate (jogo `decides_on_penalties`) | `{ match_id, winner }` (`home`/`away`) |
+| `click_matchcard_jogo_em_dobro` | troca de opção no seletor "Jogo em dobro" no fim da rodada, na aba Palpitar | `{ match_id, action }` (`escolher` na primeira escolha da rodada, `trocar` quando já havia outro jogo, `remover` ao escolher "Nenhum"; em `remover`, `match_id` é o jogo que deixou de valer o dobro) |
 
 > Steppers de placar e a troca de palpite empate→decisivo (que limpa o pick de pênalti)
 > seguem **não** rastreados — só o clique intencional no vencedor do pênalti gera evento.
@@ -192,7 +196,7 @@ Fechamento do modal de sucesso da criação do grupo (`CreateGroupSuccessView`):
 
 | Evento | Disparo | Params |
 |---|---|---|
-| `click_create_group_pronto` | botão "Pronto", última ação do modal | — |
+| `click_create_group_pronto` | botão "Ir para o grupo", última ação do modal (navega para `/grupos/:id`) | — |
 
 Quem já palpitou e lembrete na aba Grupo (`GroupPicksTab`):
 
@@ -201,13 +205,18 @@ Quem já palpitou e lembrete na aba Grupo (`GroupPicksTab`):
 | `click_group_picks_ver_quem_palpitou` | toque na contagem de um jogo aberto, que mostra ou esconde os nomes | `{ open }` |
 | `click_group_picks_lembrete_whatsapp` | botão "Lembrar no WhatsApp" (menu nativo no celular, wa.me no desktop). Fica fora de `share_invite`, porque a mensagem não é convite. | — |
 
-Convite na página do grupo (`GroupInviteSection`, só para o admin). No celular o convite começa
-recolhido numa linha "Convidar membros", exceto quando o dono é o único membro. Nesse caso ele já
-vem aberto, e recolher também gera o evento abaixo:
+Convite na página do grupo. O botão "Convidar" do cabeçalho abre o `GroupInviteDialog` (sempre
+fechado no carregamento). Quando o dono é o único membro, a página também mostra a faixa persistente
+`GroupSoloInviteBanner` no topo do conteúdo (WhatsApp + copiar link), que some ao entrar o 2º membro.
+O diálogo e a faixa não se duplicam: a faixa é o convite visível; o diálogo continua disponível pelo
+menu.
 
 | Evento | Disparo | Params |
 |---|---|---|
-| `click_group_detail_abrir_convite` | toque na linha "Convidar membros" no celular, que abre ou recolhe o código e o link | `{ open }` (`true` ao abrir, `false` ao recolher) |
+| `click_group_detail_abrir_convite` | toque em "Convidar" no cabeçalho, que abre o diálogo de convite | `{ open }` (`true` ao abrir) |
+| `click_group_solo_banner_copiar_link` | "Copiar link" na faixa de grupo solo | — |
+| `click_group_solo_banner_whatsapp` | WhatsApp na faixa de grupo solo | — |
+| `click_first_prediction_solo_whatsapp` | WhatsApp no CTA pós-palpite em grupo solo | — |
 
 Eventos de sucesso do funil de convite (`web/src/analytics/funnel.ts`). Os `click_*` acima
 medem a tentativa; estes medem a ação concluída. `login` e `join_group` são eventos
@@ -216,7 +225,7 @@ recomendados do GA4.
 | Evento | Disparo | Params |
 |---|---|---|
 | `login` | Sessão confirmada por `/auth/me`. O clique em "Entrar com Google" ou o POST bem-sucedido do One Tap grava a tentativa no `sessionStorage`, que o app consome ao conferir a sessão. | `{ method }` (`google` ou `google_onetap`) |
-| `share_invite` | convite compartilhado: menu nativo concluído, link ou código copiado, WhatsApp/X aberto com o texto pronto | `{ method, context }` (`native`/`copy_link`/`copy_code`/`whatsapp`/`twitter`; `create_group`/`group_detail`/`group_link`/`exact_milestone`) |
+| `share_invite` | convite compartilhado: menu nativo concluído, link ou código copiado, WhatsApp/X aberto com o texto pronto | `{ method, context }` (`native`/`copy_link`/`copy_code`/`whatsapp`/`twitter`; `create_group`/`group_detail`/`group_link`/`exact_milestone`/`unlikely_exact`/`group_solo_banner`/`first_prediction_solo`/`predictions_save_solo`) |
 | `join_group` | `POST /groups/join` respondeu 200. Dispara junto com `submit_entrar_grupo`, que continua sendo enviado para não quebrar a série histórica. A conversão do caminho por pedido fica no evento de servidor `group_joined` com `entry_method=request`, não neste evento do navegador. | `{ entry_method }` (`convite_link` quando o código enviado veio de `/convite/<código>`, `convite_antigo` quando veio de um link antigo com `?convite=`, `codigo` quando foi digitado ou colado no modal). O cliente não envia `request`. |
 | `join_request` | Visitante autenticado enviou pedido em `POST /groups/join-requests`. | (sem parâmetros) |
 | `approve_join_request` | Dono aprovou um pedido na aba Membros. Sem dado pessoal. | (sem parâmetros) |
@@ -267,11 +276,45 @@ Compartilhar resultado de campeonato encerrado (GroupCard + ShareGroupModal):
 | `click_share_baixar` | clique em "Baixar imagem" no modal | — |
 | `click_share_copiar_link` | clique em "Copiar link" no modal | — |
 
+Resumo da rodada encerrada (`RoundShareActions` na aba Palpitar). O PNG leva rei, lanterna e
+quem cravou; o menu nativo no celular inclui o WhatsApp, no mesmo caminho de arquivo dos
+simuladores.
+
+| Evento | Disparo | Params |
+|---|---|---|
+| `click_resumo_rodada_compartilhar` | botão "Compartilhar rodada" (gera o PNG da zoação) | `doubled_exact` (1 quando quem compartilha cravou o jogo em dobro da rodada, 0 sem) |
+| `click_resumo_marco_compartilhar` | botão "Compartilhar marco" (PNG do marco de placares exatos) | — |
+| `click_resumo_improvavel_compartilhar` | botão "Compartilhar placar improvável" | — |
+| `click_resumo_rodada_expandir` | toque no cabeçalho do resumo (acordeon fechado por padrão) | `expanded` (1 ao abrir, 0 ao fechar) |
+
+Palpite salvo da rodada (`SavedPicksShare` na aba Palpitar). Logo depois de salvar, o painel
+"Palpite salvo" oferece o PNG com os palpites de quem compartilha (nunca os dos outros
+membros) e o link do grupo: convite quando o dono compartilha, pedido de entrada nos outros
+casos. No grupo solo do dono, o mesmo painel leva o WhatsApp de convite
+(`first_prediction_solo`), e o card compartilhado conta também como `share_invite` com
+`context: predictions_save_solo`.
+
+| Evento | Disparo | Params |
+|---|---|---|
+| `click_predictions_compartilhar_palpite` | botão "Compartilhar palpite" no painel pós-salvo | `{ round }` |
+| `click_predictions_palpite_salvo_expandir` | toque no cabeçalho do painel "Palpite salvo" (acordeon fechado por padrão) | `expanded` (1 ao abrir, 0 ao fechar) |
+| `share_round_picks` | card do palpite compartilhado: menu nativo concluído, PNG baixado com o texto e o link copiados, ou só baixado | `{ method, context }` (`native`/`copy_link`/`download`; `predictions_save`) |
+
 Rodada com jogo adiado ou remarcado (PredictionsTab — ver ADR-013 e ADR-019):
 
 | Evento | Disparo | Params |
 |---|---|---|
 | `click_predictions_rodada_adiada` | clique em "Ver rodada" no aviso de rodada com jogo adiado ou remarcado (pula para a rodada onde o palpite segue aberto) | `{ round }` |
+
+Recorte do ranking do grupo (LeaderboardTab, aba Ranking e coluna do desktop):
+
+| Evento | Disparo | Params |
+|---|---|---|
+| `click_leaderboard_periodo` | troca do recorte: toque em Temporada/Turno/Mês (`temporada`/`turno`/`mes`), escolha do turno (`turno-1`/`turno-2`) ou do mês (`YYYY-MM`) | `{ period }` |
+| `click_leaderboard_compartilhar_periodo` | botão "Compartilhar ranking" no recorte Turno ou Mês (só quando o recorte tem ponto) | `{ period }` (`mes`/`turno-1`/`turno-2`) |
+| `share_period_ranking` | card do recorte compartilhado: menu nativo concluído, PNG baixado com o texto e o link copiados, ou só baixado | `{ method, period }` (`native`/`copy_link`/`download`; `mes`/`turno-1`/`turno-2`) |
+
+O card do recorte (`PeriodShare`) mostra posição, primeiro nome, pontos e exatos de quem está no recorte, até 10 linhas e a linha "Você" quando quem compartilha fica fora delas; e-mail mascarado vira "Palpiteiro". O rodapé leva o link do grupo (convite para o dono, pedido de entrada para os outros). O mês não leva o ano no evento para não fragmentar a métrica.
 
 ## Allow-list de parâmetros por evento
 
@@ -281,6 +324,9 @@ Para aceitar um parâmetro novo em produção, adicione a chave correspondente e
 
 | Evento | Parâmetros permitidos |
 |---|---|
+| `click_resumo_rodada_compartilhar` | `doubled_exact` |
+| `click_resumo_rodada_expandir` | `expanded` |
+| `click_predictions_palpite_salvo_expandir` | `expanded` |
 | `click_modal_fechar` | `modal` |
 | `entrar_origem` | `origem` |
 | `login` | `method`, `origem` |
@@ -289,6 +335,7 @@ Para aceitar um parâmetro novo em produção, adicione a chave correspondente e
 | `join_request` | (nenhum) |
 | `approve_join_request` | (nenhum) |
 | `submit_criar_grupo` | `origem` |
+| `click_create_group_regras` | `open` |
 | `click_create_group_preset_selecionado` | `preset` |
 | `click_create_group_ajuda_pontuacao` | `campo` |
 | `click_group_picks_ver_quem_palpitou` | `open` |
@@ -298,11 +345,19 @@ Para aceitar um parâmetro novo em produção, adicione a chave correspondente e
 | `click_leaderboard_rodada_anterior` | `round` |
 | `click_leaderboard_proxima_rodada` | `round` |
 | `change_leaderboard_rodada` | `round` |
+| `click_leaderboard_periodo` | `period` |
+| `click_leaderboard_compartilhar_periodo` | `period` |
+| `share_period_ranking` | `method`, `period` |
 | `click_leaderboard_ver_completo` | `open` |
 | `click_matchcard_resultado` | `match_id`, `outcome` |
 | `click_prediction_penalty_winner` | `match_id`, `winner` |
+| `click_matchcard_jogo_em_dobro` | `match_id`, `action` |
+| `click_create_group_jogo_em_dobro` | `enabled` |
+| `click_configurar_grupo_jogo_em_dobro` | `enabled` |
 | `change_predictions_rodada` | `round` |
 | `click_predictions_rodada_adiada` | `round` |
+| `click_predictions_compartilhar_palpite` | `round` |
+| `share_round_picks` | `method`, `context` |
 | `click_predictions_rodada_anterior` | `round` |
 | `click_predictions_proxima_rodada` | `round` |
 | `click_predictions_salvar_todos` | `count`, `round` |

@@ -4,6 +4,7 @@ export interface Competition {
   slug: string
   season: string | null
   status: 'upcoming' | 'ongoing' | 'finished'
+  preseason?: boolean
   has_penalty_phases?: boolean
   testing_notice?: boolean
 }

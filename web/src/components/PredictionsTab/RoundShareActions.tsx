@@ -8,7 +8,7 @@ import {
   milestoneShareText,
   renderMilestoneShareCardBlob,
 } from '../../lib/milestoneShareCard'
-import type { RoundStanding, RoundTally } from '../../lib/roundSummary'
+import type { DoubledExact, RoundStanding, RoundTally } from '../../lib/roundSummary'
 import {
   buildRoundShareCardData,
   renderRoundShareCardBlob,
@@ -23,16 +23,11 @@ import {
 } from '../../lib/unlikelyExactShareCard'
 import { shareOrDownloadImage } from '../../lib/shareImage'
 import Button from '../Button'
+import StableLabel from '../StableLabel'
 import styles from './RoundSummary.module.css'
 
 interface RoundShareActionsProps {
   groupName?: string
-  streak?: number
-  roundLabel: string
-  postponed: number
-  own: RoundTally
-  standings: RoundStanding[] | null
-  self: RoundStanding | undefined
   crossed: ExactMilestone[]
   exactHits: number
   unlikelyExact: boolean
@@ -45,7 +40,7 @@ type DownloadNotice =
   | { kind: 'manual'; link: string }
   | null
 
-async function shareRoundImage(input: {
+interface RoundShareInput {
   groupName?: string
   streak?: number
   roundLabel: string
@@ -53,8 +48,12 @@ async function shareRoundImage(input: {
   own: RoundTally
   standings: RoundStanding[]
   self: RoundStanding
-}): Promise<boolean> {
-  trackEvent('click_resumo_rodada_compartilhar')
+  doubled: DoubledExact | null
+  pointsExact: number
+}
+
+async function shareRoundImage(input: RoundShareInput): Promise<boolean> {
+  trackEvent('click_resumo_rodada_compartilhar', { doubled_exact: input.doubled ? 1 : 0 })
   try {
     const data = buildRoundShareCardData({
       groupName: input.groupName ?? 'Palpitae',
@@ -63,6 +62,8 @@ async function shareRoundImage(input: {
       standings: input.standings,
       self: { ...input.own, position: input.self.position },
       postponed: input.postponed,
+      doubled: input.doubled,
+      pointsExact: input.pointsExact,
       origin: window.location.origin,
     })
     const blob = await renderRoundShareCardBlob(data)
@@ -169,47 +170,60 @@ async function shareUnlikelyExactImage(input: {
   }
 }
 
-/** Botões de compartilhar rodada, marco e placar improvável. */
+export function useRoundShare(roundKey: string) {
+  const [sharing, setSharing] = useState(false)
+  const [failedRound, setFailedRound] = useState<string | null>(null)
+
+  async function share(input: RoundShareInput) {
+    setSharing(true)
+    setFailedRound(null)
+    const ok = await shareRoundImage(input)
+    if (!ok) setFailedRound(roundKey)
+    setSharing(false)
+  }
+
+  return { sharing, failed: failedRound === roundKey, share }
+}
+
+const ROUND_SHARE_LABEL = 'Compartilhar'
+const ROUND_SHARING_LABEL = 'Gerando...'
+
+export function RoundShareButton({
+  sharing,
+  onShare,
+}: {
+  sharing: boolean
+  onShare: () => void
+}) {
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      aria-label="Compartilhar rodada"
+      onClick={onShare}
+      disabled={sharing}
+    >
+      <StableLabel reserve={[ROUND_SHARE_LABEL, ROUND_SHARING_LABEL]}>
+        {sharing ? ROUND_SHARING_LABEL : ROUND_SHARE_LABEL}
+      </StableLabel>
+    </Button>
+  )
+}
+
 export function RoundShareActions({
   groupName,
-  roundLabel,
-  streak,
-  postponed,
-  own,
-  standings,
-  self,
   crossed,
   exactHits,
   unlikelyExact,
   shareLink,
 }: RoundShareActionsProps) {
-  const [sharing, setSharing] = useState(false)
   const [sharingMilestone, setSharingMilestone] = useState(false)
   const [sharingUnlikely, setSharingUnlikely] = useState(false)
   const [shareError, setShareError] = useState(false)
   const [downloadNotice, setDownloadNotice] = useState<DownloadNotice>(null)
 
-  const canShareRound = Boolean(self && standings)
   const canShareUnlikely = unlikelyExact
-  if (!canShareRound && crossed.length === 0 && !canShareUnlikely) return null
-
-  async function onShareRound() {
-    if (!standings || !self) return
-    setSharing(true)
-    setShareError(false)
-    setDownloadNotice(null)
-    const ok = await shareRoundImage({
-      groupName,
-      roundLabel,
-      streak,
-      postponed,
-      own,
-      standings,
-      self,
-    })
-    if (!ok) setShareError(true)
-    setSharing(false)
-  }
+  if (crossed.length === 0 && !canShareUnlikely) return null
 
   async function onShareMilestone() {
     setSharingMilestone(true)
@@ -242,11 +256,6 @@ export function RoundShareActions({
 
   return (
     <div className={styles.actions}>
-      {canShareRound && (
-        <Button variant="outline" size="sm" onClick={onShareRound} disabled={sharing}>
-          {sharing ? 'Gerando imagem...' : 'Compartilhar rodada'}
-        </Button>
-      )}
       {crossed.length > 0 && (
         <Button
           variant="primary"
@@ -254,7 +263,9 @@ export function RoundShareActions({
           onClick={onShareMilestone}
           disabled={sharingMilestone}
         >
-          {sharingMilestone ? 'Gerando imagem...' : 'Compartilhar marco'}
+          <StableLabel reserve={['Compartilhar marco', 'Gerando imagem...']}>
+            {sharingMilestone ? 'Gerando imagem...' : 'Compartilhar marco'}
+          </StableLabel>
         </Button>
       )}
       {canShareUnlikely && (
@@ -264,7 +275,9 @@ export function RoundShareActions({
           onClick={onShareUnlikely}
           disabled={sharingUnlikely}
         >
-          {sharingUnlikely ? 'Gerando imagem...' : 'Compartilhar placar improvável'}
+          <StableLabel reserve={['Compartilhar placar improvável', 'Gerando imagem...']}>
+            {sharingUnlikely ? 'Gerando imagem...' : 'Compartilhar placar improvável'}
+          </StableLabel>
         </Button>
       )}
       {shareError && (

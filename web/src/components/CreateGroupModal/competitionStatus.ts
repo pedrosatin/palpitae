@@ -34,3 +34,10 @@ export function selectableCompetitions(
   const groups = partitionSelectableCompetitions(competitions)
   return { list: [...groups.ongoing, ...groups.upcoming], groups }
 }
+
+export function initialCompetition(
+  competitions: Competition[],
+  preferred: Competition | undefined,
+): Competition | undefined {
+  return preferred ?? competitions.find((competition) => competition.preseason) ?? competitions[0]
+}

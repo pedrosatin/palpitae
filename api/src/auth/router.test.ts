@@ -629,6 +629,111 @@ describe('auth router', () => {
     expect(setCookies.some((c) => c.includes('Domain='))).toBe(false)
   })
 
+  describe('homologação: COOKIE_PREFIX e host aninhado', () => {
+    const homologEnv = () => ({
+      ...fakeEnv('user@example.com'),
+      BASE_URL: 'https://api.homolog.palpitae.com.br',
+      COOKIE_PREFIX: 'homolog_',
+    })
+
+    it('grava os cookies do OAuth com o prefixo, no domínio da homologação', async () => {
+      const res = await app.fetch(
+        new Request('https://api.homolog.palpitae.com.br/auth/google'),
+        homologEnv(),
+      )
+      const setCookies = res.headers.getSetCookie()
+      expect(setCookies.length).toBeGreaterThan(0)
+      for (const cookie of setCookies) {
+        expect(cookie).toMatch(/^homolog_oauth_/)
+        expect(cookie).toContain('Domain=.homolog.palpitae.com.br')
+      }
+      const location = new URL(res.headers.get('Location')!)
+      expect(location.searchParams.get('redirect_uri')).toBe(
+        'https://api.homolog.palpitae.com.br/auth/callback',
+      )
+    })
+
+    it('ignora o cookie de sessão da produção e lê o prefixado', async () => {
+      const token = await signJwt({ sub: 'user-1', email: 'user@example.com' }, JWT_SECRET, 3600)
+      const asProduction = await app.fetch(
+        new Request('https://api.homolog.palpitae.com.br/auth/me', {
+          headers: { Cookie: `session=${token}` },
+        }),
+        homologEnv(),
+      )
+      expect(await asProduction.json()).toEqual({ authenticated: false })
+
+      const asHomolog = await app.fetch(
+        new Request('https://api.homolog.palpitae.com.br/auth/me', {
+          headers: { Cookie: `session=outro; homolog_session=${token}` },
+        }),
+        homologEnv(),
+      )
+      expect(await asHomolog.json()).toMatchObject({ user: { id: 'user-1' } })
+    })
+
+    it('grava o nonce do One Tap com o prefixo e ignora o da produção', async () => {
+      const path = 'https://api.homolog.palpitae.com.br/auth/google/one-tap'
+      const issued = await app.fetch(new Request(path), homologEnv())
+      const [nonceCookie] = issued.headers.getSetCookie()
+      expect(nonceCookie).toMatch(/^homolog_onetap_nonce=/)
+      expect(nonceCookie).toContain('Domain=.homolog.palpitae.com.br')
+
+      vi.mocked(googleAuth.verifyGoogleIdToken).mockResolvedValue({
+        sub: 'google-id',
+        email: 'user@example.com',
+        email_verified: true,
+        name: 'User',
+        picture: 'pic.jpg',
+      })
+      vi.mocked(googleAuth.upsertUser).mockResolvedValue({
+        id: 'user-1',
+        email: 'user@example.com',
+        isNew: false,
+      })
+      const submit = (cookie: string) =>
+        app.fetch(
+          new Request(path, {
+            method: 'POST',
+            headers: {
+              Origin: 'http://localhost:5173',
+              'Content-Type': 'application/json',
+              Cookie: cookie,
+            },
+            body: JSON.stringify({ credential: 'id-token' }),
+          }),
+          homologEnv(),
+        )
+
+      const withProductionNonce = await submit('onetap_nonce=nonce')
+      expect(withProductionNonce.status).toBe(401)
+      expect(googleAuth.verifyGoogleIdToken).not.toHaveBeenCalled()
+
+      const res = await submit('homolog_onetap_nonce=nonce')
+      expect(res.status).toBe(200)
+      expect(googleAuth.verifyGoogleIdToken).toHaveBeenCalledWith('id-token', 'cid', 'nonce')
+      const setCookies = res.headers.getSetCookie()
+      expect(setCookies).toContainEqual(expect.stringMatching(/^homolog_onetap_nonce=; Max-Age=0/))
+      expect(setCookies.some((c) => c.startsWith('session='))).toBe(false)
+      const session = setCookies.find((c) => c.startsWith('homolog_session='))
+      expect(session).toContain('Domain=.homolog.palpitae.com.br')
+    })
+
+    it('COOKIE_DOMAIN fixa o domínio quando o host da API não é aninhado', async () => {
+      const env = {
+        ...homologEnv(),
+        BASE_URL: 'https://api-homolog.palpitae.com.br',
+        COOKIE_DOMAIN: '.homolog.palpitae.com.br',
+      }
+      const res = await app.fetch(
+        new Request('https://api-homolog.palpitae.com.br/auth/logout', { method: 'POST' }),
+        env,
+      )
+      const session = res.headers.getSetCookie().find((c) => c.startsWith('homolog_session='))
+      expect(session).toContain('Domain=.homolog.palpitae.com.br')
+    })
+  })
+
   it('logout clears session cookie with domain in production HTTPS', async () => {
     const httpsEnv = { ...fakeEnv('user@example.com'), BASE_URL: 'https://api.palpitae.com.br' }
     const res = await app.fetch(

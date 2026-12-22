@@ -6,6 +6,7 @@ import { assertCallsLeft, CallBudgetExhaustedError, type CallGate } from './call
 import { FOOTBALL_DATA_CLUBS } from './clubNames'
 import { createEspnGate } from './espnAccess'
 import type { EspnGate } from '../providers/espn'
+import { isBrasileirao } from '../competitions/preseason'
 import { isEspnPrimaryCompetition, syncEspnFixtures } from './espnSync'
 import { footballDataCompetitionConfig } from './footballDataCompetitions'
 import {
@@ -99,6 +100,7 @@ type ApiTeam = {
 type ApiMatch = {
   id: number
   utcDate: string
+  season?: { startDate?: string }
   status: string
   matchday: number | null
   stage: string
@@ -555,19 +557,36 @@ function mapMatchUpsertRow(
 
 function resolveFootballDataResult(m: ApiMatch): MatchResultFields {
   const { canonicalHome, canonicalAway } = resolveCanonicalScore(m.score)
-  if (!FINAL_STATUSES.has(m.status) || canonicalHome === null || canonicalAway === null) {
-    return NO_RESULT
+  if (FINAL_STATUSES.has(m.status) && canonicalHome !== null && canonicalAway !== null) {
+    const isShootout = m.score.duration === 'PENALTY_SHOOTOUT'
+    return {
+      status: 'finished',
+      homeScore: canonicalHome,
+      awayScore: canonicalAway,
+      duration: m.score.duration ?? null,
+      penaltyWinner: resolvePenaltyWinner(m.score),
+      homePenaltyGoals: isShootout ? (m.score.penalties?.home ?? null) : null,
+      awayPenaltyGoals: isShootout ? (m.score.penalties?.away ?? null) : null,
+    }
   }
-  const isShootout = m.score.duration === 'PENALTY_SHOOTOUT'
-  return {
-    status: 'finished',
-    homeScore: canonicalHome,
-    awayScore: canonicalAway,
-    duration: m.score.duration ?? null,
-    penaltyWinner: resolvePenaltyWinner(m.score),
-    homePenaltyGoals: isShootout ? (m.score.penalties?.home ?? null) : null,
-    awayPenaltyGoals: isShootout ? (m.score.penalties?.away ?? null) : null,
+  if (
+    !isPostponed(m.status) &&
+    STARTED_STATUSES.has(m.status) &&
+    !FINAL_STATUSES.has(m.status) &&
+    canonicalHome !== null &&
+    canonicalAway !== null
+  ) {
+    return {
+      status: 'live',
+      homeScore: canonicalHome,
+      awayScore: canonicalAway,
+      duration: m.score.duration ?? null,
+      penaltyWinner: null,
+      homePenaltyGoals: null,
+      awayPenaltyGoals: null,
+    }
   }
+  return NO_RESULT
 }
 
 async function upsertMatches(
@@ -704,6 +723,17 @@ export async function syncFixtures(opts: SyncOptions): Promise<SyncResult> {
       discarded: 0,
       discardedTbd: 0,
       missing: 0,
+    }
+  }
+
+  if (season >= 2027 && isBrasileirao(competitionCode)) {
+    const yearPrefix = `${season}-`
+    if (
+      apiComp?.code !== 'BSA' ||
+      !isBrasileirao(String(apiComp.id)) ||
+      matches.some((match) => !match.season?.startDate?.startsWith(yearPrefix))
+    ) {
+      throw new Error(`A football-data retornou jogos fora da temporada ${season} do Brasileirão`)
     }
   }
 

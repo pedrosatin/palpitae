@@ -26,6 +26,7 @@ function fdMatch(id: number, stage: string, matchday: number | null) {
   return {
     id,
     utcDate: '2031-06-01T19:00:00Z',
+    season: { startDate: '2031-01-01' },
     status: 'TIMED',
     matchday,
     stage,

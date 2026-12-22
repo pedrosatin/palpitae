@@ -23,6 +23,7 @@ vi.mock('./notifications/pauseReturnReminder', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./notifications/pauseReturnReminder')>()),
   sendPauseReturnReminders: vi.fn(async () => ({ fetchUsed: 0 })),
 }))
+vi.mock('./notifications/scheduleRelease', () => ({ sendScheduleReleaseEmails: vi.fn(async () => {}) }))
 vi.mock('./observability/export', () => ({
   exportRecentDays: vi.fn(async () => {}),
 }))
@@ -45,7 +46,26 @@ vi.mock('./matches/espnWork', () => ({
 vi.mock('./matches/drainCoordinator', () => ({
   runProviderDrains: vi.fn(async () => 0),
 }))
+vi.mock('./groups/liveRoundSnapshots', async (importOriginal) => ({
+  ...(await importOriginal<typeof LiveRoundSnapshots>()),
+  refreshLiveRoundSnapshots: vi.fn(async () => ({ upserted: 0, deleted: 0, skipped: false })),
+}))
+vi.mock('./offline/tick', () => ({
+  runOfflineTick: vi.fn(async () => ({
+    competitions: 0,
+    matchesScored: 0,
+    unfinished: 0,
+    snapshot: null,
+    failures: 0,
+  })),
+}))
+vi.mock('./offline/mode', async (importOriginal) => ({
+  ...(await importOriginal<typeof OfflineMode>()),
+  installOutboundGuard: vi.fn(),
+}))
 
+import type * as LiveRoundSnapshots from './groups/liveRoundSnapshots'
+import type * as OfflineMode from './offline/mode'
 import { signJwt } from './auth/jwt'
 import {
   DAILY_EXPORT_CRON,
@@ -57,14 +77,19 @@ import {
 } from './crons'
 import worker from './index'
 import { runProviderDrains } from './matches/drainCoordinator'
+import { DRAIN_CALL_BUDGET } from './matches/drainBudget'
+import { refreshLiveRoundSnapshots } from './groups/liveRoundSnapshots'
 import { espnDrain } from './matches/espnWork'
 import { footballDataDrain } from './matches/fdWork'
 import { discoverFixtures } from './matches/fixtureDiscovery'
 import { pollActiveMatches } from './matches/poller'
 import { sendPauseReturnReminders } from './notifications/pauseReturnReminder'
+import { sendScheduleReleaseEmails } from './notifications/scheduleRelease'
 import { sendRoundReminders } from './notifications/roundReminder'
 import { exportRecentDays } from './observability/export'
 import { checkQuotaUsage } from './observability/quotaUsage'
+import { installOutboundGuard } from './offline/mode'
+import { runOfflineTick } from './offline/tick'
 import type { Env } from './types'
 
 import { DEFAULT_CACHE_CONTROL } from './security/cacheControl'
@@ -311,22 +336,30 @@ describe('scheduled handler routing', () => {
   it('só o cron do export mede as cotas', async () => {
     await run(POLLER_AND_DRAIN_CRON)
     await run('0 10 * * *')
-    await run('15 6 * * *')
+    await run(FIXTURE_DISCOVERY_CRON, Date.UTC(2026, 9, 12, 6, 15))
 
     expect(checkQuotaUsage).not.toHaveBeenCalled()
   })
 
   it('routes the fixture-discovery cron to discoverFixtures only', async () => {
-    await run('15 6 * * *', 1792022400000)
+    await run(FIXTURE_DISCOVERY_CRON, Date.UTC(2026, 9, 12, 6, 15))
 
     expect(discoverFixtures).toHaveBeenCalledTimes(1)
     // O saldo de 45 subrequests da invocação é o do ramo, com a limpeza do `scheduled` por fora.
-    expect(discoverFixtures).toHaveBeenCalledWith(env.DB, 'fk', env.AE, 1792022400000, {
+    expect(discoverFixtures).toHaveBeenCalledWith(env.DB, 'fk', env.AE, Date.UTC(2026, 9, 12, 6, 15), {
       callBudget: 45,
     })
     expect(pollActiveMatches).not.toHaveBeenCalled()
     expect(sendRoundReminders).not.toHaveBeenCalled()
     expect(exportRecentDays).not.toHaveBeenCalled()
+  })
+
+  it('envia os avisos de tabela no mesmo trigger nas demais horas', async () => {
+    const at = Date.UTC(2026, 9, 12, 7, 15)
+    await run(FIXTURE_DISCOVERY_CRON, at)
+
+    expect(sendScheduleReleaseEmails).toHaveBeenCalledWith(env, at)
+    expect(discoverFixtures).not.toHaveBeenCalled()
   })
 
   const atMinute = (minute: number) => Date.UTC(2026, 9, 12, 14, minute, 0)
@@ -371,6 +404,14 @@ describe('scheduled handler routing', () => {
       expect(discoverFixtures).not.toHaveBeenCalled()
     },
   )
+
+  it('a parcial ao vivo só usa o saldo de chamadas que o dreno deixou', async () => {
+    vi.mocked(runProviderDrains).mockResolvedValueOnce(41)
+    await run(POLLER_AND_DRAIN_CRON, atMinute(5))
+
+    const budget = vi.mocked(refreshLiveRoundSnapshots).mock.lastCall?.[2]
+    expect(budget).toEqual({ limit: DRAIN_CALL_BUDGET, used: 41 })
+  })
 
   it('o minuto do despacho vem do horário agendado em UTC, não do relógio do Worker', async () => {
     // 00:30:59 UTC: o segundo de atraso do disparo não muda o minuto.
@@ -575,4 +616,92 @@ describe('GHSA-h7mg-cq63-vhpq: caminho com terminador de linha codificado passa 
       expect(await res.json()).toEqual({ error: 'Origem não autorizada' })
     },
   )
+})
+
+describe('homologação: modo offline e noindex', () => {
+  const offlineEnv = { ...env, OFFLINE_MODE: '1' } as Env
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it.each([POLLER_AND_DRAIN_CRON, DAILY_EXPORT_CRON, FIXTURE_DISCOVERY_CRON, ROUND_REMINDER_CRON])(
+    'o cron %s não chama provedor, e-mail nem export',
+    async (cron) => {
+      for (const minute of [0, 6, 5, 15]) {
+        await run(cron, Date.UTC(2026, 11, 10, 6, minute), offlineEnv)
+      }
+
+      expect(installOutboundGuard).toHaveBeenCalledWith(offlineEnv)
+      expect(pollActiveMatches).not.toHaveBeenCalled()
+      expect(runProviderDrains).not.toHaveBeenCalled()
+      expect(discoverFixtures).not.toHaveBeenCalled()
+      expect(sendScheduleReleaseEmails).not.toHaveBeenCalled()
+      expect(sendRoundReminders).not.toHaveBeenCalled()
+      expect(sendPauseReturnReminders).not.toHaveBeenCalled()
+      expect(exportRecentDays).not.toHaveBeenCalled()
+      expect(checkQuotaUsage).not.toHaveBeenCalled()
+      expect(clearExpiredSecurityRecords).toHaveBeenCalled()
+    },
+  )
+
+  it('o cron do poller vira o tick offline, que pontua e refaz a parcial', async () => {
+    const scheduledTime = Date.UTC(2026, 11, 10, 6, 30)
+    await run(POLLER_AND_DRAIN_CRON, scheduledTime, offlineEnv)
+
+    expect(runOfflineTick).toHaveBeenCalledWith(offlineEnv.DB, offlineEnv.AE, scheduledTime)
+  })
+
+  it('sem OFFLINE_MODE o poller segue como na produção', async () => {
+    await run(POLLER_AND_DRAIN_CRON, Date.UTC(2026, 11, 10, 6, 30))
+
+    expect(runOfflineTick).not.toHaveBeenCalled()
+    expect(pollActiveMatches).toHaveBeenCalledTimes(1)
+  })
+
+  it('NOINDEX = "1" põe X-Robots-Tag em toda resposta; a produção não manda', async () => {
+    const homolog = await worker.fetch(
+      new Request('http://localhost/rota-que-nao-existe'),
+      { ...env, NOINDEX: '1' } as Env,
+      ctx,
+    )
+    const production = await worker.fetch(new Request('http://localhost/health'), env, ctx)
+
+    expect(homolog.headers.get('X-Robots-Tag')).toBe('noindex')
+    expect(production.headers.get('X-Robots-Tag')).toBeNull()
+  })
+
+  describe('POST /offline/tick', () => {
+    const tick = (runEnv: Env, token?: string) =>
+      worker.fetch(
+        new Request('http://localhost/offline/tick', {
+          method: 'POST',
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        }),
+        runEnv,
+        ctx,
+      )
+
+    it('não existe fora do modo offline, nem sem token configurado', async () => {
+      expect((await tick({ ...env, OFFLINE_TICK_TOKEN: 't' } as Env, 't')).status).toBe(404)
+      expect((await tick(offlineEnv, 't')).status).toBe(404)
+      expect(runOfflineTick).not.toHaveBeenCalled()
+    })
+
+    it('recusa token errado ou ausente', async () => {
+      const runEnv = { ...offlineEnv, OFFLINE_TICK_TOKEN: 'certo' } as Env
+      expect((await tick(runEnv)).status).toBe(401)
+      expect((await tick(runEnv, 'errado')).status).toBe(401)
+      expect(runOfflineTick).not.toHaveBeenCalled()
+    })
+
+    it('com o token, roda o tick e devolve o resumo', async () => {
+      const runEnv = { ...offlineEnv, OFFLINE_TICK_TOKEN: 'certo' } as Env
+      const res = await tick(runEnv, 'certo')
+
+      expect(res.status).toBe(200)
+      expect(await res.json()).toMatchObject({ matchesScored: 0, failures: 0 })
+      expect(runOfflineTick).toHaveBeenCalledTimes(1)
+    })
+  })
 })

@@ -86,7 +86,16 @@ function setupApi(
   return { puts, replicated }
 }
 
-function renderTab(props: { pointsExact?: number } = {}, queryClient = createTestQueryClient()) {
+function renderTab(
+  props: {
+    pointsExact?: number
+    isOwner?: boolean
+    memberCount?: number
+    inviteCode?: string | null
+    groupName?: string
+  } = {},
+  queryClient = createTestQueryClient(),
+) {
   return render(<PredictionsTab groupId="g1" competitionId="c1" userId="u1" {...props} />, {
     queryClient,
   })
@@ -95,7 +104,8 @@ function renderTab(props: { pointsExact?: number } = {}, queryClient = createTes
 const game = (home: string) => screen.getByRole('group', { name: new RegExp(`^${home} contra`) })
 const score = (team: string) => screen.getByLabelText(`Placar ${team}`)
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
-const progress = () => screen.getByRole('status')
+const progress = () =>
+  screen.getAllByRole('status').find((el) => /Faltam|Rodada completa/.test(el.textContent ?? ''))
 const drawnChecks = (container: HTMLElement) => container.querySelectorAll('[data-just-saved]')
 const storedScores = () =>
   Object.keys(
@@ -159,6 +169,37 @@ describe('PredictionsTab – botão único de salvar', () => {
     expect(score('Corinthians')).toHaveValue(1)
     await waitFor(() => expect(localStorage.getItem(KEY)).toBeNull())
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['groups', 'list'], refetchType: 'none' })
+  })
+
+  it('após salvar, oferece compartilhar o palpite; no solo do dono, junto do convite', async () => {
+    const api = setupApi([m1, m2])
+    renderTab({ isOwner: true, memberCount: 1, inviteCode: 'ABCD-EF23', groupName: 'Os Craques' })
+    await startBulkSave()
+    expect(screen.queryByRole('region', { name: 'Palpite salvo' })).not.toBeInTheDocument()
+
+    await api.puts[0].respond(bulkOk(['m1', 'm2']))
+
+    const panel = screen.getByRole('region', { name: 'Palpite salvo' })
+    expect(panel).toHaveTextContent('Manda o card e chama a galera')
+    expect(within(panel).getByRole('button', { name: 'Compartilhar palpite' })).toBeInTheDocument()
+    expect(within(panel).getByRole('button', { name: 'WhatsApp' })).toBeInTheDocument()
+
+    const toggle = within(panel).getByRole('button', { name: /Palpite salvo/ })
+    const bodyId = toggle.getAttribute('aria-controls')
+    const body = bodyId ? document.getElementById(bodyId) : null
+    expect(within(body as HTMLElement).queryByRole('button', { name: 'WhatsApp' })).toBeNull()
+  })
+
+  it('em grupo com mais membros, oferece só o card do palpite', async () => {
+    const api = setupApi([m1, m2])
+    renderTab({ isOwner: true, memberCount: 2, inviteCode: 'ABCD-EF23' })
+    await startBulkSave()
+    await api.puts[0].respond(bulkOk(['m1', 'm2']))
+
+    const panel = screen.getByRole('region', { name: 'Palpite salvo' })
+    expect(panel).toHaveTextContent('Manda pro grupo e começa a resenha')
+    expect(within(panel).getByRole('button', { name: 'Compartilhar palpite' })).toBeInTheDocument()
+    expect(within(panel).queryByRole('button', { name: 'WhatsApp' })).not.toBeInTheDocument()
   })
 
   it('montagem e volta à rodada não desenham o check', async () => {

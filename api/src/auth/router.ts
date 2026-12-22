@@ -13,6 +13,7 @@ import {
   verifyGoogleIdToken,
   type GoogleUserInfo,
 } from './google'
+import { clearCookieOptions, cookieName, cookieOptions } from './cookies'
 import { getFeatureFlags } from './permissions'
 import { signJwt } from './jwt'
 import { requireAuth, resolveSession } from './middleware'
@@ -60,31 +61,6 @@ const KNOWN_OAUTH_ERRORS = new Set([
   'temporarily_unavailable',
 ])
 
-function cookieDomain(baseUrl: string): string | undefined {
-  if (!baseUrl.startsWith('https')) return undefined
-  const hostname = new URL(baseUrl).hostname
-  const parts = hostname.split('.')
-  // api.palpitae.com.br → .palpitae.com.br (shares with palpitae.com.br)
-  return parts.length > 2 ? '.' + parts.slice(1).join('.') : undefined
-}
-
-function cookieOptions(baseUrl: string, maxAge?: number) {
-  const domain = cookieDomain(baseUrl)
-  return {
-    httpOnly: true,
-    secure: baseUrl.startsWith('https'),
-    sameSite: 'Lax' as const,
-    path: '/',
-    ...(domain && { domain }),
-    ...(maxAge !== undefined && { maxAge }),
-  }
-}
-
-function clearCookieOptions(baseUrl: string) {
-  const domain = cookieDomain(baseUrl)
-  return { path: '/', ...(domain && { domain }) }
-}
-
 /**
  * Destino pós-login aceito: só caminho que resolve para a origem do frontend.
  * Vale para a query de `/auth/google` e de novo para o cookie no callback,
@@ -108,15 +84,15 @@ function sameOriginDestination(value: string, frontendUrl: string): URL | null {
  */
 function takeOAuthContext(c: Context<AppContext>) {
   const context = {
-    state: getCookie(c, STATE_COOKIE),
-    nonce: getCookie(c, NONCE_COOKIE),
-    verifier: getCookie(c, VERIFIER_COOKIE),
-    redirect: getCookie(c, REDIRECT_COOKIE) ?? '',
+    state: getCookie(c, cookieName(c.env, STATE_COOKIE)),
+    nonce: getCookie(c, cookieName(c.env, NONCE_COOKIE)),
+    verifier: getCookie(c, cookieName(c.env, VERIFIER_COOKIE)),
+    redirect: getCookie(c, cookieName(c.env, REDIRECT_COOKIE)) ?? '',
     // O cookie vem do navegador: ausente ou fora da lista vira "desconhecida".
-    signupOrigin: parseSignupOrigin(getCookie(c, ORIGIN_COOKIE)),
+    signupOrigin: parseSignupOrigin(getCookie(c, cookieName(c.env, ORIGIN_COOKIE))),
   }
-  const clearOpts = clearCookieOptions(c.env.BASE_URL)
-  for (const name of OAUTH_COOKIES) deleteCookie(c, name, clearOpts)
+  const clearOpts = clearCookieOptions(c.env)
+  for (const name of OAUTH_COOKIES) deleteCookie(c, cookieName(c.env, name), clearOpts)
   return context
 }
 
@@ -129,7 +105,7 @@ type LoginFailure =
   | 'passkey_invalid'
 
 async function inviteCorrFromRequest(c: Context<AppContext>): Promise<string> {
-  return readInviteCorrFromCookie(getCookie(c, INVITE_FUNNEL_COOKIE))
+  return readInviteCorrFromCookie(getCookie(c, cookieName(c.env, INVITE_FUNNEL_COOKIE)))
 }
 
 function recordLoginFailure(c: Context<AppContext>, reason: LoginFailure, inviteCorr: string) {
@@ -178,7 +154,7 @@ async function createSession(
     c.env.JWT_SECRET,
     SESSION_TTL,
   )
-  setCookie(c, SESSION_COOKIE, sessionToken, cookieOptions(c.env.BASE_URL, SESSION_TTL))
+  setCookie(c, cookieName(c.env, SESSION_COOKIE), sessionToken, cookieOptions(c.env, SESSION_TTL))
   tryLogEvent(c.env.AE, 'login_success', {
     blobs: [await hashUserId(user.id), inviteCorr, method],
   })
@@ -236,27 +212,32 @@ authRouter.get('/google', async (c) => {
     codeChallenge: challenge,
   })
 
-  const tempOpts = cookieOptions(c.env.BASE_URL, OAUTH_CONTEXT_TTL)
-  setCookie(c, STATE_COOKIE, state, tempOpts)
-  setCookie(c, NONCE_COOKIE, nonce, tempOpts)
-  setCookie(c, VERIFIER_COOKIE, verifier, tempOpts)
+  const tempOpts = cookieOptions(c.env, OAUTH_CONTEXT_TTL)
+  setCookie(c, cookieName(c.env, STATE_COOKIE), state, tempOpts)
+  setCookie(c, cookieName(c.env, NONCE_COOKIE), nonce, tempOpts)
+  setCookie(c, cookieName(c.env, VERIFIER_COOKIE), verifier, tempOpts)
 
   const origin = c.req.query('origem') ?? ''
   const originIsKnown = parseSignupOrigin(origin).category !== 'desconhecida'
-  setCookie(c, ORIGIN_COOKIE, originIsKnown ? origin : '', tempOpts)
+  setCookie(c, cookieName(c.env, ORIGIN_COOKIE), originIsKnown ? origin : '', tempOpts)
 
   const destination = sameOriginDestination(c.req.query('redirect') ?? '', c.env.FRONTEND_URL)
   const redirectPath = destination
     ? destination.pathname + destination.search + destination.hash
     : ''
-  setCookie(c, REDIRECT_COOKIE, redirectPath, tempOpts)
+  setCookie(c, cookieName(c.env, REDIRECT_COOKIE), redirectPath, tempOpts)
 
   return c.redirect(url)
 })
 
 authRouter.get('/google/one-tap', (c) => {
   const nonce = generateNonce()
-  setCookie(c, ONE_TAP_NONCE_COOKIE, nonce, cookieOptions(c.env.BASE_URL, OAUTH_CONTEXT_TTL))
+  setCookie(
+    c,
+    cookieName(c.env, ONE_TAP_NONCE_COOKIE),
+    nonce,
+    cookieOptions(c.env, OAUTH_CONTEXT_TTL),
+  )
   c.header('Cache-Control', 'no-store')
   return c.json({ clientId: c.env.GOOGLE_CLIENT_ID, nonce })
 })
@@ -272,8 +253,8 @@ authRouter.post(
   validateJson(oneTapBody, () => 'Credencial ou origem inválida'),
   async (c) => {
     const { credential, origem } = c.req.valid('json')
-    const nonce = getCookie(c, ONE_TAP_NONCE_COOKIE)
-    deleteCookie(c, ONE_TAP_NONCE_COOKIE, clearCookieOptions(c.env.BASE_URL))
+    const nonce = getCookie(c, cookieName(c.env, ONE_TAP_NONCE_COOKIE))
+    deleteCookie(c, cookieName(c.env, ONE_TAP_NONCE_COOKIE), clearCookieOptions(c.env))
     const inviteCorr = await inviteCorrFromRequest(c)
     const googleUser = nonce
       ? await verifyGoogleIdToken(credential, c.env.GOOGLE_CLIENT_ID, nonce).catch(() => null)
@@ -357,9 +338,9 @@ authRouter.get('/callback', async (c) => {
 })
 
 authRouter.post('/logout', async (c) => {
-  const token = getCookie(c, SESSION_COOKIE)
+  const token = getCookie(c, cookieName(c.env, SESSION_COOKIE))
   // O cookie sai do navegador mesmo se a revogação no D1 falhar.
-  deleteCookie(c, SESSION_COOKIE, clearCookieOptions(c.env.BASE_URL))
+  deleteCookie(c, cookieName(c.env, SESSION_COOKIE), clearCookieOptions(c.env))
   if (token) {
     try {
       await revokeSession(token, c.env.JWT_SECRET, c.env.DB)
@@ -389,7 +370,7 @@ authRouter.post('/logout-all', requireAuth, async (c) => {
     )
     return c.json({ error: 'Não foi possível encerrar as sessões no servidor' }, 503)
   }
-  deleteCookie(c, SESSION_COOKIE, clearCookieOptions(c.env.BASE_URL))
+  deleteCookie(c, cookieName(c.env, SESSION_COOKIE), clearCookieOptions(c.env))
   logEvent(c.env.AE, 'logout_all', { blobs: [await hashUserId(userId)] })
   return c.json({ ok: true })
 })
@@ -425,9 +406,9 @@ authRouter.post('/passkeys/register/options', requireFrontendOrigin, requireAuth
   })
   setCookie(
     c,
-    PASSKEY_REGISTER_COOKIE,
+    cookieName(c.env, PASSKEY_REGISTER_COOKIE),
     challengeId,
-    cookieOptions(c.env.BASE_URL, PASSKEY_CHALLENGE_TTL_SECONDS),
+    cookieOptions(c.env, PASSKEY_CHALLENGE_TTL_SECONDS),
   )
   c.header('Cache-Control', 'no-store')
   return c.json(options)
@@ -443,8 +424,8 @@ authRouter.post(
     if (reauth) return reauth
 
     const userId = c.get('userId')
-    const challengeId = getCookie(c, PASSKEY_REGISTER_COOKIE)
-    deleteCookie(c, PASSKEY_REGISTER_COOKIE, clearCookieOptions(c.env.BASE_URL))
+    const challengeId = getCookie(c, cookieName(c.env, PASSKEY_REGISTER_COOKIE))
+    deleteCookie(c, cookieName(c.env, PASSKEY_REGISTER_COOKIE), clearCookieOptions(c.env))
     if (!challengeId) {
       return c.json({ error: 'passkey_invalid' }, 401)
     }
@@ -491,9 +472,9 @@ authRouter.post('/passkeys/login/options', requireFrontendOrigin, async (c) => {
   })
   setCookie(
     c,
-    PASSKEY_LOGIN_COOKIE,
+    cookieName(c.env, PASSKEY_LOGIN_COOKIE),
     challengeId,
-    cookieOptions(c.env.BASE_URL, PASSKEY_CHALLENGE_TTL_SECONDS),
+    cookieOptions(c.env, PASSKEY_CHALLENGE_TTL_SECONDS),
   )
   c.header('Cache-Control', 'no-store')
   return c.json(options)
@@ -504,8 +485,8 @@ authRouter.post(
   requireFrontendOrigin,
   validateJson(authenticationResponseBody, () => 'Resposta de passkey inválida'),
   async (c) => {
-    const challengeId = getCookie(c, PASSKEY_LOGIN_COOKIE)
-    deleteCookie(c, PASSKEY_LOGIN_COOKIE, clearCookieOptions(c.env.BASE_URL))
+    const challengeId = getCookie(c, cookieName(c.env, PASSKEY_LOGIN_COOKIE))
+    deleteCookie(c, cookieName(c.env, PASSKEY_LOGIN_COOKIE), clearCookieOptions(c.env))
     const inviteCorr = await inviteCorrFromRequest(c)
     if (!challengeId) {
       recordLoginFailure(c, 'passkey_invalid', inviteCorr)
@@ -556,7 +537,7 @@ authRouter.delete('/passkeys/:id', requireFrontendOrigin, requireAuth, async (c)
 })
 
 authRouter.get('/me', async (c) => {
-  const token = getCookie(c, SESSION_COOKIE)
+  const token = getCookie(c, cookieName(c.env, SESSION_COOKIE))
   if (!token) return c.json({ authenticated: false }, 200)
 
   const session = await resolveSession(c)

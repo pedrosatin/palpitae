@@ -5,6 +5,7 @@ import { renderWithQuery as render } from '../../test-utils'
 import { makeMatch } from '../matchFixtures'
 import type { Match, Prediction } from '../MatchCard/types'
 import RoundSummary from './RoundSummary'
+import { trackEvent } from '../../analytics/ga'
 
 vi.mock('../../analytics/ga', () => ({ trackEvent: vi.fn() }))
 
@@ -96,7 +97,13 @@ function mockGroupApi(
 function renderSummary(
   matches: Match[],
   mine: Prediction[],
-  extras: { inviteCode?: string; publicId?: string; isOwner?: boolean } = {},
+  extras: {
+    inviteCode?: string
+    publicId?: string
+    isOwner?: boolean
+    doubleMatchEnabled?: boolean
+    pointsExact?: number
+  } = {},
 ) {
   return render(
     <RoundSummary
@@ -106,10 +113,11 @@ function renderSummary(
       selectedRound="34"
       roundMatches={matches}
       predictions={new Map(mine.map((p) => [p.match_id, p]))}
-      pointsExact={3}
+      pointsExact={extras.pointsExact ?? 3}
       inviteCode={extras.inviteCode}
       publicId={extras.publicId}
       isOwner={extras.isOwner}
+      doubleMatchEnabled={extras.doubleMatchEnabled}
     />,
   )
 }
@@ -173,7 +181,30 @@ describe('RoundSummary', () => {
     expect(
       screen.getByText('Bruno levou o título de rei da rodada, com 5 pontos.'),
     ).toBeInTheDocument()
+    expect(
+      screen.getByText('Carla ficou com a lanterna da rodada, com 0 pontos.'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Você e Bruno cravaram 2 placares exatos.')).toBeInTheDocument()
     expect(screen.queryByText(/ainda vale pontos/)).not.toBeInTheDocument()
+  })
+
+  it('mostra o estado sem cravada e omite lanterna quando todos empatam', async () => {
+    mockGroupApi([
+      groupPick('me', 'a', 1, 0, 1),
+      groupPick('u2', 'a', 1, 0, 1),
+      groupPick('u3', 'a', 1, 0, 1),
+    ])
+    renderSummary([done('a', 2, 1)], [own('a', 1, 0, 1)])
+    expect(await screen.findByText(/1º de 3/)).toBeInTheDocument()
+    expect(screen.queryByText(/lanterna/)).not.toBeInTheDocument()
+    expect(screen.getByText('Ninguém cravou o placar nesta rodada.')).toBeInTheDocument()
+  })
+
+  it('grupo só de vencedor não diz que ninguém cravou quando alguém acertou o placar', async () => {
+    mockGroupApi([groupPick('me', 'a', 2, 1, 1)])
+    renderSummary([done('a', 2, 1)], [own('a', 2, 1, 1)], { pointsExact: 0 })
+    expect(await screen.findByText(/1º de 3/)).toBeInTheDocument()
+    expect(screen.queryByText(/cravou/i)).not.toBeInTheDocument()
   })
 
   it('reserva o lugar da colocação e do compartilhar enquanto o grupo carrega', async () => {
@@ -181,11 +212,11 @@ describe('RoundSummary', () => {
     renderSummary(matches, [own('a', 2, 1, 3)])
     const region = screen.getByRole('region', { name: 'Resumo da rodada' })
     expect(region).toHaveAttribute('aria-busy', 'true')
-    expect(region.querySelectorAll('[aria-hidden="true"]')).toHaveLength(3)
+    expect(region.querySelectorAll('[aria-hidden="true"]:not(svg)')).toHaveLength(3)
 
     await screen.findByRole('button', { name: 'Compartilhar rodada' })
     expect(region).not.toHaveAttribute('aria-busy')
-    expect(region.querySelectorAll('[aria-hidden="true"]')).toHaveLength(0)
+    expect(region.querySelectorAll('[aria-hidden="true"]:not(svg)')).toHaveLength(0)
   })
 
   it('rodada com jogo adiado mostra o resumo parcial e o aviso', async () => {
@@ -225,6 +256,48 @@ describe('RoundSummary', () => {
     expect(screen.getByRole('region', { name: 'Resumo da rodada' })).toHaveTextContent(/3\s*pontos/)
     await waitFor(() => expect(globalThis.fetch).toHaveBeenCalled())
     expect(screen.queryByRole('button', { name: 'Compartilhar rodada' })).not.toBeInTheDocument()
+  })
+
+  it('comemora o jogo em dobro cravado de quem vê e leva ao cartão', async () => {
+    mockGroupApi([{ ...groupPick('me', 'a', 2, 1, 3), multiplier: 2 }])
+    renderSummary(matches, [{ ...own('a', 2, 1, 3), multiplier: 2 }])
+    expect(
+      await screen.findByText('Você cravou o jogo em dobro: Brasil 2 x 1 Argentina, 6 pontos.'),
+    ).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: 'Compartilhar rodada' }))
+    expect(mockRender).toHaveBeenCalledWith(
+      expect.objectContaining({ doubledExactLine: 'BRA 2 x 1 ARG · 6 pontos' }),
+    )
+    expect(trackEvent).toHaveBeenCalledWith('click_resumo_rodada_compartilhar', {
+      doubled_exact: 1,
+    })
+  })
+
+  it('não comemora o dobro cravado de outro membro nem o próprio sem cravada', async () => {
+    mockGroupApi([
+      { ...groupPick('u2', 'a', 2, 1, 3), multiplier: 2 },
+      { ...groupPick('me', 'a', 1, 0, 1), multiplier: 2 },
+    ])
+    renderSummary(matches, [{ ...own('a', 1, 0, 1), multiplier: 2 }])
+    await userEvent.click(await screen.findByRole('button', { name: 'Compartilhar rodada' }))
+    expect(screen.queryByText(/jogo em dobro/)).not.toBeInTheDocument()
+    expect(mockRender).toHaveBeenCalledWith(expect.objectContaining({ doubledExactLine: null }))
+    expect(trackEvent).toHaveBeenCalledWith('click_resumo_rodada_compartilhar', {
+      doubled_exact: 0,
+    })
+  })
+
+  it('grupo com o dobro desligado não comemora', async () => {
+    mockGroupApi([{ ...groupPick('me', 'a', 2, 1, 3), multiplier: 2 }])
+    renderSummary(matches, [{ ...own('a', 2, 1, 3), multiplier: 2 }], {
+      doubleMatchEnabled: false,
+    })
+    await userEvent.click(await screen.findByRole('button', { name: 'Compartilhar rodada' }))
+    expect(screen.queryByText(/jogo em dobro/)).not.toBeInTheDocument()
+    expect(mockRender).toHaveBeenCalledWith(expect.objectContaining({ doubledExactLine: null }))
+    expect(trackEvent).toHaveBeenCalledWith('click_resumo_rodada_compartilhar', {
+      doubled_exact: 0,
+    })
   })
 
   it('compartilha pelo menu nativo quando o aparelho aceita arquivo', async () => {
@@ -727,5 +800,58 @@ describe('RoundSummary', () => {
     expect(region).toHaveTextContent(/3\s*pontos/)
     expect(region).toHaveTextContent(/1\s*placar exato/)
     expect(await screen.findByText(/1º de 3/)).toBeInTheDocument()
+  })
+
+  describe('acordeon', () => {
+    const groupPicks = [
+      groupPick('me', 'a', 2, 1, 3),
+      groupPick('me', 'b', 1, 1, 1),
+      groupPick('u2', 'a', 1, 0, 1),
+      groupPick('u2', 'b', 0, 0, 3),
+      groupPick('u2', 'c', 0, 2, 1),
+    ]
+    const toggle = () => screen.getByRole('button', { name: /^Resumo da rodada/ })
+    const body = () => document.getElementById(toggle().getAttribute('aria-controls') ?? '')
+
+    it('nasce fechado, com o rei e as cravadas numa linha só no cabeçalho', async () => {
+      mockGroupApi(groupPicks)
+      renderSummary(matches, [own('a', 2, 1, 3), own('b', 1, 1, 1)])
+
+      expect(toggle()).toHaveAttribute('aria-expanded', 'false')
+      expect(toggle()).toHaveTextContent('Você fez 4 pontos')
+      await waitFor(() => expect(toggle()).toHaveTextContent('Rei: Bruno · 2 cravaram'))
+      expect(body()).toHaveAttribute('data-collapsed', 'true')
+      expect(body()).toHaveTextContent('Carla ficou com a lanterna da rodada')
+    })
+
+    it('o toque no cabeçalho abre e fecha o corpo', async () => {
+      mockGroupApi(groupPicks)
+      renderSummary(matches, [own('a', 2, 1, 3), own('b', 1, 1, 1)])
+      await screen.findByRole('button', { name: 'Compartilhar rodada' })
+
+      await userEvent.click(toggle())
+      expect(toggle()).toHaveAttribute('aria-expanded', 'true')
+      await waitFor(() => expect(body()).not.toHaveAttribute('data-collapsed'))
+      expect(trackEvent).toHaveBeenCalledWith('click_resumo_rodada_expandir', { expanded: 1 })
+
+      await userEvent.click(toggle())
+      expect(toggle()).toHaveAttribute('aria-expanded', 'false')
+      await waitFor(() => expect(body()).toHaveAttribute('data-collapsed', 'true'))
+    })
+
+    it('compartilha do cabeçalho sem abrir o corpo, com o dobro cravado no corpo', async () => {
+      mockGroupApi([{ ...groupPick('me', 'a', 2, 1, 3), multiplier: 2 }])
+      renderSummary(matches, [{ ...own('a', 2, 1, 3), multiplier: 2 }])
+
+      expect(body()).toHaveTextContent('Você cravou o jogo em dobro')
+      await userEvent.click(await screen.findByRole('button', { name: 'Compartilhar rodada' }))
+      expect(toggle()).toHaveAttribute('aria-expanded', 'false')
+      expect(mockRender).toHaveBeenCalledWith(
+        expect.objectContaining({ doubledExactLine: 'BRA 2 x 1 ARG · 6 pontos' }),
+      )
+      expect(trackEvent).toHaveBeenCalledWith('click_resumo_rodada_compartilhar', {
+        doubled_exact: 1,
+      })
+    })
   })
 })

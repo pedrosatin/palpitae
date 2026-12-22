@@ -11,6 +11,74 @@
   color: var(--color-text-muted);
 }
 
+.rulesToggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-1) 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--duration-press) var(--ease-out);
+}
+
+.rulesToggle:active {
+  transform: scale(var(--scale-press));
+}
+
+.rulesText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  flex: 1;
+  min-width: 0;
+}
+
+.rulesTitle {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
+}
+
+.rulesSummary {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.rulesChevron {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--color-text-secondary);
+  transform: rotate(90deg);
+  transition: transform var(--duration-collapse) var(--ease-out);
+}
+
+.rulesChevron[data-open] {
+  transform: rotate(-90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rulesChevron {
+    transition: none;
+  }
+}
+
+.rulesBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding-top: var(--space-3);
+}
+
 .presetGrid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -148,6 +216,33 @@
 .visibilityDesc {
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
+}
+
+.doubleMatchLabel {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.doubleMatchLabel input {
+  margin-top: 0.2em;
+}
+
+@media (pointer: coarse) {
+  .doubleMatchLabel {
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .doubleMatchLabel input {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin: 0;
+  }
 }
 
 .inviteLabel {

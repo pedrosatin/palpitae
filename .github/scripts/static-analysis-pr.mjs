@@ -154,12 +154,16 @@ function prepareBaseline(root, baseline) {
   }
 }
 
+export function analysisUpstream(baseRef) {
+  return baseRef === "dev" ? "origin/dev" : "origin/main";
+}
+
 function main() {
   const qltyBin = process.env.QLTY_BIN ?? "qlty";
   run(qltyBin, ["--version"], process.cwd());
 
   const root = run("git", ["rev-parse", "--show-toplevel"], process.cwd()).trim();
-  const upstream = "origin/main";
+  const upstream = analysisUpstream(process.env.GITHUB_BASE_REF);
   const base = run("git", ["merge-base", "HEAD", upstream], root).trim();
   const renameFields = run("git", ["diff", "--find-renames", "--diff-filter=R", "--name-status", "-z", base], root).split("\0");
   const renames = new Map();

@@ -1,4 +1,5 @@
 import type { AnalyticsEngineDataset, D1Database } from '@cloudflare/workers-types'
+import { preseasonPendingSql } from '../competitions/preseason'
 import { type PilotAccess, withPilotAccess } from '../auth/permissions'
 import { notBannedSql } from '../groups/ranking'
 import { lockedSql } from '../matches/locking'
@@ -318,6 +319,7 @@ export const PENDING_MATCHES_SQL = `SELECT
          AND m.start_time < ?
          AND m.postponed = 0
          AND NOT ${lockedSql('m')}
+         AND NOT (${preseasonPendingSql})
          AND u.email_unsubscribed_at IS NULL
          AND ${notBannedSql('gm')}
          AND NOT EXISTS (
@@ -554,13 +556,13 @@ function reminderCorrelationId(userId: string, reminderDate: string): string {
   return `lembrete-diario/${userId}/${reminderDate}`
 }
 
-function isDefinitiveResendRefusal(err: unknown): err is EmailError {
+export function isDefinitiveResendRefusal(err: unknown): err is EmailError {
   if (!(err instanceof EmailError)) return false
   if (err.status === 409) return false
   return !isTransientEmailError(err)
 }
 
-function marksResendUnavailable(err: EmailError): boolean {
+export function marksResendUnavailable(err: EmailError): boolean {
   return err.quotaExceeded || err.status === 401 || err.status === 403
 }
 

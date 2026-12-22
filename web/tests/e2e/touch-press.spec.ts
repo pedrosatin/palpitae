@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { demoData } from './support/demoData.ts'
 import { DEMO, holdPress, openSignedIn } from './support/mockApi.ts'
+import { openGroupRules } from './support/createGroup.ts'
 
 const predictions = `/grupos/${DEMO.ownerGroupId}?tab=predictions`
 const IDENTITY = ['none', 'matrix(1, 0, 0, 1, 0, 0)']
@@ -224,6 +225,7 @@ test.describe('com toque', () => {
     await page.getByRole('button', { name: 'Criar grupo' }).first().tap()
     const dialog = page.getByRole('dialog', { name: 'Criar grupo' })
     await expect(dialog).not.toHaveAttribute('data-starting-style')
+    await openGroupRules(dialog)
     await expectScalePress(page, dialog.locator('[class*="presetBtn"]').last(), 0.97)
     await expectScalePress(page, dialog.locator('[class*="visibilityOption_"]').last(), 0.97)
   })

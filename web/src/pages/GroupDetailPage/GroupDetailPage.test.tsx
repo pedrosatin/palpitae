@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import * as ga from '../../analytics/ga'
 import GroupDetailPage from './GroupDetailPage'
+import { groupDetailQueryKey } from './hooks'
 
 vi.mock('../../analytics/ga', () => ({ trackEvent: vi.fn() }))
 const mockTrackEvent = vi.mocked(ga.trackEvent)
@@ -124,7 +125,11 @@ const baseGroup = {
 }
 
 function mockGroupFetch(
-  group: typeof baseGroup & { public_id?: string; join_requests_enabled?: boolean } = baseGroup,
+  group: typeof baseGroup & {
+    public_id?: string
+    join_requests_enabled?: boolean
+    preseason?: { schedule_expected_on: string }
+  } = baseGroup,
   ok = true,
 ) {
   vi.spyOn(globalThis, 'fetch').mockResolvedValue({
@@ -481,19 +486,45 @@ describe('GroupDetailPage – invite section', () => {
     vi.restoreAllMocks()
   })
 
-  it('só mostra o convite no modal, inclusive para o dono sozinho', async () => {
+  it('mostra a faixa de convite no grupo solo e mantém o diálogo sob demanda', async () => {
     mockGroupFetch({ ...baseGroup, is_admin: true, member_count: 1 })
     renderPage()
 
-    const trigger = await screen.findByRole('button', { name: 'Convidar' })
+    const banner = await screen.findByRole('region', { name: 'Convite do bolão' })
+    expect(banner).toHaveTextContent(/ainda só tem você/)
+    expect(within(banner).getByRole('button', { name: 'WhatsApp' })).toBeInTheDocument()
+    expect(within(banner).getByRole('button', { name: 'Copiar link' })).toBeInTheDocument()
     expect(screen.queryByText('INV001')).not.toBeInTheDocument()
+
+    const trigger = screen.getByRole('button', { name: 'Convidar' })
     await userEvent.click(trigger)
     const dialog = await screen.findByRole('dialog', { name: 'Convidar membros' })
     expect(within(dialog).getByText('INV001')).toBeInTheDocument()
-    expect(within(dialog).getByText(/ainda só tem você/)).toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(dialog).not.toBeInTheDocument())
     expect(trigger).toHaveFocus()
+    expect(screen.getByRole('region', { name: 'Convite do bolão' })).toBeInTheDocument()
+  })
+
+  it('esconde a faixa de convite quando o grupo deixa de ser solo', async () => {
+    mockGroupFetch({ ...baseGroup, is_admin: true, member_count: 2 })
+    renderPage()
+
+    await screen.findByTestId('predictions-tab')
+    expect(screen.queryByRole('region', { name: 'Convite do bolão' })).not.toBeInTheDocument()
+  })
+
+  it('mostra a faixa de convite solo também na pré-temporada', async () => {
+    mockGroupFetch({
+      ...baseGroup,
+      is_admin: true,
+      member_count: 1,
+      preseason: { schedule_expected_on: '2027-01-10' },
+    })
+    renderPage()
+
+    expect(await screen.findByRole('region', { name: 'Convite do bolão' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Pré-temporada' })).toBeInTheDocument()
   })
 
   it('hides the invite from non-admin members', async () => {
@@ -929,4 +960,35 @@ describe('GroupDetailPage – coluna do ranking no desktop', () => {
     expect(screen.getByTestId('predictions-tab')).toBeInTheDocument()
     expect(screen.getAllByTestId('leaderboard-tab')).toHaveLength(1)
   })
+})
+
+it('mostra os membros e o ranking vazio até a primeira rodada abrir', async () => {
+  const waiting = {
+    ...baseGroup,
+    preseason: { schedule_expected_on: '2027-01-10' },
+    competition_type: 'league' as const,
+  }
+  const open = { ...baseGroup, ranking_pending: true }
+  mockGroupFetchSequence({ body: { group: waiting } }, { body: { group: open } })
+  const { queryClient } = renderPage()
+
+  expect(await screen.findByRole('heading', { name: 'Pré-temporada' })).toBeInTheDocument()
+  expect(screen.getByText(/10 de janeiro/)).toBeInTheDocument()
+  expect(screen.getByTestId('members-tab')).toBeInTheDocument()
+  expect(screen.queryByTestId('predictions-tab')).not.toBeInTheDocument()
+
+  await userEvent.setup().click(screen.getByRole('link', { name: 'Ranking' }))
+  expect(screen.getByText('O ranking começa depois que os primeiros palpites forem pontuados.')).toBeInTheDocument()
+  expect(screen.queryByTestId('leaderboard-tab')).not.toBeInTheDocument()
+
+  await userEvent.setup().click(screen.getByRole('link', { name: 'Tabela' }))
+  expect(screen.getAllByText(/tabela saia em 10 de janeiro/).length).toBeGreaterThan(1)
+  expect(screen.queryByTestId('standings-tab')).not.toBeInTheDocument()
+
+  await act(async () => {
+    await queryClient.invalidateQueries({ queryKey: groupDetailQueryKey(baseGroup.id) })
+  })
+  await userEvent.setup().click(screen.getByRole('link', { name: 'Palpitar' }))
+  expect(await screen.findByTestId('predictions-tab')).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Pré-temporada' })).not.toBeInTheDocument()
 })

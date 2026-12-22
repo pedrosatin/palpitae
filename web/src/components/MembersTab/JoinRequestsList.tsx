@@ -64,11 +64,12 @@ function mergeWithExiting(
   return list
 }
 
-export function useJoinRequests(groupId: string, refetchOnMount = true) {
+export function useJoinRequests(groupId: string, refetchOnMount = true, enabled = true) {
   return useQuery({
     queryKey: joinRequestsQueryKey(groupId),
     queryFn: ({ signal }) => fetchJoinRequests(groupId, signal),
     refetchOnMount,
+    enabled,
   })
 }
 

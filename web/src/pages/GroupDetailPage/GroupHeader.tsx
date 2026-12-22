@@ -55,6 +55,8 @@ interface GroupHeaderProps {
   isAdmin: boolean
   onOpenRename: () => void
   onOpenRules?: () => void
+  onContinueSeason?: () => void
+  continueSeasonLabel?: string
   onDeleteGroup: () => void
   deleting: boolean
   onLeaveGroup: () => void
@@ -73,6 +75,8 @@ function GroupMenu({
   isAdmin,
   onOpenRename,
   onOpenRules,
+  onContinueSeason,
+  continueSeasonLabel,
   onDeleteGroup,
   deleting,
   onLeaveGroup,
@@ -143,6 +147,14 @@ function GroupMenu({
             )}
             {isAdmin ? (
               <>
+                {onContinueSeason && (
+                  <Menu.Item
+                    className={styles.menuItemNeutral}
+                    onClick={fromTrigger(onContinueSeason)}
+                  >
+                    {continueSeasonLabel ?? 'Continuar na próxima temporada'}
+                  </Menu.Item>
+                )}
                 <Menu.Item className={styles.menuItemNeutral} onClick={fromTrigger(onOpenRename)}>
                   Configurações do grupo
                 </Menu.Item>

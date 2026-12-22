@@ -1,7 +1,7 @@
 import type { D1Database } from '@cloudflare/workers-types'
 
 /** Pontos de um palpite no ranking. Exige o alias `p` para `predictions`. */
-export const PREDICTION_POINTS_SQL = 'p.points_awarded + p.penalty_points + p.classified_points'
+export const PREDICTION_POINTS_SQL = '(p.points_awarded + p.penalty_points + p.classified_points) * p.multiplier'
 
 /** 1 quando o palpite cravou o placar. Exige os aliases `p` (`predictions`) e `g` (`groups`). */
 export const EXACT_HIT_SQL =
@@ -86,8 +86,8 @@ function rankingDeltaStatement(db: D1Database) {
   return db.prepare(
     `INSERT INTO leaderboard (group_id, user_id, total_points, exact_hits, last_updated)
      SELECT p.group_id, p.user_id,
-       SUM(json_extract(scored.value, '$[1]') + json_extract(scored.value, '$[2]')
-         + json_extract(scored.value, '$[3]') * g.points_classified
+       SUM((json_extract(scored.value, '$[1]') + json_extract(scored.value, '$[2]')
+         + json_extract(scored.value, '$[3]') * g.points_classified) * json_extract(scored.value, '$[4]')
          - (${PREDICTION_POINTS_SQL})),
        SUM((CASE WHEN g.points_exact > g.points_winner
               AND json_extract(scored.value, '$[1]') = g.points_exact THEN 1 ELSE 0 END)
@@ -115,7 +115,8 @@ export function writeStatements(
     `UPDATE predictions SET points_awarded = json_extract(scored.value, '$[1]'),
        penalty_points = json_extract(scored.value, '$[2]'),
        classified_points = json_extract(scored.value, '$[3]')
-         * (SELECT points_classified FROM groups WHERE id = predictions.group_id)
+         * (SELECT points_classified FROM groups WHERE id = predictions.group_id),
+       multiplier = json_extract(scored.value, '$[4]')
      FROM json_each(?) AS scored
      WHERE predictions.id = json_extract(scored.value, '$[0]') AND ${UNCHANGED_RESULT_SQL}
        AND EXISTS (SELECT 1 FROM groups g WHERE g.id = predictions.group_id AND ${ACTIVE_GROUP_SQL})`,
@@ -138,4 +139,3 @@ export function writeStatements(
   }
   return statements
 }
-

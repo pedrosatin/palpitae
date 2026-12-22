@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach, Mock } from 'vitest'
 import { renderHook as rtlRenderHook, waitFor, act } from '@testing-library/react'
 import { groupDetailQueryKey, useGroupActions, useGroupDetail, useGroupTabs } from './hooks'
 import { useNavigate, NavigateFunction, MemoryRouter, useLocation } from 'react-router-dom'
+import { livePartialQueryKey } from '../../hooks/useLivePartial'
 import { roundStandingsQueryKey } from '../../hooks/useRoundStandings'
 import { apiFetch } from '../../lib/api'
 import { groupMembersQueryKey } from '../../lib/groupMembers'
@@ -108,6 +109,7 @@ describe('useGroupActions', () => {
       })
       queryClient.setQueryData(groupMembersQueryKey('g1'), [])
       queryClient.setQueryData(roundStandingsQueryKey('g1'), { round: '1', standings: [] })
+      queryClient.setQueryData(livePartialQueryKey('g1'), { status: 'none' })
       queryClient.setQueryData(['groups', 'join-requests', 'g1'], [])
       const { result } = renderHook(() => useGroupActions('g1', mockUser), { queryClient })
 
@@ -137,6 +139,7 @@ describe('useGroupActions', () => {
       expect(queryClient.getQueryData(groupPredictionsQueryKey('g1'))).toBeUndefined()
       expect(queryClient.getQueryData(groupMembersQueryKey('g1'))).toBeUndefined()
       expect(queryClient.getQueryData(roundStandingsQueryKey('g1'))).toBeUndefined()
+      expect(queryClient.getQueryData(livePartialQueryKey('g1'))).toBeUndefined()
       expect(queryClient.getQueryData(['groups', 'join-requests', 'g1'])).toBeUndefined()
       expect(mockNavigate).toHaveBeenCalledWith('/', { replace: true })
       expect(result.current.leaving).toBe(false)

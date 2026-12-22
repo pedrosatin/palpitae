@@ -19,6 +19,10 @@ const competitions = [
   },
 ]
 
+async function openRules() {
+  await userEvent.click(screen.getByRole('button', { name: /^Regras do grupo/ }))
+}
+
 const defaultProps = {
   isOpen: true,
   onClose: vi.fn(),
@@ -165,6 +169,23 @@ describe('CreateGroupModal', () => {
     })
   })
 
+  it('começa com as regras recolhidas e o resumo acompanha a escolha', async () => {
+    mockFetchCompetitions()
+    renderWithQuery(<CreateGroupModal {...defaultProps} />)
+    const toggle = screen.getByRole('button', { name: /^Regras do grupo/ })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle).toHaveTextContent('Clássico (3/1 pts) · Oculto até o jogo · Dobro ligado')
+    expect(screen.queryByText('Visibilidade dos palpites')).not.toBeInTheDocument()
+
+    await userEvent.click(toggle)
+    await userEvent.click(screen.getByRole('button', { name: 'Só vencedor' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Sempre visível/ }))
+    await userEvent.click(screen.getByRole('checkbox', { name: /vale o dobro dos pontos/ }))
+
+    expect(toggle).toHaveTextContent('Só vencedor (0/1 pts) · Sempre visível · Dobro desligado')
+    expect(mockTrackEvent).toHaveBeenCalledWith('click_create_group_regras', { open: true })
+  })
+
   it('shows error message on API failure', async () => {
     mockFetchCompetitions()
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
@@ -269,6 +290,22 @@ describe('CreateGroupModal com a competição pedida pelo link', () => {
       </>
     )
   }
+
+  it('sem link, abre na competição em pré-temporada', async () => {
+    mockList([serieA2026, { ...serieA2027, preseason: true }])
+    renderWithQuery(<CreateGroupModal {...defaultProps} />)
+
+    expect(await screen.findByLabelText('Competição')).toHaveValue('bsa-2027')
+  })
+
+  it('a competição do link vale mais que a pré-temporada', async () => {
+    mockList([serieA2026, { ...serieA2027, preseason: true }])
+    renderWithQuery(
+      <CreateGroupModal {...defaultProps} preferredCompetitionSlug={serieA2026.slug} />,
+    )
+
+    expect(await screen.findByLabelText('Competição')).toHaveValue('bsa-2026')
+  })
 
   it('abre com a competição do link escolhida, mesmo fora da primeira posição', async () => {
     mockList([serieA2026, serieA2027])
@@ -392,6 +429,26 @@ describe('CreateGroupModal aviso em teste', () => {
     )
   })
 
+  it('explica a pré-temporada e mantém o ano no nome', async () => {
+    mockList([
+      {
+        id: 'bsa-2027',
+        name: 'Brasileirão Série A',
+        slug: 'campeonato-brasileiro-serie-a-2027',
+        season: '2027',
+        status: 'upcoming',
+        preseason: true,
+      },
+    ])
+    renderWithQuery(<CreateGroupModal {...defaultProps} />)
+    expect(
+      await screen.findByRole('option', { name: 'Brasileirão Série A 2027' }),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText('Competição')).toHaveAccessibleDescription(
+      /os jogos entram quando a tabela sair/,
+    )
+  })
+
   it('não mostra aviso na competição validada', async () => {
     mockList([
       {
@@ -500,6 +557,7 @@ describe('CreateGroupModal – analytics', () => {
     renderWithQuery(<CreateGroupModal {...defaultProps} />)
     await waitFor(() => screen.getByLabelText('Nome do grupo'))
 
+    await openRules()
     await userEvent.click(screen.getByRole('button', { name: 'Personalizado' }))
     expect(mockTrackEvent).toHaveBeenCalledWith('click_create_group_preset_selecionado', {
       preset: 'custom',
@@ -540,6 +598,35 @@ describe('CreateGroupModal – scoring config', () => {
     expect(body.points_exact).toBe(3)
     expect(body.points_winner).toBe(1)
     expect(body.predictions_visibility).toBe('hidden')
+    expect(body.double_match_enabled).toBe(true)
+  })
+
+  it('sends double_match_enabled false when the admin disables the toggle', async () => {
+    mockFetchCompetitions()
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        group: { id: 'g1', name: 'X', invite_code: 'INV' },
+      }),
+    } as Response)
+
+    renderWithQuery(<CreateGroupModal {...defaultProps} />)
+    await waitFor(() => screen.getByLabelText('Nome do grupo'))
+    await userEvent.type(screen.getByLabelText('Nome do grupo'), 'Grupo')
+
+    await openRules()
+    const toggle = screen.getByRole('checkbox', { name: /Cada pessoa escolhe um jogo da rodada/ })
+    expect(toggle).toBeChecked()
+    await userEvent.click(toggle)
+    expect(mockTrackEvent).toHaveBeenCalledWith('click_create_group_jogo_em_dobro', {
+      enabled: false,
+    })
+
+    await userEvent.click(screen.getByRole('button', { name: /criar/i }))
+
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2))
+    const body = JSON.parse((fetchSpy.mock.calls[1][1] as RequestInit).body as string)
+    expect(body.double_match_enabled).toBe(false)
   })
 
   it('toggles the scoring help text on tap (works without hover) and tracks it', async () => {
@@ -547,6 +634,7 @@ describe('CreateGroupModal – scoring config', () => {
     renderWithQuery(<CreateGroupModal {...defaultProps} />)
     await waitFor(() => screen.getByLabelText('Nome do grupo'))
 
+    await openRules()
     const infoBtn = screen.getByRole('button', { name: 'Vencedor' })
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
 
@@ -565,6 +653,7 @@ describe('CreateGroupModal – scoring config', () => {
     renderWithQuery(<CreateGroupModal {...defaultProps} />)
     await waitFor(() => screen.getByLabelText('Nome do grupo'))
 
+    await openRules()
     expect(screen.getByLabelText(/placar exato/i, { selector: 'input' })).toBeDisabled()
 
     await userEvent.click(screen.getByRole('button', { name: 'Personalizado' }))
@@ -583,6 +672,7 @@ describe('CreateGroupModal – scoring config', () => {
     renderWithQuery(<CreateGroupModal {...defaultProps} />)
     await waitFor(() => screen.getByLabelText('Nome do grupo'))
     await userEvent.type(screen.getByLabelText('Nome do grupo'), 'Grupo')
+    await openRules()
     await userEvent.click(screen.getByRole('button', { name: 'Só vencedor' }))
     await userEvent.click(screen.getByRole('button', { name: /criar/i }))
 
@@ -599,6 +689,7 @@ describe('CreateGroupModal – scoring config', () => {
     renderWithQuery(<CreateGroupModal {...defaultProps} />)
     await waitFor(() => screen.getByLabelText('Nome do grupo'))
     await userEvent.type(screen.getByLabelText('Nome do grupo'), 'Grupo')
+    await openRules()
     await userEvent.click(screen.getByRole('button', { name: 'Personalizado' }))
 
     const exact = screen.getByLabelText(/placar exato/i, { selector: 'input' })
@@ -726,6 +817,7 @@ describe('CreateGroupModal – cada abertura tem o próprio envio', () => {
 
     await waitFor(() => screen.getByRole('option', { name: /Copa 2026/ }))
     await userEvent.type(screen.getByLabelText('Nome do grupo'), 'Primeiro')
+    await openRules()
     await userEvent.click(screen.getByRole('button', { name: 'Só vencedor' }))
     await userEvent.click(screen.getByRole('button', { name: 'Criar grupo' }))
 

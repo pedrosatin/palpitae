@@ -943,3 +943,19 @@ describe('MatchCard – fallback do escudo', () => {
     expect(screen.getByRole('img', { name: 'WOL' })).toHaveAttribute('src', '/valido.png')
   })
 })
+
+describe('MatchCard – marca do jogo em dobro', () => {
+  it('a marca que já vem com o card não anima a entrada', () => {
+    renderCard(makeMatch(), undefined, { doubleMatch: { locked: false } })
+    expect(screen.getByText('×2')).not.toHaveClass('doubleMarkEnter')
+  })
+
+  it('a marca que chega depois do card entra com a transição', () => {
+    const match = makeMatch()
+    const { rerender } = renderCard(match, undefined)
+    expect(screen.queryByText('×2')).toBeNull()
+
+    rerender(<MatchCard match={match} prediction={undefined} doubleMatch={{ locked: false }} />)
+    expect(screen.getByText('×2')).toHaveClass('doubleMarkEnter')
+  })
+})

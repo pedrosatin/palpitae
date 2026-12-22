@@ -1,6 +1,9 @@
 import { type CompetitionType } from '../../components/StandingsTab'
 import { hasShape, isRecord } from '../../lib/responseShape'
 
+import { parsePreseason, type Preseason } from '../../lib/preseason'
+import { parseNextSeason, type NextSeasonInfo } from '../../lib/seasonInvites'
+
 export type { User } from '../../types'
 
 export interface GroupDetail {
@@ -12,6 +15,9 @@ export interface GroupDetail {
   competition_code: string | null
   competition_testing_notice?: boolean
   competition_status?: 'upcoming' | 'ongoing' | 'finished' | null
+  preseason?: Preseason
+  ranking_pending?: boolean
+  next_season?: NextSeasonInfo
   is_admin: boolean
   invite_code: string | null
   public_id?: string | null
@@ -23,6 +29,7 @@ export interface GroupDetail {
   points_classified?: number
   points_winner: number
   predictions_visibility: string
+  double_match_enabled?: boolean
   member_count: number
   user_position: number | null
   user_points: number
@@ -54,7 +61,14 @@ export function parseGroupDetail(body: unknown): GroupDetail | null {
     points_winner: 'number',
     member_count: 'number',
   })
-  return ok ? (group as unknown as GroupDetail) : null
+  if (!ok) return null
+  const detail = group as unknown as GroupDetail
+  const withPreseason =
+    detail.preseason === undefined
+      ? detail
+      : { ...detail, preseason: parsePreseason(detail.preseason) }
+  const nextSeason = parseNextSeason(detail.next_season)
+  return nextSeason ? { ...withPreseason, next_season: nextSeason } : withPreseason
 }
 
 const TABS = ['predictions', 'standings', 'group-picks', 'leaderboard', 'members'] as const

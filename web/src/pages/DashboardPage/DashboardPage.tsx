@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useId, useCallback, useEffect, useState } from 'react'
+import { useId, useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Button from '../../components/Button'
 import Collapse from '../../components/Collapse'
@@ -19,9 +19,11 @@ import { platformAuthenticatorAvailable } from '../../lib/passkeys'
 import { withoutParam } from '../../lib/searchParams'
 import type { User } from '../../types'
 import { useDashboardGroups } from './hooks/useDashboardGroups'
+import { useSeasonInvites } from './hooks/useSeasonInvites'
 import { useStatusClock } from './hooks/useStatusClock'
 import NextDeadlineBanner from './NextDeadlineBanner'
 import PasskeyOfferCard from './PasskeyOfferCard'
+import SeasonInvitesPanel from './SeasonInvitesPanel'
 import styles from './DashboardPage.module.css'
 
 interface DashboardPageProps {
@@ -50,6 +52,12 @@ function EmptyState({
   return (
     <div className={styles.emptyState}>
       <h2>Nenhum grupo ainda</h2>
+      <p>Os bolões do Palpitaê são privados, entre amigos. Não existe bolão aberto para entrar.</p>
+      <p>
+        {canCreateGroup
+          ? 'Crie o seu para ver os jogos e chamar a galera. Se já tem um convite, entre com ele.'
+          : 'Peça o link ou o código do convite a quem organiza o grupo.'}
+      </p>
       <div className={styles.ctaButtons}>
         {canCreateGroup && (
           <Button
@@ -128,6 +136,7 @@ function GroupsList({ groups, nowMs }: { groups: GroupWithStats[]; nowMs: number
 
   return (
     <>
+      <SeasonInvitesPanel />
       {banner && <NextDeadlineBanner banner={banner} nowMs={nowMs} />}
       <div
         className={styles.sections}
@@ -197,6 +206,7 @@ function DashboardContent({
     return (
       <div className={styles.content}>
         {offer}
+        <SeasonInvitesPanel />
         <EmptyState
           canCreateGroup={canCreateGroup}
           onCreateGroup={onCreateGroup}
@@ -237,16 +247,24 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
     normalizedPendingInvite,
   })
   const nowMs = useStatusClock(groups, refreshGroups)
+  const { settled: seasonInvitesSettled } = useSeasonInvites()
 
   const [competitionFromLink] = useState(() =>
     canCreateGroup && !pendingInvite ? competitionSlugFromLink(searchParams) : undefined,
   )
   const [createOpen, setCreateOpen] = useState(competitionFromLink !== undefined)
   const [createCompetitionSlug, setCreateCompetitionSlug] = useState(competitionFromLink)
+  const pendingCreatedGroupIdRef = useRef<string | null>(null)
 
   function closeCreateGroup() {
     setCreateOpen(false)
     setCreateCompetitionSlug(undefined)
+    const createdId = pendingCreatedGroupIdRef.current
+    pendingCreatedGroupIdRef.current = null
+    if (createdId) {
+      void queryClient.invalidateQueries({ queryKey: groupsQueryKey, refetchType: 'none' })
+      void navigate(`/grupos/${createdId}`)
+    }
   }
 
   useEffect(() => {
@@ -278,7 +296,8 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
     }
   }, [passkeyOffer])
 
-  function handleGroupCreated() {
+  function handleGroupCreated(created: { id: string }) {
+    pendingCreatedGroupIdRef.current = created.id
     fetchGroups(true)
   }
 
@@ -317,7 +336,12 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
 
       <main id={MAIN_CONTENT_ID} tabIndex={-1} className={styles.main}>
         <DashboardContent
-          loading={loading || Boolean(matchedInviteGroupId) || passkeyOffer === 'checking'}
+          loading={
+            loading ||
+            !seasonInvitesSettled ||
+            Boolean(matchedInviteGroupId) ||
+            passkeyOffer === 'checking'
+          }
           error={error}
           groups={groups}
           nowMs={nowMs}

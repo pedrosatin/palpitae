@@ -4,6 +4,7 @@ import { hasPilotAccess, isAdminUser } from '../auth/permissions'
 import { competitionStatusSql } from '../groups/competitionStatus'
 import { parsePenaltyPhases } from '../matches/penalties'
 import type { AppContext } from '../types'
+import { preseasonPendingSql } from './preseason'
 import { parsePromoteBody, toTestingNoticeFlag } from './testingNotice'
 
 const router = new Hono<AppContext>()
@@ -24,6 +25,7 @@ router.get('/', requireAuth, async (c) => {
       .prepare(
         `SELECT
            c.id, c.name, c.slug, c.season, c.penalty_phases, c.visibility, c.testing_notice,
+           CASE WHEN ${preseasonPendingSql} THEN 1 END AS preseason_pending,
            CASE
              WHEN ${competitionStatusSql('c', 'c', 'c.id')} = 'finished' THEN 'finished'
              WHEN EXISTS (
@@ -42,8 +44,9 @@ router.get('/', requireAuth, async (c) => {
       : result.results.filter((row) => row.visibility !== 'pilot')
 
     const competitions = visibleRows.map(
-      ({ penalty_phases, visibility: _visibility, testing_notice, ...rest }) => ({
+      ({ penalty_phases, visibility: _visibility, testing_notice, preseason_pending, ...rest }) => ({
         ...rest,
+        ...(preseason_pending ? { preseason: true } : {}),
         has_penalty_phases: parsePenaltyPhases(penalty_phases as string | null).length > 0,
         testing_notice: toTestingNoticeFlag(testing_notice),
       }),

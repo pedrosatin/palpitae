@@ -16,7 +16,7 @@ import { emptyData, oneData, worstCaseData } from './extremeData.ts'
 
 export { DEMO }
 
-type MockOptions = { dataset?: Dataset; latencyMs?: number }
+type MockOptions = { dataset?: Dataset; latencyMs?: number; withSeasonInvite?: boolean }
 type OpenOptions = MockOptions & { baseUrl?: string; path?: string }
 type Scores = Pick<
   Prediction,
@@ -150,9 +150,25 @@ function predictionsState(data: DemoData) {
 }
 
 function demoRoutes(data: DemoData) {
-  const { groups, user, competition, current, previous, inviteGroup, requests, standings, at } =
-    data
+  const {
+    groups,
+    user,
+    competition,
+    current,
+    previous,
+    inviteGroup,
+    requests,
+    standings,
+    periodStandings,
+    at,
+  } = data
   const listed = (group: GroupDetail) => !data.unlistedGroupIds.includes(group.id)
+  const doubles = new Map<string, Map<string, string>>()
+  const doublePicks = (groupId: string) => {
+    const picks = doubles.get(groupId) ?? new Map<string, string>()
+    doubles.set(groupId, picks)
+    return picks
+  }
   const groupMembers = new Map(
     groups.map((group) => [
       group.id,
@@ -217,6 +233,47 @@ function demoRoutes(data: DemoData) {
       user_id,
       display: display_name,
     }))
+    const finishedRoundPicks: MemberPrediction[] = previous.flatMap((match, index) => {
+      const home = match.home_score ?? 0
+      const away = match.away_score ?? 0
+      const rafaExact = index < 3
+      const marinaExact = index === 0
+      return [
+        {
+          match_id: match.id,
+          user_id: user.id,
+          user_display: user.nickname ?? user.email,
+          predicted_home_score: marinaExact ? home : home + 1,
+          predicted_away_score: marinaExact ? away : away,
+          predicted_penalty_winner: null,
+          points_awarded: marinaExact ? 3 : 0,
+          penalty_points: 0,
+          locked: 1 as const,
+        },
+        {
+          match_id: match.id,
+          user_id: 'demo-rafa',
+          user_display: members.find(({ user_id: id }) => id === 'demo-rafa')?.display ?? 'Rafa',
+          predicted_home_score: rafaExact ? home : home + 1,
+          predicted_away_score: rafaExact ? away : away,
+          predicted_penalty_winner: null,
+          points_awarded: rafaExact ? 3 : 0,
+          penalty_points: 0,
+          locked: 1 as const,
+        },
+        {
+          match_id: match.id,
+          user_id: 'demo-bia',
+          user_display: members.find(({ user_id: id }) => id === 'demo-bia')?.display ?? 'Bia',
+          predicted_home_score: home + 2,
+          predicted_away_score: away + 1,
+          predicted_penalty_winner: null,
+          points_awarded: 0,
+          penalty_points: 0,
+          locked: 1 as const,
+        },
+      ]
+    })
     const predictions: MemberPrediction[] = [
       ...[...state.picks(groupId).values()].map(
         (pick): MemberPrediction => ({
@@ -228,6 +285,7 @@ function demoRoutes(data: DemoData) {
           locked: 0,
         }),
       ),
+      ...finishedRoundPicks,
       ...(current[8]
         ? [
             {
@@ -253,6 +311,39 @@ function demoRoutes(data: DemoData) {
     }
   }
 
+  let seasonInvites: {
+    id: string
+    group_id: string
+    group_name: string
+    competition_id: string
+    competition_name: string
+    season: string
+    source_group_name: string
+  }[] = data.pendingSeasonInvites ? [...data.pendingSeasonInvites] : []
+
+  function ensureNextSeasonGroup() {
+    if (groups.some((group) => group.id === DEMO.nextSeasonGroupId)) return
+    const source = groups.find((group) => group.id === DEMO.finishedGroupId) ?? groups[0]
+    groups.push({
+      ...source,
+      id: DEMO.nextSeasonGroupId,
+      name: source.name,
+      competition_id: 'brasileirao-2027',
+      competition_name: 'Brasileirão Série A',
+      competition_status: 'upcoming',
+      preseason: { schedule_expected_on: null },
+      is_admin: false,
+      invite_code: null,
+      public_id: 'demo-next-season',
+      member_count: 1,
+      user_position: null,
+      user_points: 0,
+      exact_hits: 0,
+      next_season: undefined,
+    })
+    groupMembers.set(DEMO.nextSeasonGroupId, [data.members[0]])
+  }
+
   function read(path: string, params: URLSearchParams): Read | undefined {
     const groupId = params.get('group_id') ?? ''
     const routes: Record<string, Read> = {
@@ -262,8 +353,16 @@ function demoRoutes(data: DemoData) {
       '/matches': () => matchList(params.get('competition_id')),
       '/predictions': () => state.own(groupId, params.get('match_id')),
       '/predictions/group': () => groupPicks(groupId),
+      '/predictions/double': () => ({
+        double_matches: [...doublePicks(groupId)].map(([round, match_id]) => ({
+          round,
+          match_id,
+          locked: false,
+        })),
+      }),
       '/predictions/user': () => state.memberPredictions(groupId, params.get('user_id') ?? ''),
       '/notifications/preferences': () => preferences,
+      '/groups/season-invites': () => ({ invites: seasonInvites }),
     }
     for (const group of groups) {
       const root = `/groups/${group.id}`
@@ -279,12 +378,126 @@ function demoRoutes(data: DemoData) {
         round: standings.length > 0 ? (previous[0]?.round ?? null) : null,
         standings,
       })
+      routes[`${root}/period-standings`] = () => periodStandings
+      routes[`${root}/live-partial`] = () => ({ status: 'none' })
       if (group.join_requests_enabled) routes[`${root}/join-requests`] = () => ({ requests })
     }
     return routes[path]
   }
 
   function write(path: string, method: string, request: Request): WriteResult | undefined {
+    if (method === 'POST' && path === `/groups/${DEMO.finishedGroupId}/continue-season`) {
+      const existing = groups.find((group) => group.id === DEMO.nextSeasonGroupId)
+      if (existing) {
+        return {
+          json: {
+            group: {
+              id: existing.id,
+              name: existing.name,
+              competition_id: existing.competition_id,
+              invite_code: existing.invite_code,
+              public_id: existing.public_id,
+            },
+            created: false,
+            invites_created: 0,
+          },
+        }
+      }
+      const source = groups.find((group) => group.id === DEMO.finishedGroupId)!
+      const created = {
+        ...source,
+        id: DEMO.nextSeasonGroupId,
+        competition_id: 'brasileirao-2027',
+        competition_name: 'Brasileirão Série A',
+        competition_status: 'upcoming' as const,
+        preseason: { schedule_expected_on: null },
+        invite_code: 'NOVA2027',
+        public_id: 'demo-next-season',
+        member_count: 1,
+        user_position: null,
+        user_points: 0,
+        exact_hits: 0,
+        next_season: undefined,
+      }
+      groups.push(created)
+      groupMembers.set(DEMO.nextSeasonGroupId, [data.members[0]])
+      source.next_season = {
+        competition_id: 'brasileirao-2027',
+        competition_name: 'Brasileirão Série A',
+        season: '2027',
+        successor_group_id: DEMO.nextSeasonGroupId,
+      }
+      seasonInvites = [
+        {
+          id: DEMO.seasonInviteId,
+          group_id: DEMO.nextSeasonGroupId,
+          group_name: created.name,
+          competition_id: 'brasileirao-2027',
+          competition_name: 'Brasileirão Série A',
+          season: '2027',
+          source_group_name: source.name,
+        },
+      ]
+      return {
+        status: 201,
+        json: {
+          group: {
+            id: created.id,
+            name: created.name,
+            competition_id: created.competition_id,
+            invite_code: created.invite_code,
+            public_id: created.public_id,
+          },
+          created: true,
+          invites_created: 1,
+        },
+      }
+    }
+    if (method === 'POST' && path === `/groups/season-invites/${DEMO.seasonInviteId}/accept`) {
+      const invite = seasonInvites.find((row) => row.id === DEMO.seasonInviteId)
+      if (!invite) return { status: 404, json: { error: 'Convite não encontrado' } }
+      seasonInvites = seasonInvites.filter((row) => row.id !== DEMO.seasonInviteId)
+      ensureNextSeasonGroup()
+      return { json: { group: { id: invite.group_id, name: invite.group_name } } }
+    }
+    if (method === 'POST' && path === `/groups/season-invites/${DEMO.seasonInviteId}/ignore`) {
+      seasonInvites = seasonInvites.filter((row) => row.id !== DEMO.seasonInviteId)
+      return { json: { ok: true } }
+    }
+    const settingsPatch = path.match(/^\/groups\/([^/]+)$/)
+    if (method === 'PATCH' && settingsPatch) {
+      const group = groups.find(({ id }) => id === settingsPatch[1])
+      if (!group) return { status: 404, json: { error: 'Grupo não encontrado' } }
+      const body: Partial<Pick<GroupDetail, 'name' | 'double_match_enabled'>> =
+        request.postDataJSON()
+      Object.assign(group, body)
+      return {
+        json: {
+          group: {
+            id: group.id,
+            ...(body.name !== undefined ? { name: group.name } : {}),
+            ...(body.double_match_enabled !== undefined
+              ? { double_match_enabled: group.double_match_enabled }
+              : {}),
+          },
+        },
+      }
+    }
+    if (path === '/predictions/double') {
+      if (method === 'PUT') {
+        const body: { group_id: string; match_id: string } = request.postDataJSON()
+        const match = state.allMatches.find((m) => m.id === body.match_id)
+        if (!match) return { status: 404, json: { error: 'Jogo não encontrado nesta competição' } }
+        doublePicks(body.group_id).set(match.round, match.id)
+        return { json: { ok: true, round: match.round, match_id: match.id } }
+      }
+      if (method === 'DELETE') {
+        const params = new URL(request.url()).searchParams
+        const picks = doublePicks(params.get('group_id') ?? '')
+        for (const [round, id] of picks) if (id === params.get('match_id')) picks.delete(round)
+        return { json: { ok: true } }
+      }
+    }
     switch (`${method} ${path}`) {
       case 'PUT /predictions': {
         const body: Scores & { group_id: string } = request.postDataJSON()
@@ -343,6 +556,7 @@ function demoRoutes(data: DemoData) {
           | 'points_penalty'
           | 'points_classified'
           | 'predictions_visibility'
+          | 'double_match_enabled'
         > = request.postDataJSON()
         const id = crypto.randomUUID()
         const invite_code = `BOLA${String(groups.length + 1).padStart(4, '0')}`
@@ -394,6 +608,11 @@ const datasets = {
   one: oneData,
 } satisfies Record<string, () => DemoData>
 
+const nodeEnv = (globalThis as { process?: { env?: Record<string, string | undefined> } })
+  .process?.env
+
+export const DEFAULT_BASE_URL = nodeEnv?.E2E_BASE_URL || 'http://localhost:5173'
+
 type Dataset = keyof typeof datasets
 
 const sharedReads: Record<string, Read> = {
@@ -401,8 +620,26 @@ const sharedReads: Record<string, Read> = {
 }
 
 /** Instala uma API simulada com estado isolado por página. */
-export async function mockApi(page: Page, { dataset = 'demo', latencyMs = 300 }: MockOptions = {}) {
-  const api = demoRoutes(datasets[dataset]())
+export async function mockApi(
+  page: Page,
+  { dataset = 'demo', latencyMs = 300, withSeasonInvite = false }: MockOptions = {},
+) {
+  const data = datasets[dataset]()
+  if (withSeasonInvite) {
+    const source = data.groups.find((group) => group.id === DEMO.finishedGroupId) ?? data.groups[0]
+    data.pendingSeasonInvites = [
+      {
+        id: DEMO.seasonInviteId,
+        group_id: DEMO.nextSeasonGroupId,
+        group_name: source.name,
+        competition_id: 'brasileirao-2027',
+        competition_name: 'Brasileirão Série A',
+        season: '2027',
+        source_group_name: source.name,
+      },
+    ]
+  }
+  const api = demoRoutes(data)
   await page.route('**/api/**', async (route) => {
     const request = route.request()
     const method = request.method()
@@ -426,10 +663,10 @@ export async function mockApi(page: Page, { dataset = 'demo', latencyMs = 300 }:
 /** Abre uma rota logada pelo Vite, com a API simulada na mesma origem. */
 export async function openSignedIn(
   page: Page,
-  { baseUrl = 'http://localhost:5173', path = '/', ...options }: OpenOptions = {},
+  { baseUrl = DEFAULT_BASE_URL, path = '/', ...options }: OpenOptions = {},
 ) {
   await mockApi(page, options)
-  await page.goto(new URL(path, baseUrl).href)
+  await page.goto(baseUrl ? new URL(path, baseUrl).href : path)
 }
 
 /** Força :active em um seletor CSS no Chromium, inclusive na emulação de toque. */

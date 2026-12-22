@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { DEMO, openSignedIn } from './support/mockApi.ts'
+import { openGroupRules } from './support/createGroup.ts'
 
 function strokeContrast(field: Locator) {
   return field.evaluate((element) => {
@@ -61,6 +62,7 @@ for (const { theme, surface } of [
       await page.getByRole('button', { name: 'Criar grupo' }).first().click()
       const dialog = page.getByRole('dialog', { name: 'Criar grupo' })
       await expect(dialog).toHaveCSS('background-color', surface)
+      await openGroupRules(dialog)
       for (const option of [
         dialog.getByRole('button', { name: 'Só vencedor' }),
         dialog.getByRole('button', { name: /^Sempre visível/ }),

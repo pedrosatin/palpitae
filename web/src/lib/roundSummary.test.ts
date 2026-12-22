@@ -2,16 +2,25 @@ import { describe, expect, it } from 'vitest'
 import { makeMatch } from '../components/matchFixtures'
 import type { Match } from '../components/MatchCard/types'
 import {
-  highlightText,
+  doubledExact,
   pickPoints,
   postponedNotice,
   rankRound,
+  roundExactScorers,
+  roundLanterns,
   roundLeaders,
   roundScope,
   tallyRound,
   type GroupRoundPick,
   type RoundPick,
 } from './roundSummary'
+import {
+  doubledExactText,
+  exactScorersText,
+  highlightText,
+  lanternText,
+  roundHeadline,
+} from './roundSummaryText'
 
 function finished(id: string, home: number, away: number, overrides: Partial<Match> = {}) {
   return makeMatch({ id, status: 'finished', home_score: home, away_score: away, ...overrides })
@@ -132,16 +141,89 @@ describe('rankRound', () => {
     expect(roundLeaders(standings)).toEqual([])
     expect(highlightText(roundLeaders(standings))).toBeNull()
   })
+
+  it('a lanterna é quem fez menos pontos quando há diferença', () => {
+    const standings = rankRound(finishedMatches, picks, members, 'u3', 3)
+    expect(roundLanterns(standings).map((l) => l.display)).toEqual(['Davi', 'Eva'])
+  })
+
+  it('sem diferença de pontos não há lanterna', () => {
+    const standings = rankRound(finishedMatches, [], members, 'u1', 3)
+    expect(roundLanterns(standings)).toEqual([])
+  })
+
+  it('grupo solo não tem lanterna', () => {
+    const standings = rankRound(
+      finishedMatches,
+      [{ user_id: 'u1', ...pick('a', 1, 0, 3) }],
+      [{ user_id: 'u1', display: 'Ana' }],
+      'u1',
+      3,
+    )
+    expect(roundLanterns(standings)).toEqual([])
+  })
+
+  it('lista quem cravou placar na rodada', () => {
+    const standings = rankRound(finishedMatches, picks, members, 'u3', 3)
+    expect(roundExactScorers(standings).map((s) => [s.display, s.exact])).toEqual([
+      ['Ana', 1],
+      ['Bruno', 1],
+    ])
+  })
+
+  it('grupo que não pontua placar exato não tem frase de cravada', () => {
+    const standings = rankRound(finishedMatches, picks, members, 'u3', 0)
+    expect(exactScorersText(roundExactScorers(standings), 0)).toBeNull()
+  })
+})
+
+describe('roundHeadline', () => {
+  const base = { correct: 0, missed: 0, position: 1 }
+  const row = (display: string, points: number, exact = 0, isYou = false) => ({
+    ...base,
+    user_id: display,
+    display,
+    points,
+    exact,
+    isYou,
+  })
+  const own = { points: 4, exact: 1, correct: 0, missed: 0 }
+
+  it('resume o rei e quantos cravaram', () => {
+    expect(roundHeadline([row('Ana', 7, 2), row('Bruno', 3, 1), row('Carla', 0)], own, 3)).toBe(
+      'Rei: Ana · 2 cravaram',
+    )
+  })
+
+  it('empate no topo vira reis, com quem vê primeiro', () => {
+    expect(roundHeadline([row('Ana', 7, 1), row('Bia', 7, 0, true)], own, 3)).toBe(
+      'Reis: você e Ana · 1 cravou',
+    )
+  })
+
+  it('sem pontuação não há rei e ninguém cravou', () => {
+    expect(roundHeadline([row('Ana', 0), row('Bia', 0)], own, 3)).toBe('Ninguém cravou')
+  })
+
+  it('grupo que não pontua placar exato não diz que ninguém cravou', () => {
+    expect(roundHeadline([row('Ana', 2), row('Bia', 0)], own, 0)).toBe('Rei: Ana')
+    expect(roundHeadline([row('Ana', 0), row('Bia', 0)], own, 0)).toBe('Você fez 4 pontos')
+  })
+
+  it('sem o grupo, mostra os pontos de quem vê', () => {
+    expect(roundHeadline(null, own, 3)).toBe('Você fez 4 pontos')
+  })
 })
 
 describe('highlightText', () => {
   const base = { exact: 0, correct: 0, missed: 0, position: 1 }
-  const row = (display: string, points: number, isYou = false) => ({
+  const row = (display: string, points: number, isYou = false, exact = 0) => ({
     ...base,
     user_id: display,
     display,
     points,
     isYou,
+    exact,
   })
 
   it('um líder leva o título', () => {
@@ -180,10 +262,104 @@ describe('highlightText', () => {
   })
 })
 
+describe('lanternText', () => {
+  const row = (display: string, points: number, isYou = false) => ({
+    user_id: display,
+    display,
+    points,
+    position: 4,
+    isYou,
+    exact: 0,
+    correct: 0,
+    missed: 0,
+  })
+
+  it('um lanterna fica sozinho na frase', () => {
+    expect(lanternText([row('Davi', 0)])).toBe(
+      'Davi ficou com a lanterna da rodada, com 0 pontos',
+    )
+  })
+
+  it('empate no fundo e você vem primeiro', () => {
+    expect(lanternText([row('Davi', 0), row('Eva', 0, true)])).toBe(
+      'Você e Davi ficaram com a lanterna da rodada, com 0 pontos',
+    )
+  })
+
+  it('sem lanterna não há frase', () => {
+    expect(lanternText([])).toBeNull()
+  })
+})
+
+describe('exactScorersText', () => {
+  const row = (display: string, exact: number, isYou = false) => ({
+    user_id: display,
+    display,
+    points: exact * 3,
+    position: 1,
+    isYou,
+    exact,
+    correct: 0,
+    missed: 0,
+  })
+
+  it('lista quem cravou e o total de placares', () => {
+    expect(exactScorersText([row('Ana', 2), row('Bruno', 1, true)], 3)).toBe(
+      'Você e Ana cravaram 3 placares exatos',
+    )
+  })
+
+  it('um só crava no singular', () => {
+    expect(exactScorersText([row('Ana', 1)], 3)).toBe('Ana cravou 1 placar exato')
+  })
+
+  it('sem cravada deixa o estado explícito', () => {
+    expect(exactScorersText([], 3)).toBe('Ninguém cravou o placar nesta rodada')
+  })
+})
+
 describe('postponedNotice', () => {
   it('fala no singular e no plural', () => {
     expect(postponedNotice(0)).toBeNull()
     expect(postponedNotice(1)).toBe('1 jogo adiado ainda vale pontos')
     expect(postponedNotice(2)).toBe('2 jogos adiados ainda valem pontos')
+  })
+})
+
+describe('doubledExact', () => {
+  const matches = [
+    finished('m1', 2, 1, { home_team_name: 'Flamengo', away_team_name: 'Palmeiras' }),
+    finished('m2', 0, 0),
+  ]
+
+  it('acha o jogo em dobro cravado e soma os pontos com o ×2', () => {
+    const hit = doubledExact(
+      matches,
+      [{ ...pick('m1', 2, 1, 3), multiplier: 2 }, pick('m2', 0, 0, 3)],
+      3,
+    )
+    expect(hit?.match.id).toBe('m1')
+    expect(hit?.points).toBe(6)
+    expect(doubledExactText(hit!)).toBe(
+      'Você cravou o jogo em dobro: Flamengo 2 x 1 Palmeiras, 6 pontos',
+    )
+  })
+
+  it('não comemora o dobro que só acertou o resultado', () => {
+    expect(doubledExact(matches, [{ ...pick('m1', 1, 0, 1), multiplier: 2 }], 3)).toBeNull()
+  })
+
+  it('não comemora o placar cravado fora do jogo em dobro', () => {
+    expect(doubledExact(matches, [pick('m1', 2, 1, 3), pick('m2', 0, 0, 3)], 3)).toBeNull()
+  })
+
+  it('grupo só de resultado não tem cravada', () => {
+    expect(doubledExact(matches, [{ ...pick('m1', 2, 1, 1), multiplier: 2 }], 0)).toBeNull()
+  })
+
+  it('jogo em dobro ainda sem resultado fica de fora', () => {
+    expect(
+      doubledExact([finished('m3', 1, 1)], [{ ...pick('m1', 2, 1, 3), multiplier: 2 }], 3),
+    ).toBeNull()
   })
 })

@@ -58,6 +58,7 @@ async function mockApi(page: Page, overrides: Record<string, unknown>) {
       json = { self_user_id: 'err-u', members: [], predictions: [], open_pickers: {} }
     else if (path.endsWith('/predictions')) json = { predictions: [] }
     else if (path.endsWith('/round-standings')) json = { round: null, standings: [] }
+    else if (path.endsWith('/live-partial')) json = { status: 'none' }
     else if (path.endsWith(`/groups/${GROUP_ID}`)) json = { group }
     else if (path.endsWith('/groups')) json = { groups: [] }
     await route.fulfill({ headers, json })

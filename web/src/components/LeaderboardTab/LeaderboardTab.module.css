@@ -1,3 +1,14 @@
+.partialBanner {
+  margin: 0 0 var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+}
+
 .root {
   overflow: hidden;
   border-radius: var(--radius-lg);
@@ -131,6 +142,7 @@
 }
 
 .nameLine {
+  touch-action: manipulation;
   display: flex;
   min-width: 0;
   max-width: 100%;
@@ -219,6 +231,7 @@
 }
 
 .moreButton {
+  touch-action: manipulation;
   display: block;
   align-self: flex-start;
   min-height: 44px;
@@ -260,6 +273,92 @@
 .rulesLink:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
+}
+
+.periodNav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.periodToggle {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.periodOption {
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background-color: var(--color-button-fill);
+  color: var(--color-text-primary);
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform var(--duration-press) var(--ease-out),
+    background-color var(--duration-color) var(--ease-color),
+    color var(--duration-color) var(--ease-color);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .periodOption:not([aria-pressed='true']):hover {
+    background-color: var(--color-surface-elevated);
+  }
+}
+
+.periodOption:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.periodOption:active:not(:disabled) {
+  transform: scale(var(--scale-press));
+}
+
+.periodOption[aria-pressed='true'] {
+  color: var(--color-on-band-accent);
+  background-color: var(--color-band-accent);
+}
+
+.periodSelect {
+  min-height: 44px;
+  box-sizing: border-box;
+}
+
+.periodNote,
+.periodScope,
+.periodEmpty {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  line-height: 1.4;
+}
+
+.periodNote,
+.periodEmpty {
+  color: var(--color-text-secondary);
+}
+
+.periodScope {
+  color: var(--color-text-muted);
+}
+
+.periodEmpty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 120px;
+  background-color: var(--color-surface);
+  border-radius: var(--radius-lg);
 }
 
 .loading {
@@ -451,6 +550,7 @@
 }
 
 .rulesLink {
+  touch-action: manipulation;
   min-height: 44px;
   padding: 0;
   background: none;
@@ -467,4 +567,46 @@
 .rulesLink:active:not(:disabled) {
   transform: scale(var(--scale-press));
   color: var(--color-text-primary);
+}
+
+.periodShare {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.periodSharePlaceholder {
+  visibility: hidden;
+}
+
+.shareCollapse {
+  align-self: stretch;
+}
+
+.shareNotice,
+.shareError {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-xs);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.shareNotice {
+  color: var(--color-text-secondary);
+}
+
+.shareError {
+  color: var(--color-danger);
+}
+
+.shareLink {
+  color: var(--color-accent);
+  word-break: break-all;
+}
+
+@media (pointer: coarse) {
+  .shareLink {
+    display: inline-block;
+    min-height: 44px;
+  }
 }

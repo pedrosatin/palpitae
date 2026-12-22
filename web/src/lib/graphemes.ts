@@ -12,3 +12,8 @@ export function graphemes(text: string): string[] {
   if (!segmenter) return Array.from(text)
   return Array.from(segmenter.segment(text), ({ segment }) => segment)
 }
+
+export function capitalize(text: string): string {
+  const [first = '', ...rest] = graphemes(text)
+  return first.toUpperCase() + rest.join('')
+}
