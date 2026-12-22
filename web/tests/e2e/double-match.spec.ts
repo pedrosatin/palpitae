@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { DEMO, openSignedIn } from './support/mockApi.ts'
+import { openGroupRules } from './support/createGroup.ts'
 
 const doubled = (page: Page, home: string) =>
   page.getByRole('group', { name: new RegExp(`^${home} contra .*jogo em dobro$`) })
@@ -37,6 +38,7 @@ test('cria com o dobro desligado e religa nas configurações, a 320 px', async 
   await page.getByRole('banner').getByRole('button', { name: 'Criar grupo' }).click()
   const createDialog = page.getByRole('dialog', { name: 'Criar grupo' })
   await createDialog.getByLabel('Nome do grupo').fill('Sem Dobro')
+  await openGroupRules(createDialog)
   await createDialog
     .getByRole('checkbox', { name: /Cada pessoa escolhe um jogo da rodada/ })
     .uncheck()

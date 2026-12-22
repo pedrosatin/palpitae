@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { DEMO, openSignedIn } from './support/mockApi.ts'
+import { openGroupRules } from './support/createGroup.ts'
 
 const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)'
 const IDENTITY = ['none', 'matrix(1, 0, 0, 1, 0, 0)']
@@ -155,8 +156,9 @@ test.describe('celular', () => {
     await page.emulateMedia({ colorScheme: 'dark' })
     await openSignedIn(page)
     const dialog = await openCreateGroup(page)
-    const hidden = dialog.getByRole('button', { name: /Oculto até o jogo começar/ })
-    const visible = dialog.getByRole('button', { name: /Sempre visível/ })
+    await openGroupRules(dialog)
+    const hidden = dialog.getByRole('button', { name: /^Oculto até o jogo começar/ })
+    const visible = dialog.getByRole('button', { name: /^Sempre visível/ })
     await visible.tap()
     await expect(visible).toHaveAttribute('aria-pressed', 'true')
     await expect(hidden).toHaveAttribute('aria-pressed', 'false')

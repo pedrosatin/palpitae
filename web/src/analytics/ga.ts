@@ -181,6 +181,7 @@ export const EVENT_ALLOWED_PARAMS: Record<string, readonly string[]> = {
   join_request: [],
   approve_join_request: [],
   submit_criar_grupo: ['origem'],
+  click_create_group_regras: ['open'],
   click_create_group_preset_selecionado: ['preset'],
   click_create_group_ajuda_pontuacao: ['campo'],
   click_group_picks_ver_quem_palpitou: ['open'],

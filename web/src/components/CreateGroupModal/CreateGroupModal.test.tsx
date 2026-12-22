@@ -19,6 +19,10 @@ const competitions = [
   },
 ]
 
+async function openRules() {
+  await userEvent.click(screen.getByRole('button', { name: /^Regras do grupo/ }))
+}
+
 const defaultProps = {
   isOpen: true,
   onClose: vi.fn(),
@@ -163,6 +167,23 @@ describe('CreateGroupModal', () => {
       expect(screen.getByText('Grupo criado!')).toBeInTheDocument()
       expect(screen.getByText('INV123')).toBeInTheDocument()
     })
+  })
+
+  it('começa com as regras recolhidas e o resumo acompanha a escolha', async () => {
+    mockFetchCompetitions()
+    renderWithQuery(<CreateGroupModal {...defaultProps} />)
+    const toggle = screen.getByRole('button', { name: /^Regras do grupo/ })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle).toHaveTextContent('Clássico (3/1 pts) · Oculto até o jogo · Dobro ligado')
+    expect(screen.queryByText('Visibilidade dos palpites')).not.toBeInTheDocument()
+
+    await userEvent.click(toggle)
+    await userEvent.click(screen.getByRole('button', { name: 'Só vencedor' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Sempre visível/ }))
+    await userEvent.click(screen.getByRole('checkbox', { name: /vale o dobro dos pontos/ }))
+
+    expect(toggle).toHaveTextContent('Só vencedor (0/1 pts) · Sempre visível · Dobro desligado')
+    expect(mockTrackEvent).toHaveBeenCalledWith('click_create_group_regras', { open: true })
   })
 
   it('shows error message on API failure', async () => {
@@ -500,6 +521,7 @@ describe('CreateGroupModal – analytics', () => {
     renderWithQuery(<CreateGroupModal {...defaultProps} />)
     await waitFor(() => screen.getByLabelText('Nome do grupo'))
 
+    await openRules()
     await userEvent.click(screen.getByRole('button', { name: 'Personalizado' }))
     expect(mockTrackEvent).toHaveBeenCalledWith('click_create_group_preset_selecionado', {
       preset: 'custom',
@@ -556,6 +578,7 @@ describe('CreateGroupModal – scoring config', () => {
     await waitFor(() => screen.getByLabelText('Nome do grupo'))
     await userEvent.type(screen.getByLabelText('Nome do grupo'), 'Grupo')
 
+    await openRules()
     const toggle = screen.getByRole('checkbox', { name: /Cada pessoa escolhe um jogo da rodada/ })
     expect(toggle).toBeChecked()
     await userEvent.click(toggle)
@@ -575,6 +598,7 @@ describe('CreateGroupModal – scoring config', () => {
     renderWithQuery(<CreateGroupModal {...defaultProps} />)
     await waitFor(() => screen.getByLabelText('Nome do grupo'))
 
+    await openRules()
     const infoBtn = screen.getByRole('button', { name: 'Vencedor' })
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
 
@@ -593,6 +617,7 @@ describe('CreateGroupModal – scoring config', () => {
     renderWithQuery(<CreateGroupModal {...defaultProps} />)
     await waitFor(() => screen.getByLabelText('Nome do grupo'))
 
+    await openRules()
     expect(screen.getByLabelText(/placar exato/i, { selector: 'input' })).toBeDisabled()
 
     await userEvent.click(screen.getByRole('button', { name: 'Personalizado' }))
@@ -611,6 +636,7 @@ describe('CreateGroupModal – scoring config', () => {
     renderWithQuery(<CreateGroupModal {...defaultProps} />)
     await waitFor(() => screen.getByLabelText('Nome do grupo'))
     await userEvent.type(screen.getByLabelText('Nome do grupo'), 'Grupo')
+    await openRules()
     await userEvent.click(screen.getByRole('button', { name: 'Só vencedor' }))
     await userEvent.click(screen.getByRole('button', { name: /criar/i }))
 
@@ -627,6 +653,7 @@ describe('CreateGroupModal – scoring config', () => {
     renderWithQuery(<CreateGroupModal {...defaultProps} />)
     await waitFor(() => screen.getByLabelText('Nome do grupo'))
     await userEvent.type(screen.getByLabelText('Nome do grupo'), 'Grupo')
+    await openRules()
     await userEvent.click(screen.getByRole('button', { name: 'Personalizado' }))
 
     const exact = screen.getByLabelText(/placar exato/i, { selector: 'input' })
@@ -754,6 +781,7 @@ describe('CreateGroupModal – cada abertura tem o próprio envio', () => {
 
     await waitFor(() => screen.getByRole('option', { name: /Copa 2026/ }))
     await userEvent.type(screen.getByLabelText('Nome do grupo'), 'Primeiro')
+    await openRules()
     await userEvent.click(screen.getByRole('button', { name: 'Só vencedor' }))
     await userEvent.click(screen.getByRole('button', { name: 'Criar grupo' }))
 

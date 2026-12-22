@@ -52,6 +52,12 @@ function EmptyState({
   return (
     <div className={styles.emptyState}>
       <h2>Nenhum grupo ainda</h2>
+      <p>Os bolões do Palpitaê são privados, entre amigos. Não existe bolão aberto para entrar.</p>
+      <p>
+        {canCreateGroup
+          ? 'Crie o seu para ver os jogos e chamar a galera. Se já tem um convite, entre com ele.'
+          : 'Peça o link ou o código do convite a quem organiza o grupo.'}
+      </p>
       <div className={styles.ctaButtons}>
         {canCreateGroup && (
           <Button

@@ -167,6 +167,7 @@ Eventos da config de pontuação/visibilidade no grupo (CreateGroupModal + Match
 
 | Evento | Disparo | Params |
 |---|---|---|
+| `click_create_group_regras` | abre ou recolhe "Regras do grupo" no formulário de criação | `{ open }` |
 | `click_create_group_preset_selecionado` | seleção de preset de pontuação | `{ preset }` (`classic`/`exact_only`/`winner_only`/`custom`) |
 | `click_create_group_visibilidade_publica` | seleção de visibilidade "Sempre visível" | — |
 | `click_create_group_visibilidade_oculta` | seleção de visibilidade "Oculto até o jogo começar" | — |
@@ -334,6 +335,7 @@ Para aceitar um parâmetro novo em produção, adicione a chave correspondente e
 | `join_request` | (nenhum) |
 | `approve_join_request` | (nenhum) |
 | `submit_criar_grupo` | `origem` |
+| `click_create_group_regras` | `open` |
 | `click_create_group_preset_selecionado` | `preset` |
 | `click_create_group_ajuda_pontuacao` | `campo` |
 | `click_group_picks_ver_quem_palpitou` | `open` |

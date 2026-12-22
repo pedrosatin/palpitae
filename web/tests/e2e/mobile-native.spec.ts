@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { DEMO, emulateNotch, openSignedIn } from './support/mockApi.ts'
+import { openGroupRules } from './support/createGroup.ts'
 
 const predictions = `/grupos/${DEMO.ownerGroupId}?tab=predictions`
 
@@ -208,6 +209,8 @@ test.describe('com toque', () => {
     await page.goto('/')
     await page.getByRole('button', { name: 'Criar grupo' }).first().tap()
     const dialog = page.getByRole('dialog', { name: 'Criar grupo' })
+    await expectTouchHeight(dialog.getByRole('button', { name: /^Regras do grupo/ }))
+    await openGroupRules(dialog)
     await expectTouchHeight(dialog.locator('[class*="presetBtn"]'))
     await expectTouchHeight(dialog.locator('#points-exact, #points-winner'))
     await expectTouchHeight(dialog.getByRole('button', { name: 'Placar exato' }))
@@ -359,6 +362,7 @@ test.describe('com mouse', () => {
     await page.goto('/')
     await page.getByRole('button', { name: 'Criar grupo' }).first().click()
     const dialog = page.getByRole('dialog', { name: 'Criar grupo' })
+    await openGroupRules(dialog)
     expect(await height(dialog.locator('[class*="presetBtn"]').first())).toBe(42)
     expect(await height(dialog.locator('#points-exact'))).toBeLessThan(44)
   })

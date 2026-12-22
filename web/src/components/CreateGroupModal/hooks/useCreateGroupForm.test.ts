@@ -364,7 +364,8 @@ describe('useCreateGroupForm', () => {
     await act(async () => {
       await result.current.handleSubmit(e)
     })
-    expect(result.current.error).toBe(
+    expect(result.current.rulesOpen).toBe(true)
+    expect(result.current.rulesError).toBe(
       'Pontos por placar exato deve ser maior ou igual a pontos por vencedor',
     )
 
@@ -376,11 +377,31 @@ describe('useCreateGroupForm', () => {
     await act(async () => {
       await result.current.handleSubmit(e)
     })
-    expect(result.current.error).toBe('Pelo menos um tipo de pontuação deve ser maior que zero')
+    expect(result.current.rulesError).toBe('Pelo menos um tipo de pontuação deve ser maior que zero')
 
     expect(
       mockApiFetch.mock.calls.filter((call) => String(call[0]).includes('/groups')),
     ).toHaveLength(0)
+  })
+
+  it('recusa bônus classificado fora de 0 a 10 e abre as regras', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      Response.json({ competitions: [{ id: 'c1', has_penalty_phases: true }] }),
+    )
+    const { result } = renderHookWithQuery(() => useCreateGroupForm(defaultProps))
+    await waitFor(() => expect(result.current.showPenaltyField).toBe(true))
+
+    act(() => result.current.setPointsClassified(11))
+    await act(async () => {
+      await result.current.handleSubmit({ preventDefault: vi.fn() } as unknown as React.FormEvent)
+    })
+
+    expect(result.current.rulesError).toBe('Bônus classificado deve ser um número inteiro de 0 a 10')
+    expect(result.current.rulesOpen).toBe(true)
+
+    act(() => result.current.handleClose())
+    expect(result.current.rulesError).toBeNull()
+    expect(result.current.rulesOpen).toBe(false)
   })
 
   it('creates group successfully', async () => {

@@ -345,6 +345,29 @@ describe('DashboardPage – analytics', () => {
     expect(mockTrackEvent).toHaveBeenCalledWith('click_dashboard_entrar_convite_empty')
   })
 
+  it('explica o bolão privado e muda a orientação de quem não pode criar', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => mockGroupsResponse([]))
+    const { unmount } = render(
+      <MemoryRouter>
+        <DashboardPage user={user} onLogout={vi.fn()} />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText(/Os bolões do Palpitaê são privados/)).toBeInTheDocument()
+    expect(screen.getByText(/Crie o seu para ver os jogos/)).toBeInTheDocument()
+    unmount()
+
+    render(
+      <MemoryRouter>
+        <DashboardPage
+          user={{ ...user, feature_flags: { ...user.feature_flags, create_group: false } }}
+          onLogout={vi.fn()}
+        />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText(/Peça o link ou o código do convite/)).toBeInTheDocument()
+    expect(screen.queryByText(/Crie o seu/)).not.toBeInTheDocument()
+  })
+
   it('fires click_dashboard_criar_grupo_empty when Criar grupo is clicked in empty state', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(mockGroupsResponse([]))
     render(
