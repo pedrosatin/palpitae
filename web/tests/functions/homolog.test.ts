@@ -34,7 +34,7 @@ describe('variáveis do projeto Pages', () => {
     const { COOKIE_DOMAIN: _omitido, ...semDominio } = HOMOLOG
     const homolog = buildInviteFunnelSetCookie(
       'v',
-      'https://homolog.palpitae.com.br/convite/HMLG-2727',
+      'https://homolog.palpitae.com.br/convite/DDDD-2222',
       undefined,
       semDominio,
     )

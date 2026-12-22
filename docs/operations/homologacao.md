@@ -83,7 +83,7 @@ TICK
 
 O seed reescreve horários, placares, palpites, dobros, ranking e parcial do grupo demo. Os horários são relativos ao momento em que ele roda: as rodadas 1 e 2 ficam 40 e 12 dias atrás, Fogo x Sol começa 30 minutos antes e fica ao vivo, Lua x Terra fica 2 dias à frente e Aranha x Água, 3 dias. Quem entrou no grupo continua membro, mas perde os palpites. O tick refaz o snapshot da parcial.
 
-O grupo demo é "Bolão Demo da Galera", com o código `HMLG-2727` e o link `https://homolog.palpitae.com.br/convite/HMLG-2727`. Ana, Bia e Caio são usuários fictícios com palpites. O ranking semeado é Ana 10, Caio 6 e Bia 3, o mesmo que a pontuação calcula a partir dos palpites.
+O grupo demo é "Bolão Demo da Galera", com o código `DDDD-2222` e o link `https://homolog.palpitae.com.br/convite/DDDD-2222`. Ana, Bia e Caio são usuários fictícios com palpites. O ranking semeado é Ana 10, Caio 6 e Bia 3, o mesmo que a pontuação calcula a partir dos palpites.
 
 ### Avançar a demonstração
 
