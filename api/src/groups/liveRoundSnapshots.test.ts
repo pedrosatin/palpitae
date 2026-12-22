@@ -155,21 +155,51 @@ describe('computeLivePartialStandings', () => {
     ])
   })
 
+  const pick = (user_id: string, match_id: string, home: number, away: number, extra = {}) => ({
+    user_id,
+    match_id,
+    predicted_home_score: home,
+    predicted_away_score: away,
+    multiplier: 1,
+    live_multiplier: 1,
+    points_awarded: null,
+    penalty_points: null,
+    classified_points: null,
+    points_exact: 3,
+    points_winner: 1,
+    ...extra,
+  })
+
+  it('conta uma vez o jogo encerrado sem apuração e o bônus já apurado, mesmo sem linha no ranking', () => {
+    const [ana, bia] = computeLivePartialStandings(
+      [
+        { user_id: 'ana', joined_at: '2026-01-01T00:00:00Z', total_points: 5, exact_hits: 1 },
+        { user_id: 'bia', joined_at: '2026-01-02T00:00:00Z' },
+      ],
+      [
+        { id: 'fin', status: 'finished', home_score: 1, away_score: 1, scored_at: '2026-03-01T14:00:00Z' },
+        { id: 'sem-apurar', status: 'finished', home_score: 2, away_score: 0, scored_at: null },
+      ],
+      [
+        pick('ana', 'fin', 1, 1, { points_awarded: 3, penalty_points: 1, classified_points: 1 }),
+        pick('ana', 'sem-apurar', 2, 0, { points_awarded: 0 }),
+        pick('bia', 'sem-apurar', 1, 0, { points_awarded: 0 }),
+      ],
+    )
+    expect(ana).toMatchObject({ user_id: 'ana', season_points: 8, season_exact: 2, round_points: 8 })
+    expect(bia).toMatchObject({ user_id: 'bia', season_points: 1, season_exact: 0 })
+  })
+
+  it('jogo cancelado com placar no banco não vira placar exato', () => {
+    const [ana] = computeLivePartialStandings(
+      [{ user_id: 'ana', joined_at: '2026-01-01T00:00:00Z' }],
+      [{ id: 'x', status: 'cancelled', home_score: 0, away_score: 0, scored_at: null }],
+      [pick('ana', 'x', 0, 0)],
+    )
+    expect(ana).toMatchObject({ round_exact: 0, season_exact: 0, season_points: 0 })
+  })
+
   it('soma à temporada só o que o ranking ainda não contou, com dobro e jogo reaberto', () => {
-    const pick = (user_id: string, match_id: string, home: number, away: number, extra = {}) => ({
-      user_id,
-      match_id,
-      predicted_home_score: home,
-      predicted_away_score: away,
-      multiplier: 1,
-      live_multiplier: 1,
-      points_awarded: null,
-      penalty_points: null,
-      classified_points: null,
-      points_exact: 3,
-      points_winner: 1,
-      ...extra,
-    })
     const standings = computeLivePartialStandings(
       [
         { user_id: 'ana', joined_at: '2026-01-01T00:00:00Z', total_points: 10, exact_hits: 2 },
@@ -190,9 +220,9 @@ describe('computeLivePartialStandings', () => {
       ],
     )
 
-    const season = standings
+    const season = [...standings]
+      .sort((a, b) => a.season_position - b.season_position)
       .map((row) => [row.season_position, row.user_id, row.season_points, row.season_exact])
-      .sort()
     expect(season).toEqual([
       [1, 'ana', 10, 2],
       [2, 'bia', 9, 2],

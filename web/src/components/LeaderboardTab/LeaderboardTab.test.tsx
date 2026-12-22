@@ -53,7 +53,15 @@ type LivePartialBody =
       status: 'live'
       round: string
       updated_at: string
-      standings: { user_id: string; position: number; round_points: number; round_exact: number }[]
+      standings: {
+        user_id: string
+        position: number
+        round_points: number
+        round_exact: number
+        season_position?: number
+        season_points?: number
+        season_exact?: number
+      }[]
     }
 
 const noRound: RoundStandingsBody = { round: null, standings: [] }

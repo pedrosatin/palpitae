@@ -298,6 +298,15 @@ describe('CreateGroupModal com a competição pedida pelo link', () => {
     expect(await screen.findByLabelText('Competição')).toHaveValue('bsa-2027')
   })
 
+  it('a competição do link vale mais que a pré-temporada', async () => {
+    mockList([serieA2026, { ...serieA2027, preseason: true }])
+    renderWithQuery(
+      <CreateGroupModal {...defaultProps} preferredCompetitionSlug={serieA2026.slug} />,
+    )
+
+    expect(await screen.findByLabelText('Competição')).toHaveValue('bsa-2026')
+  })
+
   it('abre com a competição do link escolhida, mesmo fora da primeira posição', async () => {
     mockList([serieA2026, serieA2027])
     renderWithQuery(<CreateGroupModal {...defaultProps} preferredCompetitionSlug={slug2027} />)

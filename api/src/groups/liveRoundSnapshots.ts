@@ -133,6 +133,10 @@ function compareBinary(a: string, b: string): number {
   return a < b ? -1 : 1
 }
 
+function hasStarted(match: MatchScoreRow): boolean {
+  return match.status === 'live' || match.status === 'finished'
+}
+
 function pointsForPrediction(match: MatchScoreRow, prediction: PredictionRow): number {
   const scored =
     match.status === 'finished' &&
@@ -149,7 +153,7 @@ function pointsForPrediction(match: MatchScoreRow, prediction: PredictionRow): n
     )
   }
   if (match.home_score === null || match.away_score === null) return 0
-  if (match.status !== 'live' && match.status !== 'finished') return 0
+  if (!hasStarted(match)) return 0
   return calculatePoints({
     actualHome: match.home_score,
     actualAway: match.away_score,
@@ -160,7 +164,7 @@ function pointsForPrediction(match: MatchScoreRow, prediction: PredictionRow): n
   }) * multiplier
 }
 
-function countedPoints(prediction: PredictionRow): number {
+function pointsAlreadyInLeaderboard(prediction: PredictionRow): number {
   return (
     ((prediction.points_awarded ?? 0) +
       (prediction.penalty_points ?? 0) +
@@ -169,7 +173,7 @@ function countedPoints(prediction: PredictionRow): number {
   )
 }
 
-function countedExact(prediction: PredictionRow): boolean {
+function exactAlreadyInLeaderboard(prediction: PredictionRow): boolean {
   return (
     prediction.points_exact > prediction.points_winner &&
     prediction.points_awarded === prediction.points_exact
@@ -178,6 +182,7 @@ function countedExact(prediction: PredictionRow): boolean {
 
 function isExactHit(match: MatchScoreRow, prediction: PredictionRow): boolean {
   if (match.home_score === null || match.away_score === null) return false
+  if (!hasStarted(match)) return false
   if (prediction.points_exact <= prediction.points_winner) return false
   if (match.status === 'finished' && match.scored_at !== null) {
     return prediction.points_awarded === prediction.points_exact
@@ -226,9 +231,8 @@ export function computeLivePartialStandings(
     const exact = isExactHit(match, prediction) ? 1 : 0
     total.points += points
     total.exact += exact
-    // O leaderboard já traz o que foi apurado, inclusive num jogo reaberto.
-    total.seasonPoints += points - countedPoints(prediction)
-    total.seasonExact += exact - (countedExact(prediction) ? 1 : 0)
+    total.seasonPoints += points - pointsAlreadyInLeaderboard(prediction)
+    total.seasonExact += exact - (exactAlreadyInLeaderboard(prediction) ? 1 : 0)
   }
 
   const seasonPosition = new Map(
