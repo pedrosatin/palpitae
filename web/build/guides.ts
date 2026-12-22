@@ -376,7 +376,7 @@ export const guides: Guide[] = [
     teaser:
       'A temporada 2026 é a última do Cartola. Monte a liga de amigos no Palpitaê: bolão de placar exato, grátis, com convite pelo WhatsApp.',
     description:
-      'Monte um bolão de placar grátis com sua liga de amigos. Jogue um campeonato em andamento ou reserve o Brasileirão 2027 quando ele entrar na lista.',
+      'Monte um bolão de placar grátis com sua liga de amigos. Comece por um campeonato com jogos ou reserve o Brasileirão 2027 quando ele entrar na lista.',
     intro:
       'Se você organizava a liga de amigos, de trabalho ou de família no Cartola, a temporada 2026 é a última. O Palpitaê é um bolão de placar exato entre amigos: cada um registra o placar dos jogos, ganha pontos e disputa o ranking do grupo. O app é gratuito, não movimenta dinheiro e não tem escalação de jogadores. Abaixo está o passo a passo para montar a liga e duas formas de começar.',
     cta: {
