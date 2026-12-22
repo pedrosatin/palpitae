@@ -808,6 +808,8 @@ nav.crumbs a{color:var(--color-text-secondary);text-decoration:underline;text-un
 h1{font-size:1.875rem;line-height:1.25;margin:12px 0 16px;text-wrap:balance}
 h2{font-size:1.25rem;line-height:1.3;margin:36px 0 12px}
 p{margin:0 0 16px}
+article ul{margin:0 0 16px;padding-left:20px}
+article li+li{margin-top:8px}
 .intro{color:var(--color-text-secondary);font-size:1.125rem}
 .cta{margin:32px 0 8px;padding:20px;background:var(--color-surface);border-radius:1rem}
 .cta strong{display:block;font-size:1.125rem;line-height:1.35}
