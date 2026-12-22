@@ -41,6 +41,10 @@ export interface BusinessResponse {
   days: number
   usersTotal: number
   usersInGroup: number
+  activation24h?: Record<
+    'signup' | 'group' | 'prediction' | 'noSchedule',
+    { total: number; converted: number; percent: number | null }
+  >
   usersWhoPredicted: number
   usersCreatedInPeriod: number
   groupsCreatedInPeriod: number

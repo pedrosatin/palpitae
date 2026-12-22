@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { signJwt } from '../auth/jwt'
 import { withSessionAccounts } from '../testing/session'
 import { createSqliteD1 } from '../testing/sqliteD1'
+import { activationSql } from './activation'
 import { metricsRouter } from './metricsRouter'
 import type { AppContext, Env } from '../types'
 
@@ -1243,6 +1244,45 @@ describe('GET /metrics/competition-activity', () => {
 })
 
 describe('GET /metrics/business', () => {
+  it('limita a leitura por data e só percorre a coorte materializada', () => {
+    const { sqlite } = createSqliteD1()
+    handles.push(sqlite)
+    const plan = sqlite
+      .prepare('EXPLAIN QUERY PLAN ' + activationSql)
+      .all()
+      .map((r) => String(r.detail))
+    expect(plan.filter((line) => line.startsWith('SCAN ') && line !== 'SCAN members')).toEqual([])
+    for (const table of ['users', 'groups', 'members', 'predictions', 'matches']) {
+      expect(plan).toContainEqual(expect.stringContaining('idx_activation_' + table))
+    }
+  })
+
+  it('fecha 24 h por etapa e separa entradas sem tabela de jogos', async () => {
+    const db = createBusinessFixture(`
+      UPDATE users SET created_at = datetime('now','-12 hours') WHERE id = 'erin';
+      UPDATE users SET created_at = datetime('now','-60 hours') WHERE id = 'carol';
+      UPDATE users SET created_at = datetime('now','-4 days') WHERE id = 'bob';
+      UPDATE group_members SET joined_at = datetime('now','-47 hours') WHERE id IN ('gm-3','gm-4','gm-7','gm-5');
+      UPDATE matches SET created_at = datetime('now','-4 days'), start_time = strftime('%Y-%m-%dT%H:%M:%SZ','now','+2 days')
+        WHERE id = 'm-br26-1';
+      UPDATE matches SET created_at = datetime('now','-2 hours') WHERE competition_id = 'comp-pilot';
+      UPDATE predictions SET created_at = datetime('now','-46 hours') WHERE id = 'p-4';
+    `)
+    const res = await makeApp().request(
+      '/metrics/business?days=7',
+      { headers: await authHeaders(ADMIN) },
+      makeEnv({ DB: db }),
+    )
+    expect(await res.json()).toMatchObject({
+      activation24h: {
+        signup: { total: 2, converted: 1, percent: 50 },
+        group: { total: 1, converted: 1, percent: 100 },
+        prediction: { total: 2, converted: 1, percent: 50 },
+        noSchedule: { total: 1 },
+      },
+    })
+  })
+
   it('401 sem sessão', async () => {
     const res = await makeApp().request(
       '/metrics/business',

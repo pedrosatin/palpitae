@@ -71,6 +71,12 @@ const business = {
   usersTotal: 20,
   usersInGroup: 12,
   usersWhoPredicted: 9,
+  activation24h: {
+    signup: { total: 3, converted: 2, percent: 66.7 },
+    group: { total: 2, converted: 1, percent: 50 },
+    prediction: { total: 1, converted: 0, percent: 0 },
+    noSchedule: { total: 4 },
+  },
   usersCreatedInPeriod: 3,
   groupsCreatedInPeriod: 2,
   avgGroupsPerUser: 1.5,
@@ -1341,6 +1347,8 @@ describe('AdminMetricsPage: respostas fora de ordem', () => {
     const user = userEvent.setup()
     renderWithQuery(<AdminMetricsPage />)
     expect(await screen.findByText('Visão geral do produto')).toBeInTheDocument()
+    expect(screen.getByText('66,7%')).toBeInTheDocument()
+    expect(screen.getByText(/ficam fora do último cálculo/)).toHaveTextContent('(4)')
 
     await user.click(screen.getByRole('button', { name: '7d' }))
 
