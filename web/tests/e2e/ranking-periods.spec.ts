@@ -77,8 +77,10 @@ test('desktop: o seletor também funciona na coluna do ranking ao lado dos jogos
   await nav.getByRole('button', { name: 'Turno' }).click()
   await expect(column.getByRole('group', { name: 'Qual turno' })).toBeVisible()
   await expect(column.getByText('Pontos das rodadas 11 a 20.')).toBeVisible()
-  const periodRows = await column.getByRole('table').getByRole('row').count()
-  expect(periodRows).toBeGreaterThan(1)
+  const table = column.getByRole('table')
+  expect(await table.getByRole('row').count()).toBeGreaterThan(1)
+  const overflow = await column.evaluate((element) => element.scrollWidth - element.clientWidth)
+  expect(overflow).toBeLessThanOrEqual(0)
 })
 
 test('a 320 px o esqueleto do recorte segura a altura até o turno chegar', async ({ page }) => {

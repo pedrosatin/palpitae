@@ -1,6 +1,6 @@
 import { formatPoints } from './formatPoints'
 import type { Match } from '../components/MatchCard/types'
-import { joinNames, type GroupMember } from './groupReminder'
+import type { GroupMember } from './groupReminder'
 import { isGroupStageRound } from './rounds'
 
 /** Campos de um palpite que o resumo lê. Servem ao palpite próprio e ao do grupo. */
@@ -118,11 +118,6 @@ export function doubledExact(
   return null
 }
 
-export function doubledExactText(hit: DoubledExact): string {
-  const { match } = hit
-  return `Você cravou o jogo em dobro: ${match.home_team_name} ${match.home_score} x ${match.away_score} ${match.away_team_name}, ${pointsLabel(hit.points)}`
-}
-
 export interface RoundStanding extends RoundTally {
   user_id: string
   display: string
@@ -205,70 +200,8 @@ export function streakLabel(streak: number): string {
 export const STREAK_HELP =
   'A sequência conta rodadas encerradas com palpites em pelo menos 80% dos jogos exigidos, arredondado para cima: 8 de 10 ou 4 de 5. Abaixo disso, quebra. Rodadas abertas ou sem jogos exigidos não contam nem quebram. Não dá pontos extras.'
 
-const ZOAR_NAMES = 3
-
 export function pointsLabel(n: number): string {
   return `${formatPoints(n)} ${n === 1 ? 'ponto' : 'pontos'}`
-}
-
-function youFirstNames(rows: RoundStanding[]): string[] {
-  const ordered = [...rows.filter((r) => r.isYou), ...rows.filter((r) => !r.isYou)]
-  return ordered.map((r) => (r.isYou ? 'você' : r.display))
-}
-
-function capitalize(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1)
-}
-
-/**
- * Frase do destaque da rodada. Empate lista até 3 nomes e some o resto em "e mais N".
- * Quem vê a tela aparece primeiro, como "você".
- */
-export function highlightText(leaders: RoundStanding[]): string | null {
-  if (leaders.length === 0) return null
-  const subject = joinNames(youFirstNames(leaders), ZOAR_NAMES)
-  const verb = leaders.length === 1 ? 'levou' : 'dividiram'
-  return capitalize(
-    `${subject} ${verb} o título de rei da rodada, com ${pointsLabel(leaders[0].points)}`,
-  )
-}
-
-export function roundHeadline(standings: RoundStanding[] | null, own: RoundTally): string {
-  if (!standings) return `Você fez ${pointsLabel(own.points)}`
-  const parts: string[] = []
-  const leaders = roundLeaders(standings)
-  if (leaders.length > 0) {
-    const names = joinNames(youFirstNames(leaders), ZOAR_NAMES)
-    parts.push(`${leaders.length === 1 ? 'Rei' : 'Reis'}: ${names}`)
-  }
-  const exact = roundExactScorers(standings).length
-  parts.push(exact === 0 ? 'ninguém cravou' : `${exact} ${exact === 1 ? 'cravou' : 'cravaram'}`)
-  return capitalize(parts.join(' · '))
-}
-
-/**
- * Frase da lanterna. Empate no fundo lista até 3 nomes. Quem vê vem primeiro.
- */
-export function lanternText(lanterns: RoundStanding[]): string | null {
-  if (lanterns.length === 0) return null
-  const subject = joinNames(youFirstNames(lanterns), ZOAR_NAMES)
-  const verb = lanterns.length === 1 ? 'ficou' : 'ficaram'
-  return capitalize(
-    `${subject} ${verb} com a lanterna da rodada, com ${pointsLabel(lanterns[0].points)}`,
-  )
-}
-
-/**
- * Frase de quem cravou placar. Sem cravada, devolve o estado vazio explícito.
- * Quem vê vem primeiro.
- */
-export function exactScorersText(scorers: RoundStanding[]): string {
-  if (scorers.length === 0) return 'Ninguém cravou o placar nesta rodada'
-  const subject = joinNames(youFirstNames(scorers), ZOAR_NAMES)
-  const total = scorers.reduce((sum, s) => sum + s.exact, 0)
-  const exactLabel = `${formatPoints(total)} ${total === 1 ? 'placar exato' : 'placares exatos'}`
-  const verb = scorers.length === 1 ? 'cravou' : 'cravaram'
-  return capitalize(`${subject} ${verb} ${exactLabel}`)
 }
 
 /** Aviso do jogo adiado, como `1 jogo adiado ainda vale pontos`. */

@@ -65,8 +65,8 @@ export const PERIOD_AGGREGATE_SQL = `WITH agg AS MATERIALIZED (
           JOIN groups g ON g.id = p.group_id
           JOIN matches m ON m.id = p.match_id AND m.competition_id = g.competition_id
           WHERE p.group_id = ?
-            AND m.status = 'finished'
-            AND m.scored_at IS NOT NULL
+            AND ((m.status = 'finished' AND m.scored_at IS NOT NULL)
+              OR ${PREDICTION_POINTS_SQL} <> 0 OR ${EXACT_HIT_SQL} <> 0)
           GROUP BY p.user_id, turno_id, month_key
         )
         SELECT
@@ -179,7 +179,8 @@ function zeroFill(
 
 /**
  * `GET /groups/:id/period-standings`: pontos por membro no 1º e no 2º turno e em
- * cada mês com palpite pontuado, derivados dos palpites já pontuados. O turno
+ * cada mês com palpite pontuado, derivados dos palpites já pontuados. Jogo em
+ * reapuração (`scored_at` nulo) mantém os pontos gravados, como no ranking da temporada. O turno
  * existe só em liga com pelo menos `MIN_LINEAR_ROUNDS` rodadas lineares; o mês
  * segue a data do jogo em Brasília (UTC-3 fixo desde 2019).
  */

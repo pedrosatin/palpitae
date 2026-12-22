@@ -1,3 +1,4 @@
+import { capitalize } from './graphemes'
 import { isListOf, isRecord } from './responseShape'
 
 export interface PeriodStandingRow {
@@ -77,8 +78,7 @@ const MONTH_LABEL_FORMAT = new Intl.DateTimeFormat('pt-BR', {
 export function formatMonthLabel(monthKey: string): string {
   const parsed = new Date(`${monthKey}-01T00:00:00Z`)
   if (Number.isNaN(parsed.getTime())) return monthKey
-  const label = MONTH_LABEL_FORMAT.format(parsed)
-  return label.charAt(0).toUpperCase() + label.slice(1)
+  return capitalize(MONTH_LABEL_FORMAT.format(parsed))
 }
 
 /** Rótulo de um turno, como `1º turno`. */
