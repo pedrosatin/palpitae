@@ -24,6 +24,26 @@ describe('r2 client helpers', () => {
   })
 })
 
+describe('object names in the R2 listing', () => {
+  it('returns names that contain XML entities exactly as stored', async () => {
+    const sim = createSimulatedR2()
+    const client = createR2Client({
+      accountId: sim.accountId,
+      endpoint: sim.endpoint,
+      accessKeyId: 'keyid',
+      secretAccessKey: 'key',
+      bucketName: sim.bucketName,
+      fetchImpl: sim.fetchImpl,
+    })
+    const names = ['d1/a&lt;b.age', 'd1/c&amp;d.age', 'd1/e&f<g>.age']
+    for (const fileName of names) {
+      await client.uploadFile({ fileName, body: Buffer.from('x') })
+    }
+    const listed = await client.listObjects({ prefix: 'd1/' })
+    assert.deepEqual(listed.map((file) => file.fileName).sort(), [...names].sort())
+  })
+})
+
 describe('simulated R2 sink', () => {
   it('uploads, lists, downloads and prunes on R2 inventory', async () => {
     const sim = createSimulatedR2()
