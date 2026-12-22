@@ -1,6 +1,7 @@
 import type { Env } from '../types'
 import { hashUserId, logEvent } from '../observability/events'
 import { EmailError, sendEmail } from './email'
+import { withoutTrailingSlashes } from './trailingSlashes'
 import { signUnsubToken, unsubSigningSecret } from './unsubscribeToken'
 import type { SeasonInviteRow } from '../groups/seasonContinuation'
 
@@ -35,7 +36,7 @@ function buildSeasonContinuationHtml({
   appUrl: string
   unsubUrl?: string
 }): { html: string; text: string } {
-  const home = appUrl.replace(/\/+$/, '')
+  const home = withoutTrailingSlashes(appUrl)
   const lines = invites.map((invite) => {
     const label =
       invite.group_name === invite.source_group_name
@@ -108,8 +109,8 @@ export async function sendSeasonContinuationEmails(
   const now = Math.floor(instantMs / 1000)
   const leaseCutoff = now - LEASE_SECONDS
   const retryCutoff = now - RETRY_SECONDS
-  const home = (env.FRONTEND_URL || 'https://palpitae.com.br').replace(/\/+$/, '')
-  const api = env.BASE_URL?.replace(/\/+$/, '')
+  const home = withoutTrailingSlashes(env.FRONTEND_URL || 'https://palpitae.com.br')
+  const api = env.BASE_URL && withoutTrailingSlashes(env.BASE_URL)
   const uniqueUserIds = [...new Set(userIds)]
 
   for (const userId of uniqueUserIds) {

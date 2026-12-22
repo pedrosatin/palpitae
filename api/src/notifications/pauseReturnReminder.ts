@@ -20,6 +20,7 @@ import {
 } from './pauseReturnEmail'
 import { REMINDER_TIME_ZONE } from './reminderEmail'
 import { RESEND_FETCH_BUDGET } from './roundReminder'
+import { withoutTrailingSlashes } from './trailingSlashes'
 import { signUnsubToken } from './unsubscribeToken'
 
 const APP_URL = 'https://palpitae.com.br'
@@ -440,7 +441,7 @@ export async function sendPauseReturnReminders(
   let budgetExhausted = false
 
   try {
-    const apiBaseUrl = unsub?.apiBaseUrl ? unsub.apiBaseUrl.replace(/\/+$/, '') : undefined
+    const apiBaseUrl = unsub?.apiBaseUrl ? withoutTrailingSlashes(unsub.apiBaseUrl) : undefined
 
     for (const digest of recipients) {
       const hashedId = await hashUserId(digest.userId).catch(() => '<hash-error>')
