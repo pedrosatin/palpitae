@@ -196,7 +196,10 @@ test.describe('resumo da rodada (GroupLinesPlaceholder + ShareActionsPlaceholder
     const pendingListTop = await listTop()
 
     release()
-    await expect(summary.getByText(/no grupo nesta rodada, com/)).toBeVisible()
+    await expect(summary.getByRole('button', { name: /^Resumo da rodada/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
     const loadedSummary = await boxOf(summary)
     logMeasure('resumo', 'loaded', 'section', loadedSummary)
 
