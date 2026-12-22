@@ -28,5 +28,8 @@
     "oxfmt": "^0.59.0",
     "oxlint": "^1.74.0",
     "oxlint-tsgolint": "^7.0.2009"
+  },
+  "overrides": {
+    "tinypool": "^2.1.2"
   }
 }

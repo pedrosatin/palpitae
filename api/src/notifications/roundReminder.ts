@@ -21,6 +21,7 @@ import {
   buildEmailText,
   reminderSubject,
 } from './reminderEmail'
+import { withoutTrailingSlashes } from './trailingSlashes'
 import { signUnsubToken } from './unsubscribeToken'
 
 const APP_URL = 'https://palpitae.com.br'
@@ -879,7 +880,7 @@ export async function sendRoundReminders(
   let result: DispatchResult
   try {
     recipients = digests.filter((digest) => claimed.has(digest.userId)).sort(byQueueOrder)
-    const apiBaseUrl = unsub?.apiBaseUrl ? unsub.apiBaseUrl.replace(/\/+$/, '') : undefined
+    const apiBaseUrl = unsub?.apiBaseUrl ? withoutTrailingSlashes(unsub.apiBaseUrl) : undefined
     const resolvedBudget = fetchBudgetState?.max ?? fetchBudget ?? RESEND_FETCH_BUDGET
     result = await dispatchDigests(recipients, {
       db,
