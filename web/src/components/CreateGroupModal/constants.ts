@@ -1,5 +1,7 @@
 export type ScoringPreset = 'classic' | 'exact_only' | 'winner_only' | 'custom'
 
+export const MAX_POINTS = 10
+
 export const PRESET_VALUES: Record<
   Exclude<ScoringPreset, 'custom'>,
   { exact: number; winner: number; penalty: number }

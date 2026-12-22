@@ -4,7 +4,7 @@ import { buildApiUrl } from '../../../config'
 import { trackEvent } from '../../../analytics/ga'
 import { getGuideOrigin } from '../../../analytics/guideOrigin'
 import { apiFetch, CONNECTION_ERROR, readApiError } from '../../../lib/api'
-import { DEFAULT_SCORING, type ScoringPreset } from '../constants'
+import { DEFAULT_SCORING, MAX_POINTS, type ScoringPreset } from '../constants'
 import { selectableCompetitions } from '../competitionStatus'
 import type { CompetitionSelectGroups } from '../competitionStatus'
 import type { Competition, CreatedGroup } from '../types'
@@ -37,6 +37,30 @@ function competitionsQueryOptions(enabled: boolean) {
   }
 }
 
+function scoringError(points: {
+  pointsExact: number
+  pointsWinner: number
+  pointsClassified: number
+}): string | null {
+  const { pointsExact, pointsWinner, pointsClassified } = points
+  if (pointsExact > 0 && pointsExact < pointsWinner) {
+    return 'Pontos por placar exato deve ser maior ou igual a pontos por vencedor'
+  }
+  if (pointsExact + pointsWinner === 0) {
+    return 'Pelo menos um tipo de pontuação deve ser maior que zero'
+  }
+  if (
+    !Number.isInteger(pointsClassified) ||
+    pointsClassified < 0 ||
+    pointsClassified > MAX_POINTS
+  ) {
+    return `Bônus classificado deve ser um número inteiro de 0 a ${MAX_POINTS}`
+  }
+  return null
+}
+
+export type CreateGroupForm = ReturnType<typeof useCreateGroupForm>
+
 export function useCreateGroupForm({
   isOpen,
   onClose,
@@ -61,6 +85,8 @@ export function useCreateGroupForm({
   const [doubleMatchEnabled, setDoubleMatchEnabled] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [rulesError, setRulesError] = useState<string | null>(null)
+  const [rulesOpen, setRulesOpen] = useState(false)
 
   const [created, setCreated] = useState<CreatedGroup | null>(null)
 
@@ -96,6 +122,8 @@ export function useCreateGroupForm({
     setPredictionsVisibility('hidden')
     setDoubleMatchEnabled(true)
     setError(null)
+    setRulesError(null)
+    setRulesOpen(false)
     setCreated(null)
     setSubmitting(false)
   }
@@ -109,12 +137,15 @@ export function useCreateGroupForm({
     e.preventDefault()
     if (inFlightRef.current) return
 
-    if (pointsExact > 0 && pointsExact < pointsWinner) {
-      setError('Pontos por placar exato deve ser maior ou igual a pontos por vencedor')
-      return
-    }
-    if (pointsExact + pointsWinner === 0) {
-      setError('Pelo menos um tipo de pontuação deve ser maior que zero')
+    const invalidRules = scoringError({
+      pointsExact,
+      pointsWinner,
+      pointsClassified: showPenaltyField ? pointsClassified : 0,
+    })
+    setRulesError(invalidRules)
+    if (invalidRules) {
+      setError(null)
+      setRulesOpen(true)
       return
     }
 
@@ -188,6 +219,9 @@ export function useCreateGroupForm({
     setDoubleMatchEnabled,
     submitting,
     error: displayError,
+    rulesError,
+    rulesOpen,
+    setRulesOpen,
     created,
     showPenaltyField,
     handleClose,
