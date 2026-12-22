@@ -44,6 +44,8 @@ export default function BusinessSection({ business }: { business: BusinessRespon
         />
       </div>
 
+      {business.activation24h && <Activation data={business.activation24h} />}
+
       {business.competitions ? (
         <>
           <CompetitionsTable
@@ -298,6 +300,35 @@ function LegacyTopCompetitions({
           })}
         </div>
       )}
+    </>
+  )
+}
+
+function Activation({ data }: { data: NonNullable<BusinessResponse['activation24h']> }) {
+  const stages = [
+    ['Cadastros que criaram ou entraram em grupo', data.signup],
+    ['Grupos de novos donos que ganharam outro membro', data.group],
+    ['Entradas em grupo com primeiro palpite', data.prediction],
+  ] as const
+  return (
+    <>
+      <h3>Ativação em 24 horas · últimos 30 dias</h3>
+      <div className={styles.kpiRow}>
+        {stages.map(([label, { total, converted, percent }]) => (
+          <KpiCard
+            key={label}
+            label={label}
+            value={percent === null ? '—' : formatNumber(percent) + '%'}
+            hint={formatNumber(converted) + ' de ' + formatNumber(total)}
+          />
+        ))}
+      </div>
+      <p>
+        Contamos apenas períodos completos de 24 horas a partir do cadastro, da criação do grupo ou
+        da entrada. Entradas sem jogos disponíveis para palpitar, inclusive na pré-temporada, ficam
+        fora do último cálculo ({formatNumber(data.noSchedule.total)}). Membros removidos e palpites
+        excluídos não entram no histórico.
+      </p>
     </>
   )
 }
