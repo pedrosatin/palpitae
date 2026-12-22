@@ -37,12 +37,11 @@ function competitionsQueryOptions(enabled: boolean) {
   }
 }
 
-function scoringError(points: {
-  pointsExact: number
-  pointsWinner: number
-  pointsClassified: number
-}): string | null {
-  const { pointsExact, pointsWinner, pointsClassified } = points
+function scoringError(
+  pointsExact: number,
+  pointsWinner: number,
+  pointsClassified: number,
+): string | null {
   if (pointsExact > 0 && pointsExact < pointsWinner) {
     return 'Pontos por placar exato deve ser maior ou igual a pontos por vencedor'
   }
@@ -137,11 +136,8 @@ export function useCreateGroupForm({
     e.preventDefault()
     if (inFlightRef.current) return
 
-    const invalidRules = scoringError({
-      pointsExact,
-      pointsWinner,
-      pointsClassified: showPenaltyField ? pointsClassified : 0,
-    })
+    const classified = showPenaltyField ? pointsClassified : 0
+    const invalidRules = scoringError(pointsExact, pointsWinner, classified)
     setRulesError(invalidRules)
     if (invalidRules) {
       setError(null)
@@ -165,7 +161,7 @@ export function useCreateGroupForm({
           points_exact: pointsExact,
           points_winner: pointsWinner,
           points_penalty: showPenaltyField ? pointsPenalty : 1,
-          points_classified: showPenaltyField ? pointsClassified : 0,
+          points_classified: classified,
           predictions_visibility: predictionsVisibility,
           double_match_enabled: doubleMatchEnabled,
         }),

@@ -16,6 +16,15 @@ interface CompetitionFieldProps {
   form: CreateGroupForm
 }
 
+function renderOptions(list: Competition[]) {
+  return list.map((c) => (
+    <option key={c.id} value={c.id}>
+      {c.name}
+      {c.season ? (c.preseason ? ` (começa em ${c.season})` : ` ${c.season}`) : ''}
+    </option>
+  ))
+}
+
 export default function CompetitionField({ form }: CompetitionFieldProps) {
   const {
     competitions,
@@ -38,15 +47,6 @@ export default function CompetitionField({ form }: CompetitionFieldProps) {
     ]
       .filter(Boolean)
       .join(' ') || undefined
-
-  function renderOptions(list: Competition[]) {
-    return list.map((c) => (
-      <option key={c.id} value={c.id}>
-        {c.name}
-        {c.season ? (c.preseason ? ` (começa em ${c.season})` : ` ${c.season}`) : ''}
-      </option>
-    ))
-  }
 
   function renderCompetitionControl() {
     if (loadingCompetitions) {
