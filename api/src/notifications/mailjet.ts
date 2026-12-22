@@ -7,7 +7,7 @@
 import type { EmailMessage } from './email'
 
 const MAILJET_SEND_API = 'https://api.mailjet.com/v3.1/send'
-export const MAILJET_TIMEOUT_MS = 10_000
+const MAILJET_TIMEOUT_MS = 10_000
 
 const FROM_EMAIL = 'lembretes@palpitae.com.br'
 const FROM_NAME = 'Palpitae'

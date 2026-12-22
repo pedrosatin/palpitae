@@ -12,7 +12,7 @@
 import { recipientFingerprint } from './integrity.mjs'
 import { recipientsFingerprints } from './recipients.mjs'
 
-export const RESTORE_PROOF_PREFIX = 'palpitae-restore-proof:v1'
+const RESTORE_PROOF_PREFIX = 'palpitae-restore-proof:v1'
 
 const PLACEHOLDERS = new Set([
   '',

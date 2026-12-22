@@ -14,7 +14,7 @@ export interface GroupMember {
 }
 
 /** Lê `{ members }`. Lista ausente ou membro sem id, nome ou pontos devolve null. */
-export function parseGroupMembers(body: unknown): GroupMember[] | null {
+function parseGroupMembers(body: unknown): GroupMember[] | null {
   const members = isRecord(body) ? body.members : null
   const ok = isListOf(members, {
     user_id: 'string',
@@ -24,15 +24,15 @@ export function parseGroupMembers(body: unknown): GroupMember[] | null {
   return ok ? (members as unknown as GroupMember[]) : null
 }
 
-export const GROUP_MEMBERS_STALE_TIME_MS = 30_000
+const GROUP_MEMBERS_STALE_TIME_MS = 30_000
 
-export const groupMembersQueryPrefix = ['groups', 'members'] as const
+const groupMembersQueryPrefix = ['groups', 'members'] as const
 
 export function groupMembersQueryKey(groupId: string) {
   return ['groups', 'members', groupId] as const
 }
 
-export function fetchGroupMembers(groupId: string, signal?: AbortSignal): Promise<GroupMember[]> {
+function fetchGroupMembers(groupId: string, signal?: AbortSignal): Promise<GroupMember[]> {
   return apiFetch(buildApiUrl(`/groups/${encodeURIComponent(groupId)}/members`), { signal })
     .then((r) => {
       if (!r.ok) throw new Error('Erro ao carregar membros')

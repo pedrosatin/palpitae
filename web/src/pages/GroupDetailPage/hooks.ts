@@ -38,7 +38,7 @@ export function groupDetailQueryKey(groupId: string) {
   return ['groups', 'detail', groupId] as const
 }
 
-export function fetchGroupDetail(groupId: string): Promise<GroupDetail> {
+function fetchGroupDetail(groupId: string): Promise<GroupDetail> {
   return apiFetch(buildApiUrl(`/groups/${encodeURIComponent(groupId)}`))
     .then((r) => {
       if (r.status === 404) throw new Error(GROUP_NOT_FOUND)

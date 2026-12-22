@@ -6,9 +6,9 @@ export type NotificationPreferences = {
   round_reminders: boolean
 }
 
-export const notificationPreferencesQueryKey = ['notifications', 'preferences'] as const
+const notificationPreferencesQueryKey = ['notifications', 'preferences'] as const
 
-export function fetchNotificationPreferences(
+function fetchNotificationPreferences(
   signal?: AbortSignal,
 ): Promise<NotificationPreferences> {
   return apiFetch(buildApiUrl('/notifications/preferences'), { signal }).then((res) => {

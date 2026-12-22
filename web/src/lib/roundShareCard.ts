@@ -100,12 +100,14 @@ function statsLine(data: RoundShareCardData): string {
   return parts.join('  ·  ')
 }
 
+function badgeStreak({ streak }: RoundShareCardData): number | null {
+  return streak !== undefined && streak >= STREAK_BADGE_MIN ? streak : null
+}
+
 /** Texto que acompanha a imagem no compartilhamento. */
 export function roundShareText(data: RoundShareCardData): string {
-  const sequence =
-    data.streak !== undefined && data.streak >= STREAK_BADGE_MIN
-      ? ` ${streakLabel(data.streak)}.`
-      : ''
+  const streak = badgeStreak(data)
+  const sequence = streak === null ? '' : ` ${streakLabel(streak)}.`
   const title = data.isRoundLeader ? ' Levei o título de rei da rodada.' : ''
   return `Fiz ${pointsLabel(data.points)} na ${data.roundLabel.toLowerCase()} do bolão "${data.groupName}" no Palpitae. Fiquei em ${data.position}º de ${data.total}.${title}${sequence} ${data.domain}`
 }
@@ -120,82 +122,99 @@ export function roundShareFileName(roundLabel: string): string {
   return `palpitae-${slug || 'rodada'}.png`
 }
 
-/** Pinta o cartão inteiro no contexto. Coordenadas absolutas em 1080×1350. */
-export function drawRoundShareCard(ctx: CanvasRenderingContext2D, data: RoundShareCardData): void {
-  const W = SHARE_CARD_WIDTH
-  const H = SHARE_CARD_HEIGHT
-
-  ctx.fillStyle = INK
-  ctx.fillRect(0, 0, W, H)
-
-  drawEyebrow(ctx, data.groupName)
-
+function drawHeading(ctx: CanvasRenderingContext2D, data: RoundShareCardData): void {
+  const center = SHARE_CARD_WIDTH / 2
   ctx.textAlign = 'center'
   if (data.isRoundLeader) {
     ctx.fillStyle = LIME
     ctx.font = `800 40px ${FONT}`
-    ctx.fillText('REI DA RODADA', W / 2, 226)
+    ctx.fillText('REI DA RODADA', center, 226)
   }
 
   ctx.fillStyle = ASH
   ctx.font = `700 34px ${FONT}`
-  ctx.fillText(data.roundLabel.toUpperCase(), W / 2, 280)
+  ctx.fillText(data.roundLabel.toUpperCase(), center, 280)
+}
 
-  const showStreak = data.streak !== undefined && data.streak >= STREAK_BADGE_MIN
-  const heroY = showStreak ? 464 : 500
+function heroLayout(hasStreak: boolean) {
+  return hasStreak
+    ? { heroY: 464, ruleY: 662, captionY: 728, positionY: 784, statsY: 834 }
+    : { heroY: 500, ruleY: 706, captionY: 780, positionY: 840, statsY: 892 }
+}
+
+function drawHero(
+  ctx: CanvasRenderingContext2D,
+  data: RoundShareCardData,
+  hasStreak: boolean,
+): void {
+  const center = SHARE_CARD_WIDTH / 2
+  const layout = heroLayout(hasStreak)
+
   ctx.textBaseline = 'middle'
   ctx.fillStyle = LIME
   ctx.font = `800 360px ${FONT}`
-  ctx.fillText(formatPoints(data.points), W / 2, heroY)
+  ctx.fillText(formatPoints(data.points), center, layout.heroY)
   ctx.strokeStyle = LIME
   ctx.lineWidth = 6
-  hline(ctx, W / 2 - 110, heroY + (showStreak ? 198 : 206), W / 2 + 110)
+  hline(ctx, center - 110, layout.ruleY, center + 110)
 
   ctx.textBaseline = 'alphabetic'
   ctx.fillStyle = ASH
   ctx.font = `500 40px ${FONT}`
-  ctx.fillText(
-    data.points === 1 ? 'ponto na rodada' : 'pontos na rodada',
-    W / 2,
-    heroY + (showStreak ? 264 : 280),
-  )
+  ctx.fillText(data.points === 1 ? 'ponto na rodada' : 'pontos na rodada', center, layout.captionY)
   ctx.fillStyle = BONE
   ctx.font = `600 40px ${FONT}`
-  ctx.fillText(`${data.position}º de ${data.total} na rodada`, W / 2, heroY + (showStreak ? 320 : 340))
+  ctx.fillText(`${data.position}º de ${data.total} na rodada`, center, layout.positionY)
   ctx.fillStyle = ASH
   ctx.font = `500 34px ${FONT}`
-  ctx.fillText(statsLine(data), W / 2, heroY + (showStreak ? 370 : 392))
+  ctx.fillText(statsLine(data), center, layout.statsY)
+}
 
-  if (showStreak && data.streak !== undefined) {
-    ctx.font = `500 26px ${FONT}`
-    const [sequence, rule] = streakLabel(data.streak).split(' com ')
-    ctx.fillText(sequence, W / 2, 882)
-    ctx.fillText(`com ${rule}`, W / 2, 916)
-  }
+function drawStreakBadge(ctx: CanvasRenderingContext2D, streak: number): void {
+  const center = SHARE_CARD_WIDTH / 2
+  ctx.font = `500 26px ${FONT}`
+  const [sequence, rule] = streakLabel(streak).split(' com ')
+  ctx.fillText(sequence, center, 882)
+  ctx.fillText(`com ${rule}`, center, 916)
+}
 
+function drawStandingRow(ctx: CanvasRenderingContext2D, row: ShareRow, y: number): void {
+  ctx.textAlign = 'left'
+  ctx.font = `700 34px ${FONT}`
+  ctx.fillStyle = row.isYou || row.position === 1 ? LIME : ASH
+  ctx.fillText(`${row.position}`, PAD + 8, y)
+  ctx.fillStyle = row.isYou ? LIME : BONE
+  ctx.font = `${row.isYou ? 700 : 500} 38px ${FONT}`
+  ctx.fillText(truncate(ctx, row.display, 560), PAD + 90, y)
+  ctx.textAlign = 'right'
+  ctx.font = `700 38px ${FONT}`
+  ctx.fillText(formatPoints(row.points), SHARE_CARD_WIDTH - PAD, y)
+}
+
+function drawStandings(ctx: CanvasRenderingContext2D, standings: ShareRow[]): void {
   ctx.strokeStyle = BORDER
   ctx.lineWidth = 2
-  hline(ctx, PAD, 960, W - PAD)
+  hline(ctx, PAD, 960, SHARE_CARD_WIDTH - PAD)
 
-  const rows = data.standings.slice(0, 4)
+  const rows = standings.slice(0, 4)
   const rowH = rows.length > 3 ? 60 : 76
   const startY = rows.length > 3 ? 1012 : 1020
   ctx.textBaseline = 'middle'
-  for (let i = 0; i < rows.length; i++) {
-    const row = rows[i]
-    const y = startY + i * rowH
-    ctx.textAlign = 'left'
-    ctx.font = `700 34px ${FONT}`
-    ctx.fillStyle = row.isYou || row.position === 1 ? LIME : ASH
-    ctx.fillText(`${row.position}`, PAD + 8, y)
-    ctx.fillStyle = row.isYou ? LIME : BONE
-    ctx.font = `${row.isYou ? 700 : 500} 38px ${FONT}`
-    ctx.fillText(truncate(ctx, row.display, 560), PAD + 90, y)
-    ctx.textAlign = 'right'
-    ctx.font = `700 38px ${FONT}`
-    ctx.fillText(formatPoints(row.points), W - PAD, y)
-  }
+  rows.forEach((row, i) => drawStandingRow(ctx, row, startY + i * rowH))
+}
 
+export function drawRoundShareCard(ctx: CanvasRenderingContext2D, data: RoundShareCardData): void {
+  ctx.fillStyle = INK
+  ctx.fillRect(0, 0, SHARE_CARD_WIDTH, SHARE_CARD_HEIGHT)
+
+  drawEyebrow(ctx, data.groupName)
+  drawHeading(ctx, data)
+
+  const streak = badgeStreak(data)
+  drawHero(ctx, data, streak !== null)
+  if (streak !== null) drawStreakBadge(ctx, streak)
+
+  drawStandings(ctx, data.standings)
   drawFooter(ctx, data.notice ?? 'dispute o topo da classificação', data.domain)
 }
 

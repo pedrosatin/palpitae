@@ -77,7 +77,7 @@ async function withD1Retry<T>(
   }
 }
 
-export type FetchBudget = { used: number; max: number }
+type FetchBudget = { used: number; max: number }
 
 class SubrequestBudgetError extends Error {
   constructor() {
@@ -187,7 +187,7 @@ function isTransientEmailError(err: unknown): boolean {
  * A tentativa anterior pode ter sido aceita (timeout/5xx/rede); o status final
  * não autoriza fallback nem reenvio às cegas.
  */
-export class UncertainResendError extends Error {
+class UncertainResendError extends Error {
   readonly cause: unknown
 
   constructor(cause: unknown) {

@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { captureGuideOrigin } from '../src/analytics/guideOrigin'
 import { LANDING_GUIDE_LINKS } from '../src/pages/LandingPage/guideLinks'
+import { catalogFaqAnswer, COMPETITION_CATALOG } from '../src/pages/LandingPage/competitionCatalog'
 import { normalizeGaId } from './analytics'
 import {
   guides,
@@ -57,14 +58,33 @@ function pngSize(path: string): { width: number; height: number } {
 }
 
 describe('guide catalog', () => {
-  it('has unique slugs, an ISO date and a description of search-snippet length', () => {
+  it('has unique slugs and an ISO date', () => {
     expect(new Set(guides.map((g) => g.slug)).size).toBe(guides.length)
     for (const g of guides) {
       expect(g.updated).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-      expect(g.description.length).toBeGreaterThanOrEqual(120)
-      expect(g.description.length).toBeLessThanOrEqual(175)
     }
   })
+
+  const pages = [
+    ...guides.map((guide) => ({ path: `/guias/${guide.slug}/`, html: renderGuide(guide) })),
+    { path: '/guias/', html: renderIndex() },
+  ]
+
+  it.each(pages)('respeita o limite da descrição de $path', ({ html }) => {
+    const document = new DOMParser().parseFromString(html, 'text/html')
+    const description = document.querySelector('meta[name="description"]')?.getAttribute('content')
+    expect(description?.length).toBeGreaterThanOrEqual(120)
+    expect(description?.length).toBeLessThanOrEqual(155)
+  })
+
+  it.each(pages)(
+    'respeita o limite do título final de $path',
+    ({ html }) => {
+      const { title } = new DOMParser().parseFromString(html, 'text/html')
+      expect(title).toMatch(/ — Palpitae$/)
+      expect(title.length).toBeLessThanOrEqual(60)
+    },
+  )
 
   it('aponta cada figura para PNG e WebP existentes, com width/height na proporção do arquivo', () => {
     const publicDir = join(process.cwd(), 'public')
@@ -229,8 +249,11 @@ describe('guia do Brasileirão 2027', () => {
   })
 
   it('condiciona a temporada 2027 à publicação da tabela', () => {
-    expect(pageText).toContain('A Série A 2027 entra nessa lista depois da publicação da tabela.')
-    expect(pageText).toContain('A lista traz a Série A 2026 até o fim da temporada, em dezembro.')
+    expect(pageText).toContain(
+      'A Série A 2027 só entra na lista de competições do formulário de criação depois da publicação da tabela.',
+    )
+    expect(pageText).toContain(catalogFaqAnswer())
+    expect(pageText).not.toContain('Série A 2026')
     expect(pageText).not.toMatch(/2027[^.]*(já está|disponível)/)
   })
 
@@ -313,8 +336,17 @@ describe('llms.txt', () => {
     expect(txt).toContain('gratuito')
     expect(txt).toContain('não é casa de apostas')
     expect(txt).toContain('grupo privado')
-    expect(txt).toContain('Brasileirão Série A')
+    expect(txt).toContain(catalogFaqAnswer())
     expect(txt).not.toMatch(/maio|dezembro/i)
+  })
+
+  it('lista na seção Campeonatos só os do catálogo, fora a Copa encerrada', () => {
+    const section = renderLlmsTxt().split('## Campeonatos')[1].split('\n## ')[0]
+    const listed = section
+      .split('\n')
+      .filter((line) => line.startsWith('- ') && !/Copa do Mundo 2026, encerrada/.test(line))
+      .map((line) => line.replace(/^- /, '').replace(/ \(.*\)\.$/, ''))
+    expect(listed.sort()).toEqual(COMPETITION_CATALOG.map((c) => c.name).sort())
   })
 })
 
@@ -858,4 +890,47 @@ describe('acabamento das páginas estáticas', () => {
       }
     },
   )
+})
+
+describe('campeonatos disponíveis nos textos públicos', () => {
+  const names = COMPETITION_CATALOG.map((c) => c.name)
+  const home = new DOMParser().parseFromString(
+    readFileSync(join(process.cwd(), 'index.html'), 'utf8'),
+    'text/html',
+  )
+  const texts = [
+    renderLlmsTxt(),
+    ...[...home.querySelectorAll('meta[content]')].map((meta) => meta.getAttribute('content')!),
+    ...guides.flatMap((g) => [
+      g.title,
+      g.teaser,
+      g.description,
+      g.intro,
+      g.cta?.text ?? '',
+      ...g.sections.flatMap((s) => [s.heading, ...s.body, s.figure?.caption ?? '']),
+      ...(g.faq ?? []).flatMap((f) => [f.question, f.answer]),
+    ]),
+  ]
+  const sentences = texts.flatMap((t) => t.split(/(?<=[.!?])\s+|\n/))
+  const claim =
+    /disponíve(l|is)|em andamento|(dá para criar|você cria) (um )?bolão|está no Palpitae|dê palpites n[oa]|a lista traz|rodadas que faltam/i
+  const outOfCatalog = [
+    ['Brasileirão', 'Série A'],
+    ['Copa do Mundo'],
+    ['Copa do Brasil'],
+    ['Libertadores'],
+    ['Liga dos Campeões', 'Champions'],
+    ['Premier League', 'Campeonato Inglês'],
+    ['La Liga'],
+    ['Bundesliga'],
+  ]
+    .filter((aliases) => !names.some((name) => aliases.some((alias) => name.includes(alias))))
+    .flat()
+
+  it('só afirma disponíveis os campeonatos do catálogo', () => {
+    for (const sentence of sentences) {
+      if (!claim.test(sentence) || sentence.endsWith('?')) continue
+      for (const league of outOfCatalog) assert.notInclude(sentence, league)
+    }
+  })
 })

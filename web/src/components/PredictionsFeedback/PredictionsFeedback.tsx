@@ -44,7 +44,7 @@ function FeedbackForm({ site, onDismiss }: { site: string; onDismiss: () => void
           }}
         >
           <p role="status">Voto recebido. Quer contar mais?</p>
-          <label htmlFor={commentId}>Comentário opcional</label>
+          <label htmlFor={commentId}>Comentário</label>
           <textarea
             id={commentId}
             className={styles.comment}

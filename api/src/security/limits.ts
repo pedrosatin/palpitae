@@ -14,7 +14,7 @@ const WINDOW_SECONDS = 60
 type AnonymousCategory = 'read' | 'write' | 'oauth'
 type Category = AnonymousCategory | 'revocation'
 
-export const LIMITS: Record<Category, number> = {
+const LIMITS: Record<Category, number> = {
   read: 300,
   write: 60,
   oauth: 30,
@@ -42,7 +42,7 @@ const IP_PATTERN = /^[0-9a-fA-F:.]{2,45}$/
 
 const DAY_SECONDS = 86_400
 
-export const DAILY_D1_ROWS = { read: 250_000, written: 5_000 }
+const DAILY_D1_ROWS = { read: 250_000, written: 5_000 }
 
 // Linhas que a gravação do balde diário escreve para cada linha do balde, com a linha
 // e a entrada dela no índice de expiração. A própria gravação não tem como se medir.
@@ -77,7 +77,7 @@ export async function consumeLimit(
 export type DailyKeys = { read: string; written: string }
 type DailyLimits = { read: number; written: number }
 
-export const DAILY_BUDGET_ERROR =
+const DAILY_BUDGET_ERROR =
   'Você atingiu o limite diário de uso. Tente de novo depois das 21h, horário de Brasília.'
 
 /**
@@ -116,16 +116,16 @@ function dayStart(now: number): number {
   return Math.floor(now / DAY_SECONDS) * DAY_SECONDS
 }
 
-export function dailyBudgetRetryAfter(now = Math.floor(Date.now() / 1000)): number {
+function dailyBudgetRetryAfter(now = Math.floor(Date.now() / 1000)): number {
   return dayStart(now) + DAY_SECONDS - now
 }
 
 // O lote recusado ainda pode ter saldo para um lote menor, então a mensagem não diz que
 // o limite acabou.
-export const DAILY_BATCH_BUDGET_ERROR =
+const DAILY_BATCH_BUDGET_ERROR =
   'Este lote passa do seu limite diário de escrita. Envie menos palpites ou tente depois das 21h, horário de Brasília.'
 
-export function dailyBudgetExceededResponse(
+function dailyBudgetExceededResponse(
   c: Context<AppContext>,
   now = Math.floor(Date.now() / 1000),
   message = DAILY_BUDGET_ERROR,
@@ -138,7 +138,7 @@ function dailyWriteKey(secret: string, userId: string): Promise<string> {
   return bucketKey(secret, `d1_written:user:${userId}`)
 }
 
-export async function dailyBucketKeys(secret: string, userId: string): Promise<DailyKeys> {
+async function dailyBucketKeys(secret: string, userId: string): Promise<DailyKeys> {
   const [read, written] = await Promise.all([
     bucketKey(secret, `d1_read:user:${userId}`),
     dailyWriteKey(secret, userId),
@@ -168,7 +168,7 @@ export async function dailyBudgetExhausted(
 /**
  * Saldo de escrita que ainda resta ao usuário no dia UTC atual.
  */
-export async function remainingDailyWrites(
+async function remainingDailyWrites(
   db: D1Database,
   writtenKey: string,
   writtenLimit: number,

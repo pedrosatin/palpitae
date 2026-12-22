@@ -20,7 +20,7 @@ export type PasskeyRp = {
   rpName: string
 }
 
-export type PasskeyRow = {
+type PasskeyRow = {
   credential_id: string
   user_id: string
   public_key: ArrayBuffer | Uint8Array | number[]
@@ -100,15 +100,7 @@ export async function listPasskeysForUser(db: D1Database, userId: string): Promi
   }))
 }
 
-export async function countPasskeysForUser(db: D1Database, userId: string): Promise<number> {
-  const row = await db
-    .prepare('SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?')
-    .bind(userId)
-    .first<{ n: number }>()
-  return Number(row?.n ?? 0)
-}
-
-export async function findPasskey(
+async function findPasskey(
   db: D1Database,
   credentialId: string,
 ): Promise<PasskeyRow | null> {

@@ -39,7 +39,7 @@ export function draftMatches(
 
 export type DraftMatch = ReturnType<typeof draftMatches>[number]
 
-export function sameScore(a: PickScore | null, b: PickScore | null): boolean {
+function sameScore(a: PickScore | null, b: PickScore | null): boolean {
   return a?.home === b?.home && a?.away === b?.away
 }
 

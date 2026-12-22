@@ -175,7 +175,7 @@ export type SyncOptions = {
 }
 
 /** Saldo de `match_missing_from_feed` que ainda cabe na execução. */
-export type MissingEventBudget = { remaining: number }
+type MissingEventBudget = { remaining: number }
 
 /**
  * Placar canônico = o que o palpite compara (tempo regulamentar + prorrogação,
@@ -386,7 +386,7 @@ async function upsertCompetition(
 }
 
 /** Teto de `match_missing_from_feed` por competição; o total vai no retorno. */
-export const MISSING_EVENTS_PER_COMPETITION = 10
+const MISSING_EVENTS_PER_COMPETITION = 10
 
 /**
  * Jogos pendentes da competição que o calendário completo da football-data não

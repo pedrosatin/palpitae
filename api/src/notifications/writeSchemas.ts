@@ -14,8 +14,6 @@ export const patchPreferencesSchema = v.object({
   round_reminders: v.boolean(),
 })
 
-export type PatchPreferencesBody = v.InferOutput<typeof patchPreferencesSchema>
-
 /** Toda falha de schema desta rota responde `round_reminders (boolean) é obrigatório`. */
 export function mapPatchPreferencesError(_data: unknown, _issues: readonly Issue[]): string {
   return PREFERENCES_ROUND_REMINDERS_MSG
@@ -39,5 +37,3 @@ export const mailjetPayloadSchema = v.pipe(
   }),
   v.check((events) => events.length > 0),
 )
-
-export type MailjetPayloadBody = v.InferOutput<typeof mailjetPayloadSchema>

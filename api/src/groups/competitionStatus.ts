@@ -9,7 +9,7 @@
  * grava 'finished' na coluna com base nela, e a competição encerrada por engano
  * não volta sozinha (sai da descoberta e não recebe mais jogos novos).
  */
-export const TITLE_FINAL_PHASES = ['FINAL', 'PLAYOFFS_FINAL', 'TACA_GUANABARA_FINAL'] as const
+const TITLE_FINAL_PHASES = ['FINAL', 'PLAYOFFS_FINAL', 'TACA_GUANABARA_FINAL'] as const
 
 /**
  * Liga de provedor sem calendário completo (a descoberta da ESPN só enxerga de
@@ -18,10 +18,10 @@ export const TITLE_FINAL_PHASES = ['FINAL', 'PLAYOFFS_FINAL', 'TACA_GUANABARA_FI
  * pausa de Copa pode passar de 50 dias. 60 dias sem jogo, mais os 7 dias que a
  * descoberta enxerga adiante, ainda separam a pausa do fim da temporada.
  */
-export const PARTIAL_CALENDAR_LEAGUE_IDLE_DAYS = 60
+const PARTIAL_CALENDAR_LEAGUE_IDLE_DAYS = 60
 
 /** Expressão SQL do instante atual no formato de `matches.start_time`. */
-export const SQL_NOW = `strftime('%Y-%m-%dT%H:%M:%SZ', 'now')`
+const SQL_NOW = `strftime('%Y-%m-%dT%H:%M:%SZ', 'now')`
 
 /** Instante `days` dias antes de `nowExpr`, no formato de `matches.start_time`. */
 export function daysBeforeSql(nowExpr: string, days: number): string {

@@ -1,5 +1,11 @@
 {
   "$schema": "./node_modules/knip/schema.json",
+  "ignoreIssues": {
+    "api/src/groups/unlikelyExacts.ts": ["exports"],
+    "api/src/predictions/copiaVectors.ts": ["types"],
+    "web/src/lib/copiaVectors.ts": ["types"],
+    "scripts/backup/lib/{inventory,counts-baseline}.mjs": ["exports"]
+  },
   "workspaces": {
     ".": {
       "project": [

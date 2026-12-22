@@ -26,7 +26,7 @@ export interface RoundMemberRow {
 }
 
 /** Limiares de placares exatos no grupo: 5, 15 e 30. */
-export const EXACT_MILESTONES = [5, 15, 30] as const
+const EXACT_MILESTONES = [5, 15, 30] as const
 
 export type ExactMilestone = (typeof EXACT_MILESTONES)[number]
 
