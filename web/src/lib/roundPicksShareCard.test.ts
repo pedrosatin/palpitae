@@ -92,6 +92,12 @@ describe('buildRoundPicksShareCardData', () => {
     expect(data?.picks[0].away.logo).toBeNull()
   })
 
+  it('time sem sigla usa o começo do nome', () => {
+    const semSigla = { ...matches[0], home_team_short_name: null } as unknown as Match
+    const data = build([pick('m1', 2, 1)], { matches: [semSigla] })
+    expect(data?.picks[0].home.shortName).toBe('FLA')
+  })
+
   it('sem palpite na rodada não há cartão', () => {
     expect(build([])).toBeNull()
     expect(build([pick('fora-da-rodada', 1, 0)])).toBeNull()

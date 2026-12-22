@@ -59,8 +59,8 @@ async function mockLivePartial(page: Page, live: boolean) {
             round: '5',
             updated_at: '2026-03-01T15:30:00.000Z',
             standings: [
-              { user_id: 'u2', position: 1, round_points: 9, round_exact: 2 },
-              { user_id: 'u1', position: 2, round_points: 1, round_exact: 0 },
+              { user_id: 'u2', position: 1, round_points: 9, round_exact: 2, season_position: 1, season_points: 19, season_exact: 3 },
+              { user_id: 'u1', position: 2, round_points: 1, round_exact: 0, season_position: 2, season_points: 13, season_exact: 1 },
             ],
           }
         : { status: 'none' }

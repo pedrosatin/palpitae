@@ -557,8 +557,8 @@ export default function LeaderboardTab({
     ? members
     : live
       ? [...members].sort((a, b) => {
-          const aPos = partialByUser.get(a.user_id)?.position ?? Number.MAX_SAFE_INTEGER
-          const bPos = partialByUser.get(b.user_id)?.position ?? Number.MAX_SAFE_INTEGER
+          const aPos = partialByUser.get(a.user_id)?.season_position ?? Number.MAX_SAFE_INTEGER
+          const bPos = partialByUser.get(b.user_id)?.season_position ?? Number.MAX_SAFE_INTEGER
           return aPos - bPos
         })
       : members
@@ -625,9 +625,9 @@ export default function LeaderboardTab({
                   const isSelf = member.user_id === currentUserId
                   const highlights = highlightsOf(member)
                   const top = highlights[0]
+                  const entry = partialByUser.get(member.user_id)
                   const roundStanding = live
                     ? (() => {
-                        const entry = partialByUser.get(member.user_id)
                         return entry
                           ? {
                               user_id: entry.user_id,
@@ -646,9 +646,7 @@ export default function LeaderboardTab({
                       title={`Ver palpites de ${member.display_name}`}
                     >
                       <td className={styles.tdPos}>
-                        {live
-                          ? (partialByUser.get(member.user_id)?.position ?? index + 1)
-                          : index + 1}
+                        {index + 1}
                         {!live && (
                           <PositionChange
                             change={standingByUser.get(member.user_id)?.position_change}
@@ -689,8 +687,8 @@ export default function LeaderboardTab({
                           <RoundPoints standing={roundStanding} />
                         </td>
                       )}
-                      <td className={styles.tdPts}>{formatPoints(member.total_points)}</td>
-                      <td className={styles.tdExact}>{member.exact_hits}</td>
+                      <td className={styles.tdPts}>{formatPoints(entry?.season_points ?? member.total_points)}</td>
+                      <td className={styles.tdExact}>{entry?.season_exact ?? member.exact_hits}</td>
                     </tr>
                   )
                 })}

@@ -5,7 +5,7 @@ import { trackEvent } from '../../../analytics/ga'
 import { getGuideOrigin } from '../../../analytics/guideOrigin'
 import { apiFetch, CONNECTION_ERROR, readApiError } from '../../../lib/api'
 import { DEFAULT_SCORING, MAX_POINTS, type ScoringPreset } from '../constants'
-import { selectableCompetitions } from '../competitionStatus'
+import { initialCompetition, selectableCompetitions } from '../competitionStatus'
 import type { CompetitionSelectGroups } from '../competitionStatus'
 import type { Competition, CreatedGroup } from '../types'
 
@@ -95,7 +95,8 @@ export function useCreateGroupForm({
   const preferredCompetition = preferredCompetitionSlug
     ? competitions.find((c) => c.slug === preferredCompetitionSlug)
     : undefined
-  const competitionId = chosenCompetitionId || (preferredCompetition ?? competitions[0])?.id || ''
+  const competitionId =
+    chosenCompetitionId || initialCompetition(competitions, preferredCompetition)?.id || ''
   const preferredCompetitionUnavailable =
     Boolean(preferredCompetitionSlug) && competitions.length > 0 && !preferredCompetition
 

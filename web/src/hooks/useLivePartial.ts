@@ -7,6 +7,9 @@ interface LivePartialStanding {
   position: number
   round_points: number
   round_exact: number
+  season_position?: number
+  season_points?: number
+  season_exact?: number
 }
 
 export type LivePartial =

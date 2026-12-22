@@ -14,14 +14,14 @@ INSERT INTO competitions (id, name, slug, external_id, provider, season, status,
   ('demo-comp', 'Liga Demo (homologação)', 'demo-liga-2027', 'demo-liga-2027', 'football-data', '2027', 'ongoing', 'league', '[]', 'public')
 ON CONFLICT DO NOTHING;
 
-INSERT INTO teams (id, name, slug) VALUES
-  ('demo-fogo', 'Fogo FC', 'fogo-fc'),
-  ('demo-agua', 'Água EC', 'agua-ec'),
-  ('demo-terra', 'Terra AC', 'terra-ac'),
-  ('demo-ar', 'Aranha FC', 'aranha-fc'),
-  ('demo-sol', 'Sol FC', 'sol-fc'),
-  ('demo-lua', 'Lua EC', 'lua-ec')
-ON CONFLICT DO NOTHING;
+INSERT INTO teams (id, name, slug, short_name) VALUES
+  ('demo-fogo', 'Fogo FC', 'fogo-fc', 'FOG'),
+  ('demo-agua', 'Água EC', 'agua-ec', 'AGU'),
+  ('demo-terra', 'Terra AC', 'terra-ac', 'TER'),
+  ('demo-ar', 'Aranha FC', 'aranha-fc', 'ARA'),
+  ('demo-sol', 'Sol FC', 'sol-fc', 'SOL'),
+  ('demo-lua', 'Lua EC', 'lua-ec', 'LUA')
+ON CONFLICT (id) DO UPDATE SET short_name = excluded.short_name;
 
 INSERT INTO matches (id, competition_id, external_id, provider, home_team_id, away_team_id, start_time, status, round, home_score, away_score, scored_at, postponed) VALUES
   ('demo-m1', 'demo-comp', 'demo-m1', 'football-data', 'demo-fogo',  'demo-agua',  strftime('%Y-%m-%dT%H:00:00Z', 'now', '-40 days'), 'finished',  '1', 2, 1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-40 days', '+2 hours'), 0),

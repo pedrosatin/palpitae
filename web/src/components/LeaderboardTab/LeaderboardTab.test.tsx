@@ -53,7 +53,15 @@ type LivePartialBody =
       status: 'live'
       round: string
       updated_at: string
-      standings: { user_id: string; position: number; round_points: number; round_exact: number }[]
+      standings: {
+        user_id: string
+        position: number
+        round_points: number
+        round_exact: number
+        season_position?: number
+        season_points?: number
+        season_exact?: number
+      }[]
     }
 
 const noRound: RoundStandingsBody = { round: null, standings: [] }
@@ -155,14 +163,30 @@ describe('LeaderboardTab rodada', () => {
     return screen.getByText(name).closest('tr') as HTMLElement
   }
 
-  it('mostra a parcial provisória e ordena pelos pontos ao vivo', async () => {
+  it('mostra a parcial provisória e ordena pela temporada já com os pontos ao vivo', async () => {
     mockFetch(round34, {
       status: 'live',
       round: '35',
       updated_at: '2026-03-01T15:30:00.000Z',
       standings: [
-        { user_id: 'u2', position: 1, round_points: 9, round_exact: 2 },
-        { user_id: 'u1', position: 2, round_points: 1, round_exact: 0 },
+        {
+          user_id: 'u2',
+          position: 1,
+          round_points: 9,
+          round_exact: 2,
+          season_position: 2,
+          season_points: 19,
+          season_exact: 3,
+        },
+        {
+          user_id: 'u1',
+          position: 2,
+          round_points: 1,
+          round_exact: 0,
+          season_position: 1,
+          season_points: 21,
+          season_exact: 3,
+        },
       ],
     })
     renderWithQuery(<LeaderboardTab groupId="g1" currentUserId="u1" />)
@@ -175,10 +199,25 @@ describe('LeaderboardTab rodada', () => {
       screen.getByRole('columnheader', { name: 'Pontos provisórios na rodada 35' }),
     ).toBeInTheDocument()
     const rows = screen.getAllByRole('row').slice(1)
-    expect(within(rows[0]).getByText('Ana')).toBeInTheDocument()
-    expect(within(rows[0]).getByText('+9')).toBeInTheDocument()
-    expect(within(rows[1]).getByText('Pedro')).toBeInTheDocument()
+    expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringMatching(/^1.*Pedro.*\+1.*213$/),
+      expect.stringMatching(/^2.*Ana.*\+9.*193$/),
+    ])
     expect(screen.queryByText(/As setas comparam/)).not.toBeInTheDocument()
+  })
+
+  it('mantém a ordem do grupo quando a parcial vem sem os totais da temporada', async () => {
+    mockFetch(round34, {
+      status: 'live',
+      round: '35',
+      updated_at: '2026-03-01T15:30:00.000Z',
+      standings: [{ user_id: 'u2', position: 1, round_points: 9, round_exact: 2 }],
+    })
+    renderWithQuery(<LeaderboardTab groupId="g1" currentUserId="u1" />)
+    await screen.findByText(/atualizada às/)
+    const rows = screen.getAllByRole('row').slice(1)
+    expect(within(rows[0]).getByText('Pedro')).toBeInTheDocument()
+    expect(within(rows[0]).getByText('20')).toBeInTheDocument()
   })
 
   it('esconde a parcial quando a API devolve none', async () => {
