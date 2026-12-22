@@ -37,7 +37,7 @@ export default function GroupRulesSection({ form }: { form: CreateGroupForm }) {
         type="button"
         className={styles.rulesToggle}
         aria-expanded={rulesOpen}
-        aria-controls={RULES_BODY_ID}
+        aria-controls={rulesOpen ? RULES_BODY_ID : undefined}
         onClick={toggle}
       >
         <span className={styles.rulesText}>

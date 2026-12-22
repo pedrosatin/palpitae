@@ -249,12 +249,13 @@ describe('guia do Brasileirão 2027', () => {
     }
   })
 
-  it('condiciona a temporada 2027 à publicação da tabela', () => {
+  it('condiciona a temporada 2027 à lista de competições e os jogos à tabela', () => {
     expect(pageText).toContain(
-      'A Série A 2027 só entra na lista de competições do formulário de criação depois da publicação da tabela.',
+      'Na pré-temporada ele fica pronto sem jogos, e as partidas entram quando a tabela for publicada.',
     )
+    expect(pageText).toContain('Quando a Série A 2027 aparecer na lista de competições')
     expect(pageText).toContain(catalogFaqAnswer())
-    expect(pageText).not.toContain('Série A 2026')
+    expect(renderGuide(guide)).not.toContain('Série A 2026')
     expect(pageText).not.toMatch(/2027[^.]*(já está|disponível)/)
   })
 
@@ -341,22 +342,53 @@ describe('guia leve sua liga', () => {
     const buttons = [...doc.querySelectorAll('a.btn')]
     expect(buttons.map((a) => a.textContent)).toEqual([
       'Reservar Brasileirão 2027',
-      'Jogar a Copa do Brasil agora',
       'Jogar a Premier League agora',
+      'Jogar a Liga dos Campeões agora',
       'Reservar Brasileirão 2027',
-      'Jogar a Copa do Brasil agora',
       'Jogar a Premier League agora',
+      'Jogar a Liga dos Campeões agora',
     ])
     expect(buttons.map((a) => a.getAttribute('href'))).toEqual([
       `/entrar?from=${from}&competicao=campeonato-brasileiro-serie-a-2027`,
-      `/entrar?from=${from}&competicao=copa-do-brasil-2026`,
       `/entrar?from=${from}&competicao=premier-league-2026`,
+      `/entrar?from=${from}&competicao=uefa-champions-league-2026`,
       `/entrar?from=${from}&competicao=campeonato-brasileiro-serie-a-2027`,
-      `/entrar?from=${from}&competicao=copa-do-brasil-2026`,
       `/entrar?from=${from}&competicao=premier-league-2026`,
+      `/entrar?from=${from}&competicao=uefa-champions-league-2026`,
     ])
     expect(captureGuideOrigin(buttons[0]!.getAttribute('href')!.split('?')[1])).toBe(from)
     expect(html).toContain(`from=${from}&amp;competicao=campeonato-brasileiro-serie-a-2027`)
+  })
+
+  it('só oferece para jogar agora campeonato do catálogo', () => {
+    const offered = COMPETITION_CATALOG.map((c) => c.slug)
+    const now = guide.cta!.buttons!.filter((button) => button.label.startsWith('Jogar'))
+    expect(now.length).toBeGreaterThan(0)
+    for (const button of now) expect(offered).toContain(button.competitionSlug)
+    expect(html).not.toContain('Copa do Brasil')
+    expect(html).not.toContain('Série A 2026')
+  })
+
+  it('condiciona a reserva da Série A 2027 à lista de competições', () => {
+    expect(guide.description).toContain('quando ele entrar na lista')
+    expect(guide.cta!.text).toContain('quando ela estiver na lista')
+    expect(pageText).toContain('assim que ela aparecer na lista')
+    expect(pageText).toContain('assim que a Série A 2027 aparecer na lista de competições')
+  })
+
+  it('compara os costumes da liga com os recursos do grupo', () => {
+    const heading = [...doc.querySelectorAll('h2')].find(
+      (h2) => h2.textContent === 'O que o bolão da sua liga tinha e como fica aqui',
+    )!
+    let element = heading.nextElementSibling
+    while (element && element.tagName !== 'UL' && element.tagName !== 'H2') {
+      element = element.nextElementSibling
+    }
+    expect(element?.tagName).toBe('UL')
+    const list = element!.textContent!
+    for (const feature of [/provisórios/, /turno/, /mês/, /dobro/, /lanterna/]) {
+      expect(list).toMatch(feature)
+    }
   })
 
   it('aparece no índice e no sitemap', () => {

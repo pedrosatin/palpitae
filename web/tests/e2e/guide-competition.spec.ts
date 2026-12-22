@@ -56,7 +56,9 @@ test.describe('Guia do Brasileirão com a competição escolhida na criação', 
     })
   }
 
-  test('o login pelo Google leva `from`, `competicao` e a origem do guia', async ({ page }) => {
+  test('o login pelo Google leva `from`, `competicao` e a origem do guia', { tag: '@smoke' }, async ({
+    page,
+  }) => {
     await page.route('**/auth/me', async (route) => {
       await route.fulfill({ headers: corsHeaders, json: { authenticated: false } })
     })

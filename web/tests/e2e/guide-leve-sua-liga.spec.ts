@@ -13,9 +13,9 @@ test.describe('Guia leve sua liga com competição pré-selecionada', () => {
   const from = 'guia_leve-sua-liga'
   const competitions = [
     {
-      id: 'cdb-2026',
-      name: 'Copa do Brasil',
-      slug: 'copa-do-brasil-2026',
+      id: 'ucl-2026',
+      name: 'Liga dos Campeões',
+      slug: 'uefa-champions-league-2026',
       season: '2026',
       status: 'ongoing',
     },
@@ -76,7 +76,7 @@ test.describe('Guia leve sua liga com competição pré-selecionada', () => {
 
     const ctaBox = page.locator('.cta').first()
     await expect(ctaBox.getByRole('link', { name: 'Reservar Brasileirão 2027' })).toBeVisible()
-    await expect(ctaBox.getByRole('link', { name: 'Jogar a Copa do Brasil agora' })).toBeVisible()
+    await expect(ctaBox.getByRole('link', { name: 'Jogar a Liga dos Campeões agora' })).toBeVisible()
     await expect(ctaBox.getByRole('link', { name: 'Jogar a Premier League agora' })).toBeVisible()
 
     const overflow = await page.evaluate(() => {
@@ -93,11 +93,11 @@ test.describe('Guia leve sua liga com competição pré-selecionada', () => {
     await expect(dialog.getByLabel('Competição')).toHaveValue('bsa-2027')
   })
 
-  test('Copa do Brasil e Premier League abrem a criação com o id certo', async ({ page }) => {
+  test('Liga dos Campeões e Premier League abrem a criação com o id certo', async ({ page }) => {
     await mockLoggedIn(page)
 
-    await page.goto(`/?from=${from}&competicao=copa-do-brasil-2026`)
-    await expect(page.getByRole('dialog').getByLabel('Competição')).toHaveValue('cdb-2026')
+    await page.goto(`/?from=${from}&competicao=uefa-champions-league-2026`)
+    await expect(page.getByRole('dialog').getByLabel('Competição')).toHaveValue('ucl-2026')
 
     await page.goto(`/?from=${from}&competicao=premier-league-2026`)
     await expect(page.getByRole('dialog').getByLabel('Competição')).toHaveValue('pl-2026')

@@ -413,6 +413,26 @@ describe('CreateGroupModal aviso em teste', () => {
     )
   })
 
+  it('explica a pré-temporada e mantém o ano no nome', async () => {
+    mockList([
+      {
+        id: 'bsa-2027',
+        name: 'Brasileirão Série A',
+        slug: 'campeonato-brasileiro-serie-a-2027',
+        season: '2027',
+        status: 'upcoming',
+        preseason: true,
+      },
+    ])
+    renderWithQuery(<CreateGroupModal {...defaultProps} />)
+    expect(
+      await screen.findByRole('option', { name: 'Brasileirão Série A 2027' }),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText('Competição')).toHaveAccessibleDescription(
+      /os jogos entram quando a tabela sair/,
+    )
+  })
+
   it('não mostra aviso na competição validada', async () => {
     mockList([
       {
