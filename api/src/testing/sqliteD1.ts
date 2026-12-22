@@ -15,22 +15,28 @@ export function createSqliteD1(): { sqlite: DatabaseSync; db: D1Database } {
     .sort()) {
     sqlite.exec(readFileSync(new URL(file, migrations), 'utf8'))
   }
+  function statement(sql: string, values: SQLInputValue[]) {
+    if (values.length === 0 && sql.replace(/'[^']*'|--.*/g, '').includes('?')) {
+      throw new Error(`D1_ERROR: Wrong number of parameter bindings for SQL query: ${sql}`)
+    }
+    return sqlite.prepare(sql)
+  }
   function prepare(sql: string, values: SQLInputValue[] = []) {
     return {
       bind(...args: SQLInputValue[]) {
         return prepare(sql, args)
       },
       async first() {
-        return sqlite.prepare(sql).get(...values) ?? null
+        return statement(sql, values).get(...values) ?? null
       },
       allSync() {
-        return { results: sqlite.prepare(sql).all(...values), success: true }
+        return { results: statement(sql, values).all(...values), success: true }
       },
       async all() {
         return this.allSync()
       },
       async run() {
-        const result = sqlite.prepare(sql).run(...values)
+        const result = statement(sql, values).run(...values)
         return { success: true, meta: { changes: Number(result.changes) } }
       },
     }

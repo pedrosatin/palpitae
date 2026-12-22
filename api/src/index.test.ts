@@ -46,6 +46,10 @@ vi.mock('./matches/espnWork', () => ({
 vi.mock('./matches/drainCoordinator', () => ({
   runProviderDrains: vi.fn(async () => 0),
 }))
+vi.mock('./groups/liveRoundSnapshots', async (importOriginal) => ({
+  ...(await importOriginal<typeof LiveRoundSnapshots>()),
+  refreshLiveRoundSnapshots: vi.fn(async () => ({ upserted: 0, deleted: 0, skipped: false })),
+}))
 vi.mock('./offline/tick', () => ({
   runOfflineTick: vi.fn(async () => ({
     competitions: 0,
@@ -56,10 +60,12 @@ vi.mock('./offline/tick', () => ({
   })),
 }))
 vi.mock('./offline/mode', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./offline/mode')>()),
+  ...(await importOriginal<typeof OfflineMode>()),
   installOutboundGuard: vi.fn(),
 }))
 
+import type * as LiveRoundSnapshots from './groups/liveRoundSnapshots'
+import type * as OfflineMode from './offline/mode'
 import { signJwt } from './auth/jwt'
 import {
   DAILY_EXPORT_CRON,
@@ -71,6 +77,8 @@ import {
 } from './crons'
 import worker from './index'
 import { runProviderDrains } from './matches/drainCoordinator'
+import { DRAIN_CALL_BUDGET } from './matches/drainBudget'
+import { refreshLiveRoundSnapshots } from './groups/liveRoundSnapshots'
 import { espnDrain } from './matches/espnWork'
 import { footballDataDrain } from './matches/fdWork'
 import { discoverFixtures } from './matches/fixtureDiscovery'
@@ -396,6 +404,14 @@ describe('scheduled handler routing', () => {
       expect(discoverFixtures).not.toHaveBeenCalled()
     },
   )
+
+  it('a parcial ao vivo só usa o saldo de chamadas que o dreno deixou', async () => {
+    vi.mocked(runProviderDrains).mockResolvedValueOnce(41)
+    await run(POLLER_AND_DRAIN_CRON, atMinute(5))
+
+    const budget = vi.mocked(refreshLiveRoundSnapshots).mock.lastCall?.[2]
+    expect(budget).toEqual({ limit: DRAIN_CALL_BUDGET, used: 41 })
+  })
 
   it('o minuto do despacho vem do horário agendado em UTC, não do relógio do Worker', async () => {
     // 00:30:59 UTC: o segundo de atraso do disparo não muda o minuto.

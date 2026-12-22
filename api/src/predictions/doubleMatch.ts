@@ -142,6 +142,7 @@ router.put(
     if (written.meta.changes === 0) {
       const config = await db
         .prepare('SELECT double_match_enabled FROM groups WHERE id = ?')
+        .bind(group_id)
         .first<{ double_match_enabled: number }>()
       if (config?.double_match_enabled !== 1) {
         return c.json({ error: DOUBLE_MATCH_DISABLED_MSG }, 422)
