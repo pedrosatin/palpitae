@@ -37,6 +37,7 @@ jobs:
           npm ci --prefix web
 
       - name: Install Qlty
+        id: qlty
         run: |
           archive="$RUNNER_TEMP/qlty.tar.xz"
           curl -fsSL --retry 3 -o "$archive" https://github.com/qltysh/qlty/releases/download/v0.680.0/qlty-x86_64-unknown-linux-gnu.tar.xz
@@ -51,6 +52,20 @@ jobs:
       - name: Block Knip file, dependency, resolution, cycle, and unused export findings
         if: github.event_name == 'pull_request'
         run: npm run lint:dead-code -- --include files,dependencies,unresolved,cycles,exports,types,duplicates
+
+      - name: Show loosened rules
+        if: ${{ !cancelled() && steps.qlty.outcome == 'success' && github.event_name == 'pull_request' }}
+        uses: pedrosatin/.github/rule-changes@6c4352be55f1a0a1732c3338e2f94e8bc706c94a # v1.0.0
+        with:
+          base: origin/${{ github.base_ref }}
+          checker: |
+            .github/workflows/static-analysis.yml
+            .github/scripts/static-analysis-pr.mjs
+            scripts/comments-check.mjs
+          recheck: |
+            .oxlintrc.json: npm run lint:pr
+            .qlty/qlty.toml: npm run lint:pr
+            knip.json: npm run lint:dead-code -- --include files,dependencies,unresolved,cycles,exports,types,duplicates
 
       - name: Knip full report
         if: always() && !cancelled() && github.event_name == 'pull_request'
