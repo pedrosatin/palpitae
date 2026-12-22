@@ -47,7 +47,7 @@ vi.mock('./matches/drainCoordinator', () => ({
   runProviderDrains: vi.fn(async () => 0),
 }))
 vi.mock('./groups/liveRoundSnapshots', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./groups/liveRoundSnapshots')>()),
+  ...(await importOriginal<typeof LiveRoundSnapshots>()),
   refreshLiveRoundSnapshots: vi.fn(async () => ({ upserted: 0, deleted: 0, skipped: false })),
 }))
 vi.mock('./offline/tick', () => ({
@@ -60,10 +60,12 @@ vi.mock('./offline/tick', () => ({
   })),
 }))
 vi.mock('./offline/mode', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./offline/mode')>()),
+  ...(await importOriginal<typeof OfflineMode>()),
   installOutboundGuard: vi.fn(),
 }))
 
+import type * as LiveRoundSnapshots from './groups/liveRoundSnapshots'
+import type * as OfflineMode from './offline/mode'
 import { signJwt } from './auth/jwt'
 import {
   DAILY_EXPORT_CRON,
