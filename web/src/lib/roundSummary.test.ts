@@ -3,22 +3,24 @@ import { makeMatch } from '../components/matchFixtures'
 import type { Match } from '../components/MatchCard/types'
 import {
   doubledExact,
-  doubledExactText,
-  exactScorersText,
-  highlightText,
-  lanternText,
   pickPoints,
   postponedNotice,
   rankRound,
   roundExactScorers,
   roundLanterns,
   roundLeaders,
-  roundHeadline,
   roundScope,
   tallyRound,
   type GroupRoundPick,
   type RoundPick,
 } from './roundSummary'
+import {
+  doubledExactText,
+  exactScorersText,
+  highlightText,
+  lanternText,
+  roundHeadline,
+} from './roundSummaryText'
 
 function finished(id: string, home: number, away: number, overrides: Partial<Match> = {}) {
   return makeMatch({ id, status: 'finished', home_score: home, away_score: away, ...overrides })
@@ -168,6 +170,11 @@ describe('rankRound', () => {
       ['Bruno', 1],
     ])
   })
+
+  it('grupo que não pontua placar exato não tem frase de cravada', () => {
+    const standings = rankRound(finishedMatches, picks, members, 'u3', 0)
+    expect(exactScorersText(roundExactScorers(standings), 0)).toBeNull()
+  })
 })
 
 describe('roundHeadline', () => {
@@ -183,23 +190,28 @@ describe('roundHeadline', () => {
   const own = { points: 4, exact: 1, correct: 0, missed: 0 }
 
   it('resume o rei e quantos cravaram', () => {
-    expect(roundHeadline([row('Ana', 7, 2), row('Bruno', 3, 1), row('Carla', 0)], own)).toBe(
+    expect(roundHeadline([row('Ana', 7, 2), row('Bruno', 3, 1), row('Carla', 0)], own, 3)).toBe(
       'Rei: Ana · 2 cravaram',
     )
   })
 
   it('empate no topo vira reis, com quem vê primeiro', () => {
-    expect(roundHeadline([row('Ana', 7, 1), row('Bia', 7, 0, true)], own)).toBe(
+    expect(roundHeadline([row('Ana', 7, 1), row('Bia', 7, 0, true)], own, 3)).toBe(
       'Reis: você e Ana · 1 cravou',
     )
   })
 
   it('sem pontuação não há rei e ninguém cravou', () => {
-    expect(roundHeadline([row('Ana', 0), row('Bia', 0)], own)).toBe('Ninguém cravou')
+    expect(roundHeadline([row('Ana', 0), row('Bia', 0)], own, 3)).toBe('Ninguém cravou')
+  })
+
+  it('grupo que não pontua placar exato não diz que ninguém cravou', () => {
+    expect(roundHeadline([row('Ana', 2), row('Bia', 0)], own, 0)).toBe('Rei: Ana')
+    expect(roundHeadline([row('Ana', 0), row('Bia', 0)], own, 0)).toBe('Você fez 4 pontos')
   })
 
   it('sem o grupo, mostra os pontos de quem vê', () => {
-    expect(roundHeadline(null, own)).toBe('Você fez 4 pontos')
+    expect(roundHeadline(null, own, 3)).toBe('Você fez 4 pontos')
   })
 })
 
@@ -292,17 +304,17 @@ describe('exactScorersText', () => {
   })
 
   it('lista quem cravou e o total de placares', () => {
-    expect(exactScorersText([row('Ana', 2), row('Bruno', 1, true)])).toBe(
+    expect(exactScorersText([row('Ana', 2), row('Bruno', 1, true)], 3)).toBe(
       'Você e Ana cravaram 3 placares exatos',
     )
   })
 
   it('um só crava no singular', () => {
-    expect(exactScorersText([row('Ana', 1)])).toBe('Ana cravou 1 placar exato')
+    expect(exactScorersText([row('Ana', 1)], 3)).toBe('Ana cravou 1 placar exato')
   })
 
   it('sem cravada deixa o estado explícito', () => {
-    expect(exactScorersText([])).toBe('Ninguém cravou o placar nesta rodada')
+    expect(exactScorersText([], 3)).toBe('Ninguém cravou o placar nesta rodada')
   })
 })
 

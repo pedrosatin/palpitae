@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import worker from '../index'
 import { signJwt } from '../auth/jwt'
+import { leaderboardRebuildStatements } from '../matches/scoring'
 import { createSqliteD1 } from '../testing/sqliteD1'
 import type { Env } from '../types'
 import {
@@ -372,12 +373,71 @@ describe('GET /groups/:id/period-standings', () => {
 
     fx.addMatch({ round: '1', start: '2026-08-19T20:00:00Z' })
     const unscored = fx.addMatch({ round: '10', start: '2026-08-20T20:00:00Z', scored: false })
-    fx.addPick('alice', unscored, 3)
+    fx.addPick('alice', unscored, 0)
 
     const body = await fx.standings()
 
     expect(body.months).toEqual([])
     expect(body.standings['turno-1'][0]).toEqual({ user_id: 'alice', points: 0, exact_hits: 0 })
+  })
+
+  it.each([
+    ['com todos os jogos apurados', ''],
+    ['durante a reapuração', 'UPDATE matches SET scored_at = NULL'],
+    ['com um jogo reaberto', "UPDATE matches SET scored_at = NULL, status = 'live' WHERE round = '1'"],
+  ])('turno 1 mais turno 2 bate com o ranking da temporada %s', async (_when, change) => {
+    const fx = await createFixture()
+    const round1 = fx.addMatch({ round: '1', start: '2026-06-15T19:00:00Z' })
+    const round19 = fx.addMatch({ round: '19', start: '2026-07-17T19:00:00Z' })
+    const round38 = fx.addMatch({ round: '38', start: '2026-12-01T19:00:00Z' })
+    fx.addPick('alice', round1, 3)
+    fx.addPick('alice', round19, 1)
+    fx.addPick('alice', round38, 3)
+    fx.addPick('bob', round1, 1)
+    fx.sqlite.exec("UPDATE predictions SET multiplier = 2 WHERE match_id = 'm-1'")
+    await fx.db.batch(leaderboardRebuildStatements(fx.db, ['group-a']))
+    if (change) fx.sqlite.exec(change)
+
+    const { standings } = await fx.standings()
+    const season = fx.sqlite
+      .prepare('SELECT user_id, total_points, exact_hits FROM leaderboard ORDER BY user_id')
+      .all()
+      .map((row) => ({ ...row }))
+    const periods = ['alice', 'bob'].map((user) => {
+      const rows = ['turno-1', 'turno-2'].map(
+        (turno) => standings[turno].find((row) => row.user_id === user)!,
+      )
+      return {
+        user_id: user,
+        total_points: rows[0].points + rows[1].points,
+        exact_hits: rows[0].exact_hits + rows[1].exact_hits,
+      }
+    })
+
+    expect(periods).toEqual(season)
+    expect(season[0]).toMatchObject({ total_points: 10, exact_hits: 2 })
+  })
+
+  it('jogo remarcado para outro mês leva os pontos junto', async () => {
+    const fx = await createFixture()
+    const match = fx.addMatch({ round: '1', start: '2026-06-28T19:00:00Z' })
+    fx.addPick('alice', match, 3)
+    fx.sqlite.prepare("UPDATE matches SET start_time = '2026-07-05T19:00:00Z' WHERE id = ?").run(match)
+
+    const body = await fx.standings()
+
+    expect(body.months).toEqual(['2026-07'])
+    expect(body.standings['2026-07'][0]).toEqual({ user_id: 'alice', points: 3, exact_hits: 1 })
+  })
+
+  it('o corte do turno acompanha a maior rodada publicada', async () => {
+    const fx = await createFixture()
+    fx.addMatch({ round: '1' })
+    fx.addMatch({ round: '10' })
+    expect((await fx.standings()).turno).toEqual({ cut_round: 5, last_round: 10 })
+
+    fx.addMatch({ round: '38' })
+    expect((await fx.standings()).turno).toEqual({ cut_round: 19, last_round: 38 })
   })
 
   it('membro banido fica de fora e placar corrigido muda o recorte na leitura seguinte', async () => {

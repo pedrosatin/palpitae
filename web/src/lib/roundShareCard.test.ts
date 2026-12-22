@@ -40,6 +40,7 @@ function build(overrides: Partial<Parameters<typeof buildRoundShareCardData>[0]>
     standings,
     self: { points: 4, exact: 1, correct: 2, missed: 0, position: 4 },
     postponed: 0,
+    pointsExact: 3,
     origin: 'https://palpitae.com.br',
     ...overrides,
   })
@@ -244,6 +245,31 @@ describe('drawRoundShareCard', () => {
     expect(texts).toContain('4')
     expect(texts).toContain('1 jogo adiado ainda vale pontos')
     expect(texts.join('')).not.toContain('@')
+  })
+})
+
+describe('grupo que não pontua placar exato', () => {
+  const winnerOnly = {
+    pointsExact: 0,
+    standings: [standing('Ana Souza', 2, 1, false, 0), standing('Bruno Lima', 1, 2, true, 0)],
+    self: { points: 1, exact: 0, correct: 1, missed: 0, position: 2 },
+  }
+
+  it('não fala de cravada no cartão nem no texto', () => {
+    const data = build(winnerOnly)
+    expect(data).toMatchObject({ exactLine: null, nobodyExact: false })
+    expect(roundShareText(data)).not.toMatch(/cravou/i)
+    const { ctx, draws } = recordingContext()
+    drawRoundShareCard(ctx, data)
+    expect(draws.map((d) => d.text).join(' ')).not.toMatch(/crav/i)
+  })
+
+  it('o estado vazio segue o dado, não a frase', () => {
+    const data = { ...build(winnerOnly), exactLine: 'Outro texto', nobodyExact: true }
+    const { ctx, draws } = recordingContext()
+    drawRoundShareCard(ctx, data)
+    expect(draws.find((d) => d.text === 'CRAVARAM O PLACAR')?.color).toBe(ASH)
+    expect(roundShareText(data)).toContain('Ninguém cravou o placar.')
   })
 })
 
