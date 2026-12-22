@@ -1,7 +1,7 @@
 INSERT INTO users (id, email, provider, provider_id) VALUES
-  ('demo-ana',  'ana@demo.local',  'google', 'demo-ana'),
-  ('demo-bia',  'bia@demo.local',  'google', 'demo-bia'),
-  ('demo-caio', 'caio@demo.local', 'google', 'demo-caio')
+  ('demo-ana',  'ana@example.test',  'google', 'demo-ana'),
+  ('demo-bia',  'bia@example.test',  'google', 'demo-bia'),
+  ('demo-caio', 'caio@example.test', 'google', 'demo-caio')
 ON CONFLICT DO NOTHING;
 
 INSERT INTO profiles (user_id, nickname) VALUES
@@ -40,7 +40,7 @@ ON CONFLICT (id) DO UPDATE SET
   postponed = 0;
 
 INSERT INTO groups (id, name, competition_id, owner_user_id, invite_code, points_exact, points_winner, points_penalty, points_classified, predictions_visibility) VALUES
-  ('00000000-0000-4000-8000-0000000000d3', 'Bolão Demo da Galera', 'demo-comp', 'demo-ana', 'HMLG-2727', 3, 1, 1, 0, 'hidden')
+  ('00000000-0000-4000-8000-0000000000d3', 'Bolão Demo da Galera', 'demo-comp', 'demo-ana', 'DDDD-2222', 3, 1, 1, 0, 'hidden')
 ON CONFLICT (id) DO UPDATE SET invite_code = excluded.invite_code, deleted_at = NULL;
 
 INSERT INTO group_members (id, group_id, user_id, role, joined_at) VALUES
