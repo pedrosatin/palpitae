@@ -95,7 +95,9 @@ export function useCreateGroupForm({
   const preferredCompetition = preferredCompetitionSlug
     ? competitions.find((c) => c.slug === preferredCompetitionSlug)
     : undefined
-  const competitionId = chosenCompetitionId || (preferredCompetition ?? competitions[0])?.id || ''
+  const defaultCompetition =
+    preferredCompetition ?? competitions.find((c) => c.preseason) ?? competitions[0]
+  const competitionId = chosenCompetitionId || defaultCompetition?.id || ''
   const preferredCompetitionUnavailable =
     Boolean(preferredCompetitionSlug) && competitions.length > 0 && !preferredCompetition
 

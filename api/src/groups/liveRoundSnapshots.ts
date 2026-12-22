@@ -16,6 +16,9 @@ export interface LivePartialStanding {
   position: number
   round_points: number
   round_exact: number
+  season_position: number
+  season_points: number
+  season_exact: number
 }
 
 interface LivePartialPayload {
@@ -63,6 +66,8 @@ interface PredictionRow {
 interface MemberRow {
   user_id: string
   joined_at: string
+  total_points?: number
+  exact_hits?: number
 }
 
 const NUMBERED_ROUND_SQL = `m.round GLOB '[0-9]*' AND m.round NOT GLOB '*[^0-9]*'`
@@ -103,9 +108,12 @@ const ROUND_PREDICTIONS_SQL = `SELECT
     AND m.round = ?
     AND m.postponed = 0`
 
-const MEMBERS_SQL = `SELECT gm.user_id, gm.joined_at
+const MEMBERS_SQL = `SELECT gm.user_id, gm.joined_at,
+    COALESCE(l.total_points, 0) AS total_points,
+    COALESCE(l.exact_hits, 0) AS exact_hits
   FROM group_members gm
   INNER JOIN users u ON u.id = gm.user_id
+  LEFT JOIN leaderboard l ON l.group_id = gm.group_id AND l.user_id = gm.user_id
   WHERE gm.group_id = ? AND ${notBannedSql('gm')}`
 
 const UPSERT_SQL = `INSERT INTO live_round_snapshots (group_id, competition_id, round, updated_at, payload)
@@ -152,6 +160,22 @@ function pointsForPrediction(match: MatchScoreRow, prediction: PredictionRow): n
   }) * multiplier
 }
 
+function countedPoints(prediction: PredictionRow): number {
+  return (
+    ((prediction.points_awarded ?? 0) +
+      (prediction.penalty_points ?? 0) +
+      (prediction.classified_points ?? 0)) *
+    (prediction.multiplier || 1)
+  )
+}
+
+function countedExact(prediction: PredictionRow): boolean {
+  return (
+    prediction.points_exact > prediction.points_winner &&
+    prediction.points_awarded === prediction.points_exact
+  )
+}
+
 function isExactHit(match: MatchScoreRow, prediction: PredictionRow): boolean {
   if (match.home_score === null || match.away_score === null) return false
   if (prediction.points_exact <= prediction.points_winner) return false
@@ -164,44 +188,68 @@ function isExactHit(match: MatchScoreRow, prediction: PredictionRow): boolean {
   )
 }
 
+interface LiveTotal {
+  user_id: string
+  joined_at: string
+  points: number
+  exact: number
+  seasonPoints: number
+  seasonExact: number
+}
+
+function compareEntry(a: LiveTotal, b: LiveTotal): number {
+  return compareBinary(a.joined_at, b.joined_at) || compareBinary(a.user_id, b.user_id)
+}
+
 export function computeLivePartialStandings(
   members: MemberRow[],
   matches: MatchScoreRow[],
   predictions: PredictionRow[],
 ): LivePartialStanding[] {
   const matchById = new Map(matches.map((match) => [match.id, match]))
-  const totals = new Map<string, { points: number; exact: number; joined_at: string }>()
+  const totals = new Map<string, LiveTotal>()
   for (const member of members) {
-    totals.set(member.user_id, { points: 0, exact: 0, joined_at: member.joined_at })
+    totals.set(member.user_id, {
+      user_id: member.user_id,
+      joined_at: member.joined_at,
+      points: 0,
+      exact: 0,
+      seasonPoints: member.total_points ?? 0,
+      seasonExact: member.exact_hits ?? 0,
+    })
   }
   for (const prediction of predictions) {
     const match = matchById.get(prediction.match_id)
     const total = totals.get(prediction.user_id)
     if (!match || !total) continue
     const points = pointsForPrediction(match, prediction)
+    const exact = isExactHit(match, prediction) ? 1 : 0
     total.points += points
-    if (isExactHit(match, prediction)) total.exact += 1
+    total.exact += exact
+    // O leaderboard já traz o que foi apurado, inclusive num jogo reaberto.
+    total.seasonPoints += points - countedPoints(prediction)
+    total.seasonExact += exact - (countedExact(prediction) ? 1 : 0)
   }
 
-  return [...totals.entries()]
-    .map(([user_id, total]) => ({
-      user_id,
+  const seasonPosition = new Map(
+    [...totals.values()]
+      .sort(
+        (a, b) =>
+          b.seasonPoints - a.seasonPoints || b.seasonExact - a.seasonExact || compareEntry(a, b),
+      )
+      .map((total, index) => [total.user_id, index + 1]),
+  )
+
+  return [...totals.values()]
+    .sort((a, b) => b.points - a.points || b.exact - a.exact || compareEntry(a, b))
+    .map((total, index) => ({
+      user_id: total.user_id,
+      position: index + 1,
       round_points: total.points,
       round_exact: total.exact,
-      joined_at: total.joined_at,
-    }))
-    .sort(
-      (a, b) =>
-        b.round_points - a.round_points ||
-        b.round_exact - a.round_exact ||
-        compareBinary(a.joined_at, b.joined_at) ||
-        compareBinary(a.user_id, b.user_id),
-    )
-    .map((row, index) => ({
-      user_id: row.user_id,
-      position: index + 1,
-      round_points: row.round_points,
-      round_exact: row.round_exact,
+      season_position: seasonPosition.get(total.user_id) ?? index + 1,
+      season_points: total.seasonPoints,
+      season_exact: total.seasonExact,
     }))
 }
 

@@ -50,8 +50,8 @@ const CREST = 64
 const SCORE_WIDTH = 200
 const CREST_TIMEOUT_MS = 3000
 
-function team(name: string, shortName: string, logo: string): PickTeam {
-  return { name, shortName, logo: logo || null }
+function team(name: string, shortName: string | null, logo: string | null): PickTeam {
+  return { name, shortName: shortName || name.slice(0, 3).toUpperCase(), logo: logo || null }
 }
 
 export function buildRoundPicksShareCardData(input: {

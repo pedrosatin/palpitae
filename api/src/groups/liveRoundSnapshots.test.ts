@@ -149,10 +149,56 @@ describe('computeLivePartialStandings', () => {
       ],
     )
 
-    expect(standings).toEqual([
+    expect(standings).toMatchObject([
       { user_id: 'ana', position: 1, round_points: 6, round_exact: 2 },
       { user_id: 'bia', position: 2, round_points: 1, round_exact: 0 },
     ])
+  })
+
+  it('soma à temporada só o que o ranking ainda não contou, com dobro e jogo reaberto', () => {
+    const pick = (user_id: string, match_id: string, home: number, away: number, extra = {}) => ({
+      user_id,
+      match_id,
+      predicted_home_score: home,
+      predicted_away_score: away,
+      multiplier: 1,
+      live_multiplier: 1,
+      points_awarded: null,
+      penalty_points: null,
+      classified_points: null,
+      points_exact: 3,
+      points_winner: 1,
+      ...extra,
+    })
+    const standings = computeLivePartialStandings(
+      [
+        { user_id: 'ana', joined_at: '2026-01-01T00:00:00Z', total_points: 10, exact_hits: 2 },
+        { user_id: 'bia', joined_at: '2026-01-02T00:00:00Z', total_points: 3, exact_hits: 1 },
+        { user_id: 'cia', joined_at: '2026-01-03T00:00:00Z', total_points: 9, exact_hits: 1 },
+      ],
+      [
+        { id: 'fin', status: 'finished', home_score: 2, away_score: 1, scored_at: '2026-03-01T14:00:00Z' },
+        { id: 'reaberto', status: 'live', home_score: 0, away_score: 0, scored_at: null },
+        { id: 'live', status: 'live', home_score: 1, away_score: 0, scored_at: null },
+      ],
+      [
+        pick('ana', 'fin', 2, 1, { points_awarded: 3 }),
+        pick('ana', 'live', 0, 2),
+        pick('bia', 'live', 1, 0, { live_multiplier: 2 }),
+        pick('cia', 'reaberto', 1, 0, { points_awarded: 3 }),
+        pick('cia', 'live', 2, 0),
+      ],
+    )
+
+    const season = standings
+      .map((row) => [row.season_position, row.user_id, row.season_points, row.season_exact])
+      .sort()
+    expect(season).toEqual([
+      [1, 'ana', 10, 2],
+      [2, 'bia', 9, 2],
+      [3, 'cia', 7, 0],
+    ])
+    expect(standings[0]).toMatchObject({ user_id: 'bia', position: 1, round_points: 6 })
   })
 })
 
@@ -352,5 +398,17 @@ describe('GET /groups/:id/live-partial', () => {
       VALUES ('g1', 'c', '5', '2026-03-01T15:30:00Z', 'not-json')
     `)
     expect(await readLivePartial(db, 'g1')).toEqual({ status: 'none' })
+  })
+
+  it('lê o ranking do grupo e devolve a posição na temporada', async () => {
+    const { sqlite, db } = setup()
+    sqlite.exec(`INSERT INTO leaderboard (group_id,user_id,total_points,exact_hits) VALUES
+      ('g1','ana',3,1), ('g1','bia',20,4), ('g1','cia',1,0)`)
+    await refreshLiveRoundSnapshots(db, '2026-03-01T15:30:00.000Z')
+    const partial = await readLivePartial(db, 'g1')
+    if (partial.status !== 'live') throw new Error('sem parcial')
+    const bia = partial.standings.find((row) => row.user_id === 'bia')
+    expect(partial.standings[0].user_id).toBe('ana')
+    expect(bia).toMatchObject({ season_position: 1, season_points: 21, season_exact: 4 })
   })
 })
