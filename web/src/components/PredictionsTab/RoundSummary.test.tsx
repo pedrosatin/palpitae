@@ -102,6 +102,7 @@ function renderSummary(
     publicId?: string
     isOwner?: boolean
     doubleMatchEnabled?: boolean
+    pointsExact?: number
   } = {},
 ) {
   return render(
@@ -112,7 +113,7 @@ function renderSummary(
       selectedRound="34"
       roundMatches={matches}
       predictions={new Map(mine.map((p) => [p.match_id, p]))}
-      pointsExact={3}
+      pointsExact={extras.pointsExact ?? 3}
       inviteCode={extras.inviteCode}
       publicId={extras.publicId}
       isOwner={extras.isOwner}
@@ -197,6 +198,13 @@ describe('RoundSummary', () => {
     expect(await screen.findByText(/1º de 3/)).toBeInTheDocument()
     expect(screen.queryByText(/lanterna/)).not.toBeInTheDocument()
     expect(screen.getByText('Ninguém cravou o placar nesta rodada.')).toBeInTheDocument()
+  })
+
+  it('grupo só de vencedor não diz que ninguém cravou quando alguém acertou o placar', async () => {
+    mockGroupApi([groupPick('me', 'a', 2, 1, 1)])
+    renderSummary([done('a', 2, 1)], [own('a', 2, 1, 1)], { pointsExact: 0 })
+    expect(await screen.findByText(/1º de 3/)).toBeInTheDocument()
+    expect(screen.queryByText(/cravou/i)).not.toBeInTheDocument()
   })
 
   it('reserva o lugar da colocação e do compartilhar enquanto o grupo carrega', async () => {

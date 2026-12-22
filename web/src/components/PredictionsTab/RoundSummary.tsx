@@ -12,17 +12,12 @@ import { unlikelyExactHighlightText } from '../../lib/unlikelyExact'
 import { groupShareLink } from '../../lib/groupLink'
 import {
   doubledExact,
-  doubledExactText,
-  exactScorersText,
-  highlightText,
-  lanternText,
   STREAK_BADGE_MIN,
   streakLabel,
   STREAK_HELP,
   pointsLabel,
   postponedNotice,
   rankRound,
-  roundHeadline,
   roundExactScorers,
   roundLanterns,
   roundLeaders,
@@ -30,6 +25,13 @@ import {
   tallyRound,
   type GroupRoundPick,
 } from '../../lib/roundSummary'
+import {
+  doubledExactText,
+  exactScorersText,
+  highlightText,
+  lanternText,
+  roundHeadline,
+} from '../../lib/roundSummaryText'
 import Collapse from '../Collapse'
 import type { Match, Prediction } from '../MatchCard/types'
 import { RoundShareActions, RoundShareButton, useRoundShare } from './RoundShareActions'
@@ -198,7 +200,7 @@ export default function RoundSummary({
   const self = standings?.find((s) => s.isYou)
   const highlight = standings ? highlightText(roundLeaders(standings)) : null
   const lantern = standings ? lanternText(roundLanterns(standings)) : null
-  const exacts = standings ? exactScorersText(roundExactScorers(standings)) : null
+  const exacts = standings ? exactScorersText(roundExactScorers(standings), pointsExact) : null
   const notice = postponedNotice(scope.postponed)
   const { crossed, exactHits, unlikelyExact } = selfExactCrossing({
     selfUserId: groupData?.selfUserId,
@@ -234,6 +236,7 @@ export default function RoundSummary({
             standings,
             self,
             doubled,
+            pointsExact,
           })
         }
       />
@@ -244,7 +247,7 @@ export default function RoundSummary({
       <SharePanel
         label="Resumo da rodada"
         title="Resumo da rodada"
-        meta={roundHeadline(pending ? null : standings, own)}
+        meta={roundHeadline(pending ? null : standings, own, pointsExact)}
         busy={pending}
         action={action}
         status={

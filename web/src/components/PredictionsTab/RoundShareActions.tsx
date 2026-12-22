@@ -49,6 +49,7 @@ interface RoundShareInput {
   standings: RoundStanding[]
   self: RoundStanding
   doubled: DoubledExact | null
+  pointsExact: number
 }
 
 async function shareRoundImage(input: RoundShareInput): Promise<boolean> {
@@ -62,6 +63,7 @@ async function shareRoundImage(input: RoundShareInput): Promise<boolean> {
       self: { ...input.own, position: input.self.position },
       postponed: input.postponed,
       doubled: input.doubled,
+      pointsExact: input.pointsExact,
       origin: window.location.origin,
     })
     const blob = await renderRoundShareCardBlob(data)
