@@ -369,11 +369,23 @@ describe('guia leve sua liga', () => {
     expect(html).not.toContain('Série A 2026')
   })
 
+  it('condiciona a reserva da Série A 2027 à lista de competições', () => {
+    expect(guide.description).toContain('quando ele entrar na lista')
+    expect(guide.cta!.text).toContain('quando ela estiver na lista')
+    expect(pageText).toContain('assim que ela aparecer na lista')
+    expect(pageText).toContain('assim que a Série A 2027 aparecer na lista de competições')
+  })
+
   it('compara os costumes da liga com os recursos do grupo', () => {
     const heading = [...doc.querySelectorAll('h2')].find(
       (h2) => h2.textContent === 'O que o bolão da sua liga tinha e como fica aqui',
     )!
-    const list = heading.parentElement!.querySelector('ul')!.textContent!
+    let element = heading.nextElementSibling
+    while (element && element.tagName !== 'UL' && element.tagName !== 'H2') {
+      element = element.nextElementSibling
+    }
+    expect(element?.tagName).toBe('UL')
+    const list = element!.textContent!
     for (const feature of [/provisórios/, /turno/, /mês/, /dobro/, /lanterna/]) {
       expect(list).toMatch(feature)
     }
