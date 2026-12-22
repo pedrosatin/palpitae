@@ -4,6 +4,7 @@ import { hashUserId, logEvent } from '../observability/events'
 import { EmailError } from './email'
 import { MailjetError } from './mailjet'
 import { ScheduleDelivery } from './scheduleDelivery'
+import { withoutTrailingSlashes } from './trailingSlashes'
 import { signUnsubToken, unsubSigningSecret } from './unsubscribeToken'
 
 const BATCH_SIZE = 20
@@ -42,8 +43,8 @@ type ScheduleReleaseEnv = Pick<
 
 async function releaseMessage(env: ScheduleReleaseEnv, row: Recipient, email: string) {
   const { competition_id, user_id, competition_name, season } = row
-  const home = (env.FRONTEND_URL || 'https://palpitae.com.br').replace(/\/+$/, '')
-  const api = env.BASE_URL?.replace(/\/+$/, '')
+  const home = withoutTrailingSlashes(env.FRONTEND_URL || 'https://palpitae.com.br')
+  const api = withoutTrailingSlashes(env.BASE_URL ?? '')
   const unsubscribeUrl = api
     ? `${api}/notifications/unsubscribe?token=${await signUnsubToken(user_id, unsubSigningSecret(env))}`
     : undefined
