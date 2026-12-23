@@ -145,10 +145,10 @@ describe('recuperação de chunk ausente', () => {
     const error = new TypeError('Failed to fetch dynamically imported module')
 
     window.dispatchEvent(new Event('beforeunload'))
-    const outcome = expect(stallWhileReloading(error)).rejects.toBe(error)
+    const outcome = stallWhileReloading(error).catch((reason: unknown) => reason)
     holdAutoReload()
     await vi.advanceTimersByTimeAsync(10_000)
-    await outcome
+    expect(await outcome).toBe(error)
     expect(reload).not.toHaveBeenCalled()
   })
 
