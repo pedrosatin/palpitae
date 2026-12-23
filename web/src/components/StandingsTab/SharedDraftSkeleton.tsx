@@ -27,7 +27,9 @@ function GameSkeleton() {
               <SkeletonText width="9ch" />
             </div>
             <div className={draft.stepper}>
-              <button type="button" className={draft.step} disabled tabIndex={-1} />
+              <button type="button" className={draft.step} disabled tabIndex={-1}>
+                <SkeletonText width="2ch" />
+              </button>
             </div>
           </div>
         ))}
@@ -60,13 +62,17 @@ export default function SharedDraftSkeleton() {
           </div>
           <div className={draft.panel}>
             <div className={draft.panelHeader}>
-              <button type="button" disabled tabIndex={-1} />
+              <button type="button" disabled tabIndex={-1}>
+                <SkeletonText width="1ch" />
+              </button>
               <div className={draft.round}>
                 <strong>
                   <SkeletonText width="9ch" />
                 </strong>
               </div>
-              <button type="button" disabled tabIndex={-1} />
+              <button type="button" disabled tabIndex={-1}>
+                <SkeletonText width="1ch" />
+              </button>
               <span className={draft.toggle} />
             </div>
             <div className={draft.moveSummary} />
