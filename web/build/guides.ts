@@ -924,7 +924,7 @@ const PAGE_CSS = `
 ${TOKENS_CSS}
 ${LIGHT_SYSTEM_CSS}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-html{background:var(--color-bg);font-size:16px;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+html{background:var(--color-bg);font-size:100%;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 body{background:var(--color-bg);color:var(--color-text-primary);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Oxygen,Ubuntu,Cantarell,sans-serif;line-height:1.6;overflow-wrap:break-word;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
 a{color:var(--color-accent);text-decoration:none}
 a:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}

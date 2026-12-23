@@ -49,7 +49,7 @@ interface GroupDetailPageProps {
 const GroupInviteDialog = lazyWithReload(() => import('./GroupInviteDialog'))
 
 const JOINED_NOTICE_MS = 6000
-const RANKING_COLUMN_QUERY = '(min-width: 1120px)'
+const RANKING_COLUMN_QUERY = '(min-width: 70em)'
 
 interface GroupPageFrameProps extends GroupDetailPageProps {
   renderHeader?: (account: GroupAccount) => ReactNode

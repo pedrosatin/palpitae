@@ -926,7 +926,7 @@ describe('GroupDetailPage – coluna do ranking no desktop', () => {
     vi.stubGlobal(
       'matchMedia',
       vi.fn((query: string) => ({
-        matches: query === '(min-width: 1120px)',
+        matches: query === '(min-width: 70em)',
         addEventListener: vi.fn(),
         removeEventListener: vi.fn(),
       })),

@@ -25,7 +25,7 @@ export interface GroupAccount {
   onJoin: () => void
 }
 
-const desktopQuery = '(min-width: 900px)'
+const desktopQuery = '(min-width: 56.25em)'
 
 function subscribeToDesktop(onChange: () => void) {
   const query = window.matchMedia?.(desktopQuery)

@@ -39,6 +39,8 @@
 
 .tallBtn {
   min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
 }
 
 .primaryCta {
