@@ -1,24 +1,24 @@
 import { useQuery } from '@tanstack/react-query'
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { groupsListQueryOptions } from '../../lib/groupsList'
 import { isStandingsTabEligible } from '../../lib/standings'
-import { readVisitShape, type VisitShape } from '../../lib/visitShape'
+import { readVisitShape, writeVisitShape } from '../../lib/visitShape'
 import type { GroupDetail } from './types'
 
 function groupShapeScope(groupId: string) {
   return `abas:${groupId}`
 }
 
-export function groupShapeOf(group: GroupDetail): [string, VisitShape] {
-  return [
-    groupShapeScope(group.id),
-    {
+export function useRememberGroupShape(groupId: string | undefined, group: GroupDetail | null) {
+  useEffect(() => {
+    if (!groupId || !group) return
+    writeVisitShape(groupShapeScope(groupId), {
       members: group.member_count,
       turno: group.competition_type === 'league',
       standings: isStandingsTabEligible(group.competition_type, group.competition_code),
       rankingPending: Boolean(group.ranking_pending),
-    },
-  ]
+    })
+  }, [groupId, group])
 }
 
 export function useGroupShape(groupId: string, userId: string) {
