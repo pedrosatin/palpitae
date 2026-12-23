@@ -60,25 +60,35 @@ for (const font of [20, 24]) {
 }
 
 async function expectReadable(page: Page, selector: string, minimum: number) {
-  const cutWidths = await page
-    .locator(selector)
-    .evaluateAll((names) =>
-      names.map((name) => (name.scrollWidth > name.clientWidth ? name.clientWidth : Infinity)),
-    )
-  expect(cutWidths.length).toBeGreaterThan(0)
-  expect(Math.min(...cutWidths)).toBeGreaterThanOrEqual(minimum)
+  const names = await page.locator(selector).evaluateAll((elements) =>
+    elements.map((element) => ({
+      width: element.clientWidth,
+      cut: element.scrollWidth > element.clientWidth,
+    })),
+  )
+  expect(names.length).toBeGreaterThan(0)
+  expect(names.filter(({ width, cut }) => width === 0 || (cut && width < minimum))).toEqual([])
 }
 
 async function expectApart(page: Page) {
-  const overlaps = await page.locator('[class*="_inputRow_"]').evaluateAll((rows) =>
-    rows.filter((row) => {
-      const boxes = [...row.children].map((child) => child.getBoundingClientRect())
-      return boxes.some((a, i) =>
-        boxes
-          .slice(i + 1)
-          .some((b) => a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1),
-      )
-    }).length,
+  const rows = page.locator('[class*="_inputRow_"]')
+  await expect(rows).not.toHaveCount(0)
+  const overlaps = await rows.evaluateAll(
+    (elements) =>
+      elements.filter((row) => {
+        const boxes = [...row.children].map((child) => child.getBoundingClientRect())
+        return boxes.some((a, i) =>
+          boxes
+            .slice(i + 1)
+            .some(
+              (b) =>
+                a.right > b.left + 1 &&
+                b.right > a.left + 1 &&
+                a.bottom > b.top + 1 &&
+                b.bottom > a.top + 1,
+            ),
+        )
+      }).length,
   )
   expect(overlaps).toBe(0)
 }
