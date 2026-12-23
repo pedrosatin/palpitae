@@ -13,12 +13,16 @@ import Button from '../Button'
 import ErrorState from '../ErrorState'
 import MemberBadge from '../MemberBadge'
 import JoinRequestsList, { useJoinRequests } from './JoinRequestsList'
+import { MemberRow } from './MemberShells'
+import MembersSkeleton from './MembersSkeleton'
 import styles from './MembersTab.module.css'
 
 interface MembersTabProps {
   groupId: string
   currentUserId: string
   canManage?: boolean
+  expectedMembers?: number
+  expectedRequests?: number
   onMemberRemoved?: (userId: string) => void
   onJoinRequestDecided?: (action: 'approve' | 'reject') => void
 }
@@ -83,10 +87,10 @@ interface MemberItemProps {
 
 function MemberItem({ member, currentUserId, removing, onRemove }: MemberItemProps) {
   return (
-    <li className={styles.item}>
-      <div className={styles.identity}>
-        <Avatar name={member.display_name} src={member.avatar_url} />
-        <div className={styles.info}>
+    <MemberRow
+      avatar={<Avatar name={member.display_name} src={member.avatar_url} />}
+      info={
+        <>
           <span className={styles.name} title={member.display_name}>
             {member.display_name}
           </span>
@@ -94,20 +98,23 @@ function MemberItem({ member, currentUserId, removing, onRemove }: MemberItemPro
           {member.user_id === currentUserId && (
             <MemberBadge variant="self" className={styles.badge} />
           )}
-        </div>
-      </div>
-
-      {onRemove && member.user_id !== currentUserId && member.role !== 'owner' && (
-        <Button
-          variant="danger"
-          size="sm"
-          onClick={() => onRemove(member.user_id, member.display_name)}
-          disabled={removing === member.user_id}
-        >
-          {removing === member.user_id ? 'Removendo…' : 'Remover'}
-        </Button>
-      )}
-    </li>
+        </>
+      }
+      action={
+        onRemove &&
+        member.user_id !== currentUserId &&
+        member.role !== 'owner' && (
+          <Button
+            variant="danger"
+            size="sm"
+            onClick={() => onRemove(member.user_id, member.display_name)}
+            disabled={removing === member.user_id}
+          >
+            {removing === member.user_id ? 'Removendo…' : 'Remover'}
+          </Button>
+        )
+      }
+    />
   )
 }
 
@@ -115,6 +122,8 @@ export default function MembersTab({
   groupId,
   currentUserId,
   canManage = true,
+  expectedMembers,
+  expectedRequests,
   onMemberRemoved,
   onJoinRequestDecided,
 }: MembersTabProps) {
@@ -135,7 +144,14 @@ export default function MembersTab({
   }
 
   if (loading || (canManage && requestsPending)) {
-    return <p className={styles.loading}>Carregando membros...</p>
+    return (
+      <MembersSkeleton
+        groupId={groupId}
+        members={loading ? expectedMembers : members.length}
+        requests={expectedRequests}
+        canManage={canManage}
+      />
+    )
   }
 
   if (error) {

@@ -7,6 +7,7 @@ import { apiFetch, readApiError } from '../../lib/api'
 import Avatar from '../Avatar'
 import Button from '../Button'
 import Collapse from '../Collapse'
+import { RequestRow } from './MemberShells'
 import styles from './MembersTab.module.css'
 
 export type JoinRequestItem = {
@@ -189,35 +190,35 @@ export default function JoinRequestsList({ groupId, onDecided, emptyFocusRef }: 
                 data-request-row={exiting ? undefined : ''}
               >
                 <Collapse open={!collapseRow} onExited={() => finishRowExit(request.id)}>
-                  <div className={styles.requestItem}>
-                    <div className={styles.identity}>
-                      <Avatar name={request.display_name} src={request.avatar_url} />
-                      <div className={styles.info}>
-                        <span className={styles.name} title={request.display_name}>
-                          {request.display_name}
-                        </span>
-                      </div>
-                    </div>
-                    <div className={styles.requestActions}>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={busyId === request.id || exiting}
-                        data-decision="reject"
-                        onClick={() => decide(request.id, 'reject')}
-                      >
-                        Recusar
-                      </Button>
-                      <Button
-                        size="sm"
-                        disabled={busyId === request.id || exiting}
-                        data-decision="approve"
-                        onClick={() => decide(request.id, 'approve')}
-                      >
-                        Aprovar
-                      </Button>
-                    </div>
-                  </div>
+                  <RequestRow
+                    avatar={<Avatar name={request.display_name} src={request.avatar_url} />}
+                    info={
+                      <span className={styles.name} title={request.display_name}>
+                        {request.display_name}
+                      </span>
+                    }
+                    actions={
+                      <>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={busyId === request.id || exiting}
+                          data-decision="reject"
+                          onClick={() => decide(request.id, 'reject')}
+                        >
+                          Recusar
+                        </Button>
+                        <Button
+                          size="sm"
+                          disabled={busyId === request.id || exiting}
+                          data-decision="approve"
+                          onClick={() => decide(request.id, 'approve')}
+                        >
+                          Aprovar
+                        </Button>
+                      </>
+                    }
+                  />
                 </Collapse>
               </li>
             )
