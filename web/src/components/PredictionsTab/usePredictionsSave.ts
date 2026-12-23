@@ -8,6 +8,7 @@ import {
   type SetStateAction,
 } from 'react'
 import { buildApiUrl } from '../../config'
+import { useBeforeUnloadWarning } from '../../hooks/useBeforeUnloadWarning'
 import { trackEvent } from '../../analytics/ga'
 import { apiFetch, CONNECTION_ERROR, readApiError } from '../../lib/api'
 import { invalidateGroupPredictions } from '../../lib/groupPredictions'
@@ -211,6 +212,7 @@ export function usePredictionsSave({
   const queryClient = useQueryClient()
   const status = useSaveBarStatus(selectedRound)
   const [pending, setPending] = useState(() => new Map<string, { token: number; key: string }>())
+  useBeforeUnloadWarning(pending.size > 0)
   const [cardErrors, setCardErrors] = useState(() => new Map<string, SaveError>())
   const [rollbackSeqs, setRollbackSeqs] = useState(() => new Map<string, number>())
   const [confirmedSeqs, setConfirmedSeqs] = useState(() => new Map<string, number>())
