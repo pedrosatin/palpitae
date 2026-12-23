@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { SkeletonRegion, SkeletonText } from '../Skeleton'
 import styles from './PublicEntry.module.css'
 
 export function PublicEntry({ children, testId }: { children: ReactNode; testId?: string }) {
@@ -31,20 +32,27 @@ export function ParticipantCount({ count }: { count: number }) {
 
 export function DetailsPlaceholder({ rows }: { rows: number }) {
   return (
-    <div className={styles.placeholder} role="status" aria-label="Carregando grupo">
-      <div className={styles.heading} aria-hidden="true">
-        <span className={`${styles.notice} ${styles.placeholderBar}`} />
+    <SkeletonRegion
+      scope="ficha-publica"
+      label="Carregando grupo"
+      named
+      className={styles.placeholder}
+    >
+      <div className={styles.heading}>
+        <span className={styles.notice}>
+          <SkeletonText width="60%" />
+        </span>
         <div className={`${styles.title} ${styles.titleAsync}`}>
-          <span className={styles.placeholderBar} />
+          <SkeletonText width="60%" />
         </div>
       </div>
-      <div className={styles.details} aria-hidden="true">
+      <div className={styles.details}>
         {Array.from({ length: rows }, (_, i) => (
           <div key={i} className={styles.detailRow}>
-            <span className={styles.placeholderBar} />
+            <SkeletonText width="60%" />
           </div>
         ))}
       </div>
-    </div>
+    </SkeletonRegion>
   )
 }
