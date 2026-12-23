@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { DEMO, mockApi } from './support/mockApi.ts'
+import { gate } from './support/skeleton.ts'
 
 const TOLERANCE = 2
 const GROUP = `/grupos/${DEMO.ownerGroupId}`
@@ -43,18 +44,6 @@ function expectSame(pending: Anchors, loaded: Anchors) {
       expect(Math.abs(value - after![index]), `${name}[${index}]`).toBeLessThanOrEqual(TOLERANCE)
     })
   }
-}
-
-async function gate(page: Page, pattern: RegExp) {
-  let release!: () => void
-  const open = new Promise<void>((done) => {
-    release = done
-  })
-  await page.route(pattern, async (route) => {
-    await open
-    await route.fallback()
-  })
-  return release
 }
 
 async function gateAll(page: Page) {
@@ -198,16 +187,19 @@ test.describe('âncoras do Palpitar a 390 px com fonte raiz de 20px', () => {
   })
 })
 
-async function expectGroupText(page: Page) {
-  await expect(page.getByText('Carregando grupo...')).toBeVisible()
-  await expect(page.getByRole('status')).toHaveCount(0)
+async function expectMembersSkeleton(page: Page) {
+  const region = page.getByRole('status')
+  await expect(region).toHaveCount(1)
+  await expect(region).toContainText('Carregando grupo...')
+  await expect(region.locator('[class*="_item_"]').first()).toBeAttached()
+  await expect(region.locator('[class*="_card_"]')).toHaveCount(0)
 }
 
 test.describe('pré-temporada a 390 px', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   const preseason = { preseason: { schedule_expected_on: null } }
 
-  test('vindo do Painel, a lista em cache mantém o texto do grupo', async ({ page }) => {
+  test('vindo do Painel, a lista em cache leva ao esqueleto de membros', async ({ page }) => {
     await mockApi(page)
     await patchApi(page, { list: { preseason_pending: true } })
     await page.goto('/')
@@ -215,17 +207,17 @@ test.describe('pré-temporada a 390 px', () => {
     await expect(link).toBeVisible()
     await gate(page, GROUP_API)
     await link.click()
-    await expectGroupText(page)
+    await expectMembersSkeleton(page)
   })
 
-  test('por URL direta, a memória da visita mantém o texto do grupo', async ({ page }) => {
+  test('por URL direta, a memória da visita leva ao esqueleto de membros', async ({ page }) => {
     await mockApi(page)
     await patchApi(page, { detail: preseason })
     await page.goto(GROUP)
     await expect(page.getByRole('heading', { name: 'Pré-temporada' })).toBeVisible()
     await gate(page, GROUP_API)
     await page.reload()
-    await expectGroupText(page)
+    await expectMembersSkeleton(page)
   })
 })
 
