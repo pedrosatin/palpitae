@@ -2,7 +2,12 @@ import { useLayoutEffect, useState, type CSSProperties, type ReactNode } from 'r
 import styles from './Skeleton.module.css'
 
 const HANDOFF_MS = 100
-type Run = { mounted: number; startedAt: number; endedAt: number }
+type Run = {
+  mounted: number
+  startedAt: number
+  endedAt: number
+  expiry?: ReturnType<typeof setTimeout>
+}
 const runs = new Map<string, Run>()
 
 function runStart(scope: string) {
@@ -16,16 +21,17 @@ function runStart(scope: string) {
 function useSkeletonClock(scope: string) {
   const [clock] = useState(() => runStart(scope))
   useLayoutEffect(() => {
-    const run = runs.get(scope) ?? { mounted: 0, startedAt: clock.startedAt, endedAt: 0 }
+    const run: Run = runs.get(scope) ?? { mounted: 0, startedAt: clock.startedAt, endedAt: 0 }
+    clearTimeout(run.expiry)
     run.mounted++
     run.startedAt = clock.startedAt
     runs.set(scope, run)
     return () => {
       run.mounted--
       run.endedAt = performance.now()
-      setTimeout(() => {
-        const expired = run.mounted === 0 && performance.now() - run.endedAt >= HANDOFF_MS
-        if (expired && runs.get(scope) === run) runs.delete(scope)
+      clearTimeout(run.expiry)
+      run.expiry = setTimeout(() => {
+        if (run.mounted === 0) runs.delete(scope)
       }, HANDOFF_MS)
     }
   }, [scope, clock])
