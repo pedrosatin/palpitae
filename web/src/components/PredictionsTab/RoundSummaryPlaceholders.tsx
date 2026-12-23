@@ -3,7 +3,11 @@ import styles from './RoundSummary.module.css'
 
 export function GroupLinesPlaceholder({ groupId }: { groupId: string }) {
   return (
-    <SkeletonRegion scope={`resumo:${groupId}`} className={styles.placeholderLines}>
+    <SkeletonRegion
+      scope={`resumo:${groupId}`}
+      label="Carregando resumo da rodada..."
+      className={styles.placeholderLines}
+    >
       <p className={`${styles.line} ${styles.placement}`} aria-hidden="true">
         <span className={styles.placeholderText}>
           <SkeletonText width="100%" />
