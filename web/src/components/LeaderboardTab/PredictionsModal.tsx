@@ -9,6 +9,7 @@ import styles from './LeaderboardTab.module.css'
 import type { Member, UserPrediction } from './types'
 import { useMemberPredictions } from './hooks/useMemberPredictions'
 import { PredictionItem } from './components/PredictionItem'
+import PredictionsModalSkeleton, { RememberPredictionsShape } from './PredictionsModalSkeleton'
 
 interface PredictionsModalProps {
   isOpen?: boolean
@@ -35,8 +36,14 @@ export default function PredictionsModal({
   referenceRound,
   highlights = [],
 }: PredictionsModalProps) {
-  const { modalPredictions, modalLoading, modalError, modalRoundIndex, setModalRoundIndex } =
-    useMemberPredictions(groupId, member.user_id)
+  const {
+    modalPredictions,
+    modalDefaultRound,
+    modalLoading,
+    modalError,
+    modalRoundIndex,
+    setModalRoundIndex,
+  } = useMemberPredictions(groupId, member.user_id)
 
   const modalByRound = new Map<string, UserPrediction[]>()
   for (const p of modalPredictions) {
@@ -74,13 +81,18 @@ export default function PredictionsModal({
           {streakLabel(streak)} (até a rodada {referenceRound}).
         </p>
       )}
-      {modalLoading && <p className={styles.modalLoading}>Carregando palpites...</p>}
+      {modalLoading && <PredictionsModalSkeleton groupId={groupId} />}
       {modalError && <p className={styles.modalError}>{modalError}</p>}
       {!modalLoading && !modalError && modalPredictions.length === 0 && (
         <p className={styles.modalEmpty}>Nenhum jogo encontrado.</p>
       )}
       {!modalLoading && !modalError && modalPredictions.length > 0 && (
         <>
+          <RememberPredictionsShape
+            groupId={groupId}
+            predictions={modalPredictions}
+            defaultRound={modalDefaultRound}
+          />
           <RoundHeader
             id="leaderboard-round-select"
             className={`${styles.modalRoundNav} ${shared.compactNav}`}

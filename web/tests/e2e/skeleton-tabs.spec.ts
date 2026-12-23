@@ -178,6 +178,98 @@ for (const screen of screens) {
   })
 }
 
+const MODAL_LOADING = 'Carregando palpites...'
+const MODAL_ANCHORS = ['janela', 'rodada', 'jogo']
+
+async function openModal(page: Page, width: number) {
+  const scope = page.locator(width >= 1120 ? 'aside' : 'main')
+  await scope.getByRole('button', { name: /^Ver palpites de/ }).first().click()
+}
+
+async function modalAnchors(page: Page) {
+  await page.evaluate(() => document.fonts.ready)
+  await page.waitForTimeout(800)
+  return page.evaluate((names) => {
+    const dialog = document.querySelector('[role="dialog"]')!
+    const boxes = [
+      dialog,
+      dialog.querySelector('[class*="_roundNav_"]'),
+      dialog.querySelector('li'),
+    ]
+    return boxes.map((element, index) => {
+      const box = element?.getBoundingClientRect()
+      return { name: names[index], box: box ? [box.x, box.y, box.width, box.height] : null }
+    })
+  }, MODAL_ANCHORS)
+}
+
+async function watchShifts(page: Page) {
+  await page.evaluate(() => {
+    const state = window as unknown as { cls: number }
+    state.cls = 0
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as unknown as {
+        value: number
+        hadRecentInput: boolean
+      }[]) {
+        if (!entry.hadRecentInput) state.cls += entry.value
+      }
+    }).observe({ type: 'layout-shift' })
+  })
+}
+
+async function measuredOpening(page: Page, width: number) {
+  const release = await gate(page, api('/api/predictions/user'))
+  await watchShifts(page)
+  await openModal(page, width)
+  await expect(page.getByRole('dialog').getByText(MODAL_LOADING)).toBeAttached()
+  const pending = await modalAnchors(page)
+  release()
+  await expect(page.getByText(MODAL_LOADING)).toHaveCount(0)
+  const done = await modalAnchors(page)
+  const cls = await page.evaluate(() => (window as unknown as { cls: number }).cls)
+  return { pending, done, cls }
+}
+
+for (const screen of [...phones, { name: '1280 px', width: 1280, rootFont: 16 }]) {
+  test.describe(`janela de palpites do membro a ${screen.name}`, () => {
+    test.use({
+      viewport: { width: screen.width, height: 844 },
+      isMobile: screen.width < 900,
+      hasTouch: screen.width < 900,
+    })
+    test.setTimeout(60000)
+
+    test('segunda abertura não desloca nada', async ({ page }, testInfo) => {
+      await setRootFont(page, screen.rootFont)
+      await mockApi(page)
+      await page.goto(`${GROUP}?tab=leaderboard`)
+      const first = await measuredOpening(page, screen.width)
+      await page.reload()
+      const second = await measuredOpening(page, screen.width)
+      await testInfo.attach('medidas', {
+        body: JSON.stringify({ first, second }),
+        contentType: 'application/json',
+      })
+      console.log(`MEDIDAS ${screen.name} ${JSON.stringify({ first, second })}`)
+      expectSame(second.pending, second.done)
+      expect(second.cls).toBeLessThan(0.01)
+    })
+
+    test('fecha durante a carga e devolve o foco', async ({ page }) => {
+      await setRootFont(page, screen.rootFont)
+      await mockApi(page)
+      await page.goto(`${GROUP}?tab=leaderboard`)
+      await gate(page, api('/api/predictions/user'))
+      await openModal(page, screen.width)
+      await expect(page.getByRole('dialog').getByText(MODAL_LOADING)).toBeAttached()
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      await expect(page.getByRole('button', { name: /^Ver palpites de/ }).first()).toBeFocused()
+    })
+  })
+}
+
 test.describe('pior caso de 50 membros a 320 px', () => {
   test.use({ viewport: { width: 320, height: 844 }, isMobile: true, hasTouch: true })
   test.setTimeout(60000)

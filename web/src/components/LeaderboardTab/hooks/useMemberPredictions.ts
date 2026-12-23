@@ -47,6 +47,7 @@ export function useMemberPredictions(groupId: string, userId: string) {
 
   return {
     modalPredictions: query.data?.predictions ?? [],
+    modalDefaultRound: query.data?.default_round ?? null,
     modalLoading: query.isPending,
     modalError:
       !query.data && query.isError
