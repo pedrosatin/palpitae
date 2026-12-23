@@ -151,6 +151,54 @@ test.describe('Painel a 390 px', () => {
   })
 })
 
+test.describe('memória do Painel a 1280 px', () => {
+  test.use({ viewport: { width: 1280, height: 844 } })
+  const stored = (page: Page) =>
+    page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? 'null'), STORAGE_KEY)
+
+  test('sair em outra aba impede esta de regravar a forma', async ({ page, context }) => {
+    await mockApi(page)
+    await page.goto('/')
+    await loaded(page)
+    expect(await stored(page)).not.toBeNull()
+    const other = await context.newPage()
+    await mockApi(other)
+    await other.route('**/api/auth/logout', (route) => route.fulfill({ json: { ok: true } }))
+    await other.goto('/')
+    await loaded(other)
+    await other
+      .getByRole('button', { name: /menu|conta/i })
+      .first()
+      .click()
+    await other.getByRole('menuitem', { name: 'Sair' }).click()
+    await expect.poll(() => stored(other)).toBeNull()
+    await page.setViewportSize({ width: 320, height: 844 })
+    await page.waitForTimeout(300)
+    expect(await stored(page)).toBeNull()
+  })
+
+  test('quebra de linha que não muda a altura da área é lembrada', async ({ page }) => {
+    await mockApi(page)
+    await page.goto('/')
+    await loaded(page)
+    const before = await stored(page)
+    const summary = page.locator('main li h3 ~ p').first()
+    const areaHeight = (extra: number) =>
+      summary.evaluate((element, added) => {
+        const area = element.closest<HTMLElement>('[class*="_content_"]')!
+        if (added) area.style.height = `${area.getBoundingClientRect().height + added}px`
+        return area.getBoundingClientRect().height
+      }, extra)
+    const height = await areaHeight(400)
+    await page.waitForTimeout(200)
+    await summary.evaluate((element) => {
+      element.style.maxWidth = '8ch'
+    })
+    expect(await areaHeight(0)).toBe(height)
+    await expect.poll(async () => (await stored(page)).active0).toBeGreaterThan(before.active0)
+  })
+})
+
 const finishedGroup = (id: string, position: number | null) => ({
   id,
   name: 'Bolão encerrado',

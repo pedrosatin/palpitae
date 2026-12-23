@@ -1,5 +1,5 @@
 import { SESSION_EXPIRED_EVENT } from './api'
-import { clearVisitShapes } from './visitShape'
+import { clearVisitShapes, resumeVisitShapes, stopVisitShapesEndedElsewhere } from './visitShape'
 
 const KNOWN_SESSION_KEY = 'palpitae:sessao-conhecida'
 
@@ -12,7 +12,8 @@ export function hasKnownSession(): boolean {
 }
 
 export function setKnownSession(known: boolean) {
-  if (!known) clearVisitShapes()
+  if (known) resumeVisitShapes()
+  else clearVisitShapes()
   try {
     if (known) localStorage.setItem(KNOWN_SESSION_KEY, '1')
     else localStorage.removeItem(KNOWN_SESSION_KEY)
@@ -29,4 +30,5 @@ export function rejectedSession(status: number) {
 export function forgetVisitShapesOnExpiry() {
   if (typeof window === 'undefined') return
   window.addEventListener(SESSION_EXPIRED_EVENT, clearVisitShapes)
+  stopVisitShapesEndedElsewhere()
 }

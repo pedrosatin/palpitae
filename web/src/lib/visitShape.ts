@@ -27,7 +27,20 @@ export function readVisitShape(scope: string): VisitShape {
   }
 }
 
+let endedElsewhere = false
+
+export function stopVisitShapesEndedElsewhere(): void {
+  window.addEventListener('storage', ({ key, newValue }) => {
+    if (key === null || (key.startsWith(KEY_PREFIX) && newValue === null)) endedElsewhere = true
+  })
+}
+
+export function resumeVisitShapes(): void {
+  endedElsewhere = false
+}
+
 export function writeVisitShape(scope: string, shape: VisitShape): void {
+  if (endedElsewhere) return
   try {
     localStorage.setItem(KEY_PREFIX + scope, JSON.stringify(shapeFrom(shape)))
   } catch {

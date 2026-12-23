@@ -73,6 +73,22 @@ describe('painelShape', () => {
     expect(painelShapeFrom(memory, 10).active).toEqual([{ summary: 2, status: 2 }])
   })
 
+  it('esquece a segunda linha que o cartão visível perdeu e a preserva no recolhido', () => {
+    const root = document.createElement('div')
+    root.innerHTML =
+      '<section aria-labelledby="dashboard-groups-title"><ul><li><h3></h3><p></p></li></ul></section>'
+    vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+      lineHeight: '20px',
+    } as CSSStyleDeclaration)
+    const box = vi.spyOn(Element.prototype, 'getBoundingClientRect')
+    const previous = { active0: 2, active0status: 1 }
+    const memory = () => painelMemory([group({})], 0, { root, cap: 10, previous })
+    box.mockReturnValue({ height: 20 } as DOMRect)
+    expect(memory()).toMatchObject({ active0: 1, active0status: 0 })
+    box.mockReturnValue({ height: 0 } as DOMRect)
+    expect(memory()).toMatchObject(previous)
+  })
+
   it('guarda Compartilhar e linhas do convite por posição', () => {
     const root = document.createElement('div')
     root.innerHTML =

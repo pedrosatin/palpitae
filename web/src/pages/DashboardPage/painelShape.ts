@@ -98,8 +98,11 @@ function measureCards(screen: Screen, selector: string, key: string, total: numb
   for (let index = 0; index < Math.min(total, screen.cap); index++) {
     const [summary, status] = rows[index]?.querySelectorAll('h3 ~ p') ?? []
     const card = `${key}${index}`
-    shape[card] = lineCount(summary) || (screen.previous[card] ?? 1)
-    shape[`${card}status`] = lineCount(status) || (screen.previous[`${card}status`] ?? 0)
+    const shown = lineCount(summary)
+    shape[card] = shown || (screen.previous[card] ?? 1)
+    shape[`${card}status`] = shown
+      ? lineCount(status)
+      : (screen.previous[`${card}status`] ?? 0)
   }
   return shape
 }
@@ -158,14 +161,14 @@ function remember(groups: GroupWithStats[], invites: number, root: Element) {
   if (JSON.stringify(shape) !== JSON.stringify(previous)) writeVisitShape(SCOPE, shape)
 }
 
-function onResizePerFrame(element: Element, run: () => void) {
+function onResizePerFrame(root: Element, run: () => void) {
   if (typeof ResizeObserver === 'undefined') return undefined
   let frame = 0
   const observer = new ResizeObserver(() => {
     cancelAnimationFrame(frame)
     frame = requestAnimationFrame(run)
   })
-  observer.observe(element)
+  for (const element of [root, ...root.querySelectorAll('section, p')]) observer.observe(element)
   return () => {
     cancelAnimationFrame(frame)
     observer.disconnect()
