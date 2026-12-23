@@ -27,6 +27,7 @@ async function setupBatchFixture(options: {
   matchCount: number
   groupIds: string[]
   writtenLimit?: number
+  adminEmail?: string
 }) {
   const { sqlite, db } = createSqliteD1()
   handles.push(sqlite)
@@ -82,6 +83,7 @@ async function setupBatchFixture(options: {
     ...(options.writtenLimit === undefined
       ? {}
       : { D1_DAILY_ROWS_WRITTEN_PER_USER: String(options.writtenLimit) }),
+    ADMIN_EMAIL: options.adminEmail,
   } as Env
 
   const token = await signJwt(
@@ -354,6 +356,29 @@ describe('cobrança antecipada do orçamento diário em escritas em lote', () =>
     })
     expect(nextOver.status).toBe(429)
     expect(f.countGroupPredictions('g1')).toBe(40)
+  })
+
+  it('aceita do administrador um lote acima do saldo diário', async () => {
+    freezeAt('2026-11-13T12:00:00Z')
+    const f = await setupBatchFixture({
+      matchCount: 80,
+      groupIds: ['g1'],
+      writtenLimit: 500,
+      adminEmail: 'u1@example.test',
+    })
+    await f.seedWrittenHits(500)
+
+    const response = await f.request('PUT', '/predictions/bulk', {
+      group_id: 'g1',
+      predictions: f.matchIds.map((match_id) => ({
+        match_id,
+        predicted_home_score: 1,
+        predicted_away_score: 0,
+      })),
+    })
+    expect(response.status).toBe(200)
+    expect(f.countGroupPredictions('g1')).toBe(80)
+    expect(await f.dailyHits('written')).toBe(500)
   })
 
   it('a checagem prévia do lote não entra na medição de uso do handler', async () => {

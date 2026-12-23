@@ -6,6 +6,7 @@ import { HMAC_SHA256, importHmacKey } from '../auth/crypto'
 import { cookieName } from '../auth/cookies'
 import { hexEncode } from '../auth/encoding'
 import { resolveSession } from '../auth/middleware'
+import { nonAdminUserId } from '../auth/permissions'
 import { sessionHash } from '../auth/session'
 import { logError } from '../observability/events'
 import { meterD1Rows, type D1RowUsage } from './d1Usage'
@@ -135,14 +136,10 @@ function dailyBudgetExceededResponse(
   return c.json({ error: message }, 429)
 }
 
-function dailyWriteKey(secret: string, userId: string): Promise<string> {
-  return bucketKey(secret, `d1_written:user:${userId}`)
-}
-
 async function dailyBucketKeys(secret: string, userId: string): Promise<DailyKeys> {
   const [read, written] = await Promise.all([
     bucketKey(secret, `d1_read:user:${userId}`),
-    dailyWriteKey(secret, userId),
+    bucketKey(secret, `d1_written:user:${userId}`),
   ])
   return { read, written }
 }
@@ -195,13 +192,11 @@ export async function enforceDailyWriteBudget(
   plannedStatements: number,
 ): Promise<Response | null> {
   if (plannedStatements <= 0) return null
-  const userId = c.get('userId')
-  if (!userId) return null
+  const writtenKey = c.get('dailyKeys')?.written
+  if (!writtenKey) return null
   const db = c.get('limiterDb') ?? c.env.DB
   const now = Math.floor(Date.now() / 1000)
   try {
-    const writtenKey =
-      c.get('dailyKeys')?.written ?? (await dailyWriteKey(c.env.JWT_SECRET, userId))
     const remaining = await remainingDailyWrites(db, writtenKey, dailyD1Limits(c.env).written, now)
     if (plannedStatements > remaining) {
       return dailyBudgetExceededResponse(c, now, DAILY_BATCH_BUDGET_ERROR)
@@ -445,8 +440,9 @@ export const requestLimits = createMiddleware<AppContext>(async (c, next) => {
   // Um só instante para a checagem e o Retry-After, que não podem cair em dias diferentes.
   const now = Math.floor(Date.now() / 1000)
   try {
-    if (userId) {
-      daily = await dailyBucketKeys(c.env.JWT_SECRET, userId)
+    const budgetedUserId = nonAdminUserId(session, c.env)
+    if (budgetedUserId) {
+      daily = await dailyBucketKeys(c.env.JWT_SECRET, budgetedUserId)
       c.set('dailyKeys', daily)
       // Vem antes do balde por minuto, que gravaria uma linha. A recusa por orçamento
       // só lê.
