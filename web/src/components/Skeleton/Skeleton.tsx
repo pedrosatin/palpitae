@@ -66,7 +66,7 @@ function ScopedRegion({ scope, label, className, children }: SkeletonRegionProps
       style={clock}
     >
       <span className="sr-only">{label}</span>
-      <div aria-hidden="true" className={styles.content}>
+      <div aria-hidden="true" inert className={styles.content}>
         {children}
       </div>
       <span aria-hidden="true" className={styles.sheen} />

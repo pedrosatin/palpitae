@@ -31,6 +31,9 @@ import { type Match } from '../MatchCard/types'
 import Modal from '../Modal'
 import TeamCrest from '../TeamCrest'
 import StandingsDraft from './StandingsDraft'
+import StandingsSkeleton, { RememberStandingsShape } from './StandingsSkeleton'
+import { StandingsShell } from './StandingsShell'
+import { SimulationToggle, type TableMode } from './SimulationToggle'
 import styles from './StandingsTab.module.css'
 
 export {
@@ -203,46 +206,7 @@ function StandingsTable({
   deltas?: Map<string, number>
 }) {
   return (
-    <div className={styles.tableWrap}>
-      <table className={styles.table}>
-        <thead>
-          <tr>
-            <th className={styles.colPos}>#</th>
-            <th className={styles.colCrest} aria-hidden="true"></th>
-            <th className={styles.colTeam}>Time</th>
-            <th className={styles.num} title="Pontos">
-              P
-            </th>
-            <th className={styles.num} title="Jogos">
-              J
-            </th>
-            <th className={styles.num} title="Vitórias">
-              V
-            </th>
-            <th className={styles.num} title="Empates">
-              E
-            </th>
-            <th className={styles.num} title="Derrotas">
-              D
-            </th>
-            <th className={`${styles.num} ${styles.extra}`} title="Gols pró">
-              GP
-            </th>
-            <th className={`${styles.num} ${styles.extra}`} title="Gols contra">
-              GC
-            </th>
-            <th className={`${styles.num} ${styles.extra}`} title="Saldo de gols">
-              SG
-            </th>
-            <th
-              className={`${styles.colForm} ${styles.extra}`}
-              title="Resultados dos últimos 4 jogos"
-            >
-              Últimas 4
-            </th>
-          </tr>
-        </thead>
-        <tbody>
+    <StandingsShell>
           {teams.map((t, i) => {
             const row = draftRowKey(group, t.team_id)
             return (
@@ -292,9 +256,7 @@ function StandingsTable({
               </tr>
             )
           })}
-        </tbody>
-      </table>
-    </div>
+    </StandingsShell>
   )
 }
 
@@ -335,44 +297,6 @@ function selfPicks(data: GroupPicksResponse | undefined): Map<string, PickScore>
     picks.set(p.match_id, { home: p.predicted_home_score, away: p.predicted_away_score })
   }
   return picks
-}
-
-const TABLE_MODES = [
-  { mode: 'atual', label: 'Atual' },
-  { mode: 'meus_palpites', label: 'Meus palpites' },
-  { mode: 'simular', label: 'Simular' },
-] as const
-type TableMode = (typeof TABLE_MODES)[number]['mode']
-
-function SimulationToggle({
-  mode,
-  canEdit,
-  onChange,
-}: {
-  mode: TableMode
-  canEdit: boolean
-  onChange: (mode: TableMode) => void
-}) {
-  const options = canEdit ? TABLE_MODES : TABLE_MODES.slice(0, 2)
-  return (
-    <div className={styles.simToggle} role="group" aria-label="Qual tabela mostrar">
-      {options.map((opt) => (
-        <button
-          key={opt.mode}
-          type="button"
-          className={styles.simOption}
-          aria-pressed={mode === opt.mode}
-          onClick={() => {
-            if (mode === opt.mode) return
-            trackEvent('click_standings_simular', { mode: opt.mode })
-            onChange(opt.mode)
-          }}
-        >
-          {opt.label}
-        </button>
-      ))}
-    </div>
-  )
 }
 
 function simulationNote(
@@ -665,7 +589,7 @@ export default function StandingsTab(props: StandingsTabProps) {
 
   if (matchesQuery.isPending) {
     if (sharedDraft) return <SharedDraftSkeleton />
-    return <p className={styles.loading}>Carregando classificação...</p>
+    return <StandingsSkeleton scopeKey={groupId ?? competitionId} />
   }
 
   if (matchesQuery.isError) {
@@ -706,6 +630,12 @@ export default function StandingsTab(props: StandingsTabProps) {
 
   return (
     <div className={styles.root}>
+      <RememberStandingsShape
+        groupId={sharedDraft ? undefined : groupId}
+        group={groups[0]}
+        teams={standings.get(groups[0])}
+        canSimulate={hasOpenMatches}
+      />
       {sharedDraft ? (
         hasOpenMatches ? (
           <>

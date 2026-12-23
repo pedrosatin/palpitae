@@ -12,7 +12,6 @@ import {
   periodScopeText,
   type PeriodKind,
 } from '../../lib/periodStandings'
-import Avatar from '../Avatar'
 import Button from '../Button'
 import Collapse from '../Collapse'
 import ErrorState from '../ErrorState'
@@ -20,6 +19,10 @@ import Select from '../Select'
 import PeriodShare from './components/PeriodShare'
 import { memberHighlights } from './memberHighlights'
 import PredictionsModal from './PredictionsModal'
+import LeaderboardSkeleton from './LeaderboardSkeleton'
+import MemberIdentity from './MemberIdentity'
+import PeriodToggle from './PeriodToggle'
+import { PlaceholderTable, RankingHead, RankingRow } from './RankingTable'
 import styles from './LeaderboardTab.module.css'
 import type { Member } from './types'
 
@@ -76,78 +79,10 @@ function PositionChange({ change }: { change: number | null | undefined }) {
   )
 }
 
-function RankingHead({
-  round,
-  provisional = false,
-}: {
-  round: string | null | undefined
-  provisional?: boolean
-}) {
-  return (
-    <thead>
-      <tr>
-        <th className={styles.thPos}>
-          <span aria-hidden="true">#</span>
-          <span className="sr-only">Posição</span>
-        </th>
-        <th className={styles.thName}>Nome</th>
-        {round !== null && (
-          <th className={styles.thRound}>
-            {round !== undefined && (
-              <>
-                <span aria-hidden="true">{provisional ? `R${round}*` : `R${round}`}</span>
-                <span className="sr-only">
-                  {provisional
-                    ? `Pontos provisórios na rodada ${round}`
-                    : `Pontos na rodada ${round}`}
-                </span>
-              </>
-            )}
-          </th>
-        )}
-        <th className={styles.thPts}>
-          <span aria-hidden="true">Pts</span>
-          <span className="sr-only">Pontos</span>
-        </th>
-        <th className={styles.thExact}>
-          <span aria-hidden="true">Exat.</span>
-          <span className="sr-only">Placares exatos</span>
-        </th>
-      </tr>
-    </thead>
-  )
-}
-
 function formatPartialUpdatedAt(iso: string): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return ''
   return date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-}
-
-function PlaceholderTable({ rows, round }: { rows: number; round: null | undefined }) {
-  return (
-    <div className={styles.root} aria-hidden="true">
-      <table className={styles.table}>
-        <RankingHead round={round} />
-        <tbody>
-          {Array.from({ length: rows }, (_, index) => (
-            <tr key={index}>
-              <td className={styles.tdPos}>{index + 1}</td>
-              <td aria-hidden="true" className={styles.tdName}>
-                <div className={styles.nameCell}>
-                  <span className={styles.placeholderAvatar} />
-                  <span className={styles.placeholderName} />
-                </div>
-              </td>
-              {round !== null && <td aria-hidden="true" />}
-              <td aria-hidden="true" />
-              <td aria-hidden="true" className={styles.tdExact} />
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  )
 }
 
 function CompactPlaceholder({ rows, hasMore }: { rows: number; hasMore: boolean }) {
@@ -202,29 +137,11 @@ function PeriodNav({
   onMonth,
   share,
 }: PeriodNavProps) {
-  const kinds: { kind: PeriodKind; label: string }[] = [
-    { kind: 'temporada', label: 'Temporada' },
-    { kind: 'mes', label: 'Mês' },
-  ]
-  if (showTurno) kinds.splice(1, 0, { kind: 'turno', label: 'Turno' })
-
   const scope = activeTurno !== null ? periodScopeText(activeTurno, periods?.turno ?? null) : null
 
   return (
     <div className={styles.periodNav}>
-      <div role="group" aria-label="Recorte do ranking" className={styles.periodToggle}>
-        {kinds.map((option) => (
-          <button
-            key={option.kind}
-            type="button"
-            className={styles.periodOption}
-            aria-pressed={viewKind === option.kind}
-            onClick={() => onKind(option.kind)}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
+      <PeriodToggle showTurno={showTurno} viewKind={viewKind} onKind={onKind} />
       {competitionType === 'cup' && viewKind === 'mes' && (
         <p className={styles.periodNote}>{CUP_WITHOUT_TURNO_NOTE}</p>
       )}
@@ -324,45 +241,23 @@ function PeriodBody({
               unlikelyExact: false,
             })[0]
             return [
-              <tr
+              <RankingRow
                 key={row.user_id}
                 className={isSelf ? styles.rowSelf : styles.row}
                 onClick={() => onOpenMember(member)}
                 title={`Ver palpites de ${member.display_name}`}
-              >
-                <td className={styles.tdPos}>{index + 1}</td>
-                <td className={styles.tdName}>
-                  <div className={styles.nameCell}>
-                    <Avatar
-                      name={member.display_name}
-                      src={member.avatar_url}
-                      className={styles.avatar}
-                    />
-                    <div className={styles.nameBody}>
-                      <button
-                        type="button"
-                        className={styles.nameLine}
-                        aria-label={`Ver palpites de ${member.display_name}${isSelf ? ' (você)' : ''}`}
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          onOpenMember(member)
-                        }}
-                      >
-                        <span className={styles.displayName}>{member.display_name}</span>
-                        {isSelf && <span className={styles.youTag}>(você)</span>}
-                      </button>
-                      {ownerBadge && (
-                        <span className={styles.sub} title={ownerBadge.title}>
-                          <span aria-hidden="true">{ownerBadge.label}</span>
-                          <span className="sr-only">{ownerBadge.title}</span>
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </td>
-                <td className={styles.tdPts}>{formatPoints(row.points)}</td>
-                <td className={styles.tdExact}>{row.exact_hits}</td>
-              </tr>,
+                position={index + 1}
+                identity={
+                  <MemberIdentity
+                    member={member}
+                    isSelf={isSelf}
+                    badge={ownerBadge}
+                    onOpen={onOpenMember}
+                  />
+                }
+                points={formatPoints(row.points)}
+                exact={row.exact_hits}
+              />,
             ]
           })}
         </tbody>
@@ -537,7 +432,7 @@ export default function LeaderboardTab({
     return (
       <>
         {periodNav}
-        <p className={styles.loading}>Carregando classificação...</p>
+        <LeaderboardSkeleton groupId={groupId} expectedRows={expectedRows} />
       </>
     )
   }
@@ -639,57 +534,35 @@ export default function LeaderboardTab({
                       })()
                     : standingByUser.get(member.user_id)
                   return (
-                    <tr
+                    <RankingRow
                       key={member.user_id}
                       className={isSelf ? styles.rowSelf : styles.row}
                       onClick={() => openMemberModal(member)}
                       title={`Ver palpites de ${member.display_name}`}
-                    >
-                      <td className={styles.tdPos}>
-                        {index + 1}
-                        {!live && (
-                          <PositionChange
-                            change={standingByUser.get(member.user_id)?.position_change}
-                          />
-                        )}
-                      </td>
-                      <td className={styles.tdName}>
-                        <div className={styles.nameCell}>
-                          <Avatar
-                            name={member.display_name}
-                            src={member.avatar_url}
-                            className={styles.avatar}
-                          />
-                          <div className={styles.nameBody}>
-                            <button
-                              type="button"
-                              className={styles.nameLine}
-                              aria-label={`Ver palpites de ${member.display_name}${isSelf ? ' (você)' : ''}`}
-                              onClick={(event) => {
-                                event.stopPropagation()
-                                openMemberModal(member)
-                              }}
-                            >
-                              <span className={styles.displayName}>{member.display_name}</span>
-                              {isSelf && <span className={styles.youTag}>(você)</span>}
-                            </button>
-                            {top && (
-                              <span className={styles.sub} title={top.title}>
-                                <span aria-hidden="true">{top.label}</span>
-                                <span className="sr-only">{top.title}</span>
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </td>
-                      {displayRound !== null && (
-                        <td className={styles.tdRound}>
-                          <RoundPoints standing={roundStanding} />
-                        </td>
-                      )}
-                      <td className={styles.tdPts}>{formatPoints(entry?.season_points ?? member.total_points)}</td>
-                      <td className={styles.tdExact}>{entry?.season_exact ?? member.exact_hits}</td>
-                    </tr>
+                      position={
+                        <>
+                          {index + 1}
+                          {!live && (
+                            <PositionChange
+                              change={standingByUser.get(member.user_id)?.position_change}
+                            />
+                          )}
+                        </>
+                      }
+                      identity={
+                        <MemberIdentity
+                          member={member}
+                          isSelf={isSelf}
+                          badge={top}
+                          onOpen={openMemberModal}
+                        />
+                      }
+                      round={
+                        displayRound !== null ? <RoundPoints standing={roundStanding} /> : undefined
+                      }
+                      points={formatPoints(entry?.season_points ?? member.total_points)}
+                      exact={entry?.season_exact ?? member.exact_hits}
+                    />
                   )
                 })}
               </tbody>

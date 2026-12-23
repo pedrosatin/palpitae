@@ -47,7 +47,12 @@ export default function GroupTabContent({
   onOpenPredictions,
 }: GroupTabContentProps) {
   const preseasonMembers = group.preseason ? (
-    <MembersTab groupId={groupId} currentUserId={userId} canManage={false} />
+    <MembersTab
+      groupId={groupId}
+      currentUserId={userId}
+      canManage={false}
+      expectedMembers={group.member_count}
+    />
   ) : null
   const pendingRanking =
     group.preseason || group.ranking_pending ? (
@@ -134,6 +139,7 @@ export default function GroupTabContent({
             groupId={groupId}
             currentUserId={userId}
             competitionType={group.competition_type}
+            expectedRows={group.member_count}
             tiebreakNote={tiebreakSummary(group.points_exact, group.points_winner)}
             onOpenRules={onOpenRules}
             groupName={group.name}
@@ -144,6 +150,8 @@ export default function GroupTabContent({
         <MembersTab
           groupId={groupId}
           currentUserId={userId}
+          expectedMembers={group.member_count}
+          expectedRequests={group.pending_join_request_count}
           onMemberRemoved={onMemberRemoved}
           onJoinRequestDecided={onJoinRequestDecided}
         />
