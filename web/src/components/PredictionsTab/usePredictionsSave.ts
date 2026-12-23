@@ -264,13 +264,10 @@ export function usePredictionsSave({
       issuedRef.current.set(matchId, token)
       tokens.set(matchId, token)
     }
-    setPending((prev) => {
-      const next = new Map(prev)
-      for (const item of items) {
-        next.set(item.matchId, { token: tokens.get(item.matchId)!, key: updateKey(item) })
-      }
-      return next
-    })
+    const sent = items.map(
+      (item) => [item.matchId, { token: tokens.get(item.matchId)!, key: updateKey(item) }] as const,
+    )
+    setPending((prev) => new Map([...prev, ...sent]))
     clearCardErrors(items.map((item) => item.matchId))
     return tokens
   }
