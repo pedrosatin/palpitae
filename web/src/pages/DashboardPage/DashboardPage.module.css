@@ -188,12 +188,6 @@
   border-radius: var(--radius-lg);
 }
 
-.loadingContainer {
-  color: var(--color-text-secondary);
-  max-width: 1120px;
-  margin: 0 auto;
-}
-
 .loadError {
   display: flex;
   flex-direction: column;

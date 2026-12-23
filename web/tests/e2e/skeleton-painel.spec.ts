@@ -1,0 +1,152 @@
+import { expect, test, type Page } from '@playwright/test'
+import { DEMO, mockApi } from './support/mockApi.ts'
+
+const TOLERANCE = 2
+const LIST_API = /\/api\/groups(\?.*)?$/
+const STORAGE_KEY = 'palpitae:forma-da-visita:painel'
+
+const ANCHORS = {
+  faixa: '[class*="_banner_"]',
+  titulo: '[class*="_sectionTitle_"]',
+  primeiraLinha: '[class*="_row_"]',
+}
+
+async function anchors(page: Page) {
+  await page.evaluate(() => document.fonts.ready)
+  return page.evaluate((selectors) => {
+    const main = document.querySelector('main')!
+    return Object.fromEntries(
+      Object.entries(selectors).map(([name, selector]) => {
+        const box = main.querySelector(selector)?.getBoundingClientRect()
+        return [name, box ? [box.x, box.y + window.scrollY, box.width, box.height] : null]
+      }),
+    )
+  }, ANCHORS)
+}
+
+async function gate(page: Page) {
+  let release!: () => void
+  const open = new Promise<void>((done) => {
+    release = done
+  })
+  await page.route(LIST_API, async (route) => {
+    await open
+    await route.fallback()
+  })
+  return release
+}
+
+const loading = (page: Page) => expect(page.getByText('Carregando...')).toBeAttached()
+
+async function loaded(page: Page) {
+  await expect(page.getByRole('heading', { name: 'Seus grupos' })).toBeVisible()
+}
+
+async function secondVisit(page: Page) {
+  const release = await gate(page)
+  await page.reload()
+  await loading(page)
+  await expect(page.getByRole('status')).toHaveCount(1)
+  const pending = await anchors(page)
+  release()
+  await loaded(page)
+  const done = await anchors(page)
+  for (const name of Object.keys(ANCHORS)) {
+    expect(pending[name], `${name} ausente no pendente`).not.toBeNull()
+    expect(done[name], `${name} ausente no carregado`).not.toBeNull()
+    pending[name]!.forEach((value, index) => {
+      expect(Math.abs(value - done[name]![index]), `${name}[${index}]`).toBeLessThanOrEqual(
+        TOLERANCE,
+      )
+    })
+  }
+}
+
+for (const width of [320, 390, 1280]) {
+  test.describe(`âncoras do Painel a ${width} px`, () => {
+    test.use({
+      viewport: { width, height: 844 },
+      isMobile: width < 900,
+      hasTouch: width < 900,
+    })
+
+    test('segunda visita com a lista lenta', async ({ page }) => {
+      await mockApi(page)
+      await page.goto('/')
+      await loaded(page)
+      await secondVisit(page)
+    })
+  })
+}
+
+test.describe('Painel a 390 px', () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  })
+
+  test('acompanha a fonte raiz de 20px', async ({ page }) => {
+    await page.addInitScript(() => {
+      document.addEventListener('DOMContentLoaded', () => {
+        const style = document.createElement('style')
+        style.textContent = 'html { font-size: 20px !important; }'
+        document.head.append(style)
+      })
+    })
+    await mockApi(page)
+    await page.goto('/')
+    await loaded(page)
+    await secondVisit(page)
+  })
+
+  test('com convite de temporada, a faixa não desce', async ({ page }) => {
+    await mockApi(page, { withSeasonInvite: true })
+    await page.goto('/')
+    await loaded(page)
+    await secondVisit(page)
+  })
+
+  test('na primeira visita mostra um cartão e nenhuma faixa', async ({ page }) => {
+    await mockApi(page)
+    await gate(page)
+    await page.goto('/')
+    await loading(page)
+    await expect(page.locator(`main ${ANCHORS.primeiraLinha}`)).toHaveCount(1)
+    await expect(page.locator(`main ${ANCHORS.faixa}`)).toHaveCount(0)
+  })
+
+  test('sem grupo na última visita, a carga não mostra cartões', async ({ page }) => {
+    await mockApi(page, { dataset: 'empty' })
+    await page.goto('/')
+    const heading = page.getByRole('heading', { name: 'Nenhum grupo ainda' })
+    await expect(heading).toBeVisible()
+    const box = await heading.boundingBox()
+    const release = await gate(page)
+    await page.reload()
+    await loading(page)
+    await expect(page.locator(`main ${ANCHORS.primeiraLinha}`)).toHaveCount(0)
+    const pending = await page.locator('main [class*="_emptyState_"] h2').boundingBox()
+    expect(Math.abs(pending!.y - box!.y)).toBeLessThanOrEqual(TOLERANCE)
+    release()
+    await expect(heading).toBeVisible()
+  })
+
+  test('sair apaga a forma guardada', async ({ page }) => {
+    await mockApi(page)
+    await page.route('**/api/auth/logout', (route) => route.fulfill({ json: { ok: true } }))
+    await page.goto('/')
+    await loaded(page)
+    const stored = () => page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY)
+    const value = await stored()
+    expect(value).not.toBeNull()
+    expect(value).not.toContain(DEMO.ownerGroupId)
+    expect(Object.values(JSON.parse(value!)).every((item) => typeof item === 'number')).toBe(true)
+    await page
+      .getByRole('button', { name: /menu|conta/i })
+      .first()
+      .click()
+    await page.getByRole('menuitem', { name: 'Sair' }).click()
+    await expect.poll(stored).toBeNull()
+  })
+})
