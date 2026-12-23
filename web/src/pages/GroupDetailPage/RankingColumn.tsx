@@ -1,6 +1,7 @@
 import { trackEvent } from '../../analytics/ga'
 import ErrorBoundary, { TabError } from '../../components/ErrorBoundary'
 import LeaderboardTab from '../../components/LeaderboardTab'
+import CompactLeaderboardSkeleton from '../../components/LeaderboardTab/CompactLeaderboardSkeleton'
 import { buildGroupRules, tiebreakSummary } from '../../lib/groupRules'
 import styles from './GroupDetailPage.module.css'
 import type { GroupDetail } from './types'
@@ -16,6 +17,20 @@ interface RankingColumnProps {
 }
 
 /** Coluna do desktop: ranking sempre visível ao lado dos jogos, com o resumo da pontuação. */
+export function RankingColumnSkeleton(props: {
+  groupId: string
+  expectedRows?: number
+  expanded: boolean
+  showTurno: boolean
+}) {
+  return (
+    <div className={styles.rankingColumn}>
+      <h2 className={styles.rankingTitle}>Ranking</h2>
+      <CompactLeaderboardSkeleton {...props} />
+    </div>
+  )
+}
+
 export default function RankingColumn({
   group,
   groupId,

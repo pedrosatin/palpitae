@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react'
+import { SkeletonBlock, SkeletonText } from '../Skeleton'
 import styles from './LeaderboardTab.module.css'
 
 export function RankingHead({
@@ -65,24 +66,20 @@ export function RankingRow({ position, identity, round, points, exact, ...row }:
   )
 }
 
-const STATIC_IDENTITY = (
+const IDENTITY = (
   <>
-    <span className={styles.placeholderAvatar} />
-    <span className={styles.placeholderName} />
+    <SkeletonBlock className={`${styles.avatar} ${styles.placeholderAvatar}`} />
+    <div className={styles.nameBody}>
+      <span className={styles.nameLine}>
+        <SkeletonText width="12ch" />
+      </span>
+    </div>
   </>
 )
 
-export function PlaceholderTable({
-  rows,
-  round,
-  identity = STATIC_IDENTITY,
-  value,
-}: {
-  rows: number
-  round: null | undefined
-  identity?: ReactNode
-  value?: ReactNode
-}) {
+const VALUE = <SkeletonText width="2ch" />
+
+export function PlaceholderTable({ rows, round }: { rows: number; round: null | undefined }) {
   return (
     <div className={styles.root} aria-hidden="true">
       <table className={styles.table}>
@@ -92,10 +89,10 @@ export function PlaceholderTable({
             <RankingRow
               key={index}
               position={index + 1}
-              identity={identity}
-              round={round === null ? undefined : (value ?? null)}
-              points={value}
-              exact={value}
+              identity={IDENTITY}
+              round={round === null ? undefined : VALUE}
+              points={VALUE}
+              exact={VALUE}
             />
           ))}
         </tbody>

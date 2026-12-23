@@ -343,7 +343,7 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
 
   let content
   if (loading) {
-    content = <GroupLoading {...{ groupId, userId: user.id, tab: activeTab, rankingColumn }} />
+    content = <GroupLoading {...{ groupId, userId: user.id, tab: activeTab, rankingColumn, requestedTab }} />
   } else if (error || !group) {
     content =
       error === GROUP_LOAD_ERROR ? (

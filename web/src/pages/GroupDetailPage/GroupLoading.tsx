@@ -7,6 +7,7 @@ import StandingsSkeleton from '../../components/StandingsTab/StandingsSkeleton'
 import styles from './GroupDetailPage.module.css'
 import { useGroupShape } from './groupShape'
 import { useExpectedPreseason } from './preseasonShape'
+import { RankingColumnSkeleton } from './RankingColumn'
 import type { Tab } from './types'
 
 const LABEL = 'Carregando grupo...'
@@ -16,6 +17,7 @@ type GroupLoadingProps = {
   userId: string
   tab: Tab
   rankingColumn: boolean
+  requestedTab: Tab
 }
 
 type TabContext = {
@@ -54,7 +56,7 @@ const TAB_SKELETONS: Record<Tab, (context: TabContext) => ReactNode> = {
   members: () => null,
 }
 
-export default function GroupLoading({ groupId, userId, tab, rankingColumn }: GroupLoadingProps) {
+export default function GroupLoading({ groupId, userId, tab, rankingColumn, requestedTab }: GroupLoadingProps) {
   const preseason = useExpectedPreseason(groupId, userId)
   const shape = useGroupShape(groupId, userId)
   const skeleton = TAB_SKELETONS[tab]({ groupId, userId, preseason, shape })
@@ -66,6 +68,14 @@ export default function GroupLoading({ groupId, userId, tab, rankingColumn }: Gr
       {tab === 'predictions' ? (
         <div className={rankingColumn ? styles.withRanking : undefined}>
           <div className={styles.mainColumn}>{skeleton}</div>
+          {rankingColumn && !preseason && !shape.rankingPending && (
+            <RankingColumnSkeleton
+              groupId={groupId}
+              expectedRows={shape.members}
+              expanded={requestedTab === 'leaderboard'}
+              showTurno={shape.showTurno}
+            />
+          )}
         </div>
       ) : (
         skeleton
