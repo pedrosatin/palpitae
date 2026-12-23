@@ -163,6 +163,13 @@
   min-width: 0;
 }
 
+.groupMetaLoading {
+  --color-skeleton: color-mix(in srgb, var(--color-bar-muted) 25%, transparent);
+  --color-skeleton-sheen: color-mix(in srgb, var(--color-bar) 60%, transparent);
+
+  min-width: 0;
+}
+
 .groupName {
   overflow: hidden;
   text-overflow: ellipsis;

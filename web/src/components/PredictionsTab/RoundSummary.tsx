@@ -36,6 +36,7 @@ import Collapse from '../Collapse'
 import type { Match, Prediction } from '../MatchCard/types'
 import { RoundShareActions, RoundShareButton, useRoundShare } from './RoundShareActions'
 import SharePanel from './SharePanel'
+import { GroupLinesPlaceholder, ShareButtonPlaceholder } from './RoundSummaryPlaceholders'
 import { RoundSummaryStats } from './RoundSummaryStats'
 import styles from './RoundSummary.module.css'
 
@@ -123,24 +124,6 @@ function selfExactCrossing(input: {
   }
 }
 
-function GroupLinesPlaceholder() {
-  return (
-    <>
-      <p className={`${styles.line} ${styles.placement}`} aria-hidden="true">
-        <span className={styles.placeholderText} />
-      </p>
-      <p className={styles.line} aria-hidden="true">
-        <span className={`${styles.placeholderText} ${styles.placeholderTextLong}`} />
-        <span className={`${styles.placeholderText} ${styles.placeholderTextWrap}`} />
-      </p>
-    </>
-  )
-}
-
-function ShareButtonPlaceholder() {
-  return <span className={styles.placeholderShare} aria-hidden="true" />
-}
-
 /**
  * Resumo da rodada encerrada, no topo da aba Palpitar. Só aparece com todos os jogos
  * encerrados, ou encerrados e adiados (resumo parcial). Os números do próprio usuário
@@ -221,7 +204,7 @@ export default function RoundSummary({
 
   const canShareRound = Boolean(self && standings)
   let action = null
-  if (pending) action = <ShareButtonPlaceholder />
+  if (pending) action = <ShareButtonPlaceholder groupId={groupId} />
   else if (self && standings)
     action = (
       <RoundShareButton
@@ -264,7 +247,7 @@ export default function RoundSummary({
       >
         <RoundSummaryStats own={own} pointsExact={pointsExact} />
         {pending ? (
-          <GroupLinesPlaceholder />
+          <GroupLinesPlaceholder groupId={groupId} />
         ) : (
           <>
             {self && standings && (

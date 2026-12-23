@@ -212,7 +212,7 @@ describe('RoundSummary', () => {
     renderSummary(matches, [own('a', 2, 1, 3)])
     const region = screen.getByRole('region', { name: 'Resumo da rodada' })
     expect(region).toHaveAttribute('aria-busy', 'true')
-    expect(region.querySelectorAll('[aria-hidden="true"]:not(svg)')).toHaveLength(3)
+    expect(region.querySelectorAll('[aria-hidden="true"]:not(svg)')).toHaveLength(6)
 
     await screen.findByRole('button', { name: 'Compartilhar rodada' })
     expect(region).not.toHaveAttribute('aria-busy')

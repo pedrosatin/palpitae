@@ -246,11 +246,6 @@
   cursor: pointer;
 }
 
-.placeholderAvatar,
-.placeholderName {
-  background: var(--color-border);
-}
-
 .placeholderAvatar {
   flex-shrink: 0;
   width: 1.75rem;
@@ -258,10 +253,13 @@
   border-radius: 50%;
 }
 
-.placeholderName {
-  width: 60%;
-  height: 0.875rem;
-  border-radius: var(--radius-sm);
+.compactSkeleton {
+  display: flex;
+  flex-direction: column;
+}
+
+.compactSkeleton > :last-child {
+  inset-inline: 0;
 }
 
 .placeholderMore {

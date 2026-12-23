@@ -1513,7 +1513,7 @@ describe('simulação recebida', () => {
       <StandingsTab competitionId="cup" sharedDraft={readStandingsDraftShare('#s=1.ztntfp.')} />,
     )
     expect(screen.getByText(/Carregando classificação/i)).toBeInTheDocument()
-    expect(container.querySelector('[class*="sharedShell"]')).toBeTruthy()
+    expect(container.querySelector('[class*="shell"]')).toBeTruthy()
   })
 
   it('mostra mensagem própria quando o acesso à competição é recusado', async () => {

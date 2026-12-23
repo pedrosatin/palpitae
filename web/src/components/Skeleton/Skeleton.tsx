@@ -52,20 +52,22 @@ export function SkeletonBlock({ className, children }: { className: string; chil
 
 type SkeletonRegionProps = {
   scope: string
-  label: string
+  label?: string
+  named?: boolean
   className?: string
   children: ReactNode
 }
 
-function ScopedRegion({ scope, label, className, children }: SkeletonRegionProps) {
+function ScopedRegion({ scope, label, named, className, children }: SkeletonRegionProps) {
   const clock = useSkeletonClock(scope)
   return (
     <div
-      role="status"
+      role={label ? 'status' : undefined}
+      aria-label={named ? label : undefined}
       className={[styles.region, className].filter(Boolean).join(' ')}
       style={clock}
     >
-      <span className="sr-only">{label}</span>
+      {label && <span className="sr-only">{label}</span>}
       <div aria-hidden="true" inert className={styles.content}>
         {children}
       </div>

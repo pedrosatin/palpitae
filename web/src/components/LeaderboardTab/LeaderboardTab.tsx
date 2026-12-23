@@ -16,17 +16,18 @@ import Button from '../Button'
 import Collapse from '../Collapse'
 import ErrorState from '../ErrorState'
 import Select from '../Select'
+import { SkeletonRegion } from '../Skeleton'
 import PeriodShare from './components/PeriodShare'
 import { memberHighlights } from './memberHighlights'
 import PredictionsModal from './PredictionsModal'
 import LeaderboardSkeleton from './LeaderboardSkeleton'
+import CompactLeaderboardSkeleton from './CompactLeaderboardSkeleton'
+import { COMPACT_ROWS } from './compactRows'
 import MemberIdentity from './MemberIdentity'
 import PeriodToggle from './PeriodToggle'
 import { PlaceholderTable, RankingHead, RankingRow } from './RankingTable'
 import styles from './LeaderboardTab.module.css'
 import type { Member } from './types'
-
-const COMPACT_ROWS = 8
 
 interface LeaderboardTabProps {
   groupId: string
@@ -85,17 +86,15 @@ function formatPartialUpdatedAt(iso: string): string {
   return date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 }
 
-function CompactPlaceholder({ rows, hasMore }: { rows: number; hasMore: boolean }) {
+function PeriodPlaceholder({ groupId, rows }: { groupId: string; rows: number }) {
   return (
     <>
       <p className="sr-only" role="status">
-        Carregando classificação...
+        Carregando recorte...
       </p>
-      <PlaceholderTable rows={rows} round={undefined} />
-      {hasMore && <div className={styles.placeholderMore} aria-hidden="true" />}
-      <p className={styles.rulesNote} aria-hidden="true">
-        <span>&nbsp;</span>
-      </p>
+      <SkeletonRegion scope={`recorte:${groupId}`}>
+        <PlaceholderTable rows={rows} round={null} />
+      </SkeletonRegion>
     </>
   )
 }
@@ -420,12 +419,13 @@ export default function LeaderboardTab({
 
   if (loading || roundLoading || partialLoading) {
     if (compact && expectedRows !== undefined) {
-      const hasMore = expectedRows > COMPACT_ROWS
-      const rows = hasMore && !expanded ? COMPACT_ROWS : expectedRows
       return (
         <>
           {periodNav}
-          <CompactPlaceholder rows={rows} hasMore={hasMore} />
+          <p className="sr-only" role="status">
+            Carregando classificação...
+          </p>
+          <CompactLeaderboardSkeleton {...{ groupId, expectedRows, expanded }} />
         </>
       )
     }
@@ -492,12 +492,7 @@ export default function LeaderboardTab({
       {periodEmpty && <p className={styles.periodEmpty}>{periodEmpty}</p>}
       {periodEnabled && periodError && <p className={styles.periodEmpty}>{PERIOD_ERROR_TEXT}</p>}
       {periodEnabled && periodLoading && (
-        <>
-          <p className="sr-only" role="status">
-            Carregando recorte...
-          </p>
-          <PlaceholderTable rows={placeholderRows} round={null} />
-        </>
+        <PeriodPlaceholder groupId={groupId} rows={placeholderRows} />
       )}
 
       {inPeriodView && periods && periodPeriod && !periodEmpty && !periodError ? (
