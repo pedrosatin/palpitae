@@ -2,6 +2,7 @@ import { formatPoints } from '../../../lib/formatPoints'
 import TeamCrest from '../../TeamCrest'
 import styles from '../LeaderboardTab.module.css'
 import type { UserPrediction } from '../types'
+import { PredictionItemShell } from './PredictionItemShell'
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleString('pt-BR', {
@@ -32,18 +33,20 @@ export function PredictionItem({ prediction: p }: PredictionItemProps) {
         : null
 
   return (
-    <li className={styles.predItem}>
-      <div className={styles.predMatch}>
-        <span className={styles.predTeam}>
+    <PredictionItemShell
+      home={
+        <>
           <TeamCrest src={p.home_team_logo} shortName={p.home_team_short_name} size="sm" />
           {p.home_team_short_name}
-        </span>
-        <span className={styles.predVs}>×</span>
-        <span className={`${styles.predTeam} ${styles.predTeamAway}`}>
+        </>
+      }
+      away={
+        <>
           {p.away_team_short_name}
           <TeamCrest src={p.away_team_logo} shortName={p.away_team_short_name} size="sm" />
-        </span>
-      </div>
+        </>
+      }
+    >
       {hasPrediction ? (
         <>
           <div className={styles.predScores}>
@@ -81,6 +84,6 @@ export function PredictionItem({ prediction: p }: PredictionItemProps) {
           {isScheduled ? formatDate(p.match_start_time) : 'Sem palpite'}
         </p>
       )}
-    </li>
+    </PredictionItemShell>
   )
 }

@@ -378,7 +378,6 @@
   font-size: var(--font-size-sm);
 }
 
-.modalLoading,
 .modalEmpty {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
