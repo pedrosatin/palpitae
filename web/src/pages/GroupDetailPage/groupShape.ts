@@ -28,7 +28,7 @@ export function useGroupShape(groupId: string, userId: string) {
   const league = listed?.competition_type === 'league'
   return {
     members: listed?.member_count ?? (remembered.members as number | undefined),
-    showTurno: listed?.competition_type ? league : remembered.turno !== false,
+    showTurno: listed?.competition_type ? league : remembered.turno === true,
     standingsKnown: league || remembered.standings === true,
     rankingPending: remembered.rankingPending === true,
   }

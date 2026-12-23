@@ -254,7 +254,7 @@ test.describe('continuidade do esqueleto a 390 px', () => {
     await expect(page.getByRole('status')).toHaveCount(1)
     const after = await skeletonState(page)
     expect(after.opacity).toBe(1)
-    expect(Math.abs(after.clock - before.clock - (after.now - before.now))).toBeLessThan(300)
+    expect(Math.abs(after.clock - before.clock - (after.now - before.now))).toBeLessThan(150)
   })
 
   test('nada aparece antes de 200 ms e as barras aparecem depois', async ({ page }) => {
