@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { groupConsecutiveBy } from '../../lib/groupConsecutiveBy'
 import { readVisitShape, type VisitShape } from '../../lib/visitShape'
 import RoundNavSkeleton from '../RoundHeader/RoundNavSkeleton'
 import {
@@ -27,6 +28,10 @@ function shownByDefault(predictions: UserPrediction[], defaultRound: string | nu
   return predictions.filter((p) => p.round === round)
 }
 
+function hasClassified(p: UserPrediction) {
+  return p.predicted_home_score !== null && Boolean(p.predicted_classified)
+}
+
 export function RememberPredictionsShape({
   groupId,
   predictions,
@@ -43,11 +48,12 @@ export function RememberPredictionsShape({
       scope={memberPredictionsScope(groupId)}
       shape={{
         matches: shown.length,
-        groups: new Set(shown.map((p) => p.group_name).filter(Boolean)).size,
+        groups: groupConsecutiveBy(shown, (p) => p.group_name).filter(([name]) => name).length,
         unpicked: shown.filter((p) => p.predicted_home_score === null).length,
         firstUnpicked: first?.predicted_home_score === null,
         finished: first?.match_status === 'finished',
-        classified: Boolean(first?.predicted_classified),
+        classified: shown.filter(hasClassified).length,
+        firstClassified: first !== undefined && hasClassified(first),
       }}
     />
   )
@@ -70,14 +76,14 @@ function ScorePair({ label }: { label: string }) {
   )
 }
 
-function PickSkeleton({ shape }: { shape: VisitShape }) {
+function PickSkeleton({ finished, classified }: { finished: boolean; classified: boolean }) {
   return (
     <>
       <div className={styles.predScores}>
         <ScorePair label="Palpite" />
-        {shape.finished === true && <ScorePair label="Resultado" />}
+        {finished && <ScorePair label="Resultado" />}
       </div>
-      {shape.classified === true && (
+      {classified && (
         <p className={styles.predNone}>
           <SkeletonText text="Classificado previsto: TIM" />
         </p>
@@ -86,7 +92,7 @@ function PickSkeleton({ shape }: { shape: VisitShape }) {
         <span className={styles.predDate}>
           <SkeletonText text="00/00, 00:00" />
         </span>
-        {shape.finished === true && (
+        {finished && (
           <span className={styles.predPointsZero}>
             <SkeletonText text="0 pts" />
           </span>
@@ -96,7 +102,9 @@ function PickSkeleton({ shape }: { shape: VisitShape }) {
   )
 }
 
-function ItemSkeleton({ picked, shape }: { picked: boolean; shape: VisitShape }) {
+type Row = { picked: boolean; classified: boolean }
+
+function ItemSkeleton({ row, finished }: { row: Row; finished: boolean }) {
   return (
     <PredictionItemShell
       home={
@@ -112,8 +120,8 @@ function ItemSkeleton({ picked, shape }: { picked: boolean; shape: VisitShape })
         </>
       }
     >
-      {picked ? (
-        <PickSkeleton shape={shape} />
+      {row.picked ? (
+        <PickSkeleton finished={finished} classified={row.classified} />
       ) : (
         <p className={styles.predNone}>
           <SkeletonText text="00/00, 00:00" />
@@ -123,11 +131,30 @@ function ItemSkeleton({ picked, shape }: { picked: boolean; shape: VisitShape })
   )
 }
 
-function pickedRows(shape: VisitShape, matches: number) {
-  const unpicked = typeof shape.unpicked === 'number' ? Math.min(shape.unpicked, matches) : 0
-  return Array.from({ length: matches }, (_, index) =>
-    shape.firstUnpicked === true ? index >= unpicked : index < matches - unpicked,
+function marked(total: number, count: number | boolean | undefined, fromStart: boolean) {
+  const amount = typeof count === 'number' ? Math.min(count, total) : 0
+  return Array.from({ length: total }, (_, index) =>
+    fromStart ? index < amount : index >= total - amount,
   )
+}
+
+function rowsFrom(shape: VisitShape, matches: number): Row[] {
+  const unpicked = marked(matches, shape.unpicked, shape.firstUnpicked === true)
+  const picks = unpicked.filter((missing) => !missing).length
+  const classified = marked(picks, shape.classified, shape.firstClassified === true)
+  let pick = 0
+  return unpicked.map((missing) =>
+    missing ? { picked: false, classified: false } : { picked: true, classified: classified[pick++] },
+  )
+}
+
+function splitEvenly(rows: Row[], groups: number): Row[][] {
+  const size = Math.floor(rows.length / groups)
+  const extra = rows.length % groups
+  return Array.from({ length: groups }, (_, group) => {
+    const start = group * size + Math.min(group, extra)
+    return rows.slice(start, start + size + (group < extra ? 1 : 0))
+  })
 }
 
 export default function PredictionsModalSkeleton({ groupId }: { groupId: string }) {
@@ -136,13 +163,11 @@ export default function PredictionsModalSkeleton({ groupId }: { groupId: string 
   const matches = skeletonCount(shape.matches, SKELETON_MATCHES, MAX_SKELETON_MATCHES)
   const groups = skeletonCount(shape.groups, 1, matches)
   const named = typeof shape.groups === 'number' && shape.groups > 0
-  const rows = pickedRows(shape, matches)
-  const perGroup = Math.ceil(matches / groups)
   return (
     <SkeletonRegion scope={scope} label="Carregando palpites...">
       <RoundNavSkeleton className={styles.modalRoundNav} />
       <div className={styles.predGroups}>
-        {Array.from({ length: Math.ceil(matches / perGroup) }, (_, group) => (
+        {splitEvenly(rowsFrom(shape, matches), groups).map((rows, group) => (
           <div key={group} className={styles.predGroup}>
             {named && (
               <h4 className={styles.predGroupHeader}>
@@ -150,8 +175,8 @@ export default function PredictionsModalSkeleton({ groupId }: { groupId: string 
               </h4>
             )}
             <ul className={styles.predList}>
-              {rows.slice(group * perGroup, (group + 1) * perGroup).map((picked, index) => (
-                <ItemSkeleton key={index} picked={picked} shape={shape} />
+              {rows.map((row, index) => (
+                <ItemSkeleton key={index} row={row} finished={shape.finished === true} />
               ))}
             </ul>
           </div>

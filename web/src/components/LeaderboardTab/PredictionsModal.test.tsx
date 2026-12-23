@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderWithQuery } from '../../test-utils'
@@ -211,8 +211,53 @@ describe('forma da visita dos palpites do membro', () => {
       unpicked: 0,
       firstUnpicked: false,
       finished: true,
-      classified: false,
+      classified: 0,
+      firstClassified: false,
     })
+  })
+
+  const pick = { predicted_home_score: 1, predicted_away_score: 1 }
+  const cases: [string, Partial<UserPrediction>[]][] = [
+    [
+      'classificado previsto só na segunda partida',
+      [{ ...pick }, { ...pick, predicted_classified: 'home' }],
+    ],
+    [
+      'classificado previsto só na primeira, com jogo sem palpite no fim',
+      [{ ...pick, predicted_classified: 'away' }, { ...pick }, {}],
+    ],
+    [
+      'cinco jogos em quatro grupos',
+      ['A', 'A', 'B', 'C', 'D'].map((group_name) => ({ ...pick, group_name })),
+    ],
+  ]
+
+  it.each(cases)('repete as linhas da visita anterior: %s', async (_, overrides) => {
+    const predictions = overrides.map((override, index) => ({
+      ...mockPredictions[1],
+      group_name: null,
+      ...override,
+      match_id: `m${index}`,
+    }))
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ predictions, default_round: 'r2' })),
+    )
+    const lines = () => {
+      const dialog = screen.getByRole('dialog')
+      return {
+        items: Array.from(dialog.querySelectorAll('li'), (item) => item.querySelectorAll('p').length),
+        groups: dialog.querySelectorAll('h4').length,
+      }
+    }
+    open()
+    await screen.findAllByRole('listitem')
+    const loaded = lines()
+    cleanup()
+
+    vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise<Response>(() => {}))
+    open()
+    expect(screen.getByRole('status')).toBeInTheDocument()
+    expect(lines()).toEqual(loaded)
   })
 })
 
