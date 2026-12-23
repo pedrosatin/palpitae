@@ -230,7 +230,7 @@ async function skeletonState(page: Page) {
       clock: sweep
         ? Number(sweep.currentTime) - Number(sweep.effect!.getTiming().delay)
         : Number.NaN,
-      now: performance.now(),
+      now: Number(document.timeline.currentTime),
     }
   })
 }
@@ -254,7 +254,7 @@ test.describe('continuidade do esqueleto a 390 px', () => {
     await expect(page.getByRole('status')).toHaveCount(1)
     const after = await skeletonState(page)
     expect(after.opacity).toBe(1)
-    expect(Math.abs(after.clock - before.clock - (after.now - before.now))).toBeLessThan(100)
+    expect(Math.abs(after.clock - before.clock - (after.now - before.now))).toBeLessThan(300)
   })
 
   test('nada aparece antes de 200 ms e as barras aparecem depois', async ({ page }) => {

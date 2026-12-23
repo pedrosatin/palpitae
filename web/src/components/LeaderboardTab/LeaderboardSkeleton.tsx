@@ -39,6 +39,7 @@ export default function LeaderboardSkeleton({
         rows={skeletonCount(expectedRows, SKELETON_ROWS, MAX_SKELETON_ROWS)}
         round={undefined}
         identity={SKELETON_IDENTITY}
+        value={<SkeletonText width="2ch" />}
       />
     </SkeletonRegion>
   )

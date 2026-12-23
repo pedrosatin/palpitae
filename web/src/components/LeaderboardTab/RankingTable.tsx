@@ -76,10 +76,12 @@ export function PlaceholderTable({
   rows,
   round,
   identity = STATIC_IDENTITY,
+  value,
 }: {
   rows: number
   round: null | undefined
   identity?: ReactNode
+  value?: ReactNode
 }) {
   return (
     <div className={styles.root} aria-hidden="true">
@@ -91,7 +93,9 @@ export function PlaceholderTable({
               key={index}
               position={index + 1}
               identity={identity}
-              round={round === null ? undefined : null}
+              round={round === null ? undefined : (value ?? null)}
+              points={value}
+              exact={value}
             />
           ))}
         </tbody>

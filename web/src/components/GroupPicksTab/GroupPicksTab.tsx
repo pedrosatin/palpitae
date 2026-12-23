@@ -99,26 +99,26 @@ function MatchPicksCard({
   return (
     <PicksCardShell
       home={
-          <>
-            <TeamCrest src={match.home_team_logo} shortName={match.home_team_short_name} size="sm" />
-            {match.home_team_short_name}
-          </>
-        }
-        middle={
-          isFinished ? (
-            <span className={styles.finalScore}>
-              {match.home_score ?? '–'} × {match.away_score ?? '–'}
-            </span>
-          ) : (
-            <span className={styles.vs}>×</span>
-          )
-        }
-        away={
-          <>
-            {match.away_team_short_name}
-            <TeamCrest src={match.away_team_logo} shortName={match.away_team_short_name} size="sm" />
-          </>
-        }
+        <>
+          <TeamCrest src={match.home_team_logo} shortName={match.home_team_short_name} size="sm" />
+          {match.home_team_short_name}
+        </>
+      }
+      middle={
+        isFinished ? (
+          <span className={styles.finalScore}>
+            {match.home_score ?? '–'} × {match.away_score ?? '–'}
+          </span>
+        ) : (
+          <span className={styles.vs}>×</span>
+        )
+      }
+      away={
+        <>
+          {match.away_team_short_name}
+          <TeamCrest src={match.away_team_logo} shortName={match.away_team_short_name} size="sm" />
+        </>
+      }
     >
       {open && !match.postponed && (
         <p className={styles.matchTime}>{formatMatchTime(match.start_time)}</p>
