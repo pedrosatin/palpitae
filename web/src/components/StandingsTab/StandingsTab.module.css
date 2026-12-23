@@ -252,8 +252,14 @@
   background: var(--color-surface);
 }
 
-.sharedShell .loading {
+.sharedBars {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  box-sizing: border-box;
   padding: var(--space-4);
+  font-size: var(--font-size-sm);
 }
 
 .simBannerPending {

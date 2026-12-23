@@ -31,6 +31,7 @@ import { type Match } from '../MatchCard/types'
 import Modal from '../Modal'
 import TeamCrest from '../TeamCrest'
 import StandingsDraft from './StandingsDraft'
+import SharedDraftSkeleton from './SharedDraftSkeleton'
 import StandingsSkeleton, { RememberStandingsShape } from './StandingsSkeleton'
 import { StandingsShell } from './StandingsShell'
 import { SimulationToggle, type TableMode } from './SimulationToggle'
@@ -566,19 +567,6 @@ function GroupStandings({
         renderGroups(null)
       ) : null}
     </>
-  )
-}
-
-function SharedDraftSkeleton() {
-  return (
-    <div className={styles.root}>
-      <div className={styles.sharePlaceholder} aria-hidden="true" />
-      <div className={styles.sharedShell}>
-        <p className={styles.loading} role="status">
-          Carregando classificação...
-        </p>
-      </div>
-    </div>
   )
 }
 
