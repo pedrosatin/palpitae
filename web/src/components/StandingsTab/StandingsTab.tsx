@@ -31,8 +31,7 @@ import { type Match } from '../MatchCard/types'
 import Modal from '../Modal'
 import TeamCrest from '../TeamCrest'
 import StandingsDraft from './StandingsDraft'
-import { RememberShape } from '../Skeleton'
-import StandingsSkeleton, { standingsScope } from './StandingsSkeleton'
+import StandingsSkeleton, { RememberStandingsShape } from './StandingsSkeleton'
 import { StandingsShell } from './StandingsShell'
 import { SimulationToggle, type TableMode } from './SimulationToggle'
 import styles from './StandingsTab.module.css'
@@ -631,16 +630,12 @@ export default function StandingsTab(props: StandingsTabProps) {
 
   return (
     <div className={styles.root}>
-      {groupId !== undefined && !sharedDraft && (
-        <RememberShape
-          scope={standingsScope(groupId)}
-          shape={{
-            teams: standings.get(groups[0])!.length,
-            simular: hasOpenMatches,
-            grupo: !isLeagueTable(groups[0]) && !isGeneralRanking(groups[0]),
-          }}
-        />
-      )}
+      <RememberStandingsShape
+        groupId={sharedDraft ? undefined : groupId}
+        group={groups[0]}
+        teams={standings.get(groups[0])}
+        canSimulate={hasOpenMatches}
+      />
       {sharedDraft ? (
         hasOpenMatches ? (
           <>

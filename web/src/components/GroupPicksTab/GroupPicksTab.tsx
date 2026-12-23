@@ -9,9 +9,8 @@ import { isResultOverdue } from '../../lib/resultOverdue'
 import { teamShortName, type Match } from '../MatchCard/types'
 import PenaltyBadge from '../PenaltyBadge'
 import RoundHeader from '../RoundHeader/RoundHeader'
-import { RememberShape } from '../Skeleton'
-import GroupPicksSkeleton, { groupPicksScope } from './GroupPicksSkeleton'
-import { PickRowShell, PicksCardShell, PicksMatchHeader } from './PicksCardShell'
+import GroupPicksSkeleton, { RememberPicksShape } from './GroupPicksSkeleton'
+import { PickRowShell, PicksCardShell } from './PicksCardShell'
 import TeamCrest from '../TeamCrest'
 import { MatchPickers, RoundReminderSummary } from './GroupPicksPresence'
 import shared from '../tab-shared.module.css'
@@ -98,9 +97,8 @@ function MatchPicksCard({
   const resultPending = isResultOverdue(match, now)
 
   return (
-    <PicksCardShell>
-      <PicksMatchHeader
-        home={
+    <PicksCardShell
+      home={
           <>
             <TeamCrest src={match.home_team_logo} shortName={match.home_team_short_name} size="sm" />
             {match.home_team_short_name}
@@ -121,8 +119,7 @@ function MatchPicksCard({
             <TeamCrest src={match.away_team_logo} shortName={match.away_team_short_name} size="sm" />
           </>
         }
-      />
-
+    >
       {open && !match.postponed && (
         <p className={styles.matchTime}>{formatMatchTime(match.start_time)}</p>
       )}
@@ -242,18 +239,12 @@ export default function GroupPicksTab({
 
   return (
     <div className={styles.root}>
-      <RememberShape
-        scope={groupPicksScope(groupId)}
-        shape={{
-          matches: roundMatches.length,
-          reminder: Boolean(reminder),
-          missing: Boolean(reminder && reminder.missing.length > 0),
-          button: Boolean(
-            reminder?.deadline &&
-              reminder.missing.some((m) => m.user_id !== picks.self_user_id),
-          ),
-          notice: showHiddenNotice,
-        }}
+      <RememberPicksShape
+        groupId={groupId}
+        matches={roundMatches.length}
+        reminder={reminder}
+        selfUserId={picks.self_user_id}
+        notice={showHiddenNotice}
       />
       <RoundHeader
         id="picks-round-select"

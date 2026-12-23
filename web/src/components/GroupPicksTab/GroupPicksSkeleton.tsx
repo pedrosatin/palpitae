@@ -1,17 +1,52 @@
 import { useMemo } from 'react'
+import type { RoundReminder } from '../../lib/groupReminder'
 import { readVisitShape } from '../../lib/visitShape'
 import RoundNavSkeleton from '../RoundHeader/RoundNavSkeleton'
 import share from '../ShareButtons/ShareButtons.module.css'
-import { SkeletonBlock, SkeletonRegion, SkeletonText, skeletonCount } from '../Skeleton'
+import {
+  RememberShape,
+  SkeletonBlock,
+  SkeletonRegion,
+  SkeletonText,
+  skeletonCount,
+} from '../Skeleton'
 import crest from '../TeamCrest/TeamCrest.module.css'
 import styles from './GroupPicksTab.module.css'
-import { PickRowShell, PicksCardShell, PicksMatchHeader } from './PicksCardShell'
+import { PickRowShell, PicksCardShell } from './PicksCardShell'
 
 const SKELETON_MATCHES = 4
 const MAX_SKELETON_MATCHES = 5
 
-export function groupPicksScope(groupId: string) {
+function groupPicksScope(groupId: string) {
   return `palpites-grupo:${groupId}`
+}
+
+export function RememberPicksShape({
+  groupId,
+  matches,
+  reminder,
+  selfUserId,
+  notice,
+}: {
+  groupId: string
+  matches: number
+  reminder: RoundReminder | null
+  selfUserId: string
+  notice: boolean
+}) {
+  const missing = reminder?.missing ?? []
+  return (
+    <RememberShape
+      scope={groupPicksScope(groupId)}
+      shape={{
+        matches,
+        reminder: reminder !== null,
+        missing: missing.length > 0,
+        button: Boolean(reminder?.deadline) && missing.some((m) => m.user_id !== selfUserId),
+        notice,
+      }}
+    />
+  )
 }
 
 function TeamSkeleton({ crestFirst }: { crestFirst: boolean }) {
@@ -77,12 +112,12 @@ export default function GroupPicksSkeleton({
             </h3>
             <div className={styles.dayBlock}>
               {Array.from({ length: matches }, (_, index) => (
-                <PicksCardShell key={index}>
-                  <PicksMatchHeader
-                    home={<TeamSkeleton crestFirst />}
-                    middle={<span className={styles.vs}>×</span>}
-                    away={<TeamSkeleton crestFirst={false} />}
-                  />
+                <PicksCardShell
+                  key={index}
+                  home={<TeamSkeleton crestFirst />}
+                  middle={<span className={styles.vs}>×</span>}
+                  away={<TeamSkeleton crestFirst={false} />}
+                >
                   <p className={styles.matchTime}>
                     <SkeletonText text="00:00" />
                   </p>

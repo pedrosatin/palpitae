@@ -1,6 +1,13 @@
 import { useMemo } from 'react'
+import { isGeneralRanking, isLeagueTable, type TeamStanding } from '../../lib/standings'
 import { readVisitShape } from '../../lib/visitShape'
-import { SkeletonBlock, SkeletonRegion, SkeletonText, skeletonCount } from '../Skeleton'
+import {
+  RememberShape,
+  SkeletonBlock,
+  SkeletonRegion,
+  SkeletonText,
+  skeletonCount,
+} from '../Skeleton'
 import crest from '../TeamCrest/TeamCrest.module.css'
 import { SimulationToggle } from './SimulationToggle'
 import { StandingsShell } from './StandingsShell'
@@ -12,8 +19,32 @@ const TEAM_WIDTHS = ['9ch', '7ch', '11ch', '8ch', '10ch']
 const STATS = ['p', 'j', 'v', 'e', 'd']
 const EXTRA_STATS = ['gp', 'gc', 'sg']
 
-export function standingsScope(competitionKey: string) {
+function standingsScope(competitionKey: string) {
   return `tabela:${competitionKey}`
+}
+
+export function RememberStandingsShape({
+  groupId,
+  group,
+  teams,
+  canSimulate,
+}: {
+  groupId: string | undefined
+  group: string
+  teams: TeamStanding[] | undefined
+  canSimulate: boolean
+}) {
+  if (groupId === undefined || !teams) return null
+  return (
+    <RememberShape
+      scope={standingsScope(groupId)}
+      shape={{
+        teams: teams.length,
+        simular: canSimulate,
+        grupo: !isLeagueTable(group) && !isGeneralRanking(group),
+      }}
+    />
+  )
 }
 
 export default function StandingsSkeleton({
@@ -35,12 +66,12 @@ export default function StandingsSkeleton({
         )}
         <div className={styles.group}>
           {shape.grupo === true ? (
-            <button type="button" className={styles.groupHeader} disabled tabIndex={-1}>
+            <div className={styles.groupHeader}>
               <SkeletonText text="Grupo A" />
               <span className={styles.groupHint}>
                 <SkeletonText text="ver jogos" />
               </span>
-            </button>
+            </div>
           ) : (
             <div className={`${styles.groupHeader} ${styles.groupHeaderStatic}`}>
               <span>
@@ -68,7 +99,7 @@ export default function StandingsSkeleton({
                     <SkeletonText width="1ch" />
                   </td>
                 ))}
-                <td className={`${styles.colForm} ${styles.extra}`} />
+                <td aria-hidden="true" className={`${styles.colForm} ${styles.extra}`} />
               </tr>
             ))}
           </StandingsShell>

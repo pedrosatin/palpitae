@@ -1,24 +1,25 @@
 import type { ReactNode } from 'react'
 import styles from './GroupPicksTab.module.css'
 
-export function PicksCardShell({ children }: { children: ReactNode }) {
-  return <div className={styles.matchCard}>{children}</div>
-}
-
-export function PicksMatchHeader({
+export function PicksCardShell({
   home,
   middle,
   away,
+  children,
 }: {
   home: ReactNode
   middle: ReactNode
   away: ReactNode
+  children: ReactNode
 }) {
   return (
-    <div className={styles.matchHeader}>
-      <span className={styles.team}>{home}</span>
-      {middle}
-      <span className={`${styles.team} ${styles.teamAway}`}>{away}</span>
+    <div className={styles.matchCard}>
+      <div className={styles.matchHeader}>
+        <span className={styles.team}>{home}</span>
+        {middle}
+        <span className={`${styles.team} ${styles.teamAway}`}>{away}</span>
+      </div>
+      {children}
     </div>
   )
 }
