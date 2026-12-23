@@ -89,12 +89,9 @@ export function recoverFromMissingChunk() {
   if (holds > 0) return false
   const last = lastReloadAt()
   if (last !== null && Date.now() - last < RELOAD_GUARD_MS) return false
-  if (leaving) {
-    reloadIfStillHere()
-    return true
-  }
-  if (!markReload()) return false
-  startReload()
+  if (!leaving && !markReload()) return false
+  if (leaving) reloadIfStillHere()
+  else startReload()
   return true
 }
 
