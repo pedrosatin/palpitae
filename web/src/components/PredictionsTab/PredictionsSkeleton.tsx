@@ -67,7 +67,7 @@ export default function PredictionsSkeleton({
 }) {
   const importBar = useImportBarShape(groupId, userId)
   return (
-    <SkeletonRegion label={label} className={styles.root}>
+    <SkeletonRegion scope={`palpitar:${groupId}`} label={label} className={styles.root}>
       {importBar !== IMPORT_BAR.none && <ImportBarSkeleton shape={importBar} />}
       <div className={styles.roundHeading}>
         <div className={`${shared.roundNav} ${styles.roundBar} ${shared.compactNav}`}>

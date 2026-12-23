@@ -93,6 +93,7 @@ export default function PredictionsTab({
     importExpanded,
     setImportExpanded,
     otherGroups,
+    listReady,
     importOptions,
     importPending,
     importSourceId,
@@ -198,6 +199,7 @@ export default function PredictionsTab({
       <PredictionsImportBar
         {...{
           groupId,
+          listReady,
           otherGroups,
           importOptions,
           importPending,

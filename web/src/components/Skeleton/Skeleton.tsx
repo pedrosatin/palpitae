@@ -2,24 +2,33 @@ import { useLayoutEffect, useState, type CSSProperties, type ReactNode } from 'r
 import styles from './Skeleton.module.css'
 
 const HANDOFF_MS = 100
-const run = { mounted: 0, startedAt: 0, endedAt: -Infinity }
+type Run = { mounted: number; startedAt: number; endedAt: number }
+const runs = new Map<string, Run>()
 
-function runStart() {
+function runStart(scope: string) {
   const now = performance.now()
-  const continues = run.mounted > 0 || now - run.endedAt < HANDOFF_MS
-  return { startedAt: continues ? run.startedAt : now, elapsed: continues ? now - run.startedAt : 0 }
+  const run = runs.get(scope)
+  const continues = run !== undefined && (run.mounted > 0 || now - run.endedAt < HANDOFF_MS)
+  const startedAt = continues ? run.startedAt : now
+  return { startedAt, elapsed: now - startedAt }
 }
 
-function useSkeletonClock() {
-  const [clock] = useState(runStart)
+function useSkeletonClock(scope: string) {
+  const [clock] = useState(() => runStart(scope))
   useLayoutEffect(() => {
+    const run = runs.get(scope) ?? { mounted: 0, startedAt: clock.startedAt, endedAt: 0 }
     run.mounted++
     run.startedAt = clock.startedAt
+    runs.set(scope, run)
     return () => {
       run.mounted--
       run.endedAt = performance.now()
+      setTimeout(() => {
+        const expired = run.mounted === 0 && performance.now() - run.endedAt >= HANDOFF_MS
+        if (expired && runs.get(scope) === run) runs.delete(scope)
+      }, HANDOFF_MS)
     }
-  }, [clock])
+  }, [scope, clock])
   return { '--skeleton-elapsed': `${Math.round(clock.elapsed)}ms` } as CSSProperties
 }
 
@@ -35,16 +44,15 @@ export function SkeletonBlock({ className, children }: { className: string; chil
   return <span className={`${className} ${styles.block}`}>{children}</span>
 }
 
-export function SkeletonRegion({
-  label,
-  className,
-  children,
-}: {
+type SkeletonRegionProps = {
+  scope: string
   label: string
   className?: string
   children: ReactNode
-}) {
-  const clock = useSkeletonClock()
+}
+
+function ScopedRegion({ scope, label, className, children }: SkeletonRegionProps) {
+  const clock = useSkeletonClock(scope)
   return (
     <div
       role="status"
@@ -58,4 +66,8 @@ export function SkeletonRegion({
       <span aria-hidden="true" className={styles.sheen} />
     </div>
   )
+}
+
+export function SkeletonRegion(props: SkeletonRegionProps) {
+  return <ScopedRegion key={props.scope} {...props} />
 }

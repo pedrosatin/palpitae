@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useMemo } from 'react'
 import { groupsListQueryOptions } from '../../lib/groupsList'
 import { acceptsFrom } from '../../lib/predictionCopy'
 import { readVisitShape } from '../../lib/visitShape'
@@ -10,10 +10,14 @@ export function importBarScope(groupId: string) {
   return `palpitar:${groupId}`
 }
 
+function rememberedShape(groupId: string): number | undefined {
+  const value = readVisitShape(importBarScope(groupId)).importBar
+  return Object.values<unknown>(IMPORT_BAR).includes(value) ? (value as number) : undefined
+}
+
 export function useImportBarShape(groupId: string, userId: string | undefined): number {
   const { data } = useQuery({ ...groupsListQueryOptions(userId), enabled: false })
-  const [remembered] = useState(() => readVisitShape(importBarScope(groupId)).importBar)
-  const shape = typeof remembered === 'number' ? remembered : undefined
+  const shape = useMemo(() => rememberedShape(groupId), [groupId])
   const group = data?.groups.find((item) => item.id === groupId)
   if (shape === IMPORT_BAR.info || !group) return shape ?? IMPORT_BAR.none
   const target = { points_exact: group.points_exact ?? 3 }

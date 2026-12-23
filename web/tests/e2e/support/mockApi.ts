@@ -220,6 +220,7 @@ function demoRoutes(data: DemoData) {
           round_ends_at: finished ? null : (current.at(-1)?.start_time ?? null),
           live_matches: finished ? 0 : current.filter(({ status }) => status === 'live').length,
           podium: finished ? data.podium : null,
+          preseason_pending: Boolean(group.preseason),
         }
       }),
       matched_invite_group_id:

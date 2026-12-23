@@ -116,6 +116,7 @@ function barShape(showSelector: boolean, showLinkOnly: boolean, importCompleted:
 
 export default function PredictionsImportBar({
   groupId,
+  listReady,
   otherGroups,
   importOptions,
   importPending,
@@ -128,11 +129,11 @@ export default function PredictionsImportBar({
   importing,
   handleImport,
   setImportExpanded,
-}: ImportProps & { groupId: string }) {
+}: ImportProps & { groupId: string; listReady: boolean }) {
   const showSelector = (importPending || importExpanded) && importOptions.length > 0
   const showLinkOnly = !showSelector && !importCompleted && otherGroups.length > 0
   const shape = barShape(showSelector, showLinkOnly, importCompleted)
-  const settled = !importExpanded && !importFeedback
+  const settled = listReady && !importExpanded
   useEffect(() => {
     if (settled) writeVisitShape(importBarScope(groupId), { importBar: shape })
   }, [groupId, shape, settled])

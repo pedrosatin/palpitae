@@ -24,6 +24,11 @@ describe('forma da última visita', () => {
     expect(readVisitShape('painel')).toEqual({})
   })
 
+  it('descarta contagem acima do teto', () => {
+    localStorage.setItem(KEY, '{"active":1000000000,"finished":999}')
+    expect(readVisitShape('painel')).toEqual({ finished: 999 })
+  })
+
   it('segue sem storage', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('bloqueado')

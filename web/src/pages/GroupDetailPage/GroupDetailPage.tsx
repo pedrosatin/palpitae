@@ -27,6 +27,7 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import styles from './GroupDetailPage.module.css'
 import { type User, TAB_LABELS, isGroupId, parseGroupDetail } from './types'
+import { useExpectedPreseason, useRememberPreseason } from './preseasonShape'
 import GroupTabs from './GroupTabs'
 import GroupTabContent from './GroupTabContent'
 import GroupSoloInviteBanner from './GroupSoloInviteBanner'
@@ -201,6 +202,8 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
     clearRequestedRound,
   } = useGroupTabs(group)
   const rankingColumn = useMediaQuery(RANKING_COLUMN_QUERY)
+  const expectsPreseason = useExpectedPreseason(groupId, user.id)
+  useRememberPreseason(groupId, group)
   const activeTab = rankingColumn && requestedTab === 'leaderboard' ? 'predictions' : requestedTab
   const {
     leaveGroup,
@@ -364,7 +367,7 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
   let content
   if (loading) {
     content =
-      activeTab === 'predictions' ? (
+      activeTab === 'predictions' && !expectsPreseason ? (
         <PredictionsLoading groupId={groupId} userId={user.id} rankingColumn={rankingColumn} />
       ) : (
         <p className={styles.loadingText}>Carregando grupo...</p>

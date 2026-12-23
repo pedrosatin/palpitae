@@ -43,6 +43,7 @@ export interface GroupWithStats {
   round_ends_at?: string | null
   live_matches?: number
   podium?: PodiumEntry[] | null
+  preseason_pending?: boolean
 }
 
 interface GroupCardProps {

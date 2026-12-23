@@ -201,6 +201,7 @@ const EXPECTED_ORDINARY = {
       round_ends_at: null,
       live_matches: 0,
       podium: null,
+      preseason_pending: false,
     },
     {
       id: 'g-copa-fim',
@@ -224,6 +225,7 @@ const EXPECTED_ORDINARY = {
       round_ends_at: null,
       live_matches: 0,
       podium: [{ position: 1, display: 'Alice', points: 18, is_you: true }],
+      preseason_pending: false,
     },
     {
       id: 'g-liga-fim',
@@ -251,6 +253,7 @@ const EXPECTED_ORDINARY = {
         { position: 2, display: 'Carol', points: 20, is_you: false },
         { position: 3, display: 'Alice', points: 12, is_you: true },
       ],
+      preseason_pending: false,
     },
     {
       id: 'g-entre-fases',
@@ -274,6 +277,7 @@ const EXPECTED_ORDINARY = {
       round_ends_at: null,
       live_matches: 0,
       podium: null,
+      preseason_pending: false,
     },
     {
       id: 'g-copa-2',
@@ -305,6 +309,7 @@ const EXPECTED_ORDINARY = {
       round_ends_at: '2026-06-21T19:00:00Z',
       live_matches: 0,
       podium: null,
+      preseason_pending: false,
     },
     {
       id: 'g-copa-1',
@@ -336,6 +341,7 @@ const EXPECTED_ORDINARY = {
       round_ends_at: '2026-06-21T19:00:00Z',
       live_matches: 0,
       podium: null,
+      preseason_pending: false,
     },
     {
       id: 'g-liga-3',
@@ -367,6 +373,7 @@ const EXPECTED_ORDINARY = {
       round_ends_at: '2026-06-25T19:00:00Z',
       live_matches: 1,
       podium: null,
+      preseason_pending: false,
     },
     {
       id: 'g-liga-2',
@@ -398,6 +405,7 @@ const EXPECTED_ORDINARY = {
       round_ends_at: '2026-06-25T19:00:00Z',
       live_matches: 1,
       podium: null,
+      preseason_pending: false,
     },
     {
       id: 'g-liga-1',
@@ -429,6 +437,7 @@ const EXPECTED_ORDINARY = {
       round_ends_at: '2026-06-25T19:00:00Z',
       live_matches: 1,
       podium: null,
+      preseason_pending: false,
     },
   ],
   matched_invite_group_id: 'g-liga-2',
@@ -484,6 +493,19 @@ describe('contrato byte a byte de GET /groups com múltiplos grupos e competiç�
     expect(raw).toBe(JSON.stringify(EXPECTED_ORDINARY))
   })
 
+  it('marca preseason_pending enquanto a tabela da competição não saiu', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(NOW))
+    const { sqlite, db } = seedContractFixture()
+    sqlite.exec("UPDATE competitions SET preseason = 1 WHERE id = 'comp-vazia'")
+
+    const response = await fetchGroups(db)
+    const body = (await response.json()) as { groups: { id: string; preseason_pending: boolean }[] }
+    const pending = body.groups.filter((group) => group.preseason_pending).map((group) => group.id)
+
+    expect(pending).toEqual(['g-vazia'])
+  })
+
   it('inclui grupos de competição piloto apenas para quem tem acesso piloto', async () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(NOW))
@@ -524,6 +546,7 @@ describe('contrato byte a byte de GET /groups com múltiplos grupos e competiç�
           round_ends_at: '2026-06-19T19:00:00Z',
           live_matches: 0,
           podium: null,
+          preseason_pending: false,
         },
         ...EXPECTED_ORDINARY.groups,
       ],

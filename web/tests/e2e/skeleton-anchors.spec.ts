@@ -37,8 +37,9 @@ function expectSame(pending: Anchors, loaded: Anchors) {
   for (const name of Object.keys(ANCHORS)) {
     const before = pending[name]
     const after = loaded[name]
-    expect(before === null, `${name} presente só em um dos estados`).toBe(after === null)
-    before?.forEach((value, index) => {
+    expect(before, `${name} ausente no pendente`).not.toBeNull()
+    expect(after, `${name} ausente no carregado`).not.toBeNull()
+    before!.forEach((value, index) => {
       expect(Math.abs(value - after![index]), `${name}[${index}]`).toBeLessThanOrEqual(TOLERANCE)
     })
   }
@@ -102,18 +103,25 @@ async function secondVisit(page: Page) {
   return done
 }
 
-async function selectorList(page: Page) {
-  await page.addInitScript(() => {
-    const original = window.fetch
-    window.fetch = async (input, init) => {
-      const response = await original(input, init)
-      const url = new URL(input instanceof Request ? input.url : String(input), location.href)
-      if (url.pathname !== '/api/groups') return response
-      const body = await response.json()
-      for (const group of body.groups) group.points_exact = 3
-      return Response.json(body, { status: response.status })
-    }
-  })
+type Patch = { list?: object; detail?: object }
+
+async function patchApi(page: Page, patch: Patch) {
+  await page.addInitScript(
+    ({ list, detail, groupPath }) => {
+      const original = window.fetch
+      window.fetch = async (input, init) => {
+        const response = await original(input, init)
+        const url = new URL(input instanceof Request ? input.url : String(input), location.href)
+        const target = url.pathname === '/api/groups' ? list : detail
+        if (!target || !['/api/groups', groupPath].includes(url.pathname)) return response
+        const body = await response.json()
+        if (body.group) Object.assign(body.group, target)
+        for (const group of body.groups ?? []) Object.assign(group, target)
+        return Response.json(body, { status: response.status })
+      }
+    },
+    { ...patch, groupPath: `/api/groups/${DEMO.ownerGroupId}` },
+  )
 }
 
 for (const width of [320, 390, 1280]) {
@@ -142,7 +150,7 @@ for (const width of [320, 390, 1280]) {
 
     test('segunda visita com o seletor de importar aberto', async ({ page }) => {
       await mockApi(page)
-      await selectorList(page)
+      await patchApi(page, { list: { points_exact: 3 } })
       await page.goto(GROUP)
       await loaded(page)
       await expect(page.getByRole('button', { name: 'Importar', exact: true })).toBeVisible()
@@ -190,6 +198,37 @@ test.describe('âncoras do Palpitar a 390 px com fonte raiz de 20px', () => {
   })
 })
 
+async function expectGroupText(page: Page) {
+  await expect(page.getByText('Carregando grupo...')).toBeVisible()
+  await expect(page.getByRole('status')).toHaveCount(0)
+}
+
+test.describe('pré-temporada a 390 px', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  const preseason = { preseason: { schedule_expected_on: null } }
+
+  test('vindo do Painel, a lista em cache mantém o texto do grupo', async ({ page }) => {
+    await mockApi(page)
+    await patchApi(page, { list: { preseason_pending: true } })
+    await page.goto('/')
+    const link = page.locator(`a[href="${GROUP}"]`).first()
+    await expect(link).toBeVisible()
+    await gate(page, GROUP_API)
+    await link.click()
+    await expectGroupText(page)
+  })
+
+  test('por URL direta, a memória da visita mantém o texto do grupo', async ({ page }) => {
+    await mockApi(page)
+    await patchApi(page, { detail: preseason })
+    await page.goto(GROUP)
+    await expect(page.getByRole('heading', { name: 'Pré-temporada' })).toBeVisible()
+    await gate(page, GROUP_API)
+    await page.reload()
+    await expectGroupText(page)
+  })
+})
+
 async function skeletonState(page: Page) {
   return page.getByRole('status').evaluate((region) => {
     const sheen = region.lastElementChild!
@@ -224,6 +263,48 @@ test.describe('continuidade do esqueleto a 390 px', () => {
     const after = await skeletonState(page)
     expect(after.opacity).toBe(1)
     expect(Math.abs(after.clock - before.clock - (after.now - before.now))).toBeLessThan(100)
+  })
+
+  test('nada aparece antes de 200 ms e as barras aparecem depois', async ({ page }) => {
+    await mockApi(page)
+    await gate(page, GROUP_API)
+    await page.goto(GROUP)
+    await seeLoading(page, 'grupo')
+    const opacities = await page.getByRole('status').evaluate((region) => {
+      const [appear] = region.getAnimations()
+      appear.pause()
+      return [0, 199, 450].map((time) => {
+        appear.currentTime = time
+        return getComputedStyle(region).opacity
+      })
+    })
+    expect(opacities).toEqual(['0', '0', '1'])
+  })
+
+  test('outro grupo aberto em seguida começa do zero', async ({ page }) => {
+    await mockApi(page)
+    await gate(page, GROUP_API)
+    await gate(page, new RegExp(`/api/groups/${DEMO.memberGroupId}$`))
+    await page.goto(GROUP)
+    await seeLoading(page, 'grupo')
+    await page.waitForTimeout(900)
+
+    const fresh = await page.evaluate(async (path) => {
+      const previous = document.querySelector('[role="status"]')
+      history.pushState({}, '', path)
+      dispatchEvent(new PopStateEvent('popstate'))
+      let region = previous
+      while (!region || region === previous) {
+        await new Promise((resolve) => setTimeout(resolve))
+        region = document.querySelector('[role="status"]')
+      }
+      const [appear] = region.getAnimations()
+      return {
+        opacity: getComputedStyle(region).opacity,
+        delay: appear.effect!.getTiming().delay,
+      }
+    }, `/grupos/${DEMO.memberGroupId}`)
+    expect(fresh).toEqual({ opacity: '0', delay: 200 })
   })
 
   test('com movimento reduzido não há brilho', async ({ page }) => {
