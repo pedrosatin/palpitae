@@ -43,7 +43,9 @@ export default function StandingsSkeleton({
             </button>
           ) : (
             <div className={`${styles.groupHeader} ${styles.groupHeaderStatic}`}>
-              <span>Classificação</span>
+              <span>
+                <SkeletonText text="Classificação" />
+              </span>
             </div>
           )}
           <StandingsShell>
