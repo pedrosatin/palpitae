@@ -3,6 +3,7 @@ import { lazy, type ComponentType } from 'react'
 const RELOAD_KEY = 'palpitae:recarga-por-chunk'
 const RELOAD_GUARD_MS = 60_000
 const RELOAD_STALL_MS = 5_000
+const LEAVE_GRACE_MS = 10_000
 
 const reloadWindow = () => window.location.reload()
 
@@ -11,6 +12,9 @@ let reloading = false
 let holds = 0
 let stalled: Array<() => void> = []
 let stallTimer: ReturnType<typeof setTimeout> | undefined
+let leaving = false
+let reloadDeferred = false
+let leaveTimer: ReturnType<typeof setTimeout> | undefined
 
 function lastReloadAt() {
   try {
@@ -45,6 +49,25 @@ function startReload() {
   reload()
 }
 
+function noteLeaving() {
+  leaving = true
+  clearTimeout(leaveTimer)
+  leaveTimer = setTimeout(stayedHere, LEAVE_GRACE_MS)
+}
+
+function stayedHere() {
+  leaving = false
+  if (!reloadDeferred) return
+  reloadDeferred = false
+  if (holds === 0 && markReload()) startReload()
+  else giveUpReload()
+}
+
+function deferReload() {
+  reloading = true
+  reloadDeferred = true
+}
+
 export function holdAutoReload() {
   holds += 1
   let released = false
@@ -60,6 +83,7 @@ export function hasUnsavedWork() {
 }
 
 export function reloadPage() {
+  reloadDeferred = false
   markReload()
   startReload()
 }
@@ -69,8 +93,9 @@ export function recoverFromMissingChunk() {
   if (holds > 0) return false
   const last = lastReloadAt()
   if (last !== null && Date.now() - last < RELOAD_GUARD_MS) return false
-  if (!markReload()) return false
-  startReload()
+  if (!leaving && !markReload()) return false
+  if (leaving) deferReload()
+  else startReload()
   return true
 }
 
@@ -88,6 +113,7 @@ export function lazyWithReload<P extends object>(
 }
 
 export function installChunkRecovery() {
+  window.addEventListener('beforeunload', noteLeaving)
   window.addEventListener('vite:preloadError', () => {
     recoverFromMissingChunk()
   })
@@ -103,6 +129,9 @@ export function resetChunkRecoveryForTest({
   stalled = []
   clearTimeout(stallTimer)
   stallTimer = undefined
+  leaving = false
+  reloadDeferred = false
+  clearTimeout(leaveTimer)
   try {
     if (recentReload) sessionStorage.setItem(RELOAD_KEY, String(Date.now()))
     else sessionStorage.removeItem(RELOAD_KEY)

@@ -22,12 +22,9 @@ function useSkeletonClock(scope: string) {
   const [clock] = useState(() => runStart(scope))
   const regionRef = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    const region = regionRef.current
-    if (!region || typeof region.getAnimations !== 'function') return
-    const sweep = region.lastElementChild?.getAnimations({ subtree: true }) ?? []
-    for (const animation of [...region.getAnimations(), ...sweep]) {
-      animation.startTime = clock.renderedAt
-    }
+    const sheen = regionRef.current?.lastElementChild
+    if (!sheen || typeof sheen.getAnimations !== 'function') return
+    for (const sweep of sheen.getAnimations({ subtree: true })) sweep.startTime = clock.renderedAt
   }, [clock])
   useLayoutEffect(() => {
     const run: Run = runs.get(scope) ?? { mounted: 0, startedAt: clock.startedAt, endedAt: 0 }

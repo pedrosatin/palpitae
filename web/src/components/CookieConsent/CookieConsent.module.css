@@ -79,6 +79,7 @@
 
 .preferences {
   display: none;
+  overflow-anchor: none;
   padding: var(--space-4);
   text-align: center;
 }
