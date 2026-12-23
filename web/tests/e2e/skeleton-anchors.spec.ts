@@ -254,7 +254,30 @@ test.describe('continuidade do esqueleto a 390 px', () => {
     await expect(page.getByRole('status')).toHaveCount(1)
     const after = await skeletonState(page)
     expect(after.opacity).toBe(1)
-    expect(Math.abs(after.clock - before.clock - (after.now - before.now))).toBeLessThan(150)
+    expect(Math.abs(after.clock - before.clock - (after.now - before.now))).toBeLessThan(20)
+  })
+
+  test('atraso do navegador para desenhar não faz o brilho saltar na troca', async ({ page }) => {
+    await page.addInitScript(() => {
+      new MutationObserver((_, observer) => {
+        if (!document.querySelector('[role="status"]')) return
+        observer.disconnect()
+        const until = performance.now() + 300
+        while (performance.now() < until);
+      }).observe(document, { childList: true, subtree: true })
+    })
+    await mockApi(page)
+    const releaseGroup = await gate(page, GROUP_API)
+    await gate(page, MATCHES_API)
+    await page.goto(GROUP)
+    await seeLoading(page, 'grupo')
+    await page.waitForTimeout(900)
+    const before = await skeletonState(page)
+
+    releaseGroup()
+    await seeLoading(page, 'jogos')
+    const after = await skeletonState(page)
+    expect(Math.abs(after.clock - before.clock - (after.now - before.now))).toBeLessThan(20)
   })
 
   test('nada aparece antes de 200 ms e as barras aparecem depois', async ({ page }) => {
