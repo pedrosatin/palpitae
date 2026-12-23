@@ -134,6 +134,7 @@ export default function GroupTabContent({
             groupId={groupId}
             currentUserId={userId}
             competitionType={group.competition_type}
+            expectedRows={group.member_count}
             tiebreakNote={tiebreakSummary(group.points_exact, group.points_winner)}
             onOpenRules={onOpenRules}
             groupName={group.name}

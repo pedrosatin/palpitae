@@ -1,5 +1,5 @@
 import { formatPoints } from '../../lib/formatPoints'
-import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useState, type ComponentProps, type ReactNode } from 'react'
 import { trackEvent } from '../../analytics/ga'
 import { useGroupMembers } from '../../hooks/useGroupMembers'
 import { usePeriodStandings } from '../../hooks/usePeriodStandings'
@@ -17,6 +17,7 @@ import Button from '../Button'
 import Collapse from '../Collapse'
 import ErrorState from '../ErrorState'
 import Select from '../Select'
+import { SkeletonBlock, SkeletonRegion, SkeletonText, skeletonCount } from '../Skeleton'
 import PeriodShare from './components/PeriodShare'
 import { memberHighlights } from './memberHighlights'
 import PredictionsModal from './PredictionsModal'
@@ -24,6 +25,8 @@ import styles from './LeaderboardTab.module.css'
 import type { Member } from './types'
 
 const COMPACT_ROWS = 8
+const SKELETON_ROWS = 8
+const MAX_SKELETON_ROWS = 14
 
 interface LeaderboardTabProps {
   groupId: string
@@ -124,29 +127,108 @@ function formatPartialUpdatedAt(iso: string): string {
   return date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 }
 
-function PlaceholderTable({ rows, round }: { rows: number; round: null | undefined }) {
+interface RankingRowProps extends Omit<ComponentProps<'tr'>, 'children'> {
+  position: ReactNode
+  identity: ReactNode
+  round?: ReactNode
+  points?: ReactNode
+  exact?: ReactNode
+}
+
+function RankingRow({ position, identity, round, points, exact, ...row }: RankingRowProps) {
+  return (
+    <tr {...row}>
+      <td className={styles.tdPos}>{position}</td>
+      <td className={styles.tdName}>
+        <div className={styles.nameCell}>{identity}</div>
+      </td>
+      {round !== undefined && <td className={styles.tdRound}>{round}</td>}
+      <td className={styles.tdPts}>{points}</td>
+      <td className={styles.tdExact}>{exact}</td>
+    </tr>
+  )
+}
+
+const STATIC_IDENTITY = (
+  <>
+    <span className={styles.placeholderAvatar} />
+    <span className={styles.placeholderName} />
+  </>
+)
+
+const SKELETON_IDENTITY = (
+  <>
+    <SkeletonBlock className={`${styles.avatar} ${styles.placeholderAvatar}`} />
+    <div className={styles.nameBody}>
+      <span className={styles.nameLine}>
+        <SkeletonText width="12ch" />
+      </span>
+    </div>
+  </>
+)
+
+function PlaceholderTable({
+  rows,
+  round,
+  identity = STATIC_IDENTITY,
+}: {
+  rows: number
+  round: null | undefined
+  identity?: ReactNode
+}) {
   return (
     <div className={styles.root} aria-hidden="true">
       <table className={styles.table}>
         <RankingHead round={round} />
         <tbody>
           {Array.from({ length: rows }, (_, index) => (
-            <tr key={index}>
-              <td className={styles.tdPos}>{index + 1}</td>
-              <td aria-hidden="true" className={styles.tdName}>
-                <div className={styles.nameCell}>
-                  <span className={styles.placeholderAvatar} />
-                  <span className={styles.placeholderName} />
-                </div>
-              </td>
-              {round !== null && <td aria-hidden="true" />}
-              <td aria-hidden="true" />
-              <td aria-hidden="true" className={styles.tdExact} />
-            </tr>
+            <RankingRow
+              key={index}
+              position={index + 1}
+              identity={identity}
+              round={round === null ? undefined : null}
+            />
           ))}
         </tbody>
       </table>
     </div>
+  )
+}
+
+export function LeaderboardSkeleton({
+  groupId,
+  expectedRows,
+  showTurno,
+  label = 'Carregando classificação...',
+}: {
+  groupId: string
+  expectedRows?: number
+  showTurno?: boolean
+  label?: string
+}) {
+  return (
+    <SkeletonRegion scope={`ranking:${groupId}`} label={label}>
+      {showTurno !== undefined && (
+        <PeriodNav
+          competitionType={null}
+          showTurno={showTurno}
+          viewKind="temporada"
+          periods={null}
+          activeTurno={null}
+          activeMonth={null}
+          loading={false}
+          turnoChoice={null}
+          onKind={() => {}}
+          onTurno={() => {}}
+          onMonth={() => {}}
+        />
+      )}
+      <PlaceholderTable
+        rows={skeletonCount(expectedRows, SKELETON_ROWS, MAX_SKELETON_ROWS)}
+        round={undefined}
+        identity={SKELETON_IDENTITY}
+      />
+    </SkeletonRegion>
   )
 }
 
@@ -324,15 +406,14 @@ function PeriodBody({
               unlikelyExact: false,
             })[0]
             return [
-              <tr
+              <RankingRow
                 key={row.user_id}
                 className={isSelf ? styles.rowSelf : styles.row}
                 onClick={() => onOpenMember(member)}
                 title={`Ver palpites de ${member.display_name}`}
-              >
-                <td className={styles.tdPos}>{index + 1}</td>
-                <td className={styles.tdName}>
-                  <div className={styles.nameCell}>
+                position={index + 1}
+                identity={
+                  <>
                     <Avatar
                       name={member.display_name}
                       src={member.avatar_url}
@@ -358,11 +439,11 @@ function PeriodBody({
                         </span>
                       )}
                     </div>
-                  </div>
-                </td>
-                <td className={styles.tdPts}>{formatPoints(row.points)}</td>
-                <td className={styles.tdExact}>{row.exact_hits}</td>
-              </tr>,
+                  </>
+                }
+                points={formatPoints(row.points)}
+                exact={row.exact_hits}
+              />,
             ]
           })}
         </tbody>
@@ -537,7 +618,7 @@ export default function LeaderboardTab({
     return (
       <>
         {periodNav}
-        <p className={styles.loading}>Carregando classificação...</p>
+        <LeaderboardSkeleton groupId={groupId} expectedRows={expectedRows} />
       </>
     )
   }
@@ -639,22 +720,23 @@ export default function LeaderboardTab({
                       })()
                     : standingByUser.get(member.user_id)
                   return (
-                    <tr
+                    <RankingRow
                       key={member.user_id}
                       className={isSelf ? styles.rowSelf : styles.row}
                       onClick={() => openMemberModal(member)}
                       title={`Ver palpites de ${member.display_name}`}
-                    >
-                      <td className={styles.tdPos}>
-                        {index + 1}
-                        {!live && (
-                          <PositionChange
-                            change={standingByUser.get(member.user_id)?.position_change}
-                          />
-                        )}
-                      </td>
-                      <td className={styles.tdName}>
-                        <div className={styles.nameCell}>
+                      position={
+                        <>
+                          {index + 1}
+                          {!live && (
+                            <PositionChange
+                              change={standingByUser.get(member.user_id)?.position_change}
+                            />
+                          )}
+                        </>
+                      }
+                      identity={
+                        <>
                           <Avatar
                             name={member.display_name}
                             src={member.avatar_url}
@@ -680,16 +762,14 @@ export default function LeaderboardTab({
                               </span>
                             )}
                           </div>
-                        </div>
-                      </td>
-                      {displayRound !== null && (
-                        <td className={styles.tdRound}>
-                          <RoundPoints standing={roundStanding} />
-                        </td>
-                      )}
-                      <td className={styles.tdPts}>{formatPoints(entry?.season_points ?? member.total_points)}</td>
-                      <td className={styles.tdExact}>{entry?.season_exact ?? member.exact_hits}</td>
-                    </tr>
+                        </>
+                      }
+                      round={
+                        displayRound !== null ? <RoundPoints standing={roundStanding} /> : undefined
+                      }
+                      points={formatPoints(entry?.season_points ?? member.total_points)}
+                      exact={entry?.season_exact ?? member.exact_hits}
+                    />
                   )
                 })}
               </tbody>
