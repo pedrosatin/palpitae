@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react'
 import styles from './StandingsTab.module.css'
 
-export function StandingsShell({ label, children }: { label?: string; children: ReactNode }) {
+export function StandingsShell({ group, children }: { group?: string; children: ReactNode }) {
+  const label = group ? `Classificação: ${group}` : 'Classificação'
   return (
     <div
       className={styles.tableWrap}
-      {...(label && { role: 'region', 'aria-label': label, tabIndex: 0 })}
+      {...(group !== undefined && { role: 'region', 'aria-label': label, tabIndex: 0 })}
     >
       <table className={styles.table}>
         <thead>
