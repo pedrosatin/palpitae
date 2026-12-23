@@ -79,6 +79,7 @@ export function groupsListSql(canSeePilot: boolean): string {
           g.points_exact,
           g.invite_code,
           g.created_at,
+          g.preseason_pending,
           (
             SELECT COUNT(*)
             FROM group_members gm2

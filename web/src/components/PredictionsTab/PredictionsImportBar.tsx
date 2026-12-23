@@ -1,6 +1,8 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import Button from '../Button'
 import Select from '../Select'
+import { writeVisitShape } from '../../lib/visitShape'
+import { IMPORT_BAR, importBarScope, useGroupsListed } from './importBarShape'
 import type { usePredictionsTab } from './usePredictionsTab'
 import styles from './PredictionsTab.module.css'
 
@@ -106,7 +108,15 @@ function ImportedInfo({
   )
 }
 
+function barShape(showSelector: boolean, showLinkOnly: boolean, importCompleted: boolean) {
+  if (showSelector) return IMPORT_BAR.selector
+  if (showLinkOnly) return IMPORT_BAR.link
+  return importCompleted ? IMPORT_BAR.info : IMPORT_BAR.none
+}
+
 export default function PredictionsImportBar({
+  groupId,
+  userId,
   otherGroups,
   importOptions,
   importPending,
@@ -119,9 +129,15 @@ export default function PredictionsImportBar({
   importing,
   handleImport,
   setImportExpanded,
-}: ImportProps) {
+}: ImportProps & { groupId: string; userId: string | undefined }) {
+  const listReady = useGroupsListed(userId)
   const showSelector = (importPending || importExpanded) && importOptions.length > 0
   const showLinkOnly = !showSelector && !importCompleted && otherGroups.length > 0
+  const shape = barShape(showSelector, showLinkOnly, importCompleted)
+  const settled = listReady && !importExpanded
+  useEffect(() => {
+    if (settled) writeVisitShape(importBarScope(groupId), { importBar: shape })
+  }, [groupId, shape, settled])
   if (!showSelector && !showLinkOnly && !importCompleted && !importFeedback) return null
 
   let content: ReactNode = null

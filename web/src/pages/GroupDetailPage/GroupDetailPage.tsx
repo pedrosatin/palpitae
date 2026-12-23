@@ -26,6 +26,7 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import styles from './GroupDetailPage.module.css'
 import { type User, TAB_LABELS, isGroupId, parseGroupDetail } from './types'
+import GroupLoading from './GroupLoading'
 import GroupTabs from './GroupTabs'
 import GroupTabContent from './GroupTabContent'
 import GroupSoloInviteBanner from './GroupSoloInviteBanner'
@@ -342,7 +343,7 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
 
   let content
   if (loading) {
-    content = <p className={styles.loadingText}>Carregando grupo...</p>
+    content = <GroupLoading {...{ groupId, userId: user.id, tab: activeTab, rankingColumn }} />
   } else if (error || !group) {
     content =
       error === GROUP_LOAD_ERROR ? (

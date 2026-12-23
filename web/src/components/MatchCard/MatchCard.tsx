@@ -8,6 +8,7 @@ import CheckIcon from '../CheckIcon'
 import InfoHint from '../InfoHint/InfoHint'
 import PenaltyBadge, { BallIcon } from '../PenaltyBadge'
 import TeamCrest from '../TeamCrest'
+import MatchTeamsRow from './MatchTeamsRow'
 import styles from './MatchCard.module.css'
 import { PREDICTION_STATUS_LABEL, type PredictionStatus } from './predictionStatus'
 import { useMatchCard, type UseMatchCardProps } from './useMatchCard'
@@ -297,21 +298,25 @@ function PenaltyPicker({
 
 function MatchTeams({ match, when }: { match: Match; when: React.ReactNode }) {
   return (
-    <div className={styles.matchRow}>
-      <div className={styles.team}>
-        <TeamCrest src={match.home_team_logo} shortName={match.home_team_short_name} />
-        <span className={styles.teamName} title={match.home_team_name}>
-          {match.home_team_name}
-        </span>
-      </div>
-      {when}
-      <div className={`${styles.team} ${styles.teamAway}`}>
-        <span className={styles.teamName} title={match.away_team_name}>
-          {match.away_team_name}
-        </span>
-        <TeamCrest src={match.away_team_logo} shortName={match.away_team_short_name} />
-      </div>
-    </div>
+    <MatchTeamsRow
+      home={
+        <>
+          <TeamCrest src={match.home_team_logo} shortName={match.home_team_short_name} />
+          <span className={styles.teamName} title={match.home_team_name}>
+            {match.home_team_name}
+          </span>
+        </>
+      }
+      when={when}
+      away={
+        <>
+          <span className={styles.teamName} title={match.away_team_name}>
+            {match.away_team_name}
+          </span>
+          <TeamCrest src={match.away_team_logo} shortName={match.away_team_short_name} />
+        </>
+      }
+    />
   )
 }
 

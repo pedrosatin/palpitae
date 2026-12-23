@@ -207,7 +207,7 @@ describe('GroupDetailPage, confirmação de entrada', () => {
 
     renderJoined({ joinedGroupName: 'Realidade do BR' })
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Você entrou em Realidade do BR')
+    expect(await screen.findByText('Você entrou em Realidade do BR')).toHaveAttribute('role', 'status')
     expect(screen.getByTestId('predictions-tab')).toBeInTheDocument()
     expect(screen.getByTestId('state')).toHaveTextContent('null')
   })
@@ -217,8 +217,8 @@ describe('GroupDetailPage, confirmação de entrada', () => {
     try {
       mockGroupFetch()
       renderJoined({ joinedGroupName: 'Realidade do BR' })
-      const notice = await screen.findByRole('status')
-      expect(notice).toHaveTextContent('Você entrou em Realidade do BR')
+      const notice = await screen.findByText('Você entrou em Realidade do BR')
+      expect(notice).toHaveAttribute('role', 'status')
 
       act(() => {
         vi.advanceTimersByTime(6000)
@@ -254,7 +254,7 @@ describe('GroupDetailPage, confirmação de entrada', () => {
       })
       release()
 
-      expect(await screen.findByRole('status')).toHaveTextContent('Você entrou em Realidade do BR')
+      expect(await screen.findByText('Você entrou em Realidade do BR')).toHaveAttribute('role', 'status')
       act(() => {
         vi.advanceTimersByTime(5000)
       })
@@ -279,7 +279,7 @@ describe('GroupDetailPage, confirmação de entrada', () => {
       })
       await userEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }))
 
-      expect(await screen.findByRole('status')).toHaveTextContent('Você entrou em Realidade do BR')
+      expect(await screen.findByText('Você entrou em Realidade do BR')).toHaveAttribute('role', 'status')
       act(() => {
         vi.advanceTimersByTime(5000)
       })

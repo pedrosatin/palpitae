@@ -10,6 +10,7 @@ import type { Match } from '../MatchCard/types'
 import RoundHeader from '../RoundHeader/RoundHeader'
 import { leg1Context } from './matchDraft'
 import PredictionsImportBar from './PredictionsImportBar'
+import PredictionsSkeleton from './PredictionsSkeleton'
 import RoundProgress from './RoundProgress'
 import RoundSummary from './RoundSummary'
 import SaveBar from './SaveBar'
@@ -62,6 +63,14 @@ export default function PredictionsTab({
   memberCount,
   doubleMatchEnabled = true,
 }: PredictionsTabProps) {
+  const tab = usePredictionsTab(
+    groupId,
+    competitionId,
+    userId,
+    initialRound,
+    onInitialRoundApplied,
+    pointsExact,
+  )
   const {
     now,
     unsavedDrafts,
@@ -88,18 +97,6 @@ export default function PredictionsTab({
     handleSaveAll,
     showSaveBar,
     hasOpenMatch,
-    importCompleted,
-    importExpanded,
-    setImportExpanded,
-    otherGroups,
-    importOptions,
-    importPending,
-    importSourceId,
-    setImportSourceId,
-    importing,
-    importFeedback,
-    importedFromName,
-    handleImport,
     handleCardSave,
     pendingSaves,
     typedDraft,
@@ -116,14 +113,7 @@ export default function PredictionsTab({
     retryReplicate,
     handleDraftChange,
     handlePenaltyDraftChange,
-  } = usePredictionsTab(
-    groupId,
-    competitionId,
-    userId,
-    initialRound,
-    onInitialRoundApplied,
-    pointsExact,
-  )
+  } = tab
   const doubleMatch = useDoubleMatch(groupId, roundMatches, now, doubleMatchEnabled)
   const leftoverRound = previousLeftoverRound(
     roundKeys,
@@ -150,7 +140,7 @@ export default function PredictionsTab({
   }, [])
 
   if (loading) {
-    return <p className={styles.loading}>Carregando jogos...</p>
+    return <PredictionsSkeleton groupId={groupId} userId={userId} />
   }
 
   if (error) {
@@ -194,22 +184,7 @@ export default function PredictionsTab({
 
   return (
     <div ref={rootRef} className={`${styles.root} ${showSaveBar ? styles.rootWithSaveBar : ''}`}>
-      <PredictionsImportBar
-        {...{
-          otherGroups,
-          importOptions,
-          importPending,
-          importCompleted,
-          importFeedback,
-          importedFromName,
-          importExpanded,
-          importSourceId,
-          setImportSourceId,
-          importing,
-          handleImport,
-          setImportExpanded,
-        }}
-      />
+      <PredictionsImportBar {...tab} groupId={groupId} userId={userId} />
       <div className={styles.roundHeading}>
         <RoundHeader
           id="predictions-round-select"

@@ -400,6 +400,7 @@ router.get('/', requireAuth, async (c) => {
             user_points: number
             penalty_phases: string | null
             pending_summary: string | null
+            preseason_pending: number | null
           }
         >(),
       emptyOnError(fetchLiveMatchesByCompetition(db, nowIso), 'live matches'),
@@ -441,6 +442,7 @@ router.get('/', requireAuth, async (c) => {
           liveByCompetition.get(group.competition_id) ?? 0,
         ),
         podium: podiumByGroup.get(group.id) ?? null,
+        preseason_pending: Boolean(group.preseason_pending),
       })),
       matched_invite_group_id: matchedInviteGroup?.id ?? null,
     }

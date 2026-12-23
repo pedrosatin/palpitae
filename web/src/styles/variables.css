@@ -68,6 +68,8 @@
   --color-google-hover: #f8f9fa;
   --color-google-pressed: #f1f3f4;
   --color-scrim: rgb(0 0 0 / 0.75);
+  --color-skeleton: var(--color-border);
+  --color-skeleton-sheen: color-mix(in srgb, var(--color-surface) 60%, transparent);
   --color-mask-opaque: #000000;
 
   --font-family-base:
@@ -129,6 +131,8 @@
   --duration-collapse: 200ms;
   --duration-modal-in: 250ms;
   --duration-modal-out: 150ms;
+  --duration-skeleton-sweep: 1600ms;
+  --delay-skeleton: 200ms;
 
   --delay-stagger-1: 50ms;
   --delay-stagger-2: 90ms;

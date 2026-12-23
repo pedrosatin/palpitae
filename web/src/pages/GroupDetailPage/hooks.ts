@@ -13,6 +13,7 @@ import { invalidateGroupsList } from '../../lib/groupsList'
 import { isStandingsTabEligible } from '../../lib/standings'
 import { UNEXPECTED_RESPONSE } from '../../lib/responseShape'
 import { withoutParam } from '../../lib/searchParams'
+import { useRememberPreseason } from './preseasonShape'
 import {
   type Tab,
   type GroupDetail,
@@ -67,6 +68,8 @@ export function useGroupDetail(groupId: string | undefined) {
     enabled: Boolean(groupId),
     refetchInterval: (query) => query.state.data?.preseason ? 60_000 : false,
   })
+
+  useRememberPreseason(groupId, query.data)
 
   const setGroup = useCallback(
     (updater: GroupDetail | null | ((prev: GroupDetail | null) => GroupDetail | null)) => {
