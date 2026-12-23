@@ -55,6 +55,10 @@ export function holdAutoReload() {
   }
 }
 
+export function hasUnsavedWork() {
+  return holds > 0
+}
+
 export function reloadPage() {
   markReload()
   startReload()
