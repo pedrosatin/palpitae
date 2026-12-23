@@ -3,6 +3,7 @@ import { lazy, type ComponentType } from 'react'
 const RELOAD_KEY = 'palpitae:recarga-por-chunk'
 const RELOAD_GUARD_MS = 60_000
 const RELOAD_STALL_MS = 5_000
+const LEAVE_GRACE_MS = 10_000
 
 const reloadWindow = () => window.location.reload()
 
@@ -11,6 +12,8 @@ let reloading = false
 let holds = 0
 let stalled: Array<() => void> = []
 let stallTimer: ReturnType<typeof setTimeout> | undefined
+let leaving = false
+let leaveTimer: ReturnType<typeof setTimeout> | undefined
 
 function lastReloadAt() {
   try {
@@ -45,6 +48,23 @@ function startReload() {
   reload()
 }
 
+function noteLeaving() {
+  leaving = true
+  clearTimeout(leaveTimer)
+  leaveTimer = setTimeout(() => {
+    leaving = false
+  }, LEAVE_GRACE_MS)
+}
+
+function reloadIfStillHere() {
+  reloading = true
+  clearTimeout(stallTimer)
+  stallTimer = setTimeout(() => {
+    if (markReload()) startReload()
+    else giveUpReload()
+  }, LEAVE_GRACE_MS)
+}
+
 export function holdAutoReload() {
   holds += 1
   let released = false
@@ -69,6 +89,10 @@ export function recoverFromMissingChunk() {
   if (holds > 0) return false
   const last = lastReloadAt()
   if (last !== null && Date.now() - last < RELOAD_GUARD_MS) return false
+  if (leaving) {
+    reloadIfStillHere()
+    return true
+  }
   if (!markReload()) return false
   startReload()
   return true
@@ -88,6 +112,7 @@ export function lazyWithReload<P extends object>(
 }
 
 export function installChunkRecovery() {
+  window.addEventListener('beforeunload', noteLeaving)
   window.addEventListener('vite:preloadError', () => {
     recoverFromMissingChunk()
   })
@@ -103,6 +128,8 @@ export function resetChunkRecoveryForTest({
   stalled = []
   clearTimeout(stallTimer)
   stallTimer = undefined
+  leaving = false
+  clearTimeout(leaveTimer)
   try {
     if (recentReload) sessionStorage.setItem(RELOAD_KEY, String(Date.now()))
     else sessionStorage.removeItem(RELOAD_KEY)
