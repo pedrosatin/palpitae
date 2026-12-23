@@ -228,6 +228,7 @@ describe('orçamento diário de linhas do D1 por usuário', () => {
   })
 
   it('cobra a conta com o e-mail do administrador e outro sub do Google', async () => {
+    freezeAt('2026-11-13T12:00:00Z')
     const { rows, untilRefused } = await fixture({
       ADMIN_EMAIL: 'heavy@example.com',
       ADMIN_GOOGLE_SUB: 'outro',
