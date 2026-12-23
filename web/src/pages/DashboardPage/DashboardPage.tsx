@@ -18,6 +18,8 @@ import { dismissPasskeyOffer, isPasskeyOfferPending } from '../../lib/passkeyPro
 import { platformAuthenticatorAvailable } from '../../lib/passkeys'
 import { withoutParam } from '../../lib/searchParams'
 import type { User } from '../../types'
+import DashboardSkeleton from './DashboardSkeleton'
+import { useRememberPainelShape } from './painelShape'
 import { useDashboardGroups } from './hooks/useDashboardGroups'
 import { useSeasonInvites } from './hooks/useSeasonInvites'
 import { useStatusClock } from './hooks/useStatusClock'
@@ -163,6 +165,7 @@ function DashboardContent({
   nowMs,
   canCreateGroup,
   showPasskeyOffer,
+  passkeyOfferPossible,
   onPasskeyOfferDone,
   onRetry,
   onCreateGroup,
@@ -174,16 +177,17 @@ function DashboardContent({
   nowMs: number
   canCreateGroup: boolean
   showPasskeyOffer: boolean
+  passkeyOfferPossible: boolean
   onPasskeyOfferDone: () => void
   onRetry: () => void
   onCreateGroup: () => void
   onJoinGroup: () => void
 }) {
+  const contentRef = useRememberPainelShape(!loading && !error, groups)
+
   if (loading) {
     return (
-      <div className={styles.loadingContainer} role="status">
-        <p>Carregando...</p>
-      </div>
+      <DashboardSkeleton canCreateGroup={canCreateGroup} showPasskeyOffer={passkeyOfferPossible} />
     )
   }
 
@@ -204,7 +208,7 @@ function DashboardContent({
 
   if (groups.length === 0) {
     return (
-      <div className={styles.content}>
+      <div ref={contentRef} className={styles.content}>
         {offer}
         <SeasonInvitesPanel />
         <EmptyState
@@ -217,7 +221,7 @@ function DashboardContent({
   }
 
   return (
-    <div className={styles.content}>
+    <div ref={contentRef} className={styles.content}>
       {offer}
       <GroupsList groups={groups} nowMs={nowMs} />
     </div>
@@ -303,7 +307,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
 
   const openGroupFromInvite = useCallback(
     (groupId: string, state?: { joinedGroupName: string }) => {
-      navigate(`/grupos/${groupId}`, { replace: Boolean(pendingInvite), state })
+      void navigate(`/grupos/${groupId}`, { replace: Boolean(pendingInvite), state })
     },
     [navigate, pendingInvite],
   )
@@ -347,6 +351,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
           nowMs={nowMs}
           canCreateGroup={canCreateGroup}
           showPasskeyOffer={passkeyOffer === 'show'}
+          passkeyOfferPossible={passkeyOffer !== 'hide'}
           onPasskeyOfferDone={() => setPasskeyOffer('hide')}
           onRetry={() => fetchGroups(true)}
           onCreateGroup={() => setCreateOpen(true)}

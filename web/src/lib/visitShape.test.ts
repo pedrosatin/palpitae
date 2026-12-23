@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { clearVisitShapes, readVisitShape, writeVisitShape } from './visitShape'
+import {
+  clearVisitShapes,
+  readVisitShape,
+  resumeVisitShapes,
+  stopVisitShapesEndedElsewhere,
+  writeVisitShape,
+} from './visitShape'
 
 const KEY = 'palpitae:forma-da-visita:painel'
 
@@ -45,6 +51,22 @@ describe('forma da última visita', () => {
     localStorage.setItem('outra', '1')
     clearVisitShapes()
     expect(readVisitShape('painel')).toEqual({})
-    expect(localStorage.getItem('outra')).toBe('1')
+    expect(Object.keys(localStorage)).toEqual(['outra'])
+  })
+
+  it('não regrava depois que outra aba encerra a sessão, até uma nova sessão aqui', () => {
+    stopVisitShapesEndedElsewhere()
+    window.dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: '{"active":2}' }))
+    writeVisitShape('painel', { active: 1 })
+    expect(readVisitShape('painel')).toEqual({ active: 1 })
+
+    clearVisitShapes()
+    window.dispatchEvent(new StorageEvent('storage', { key: 'palpitae:sessao-encerrada' }))
+    writeVisitShape('painel', { active: 1 })
+    expect(readVisitShape('painel')).toEqual({})
+
+    resumeVisitShapes()
+    writeVisitShape('painel', { active: 3 })
+    expect(readVisitShape('painel')).toEqual({ active: 3 })
   })
 })

@@ -1,9 +1,9 @@
 import { formatPoints } from '../../lib/formatPoints'
-import { ChevronRightIcon } from '../Icons/Icons'
 import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Button from '../Button'
 import ShareGroupModal from '../ShareGroupModal'
+import GroupRowBody from './GroupRowBody'
 import { trackEvent } from '../../analytics/ga'
 import {
   groupRoundStatus,
@@ -115,7 +115,15 @@ export default function GroupCard({ group, nowMs, onClick }: GroupCardProps) {
           }
         }}
       >
-        <div className={styles.details}>
+        <GroupRowBody
+          aside={
+            pending && (
+              <span id={statusId} className={styles.pending}>
+                {status.count === 1 ? 'falta 1' : `faltam ${status.count}`}
+              </span>
+            )
+          }
+        >
           <h3 className={styles.name} title={group.name}>
             {group.name}
           </h3>
@@ -129,15 +137,7 @@ export default function GroupCard({ group, nowMs, onClick }: GroupCardProps) {
               label={groupRoundStatusLabel(status, nowMs)}
             />
           )}
-        </div>
-        {pending && (
-          <span id={statusId} className={styles.pending}>
-            {status.count === 1 ? 'falta 1' : `faltam ${status.count}`}
-          </span>
-        )}
-        <span aria-hidden="true" className={styles.chevron}>
-          <ChevronRightIcon />
-        </span>
+        </GroupRowBody>
       </Link>
 
       {canShare && (

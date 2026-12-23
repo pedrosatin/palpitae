@@ -30,6 +30,12 @@ import { loggedInLoginTarget, pageLoadedFromHistory } from './lib/loginRedirect'
 import { resetOneTapAutoSelect, suppressOneTapAutoSelect } from './lib/oneTapPreference'
 import { maybeOfferPasskeyAfterGoogleLogin } from './lib/passkeyPrompt'
 import { clearUserStorage } from './lib/clearUserStorage'
+import {
+  forgetVisitShapesOnExpiry,
+  hasKnownSession,
+  rejectedSession,
+  setKnownSession,
+} from './lib/knownSession'
 import LandingPage from './pages/LandingPage'
 import type { User } from './types'
 
@@ -72,24 +78,7 @@ function VisitorHome({
 
 type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated' | 'unavailable' | 'unknown'
 
-const KNOWN_SESSION_KEY = 'palpitae:sessao-conhecida'
-
-function hasKnownSession(): boolean {
-  try {
-    return localStorage.getItem(KNOWN_SESSION_KEY) === '1'
-  } catch {
-    return false
-  }
-}
-
-function setKnownSession(known: boolean) {
-  try {
-    if (known) localStorage.setItem(KNOWN_SESSION_KEY, '1')
-    else localStorage.removeItem(KNOWN_SESSION_KEY)
-  } catch {
-    // Storage indisponível (modo restrito): seguimos sem a otimização.
-  }
-}
+forgetVisitShapesOnExpiry()
 
 const HOMOLOG_BUILD = import.meta.env.VITE_HOMOLOG === '1'
 
@@ -149,7 +138,7 @@ function AppRoutes({ landingPrerenderizada }: { landingPrerenderizada: boolean }
     return fetch(buildApiUrl('/auth/me'), { credentials: 'include' })
       .then((res) => {
         if (res.status >= 500) return null
-        if (!res.ok) throw new Error('unauthenticated')
+        if (!res.ok) throw rejectedSession(res.status)
         return res.json() as Promise<{ user: User } | { authenticated: false }>
       })
       .then((data) => {
