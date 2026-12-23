@@ -295,7 +295,9 @@ test.describe('continuidade do esqueleto a 390 px', () => {
       dispatchEvent(new PopStateEvent('popstate'))
       let region = previous
       while (!region || region === previous) {
-        await new Promise((resolve) => setTimeout(resolve))
+        await new Promise((resolve) => {
+          setTimeout(resolve)
+        })
         region = document.querySelector('[role="status"]')
       }
       const [appear] = region.getAnimations()

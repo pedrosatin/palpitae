@@ -7,7 +7,6 @@ import Header from '../../components/Header'
 import SkipLink, { MAIN_CONTENT_ID } from '../../components/SkipLink'
 import JoinGroupModal from '../../components/JoinGroupModal'
 import GroupRulesModal from '../../components/GroupRulesModal'
-import PredictionsSkeleton from '../../components/PredictionsTab/PredictionsSkeleton'
 import {
   GroupHeader,
   GroupHeaderPlaceholder,
@@ -27,7 +26,7 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import styles from './GroupDetailPage.module.css'
 import { type User, TAB_LABELS, isGroupId, parseGroupDetail } from './types'
-import { useExpectedPreseason, useRememberPreseason } from './preseasonShape'
+import GroupLoading from './GroupLoading'
 import GroupTabs from './GroupTabs'
 import GroupTabContent from './GroupTabContent'
 import GroupSoloInviteBanner from './GroupSoloInviteBanner'
@@ -144,26 +143,6 @@ function GroupLoadError({ onRetry, retrying }: { onRetry: () => void; retrying: 
   )
 }
 
-function PredictionsLoading({
-  groupId,
-  userId,
-  rankingColumn,
-}: {
-  groupId: string
-  userId: string
-  rankingColumn: boolean
-}) {
-  return (
-    <div className={styles.tabContent}>
-      <div className={rankingColumn ? styles.withRanking : undefined}>
-        <div className={styles.mainColumn}>
-          <PredictionsSkeleton groupId={groupId} userId={userId} label="Carregando grupo..." />
-        </div>
-      </div>
-    </div>
-  )
-}
-
 /**
  * Lê o id da rota. Id ausente volta para a home e id com formato inválido mostra
  * "Grupo não encontrado", então nenhuma requisição sai para a API com ele.
@@ -202,8 +181,6 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
     clearRequestedRound,
   } = useGroupTabs(group)
   const rankingColumn = useMediaQuery(RANKING_COLUMN_QUERY)
-  const expectsPreseason = useExpectedPreseason(groupId, user.id)
-  useRememberPreseason(groupId, group)
   const activeTab = rankingColumn && requestedTab === 'leaderboard' ? 'predictions' : requestedTab
   const {
     leaveGroup,
@@ -366,12 +343,7 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
 
   let content
   if (loading) {
-    content =
-      activeTab === 'predictions' && !expectsPreseason ? (
-        <PredictionsLoading groupId={groupId} userId={user.id} rankingColumn={rankingColumn} />
-      ) : (
-        <p className={styles.loadingText}>Carregando grupo...</p>
-      )
+    content = <GroupLoading {...{ groupId, userId: user.id, tab: activeTab, rankingColumn }} />
   } else if (error || !group) {
     content =
       error === GROUP_LOAD_ERROR ? (

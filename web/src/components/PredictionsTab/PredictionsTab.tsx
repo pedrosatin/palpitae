@@ -63,6 +63,14 @@ export default function PredictionsTab({
   memberCount,
   doubleMatchEnabled = true,
 }: PredictionsTabProps) {
+  const tab = usePredictionsTab(
+    groupId,
+    competitionId,
+    userId,
+    initialRound,
+    onInitialRoundApplied,
+    pointsExact,
+  )
   const {
     now,
     unsavedDrafts,
@@ -89,19 +97,6 @@ export default function PredictionsTab({
     handleSaveAll,
     showSaveBar,
     hasOpenMatch,
-    importCompleted,
-    importExpanded,
-    setImportExpanded,
-    otherGroups,
-    listReady,
-    importOptions,
-    importPending,
-    importSourceId,
-    setImportSourceId,
-    importing,
-    importFeedback,
-    importedFromName,
-    handleImport,
     handleCardSave,
     pendingSaves,
     typedDraft,
@@ -118,14 +113,7 @@ export default function PredictionsTab({
     retryReplicate,
     handleDraftChange,
     handlePenaltyDraftChange,
-  } = usePredictionsTab(
-    groupId,
-    competitionId,
-    userId,
-    initialRound,
-    onInitialRoundApplied,
-    pointsExact,
-  )
+  } = tab
   const doubleMatch = useDoubleMatch(groupId, roundMatches, now, doubleMatchEnabled)
   const leftoverRound = previousLeftoverRound(
     roundKeys,
@@ -196,24 +184,7 @@ export default function PredictionsTab({
 
   return (
     <div ref={rootRef} className={`${styles.root} ${showSaveBar ? styles.rootWithSaveBar : ''}`}>
-      <PredictionsImportBar
-        {...{
-          groupId,
-          listReady,
-          otherGroups,
-          importOptions,
-          importPending,
-          importCompleted,
-          importFeedback,
-          importedFromName,
-          importExpanded,
-          importSourceId,
-          setImportSourceId,
-          importing,
-          handleImport,
-          setImportExpanded,
-        }}
-      />
+      <PredictionsImportBar {...tab} groupId={groupId} userId={userId} />
       <div className={styles.roundHeading}>
         <RoundHeader
           id="predictions-round-select"

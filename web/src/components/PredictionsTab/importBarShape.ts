@@ -15,13 +15,19 @@ function rememberedShape(groupId: string): number | undefined {
   return Object.values<unknown>(IMPORT_BAR).includes(value) ? (value as number) : undefined
 }
 
+export function useGroupsListed(userId: string | undefined): boolean {
+  const { data } = useQuery({ ...groupsListQueryOptions(userId), enabled: false })
+  return data !== undefined
+}
+
 export function useImportBarShape(groupId: string, userId: string | undefined): number {
   const { data } = useQuery({ ...groupsListQueryOptions(userId), enabled: false })
   const shape = useMemo(() => rememberedShape(groupId), [groupId])
-  const group = data?.groups.find((item) => item.id === groupId)
+  const groups = data?.groups ?? []
+  const group = groups.find((item) => item.id === groupId)
   if (shape === IMPORT_BAR.info || !group) return shape ?? IMPORT_BAR.none
   const target = { points_exact: group.points_exact ?? 3 }
-  const hasSource = data!.groups.some(
+  const hasSource = groups.some(
     (item) =>
       item.id !== groupId &&
       item.competition_id === group.competition_id &&

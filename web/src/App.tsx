@@ -29,9 +29,7 @@ import { INVITE_PATH_PREFIX } from './lib/invite'
 import { loggedInLoginTarget, pageLoadedFromHistory } from './lib/loginRedirect'
 import { resetOneTapAutoSelect, suppressOneTapAutoSelect } from './lib/oneTapPreference'
 import { maybeOfferPasskeyAfterGoogleLogin } from './lib/passkeyPrompt'
-import { clearVisitShapes } from './lib/visitShape'
-import { clearStoredDrafts } from './lib/predictionDraftStorage'
-import { clearStandingsDrafts } from './lib/standingsDraftStorage'
+import { clearUserStorage } from './lib/clearUserStorage'
 import LandingPage from './pages/LandingPage'
 import type { User } from './types'
 
@@ -210,9 +208,7 @@ function AppRoutes({ landingPrerenderizada }: { landingPrerenderizada: boolean }
     }: { clearDrafts?: boolean; beforeLeave?: () => void } = {}) => {
       sessionCheck.current++
       if (clearDrafts) {
-        clearStoredDrafts()
-        clearStandingsDrafts()
-        clearVisitShapes()
+        clearUserStorage()
         clearSessionExpired()
       }
       appQueryClient.clear()

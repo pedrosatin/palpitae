@@ -18,9 +18,9 @@ export function useExpectedPreseason(groupId: string, userId: string): boolean {
   return typeof listed === 'boolean' ? listed : remembered
 }
 
-export function useRememberPreseason(groupId: string, group: GroupDetail | null) {
+export function useRememberPreseason(groupId: string | undefined, group: GroupDetail | undefined) {
   const preseason = group ? Boolean(group.preseason) : null
   useEffect(() => {
-    if (preseason !== null) writeVisitShape(preseasonScope(groupId), { preseason })
+    if (groupId && preseason !== null) writeVisitShape(preseasonScope(groupId), { preseason })
   }, [groupId, preseason])
 }

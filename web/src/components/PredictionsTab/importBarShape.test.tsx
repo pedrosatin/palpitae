@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, renderHook } from '@testing-library/react'
 import type { ComponentProps, ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { groupsListQueryOptions } from '../../lib/groupsList'
 import { readVisitShape, writeVisitShape } from '../../lib/visitShape'
 import { IMPORT_BAR, importBarScope, useImportBarShape } from './importBarShape'
 import PredictionsImportBar from './PredictionsImportBar'
@@ -10,7 +11,7 @@ afterEach(() => localStorage.clear())
 
 const base: ComponentProps<typeof PredictionsImportBar> = {
   groupId: 'a',
-  listReady: true,
+  userId: 'u',
   otherGroups: [],
   importOptions: [],
   importPending: false,
@@ -25,23 +26,34 @@ const base: ComponentProps<typeof PredictionsImportBar> = {
   setImportExpanded: vi.fn(),
 }
 
+function renderBar(props: Partial<typeof base>, listed = true) {
+  const client = new QueryClient()
+  if (listed)
+    client.setQueryData(groupsListQueryOptions('u').queryKey, {
+      groups: [],
+      matched_invite_group_id: null,
+    })
+  render(
+    <QueryClientProvider client={client}>
+      <PredictionsImportBar {...base} {...props} />
+    </QueryClientProvider>,
+  )
+}
+
 const saved = () => readVisitShape(importBarScope('a')).importBar
 
 describe('forma da barra de importar', () => {
   it('sem a lista de grupos, não sobrescreve o que já sabia', () => {
     writeVisitShape(importBarScope('a'), { importBar: IMPORT_BAR.link })
-    render(<PredictionsImportBar {...base} listReady={false} />)
+    renderBar({}, false)
     expect(saved()).toBe(IMPORT_BAR.link)
   })
 
   it('grava o aviso de importado mesmo com a mensagem transitória na tela', () => {
-    render(
-      <PredictionsImportBar
-        {...base}
-        importCompleted
-        importFeedback={{ kind: 'ok', message: '1 palpite já bloqueado foi ignorado.' }}
-      />,
-    )
+    renderBar({
+      importCompleted: true,
+      importFeedback: { kind: 'ok', message: '1 palpite já bloqueado foi ignorado.' },
+    })
     expect(saved()).toBe(IMPORT_BAR.info)
   })
 

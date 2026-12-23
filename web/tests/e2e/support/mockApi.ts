@@ -149,6 +149,13 @@ function predictionsState(data: DemoData) {
   return { picks, save, copy, own, memberPredictions, imported, allMatches }
 }
 
+function seasonEdges(group: DemoData['groups'][number], podium: DemoData['podium']) {
+  return {
+    podium: group.competition_status === 'finished' ? podium : null,
+    preseason_pending: Boolean(group.preseason),
+  }
+}
+
 function demoRoutes(data: DemoData) {
   const {
     groups,
@@ -219,8 +226,7 @@ function demoRoutes(data: DemoData) {
           current_round_label: finished ? null : (current[0]?.round_label ?? null),
           round_ends_at: finished ? null : (current.at(-1)?.start_time ?? null),
           live_matches: finished ? 0 : current.filter(({ status }) => status === 'live').length,
-          podium: finished ? data.podium : null,
-          preseason_pending: Boolean(group.preseason),
+          ...seasonEdges(group, data.podium),
         }
       }),
       matched_invite_group_id:

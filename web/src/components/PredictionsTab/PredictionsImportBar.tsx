@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from 'react'
 import Button from '../Button'
 import Select from '../Select'
 import { writeVisitShape } from '../../lib/visitShape'
-import { IMPORT_BAR, importBarScope } from './importBarShape'
+import { IMPORT_BAR, importBarScope, useGroupsListed } from './importBarShape'
 import type { usePredictionsTab } from './usePredictionsTab'
 import styles from './PredictionsTab.module.css'
 
@@ -116,7 +116,7 @@ function barShape(showSelector: boolean, showLinkOnly: boolean, importCompleted:
 
 export default function PredictionsImportBar({
   groupId,
-  listReady,
+  userId,
   otherGroups,
   importOptions,
   importPending,
@@ -129,7 +129,8 @@ export default function PredictionsImportBar({
   importing,
   handleImport,
   setImportExpanded,
-}: ImportProps & { groupId: string; listReady: boolean }) {
+}: ImportProps & { groupId: string; userId: string | undefined }) {
+  const listReady = useGroupsListed(userId)
   const showSelector = (importPending || importExpanded) && importOptions.length > 0
   const showLinkOnly = !showSelector && !importCompleted && otherGroups.length > 0
   const shape = barShape(showSelector, showLinkOnly, importCompleted)
