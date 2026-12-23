@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Button from '../../components/Button'
 import GroupCardSkeleton from '../../components/GroupCard/GroupCardSkeleton'
+import SkeletonLines from '../../components/GroupCard/SkeletonLines'
 import { SkeletonBlock, SkeletonRegion, SkeletonText } from '../../components/Skeleton'
 import NextDeadlineBannerShell from './NextDeadlineBannerShell'
 import PasskeyOfferShell from './PasskeyOfferShell'
@@ -33,22 +34,26 @@ function PasskeySkeleton() {
   )
 }
 
-function InvitesSkeleton({ count }: { count: number }) {
+function InvitesSkeleton({ invites }: { invites: PainelShape['invites'] }) {
   return (
     <section className={styles.seasonInvites}>
       <h2 className={styles.seasonInvitesTitle}>
         <SkeletonText text="Convites da próxima temporada" />
       </h2>
       <ul className={styles.seasonInvitesList}>
-        {Array.from({ length: count }, (_, index) => (
+        {invites.map((invite, index) => (
           <li key={index} className={styles.seasonInviteCard}>
             <div className={styles.seasonInviteCopy}>
-              <p className={styles.seasonInviteName}>
-                <SkeletonText width="18ch" />
-              </p>
-              <p className={styles.seasonInviteMeta}>
-                <SkeletonText width="26ch" />
-              </p>
+              <SkeletonLines
+                className={styles.seasonInviteName}
+                count={invite.name}
+                widths={['18ch', '12ch']}
+              />
+              <SkeletonLines
+                className={styles.seasonInviteMeta}
+                count={invite.meta}
+                widths={['26ch', '14ch']}
+              />
             </div>
             <div className={styles.seasonInviteActions}>
               <Button variant="outline" size="sm" disabled tabIndex={-1}>
@@ -80,16 +85,7 @@ function BannerSkeleton({ kind, lines }: { kind: 'pending' | 'clear'; lines: num
       <h1>
         <SkeletonText width="12ch" />
       </h1>
-      {lines > 0 && (
-        <p>
-          {Array.from({ length: lines }, (_, line) => (
-            <span key={line}>
-              {line > 0 && <br />}
-              <SkeletonText width={line === 0 ? '34ch' : '20ch'} />
-            </span>
-          ))}
-        </p>
-      )}
+      {lines > 0 && <SkeletonLines count={lines} widths={['34ch', '20ch']} />}
     </NextDeadlineBannerShell>
   )
 }
@@ -127,7 +123,7 @@ function EmptySkeleton({ canCreateGroup }: { canCreateGroup: boolean }) {
 }
 
 function GroupsSkeleton({ shape }: { shape: PainelShape }) {
-  const { active, finished, pending, share } = shape
+  const { active, finished, pending } = shape
   return (
     <div className={styles.sections} data-columns={active.length && finished.length ? 2 : 1}>
       {active.length > 0 && (
@@ -161,7 +157,7 @@ function GroupsSkeleton({ shape }: { shape: PainelShape }) {
                 key={index}
                 index={index}
                 summaryLines={lines.summary}
-                share={index < share}
+                share={lines.share}
               />
             ))}
           </ul>
@@ -183,8 +179,8 @@ export default function DashboardSkeleton({
 
   return (
     <SkeletonRegion scope="painel" label="Carregando..." className={styles.content}>
-      {showPasskeyOffer && <PasskeySkeleton />}
-      {shape.invites > 0 && <InvitesSkeleton count={shape.invites} />}
+      {showPasskeyOffer && shape.passkey && <PasskeySkeleton />}
+      {shape.invites.length > 0 && <InvitesSkeleton invites={shape.invites} />}
       {empty ? (
         <EmptySkeleton canCreateGroup={canCreateGroup} />
       ) : (

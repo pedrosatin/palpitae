@@ -11,15 +11,17 @@ const MAX_LINES = 4
 export const BANNER = { none: 0, pending: 1, clear: 2 } as const
 
 type CardLines = { summary: number; status: number }
+type FinishedCard = CardLines & { share: boolean }
+type InviteLines = { name: number; meta: number }
 
 export type PainelShape = {
   active: CardLines[]
-  finished: CardLines[]
+  finished: FinishedCard[]
   pending: number
-  share: number
+  passkey: boolean
   banner: number
   bannerLines: number
-  invites: number
+  invites: InviteLines[]
 }
 
 export function cardsThatFit(viewportHeight: number) {
@@ -30,31 +32,49 @@ function count(value: unknown, max: number, fallback = 0) {
   return typeof value === 'number' ? Math.min(value, max) : fallback
 }
 
-export function painelShapeFrom(stored: VisitShape, cap: number): PainelShape {
-  if (typeof stored.active !== 'number') {
-    return {
-      active: [{ summary: 1, status: 0 }],
-      finished: [],
-      pending: 1,
-      share: 0,
-      banner: BANNER.none,
-      bannerLines: 0,
-      invites: 0,
-    }
-  }
-  const cards = (total: unknown, key: string) =>
-    Array.from({ length: count(total, cap) }, (_, index) => ({
-      summary: Math.max(1, count(stored[`${key}${index}`], MAX_LINES, 1)),
-      status: count(stored[`${key}status${index}`], MAX_LINES),
-    }))
+function lines(value: unknown) {
+  return Math.max(1, count(value, MAX_LINES, 1))
+}
+
+function list<T>(total: unknown, cap: number, item: (index: number) => T): T[] {
+  return Array.from({ length: count(total, cap) }, (_, index) => item(index))
+}
+
+function cardFrom(stored: VisitShape, key: string): CardLines {
   return {
-    active: cards(stored.active, 'active'),
-    finished: cards(stored.finished, 'finished'),
+    summary: lines(stored[key]),
+    status: count(stored[`${key}status`], MAX_LINES),
+  }
+}
+
+function firstVisitShape(): PainelShape {
+  return {
+    active: [{ summary: 1, status: 0 }],
+    finished: [],
+    pending: 1,
+    passkey: false,
+    banner: BANNER.none,
+    bannerLines: 0,
+    invites: [],
+  }
+}
+
+export function painelShapeFrom(stored: VisitShape, cap: number): PainelShape {
+  if (typeof stored.active !== 'number') return firstVisitShape()
+  return {
+    active: list(stored.active, cap, (index) => cardFrom(stored, `active${index}`)),
+    finished: list(stored.finished, cap, (index) => ({
+      ...cardFrom(stored, `finished${index}`),
+      share: stored[`finished${index}share`] === true,
+    })),
     pending: count(stored.pending, cap),
-    share: count(stored.share, cap),
+    passkey: stored.passkey === true,
     banner: count(stored.banner, BANNER.clear),
     bannerLines: count(stored.bannerLines, MAX_LINES),
-    invites: count(stored.invites, cap),
+    invites: list(stored.invites, cap, (index) => ({
+      name: lines(stored[`invite${index}`]),
+      meta: lines(stored[`invite${index}meta`]),
+    })),
   }
 }
 
@@ -64,40 +84,92 @@ export function readPainelShape(): PainelShape {
 
 function lineCount(element: Element | null | undefined) {
   if (!element) return 0
-  const lineHeight = parseFloat(getComputedStyle(element).lineHeight)
-  const lines = Math.round(element.getBoundingClientRect().height / lineHeight)
-  return Number.isFinite(lines) ? Math.min(Math.max(lines, 1), MAX_LINES) : 1
+  const height = element.getBoundingClientRect().height
+  if (height === 0) return 0
+  const measured = Math.round(height / parseFloat(getComputedStyle(element).lineHeight))
+  return Number.isFinite(measured) ? Math.min(Math.max(measured, 1), MAX_LINES) : 1
+}
+
+type Screen = { root: Element; cap: number; previous: VisitShape }
+
+function measureCards(screen: Screen, selector: string, key: string, total: number) {
+  const rows = screen.root.querySelectorAll(`${selector} li`)
+  const shape: VisitShape = {}
+  for (let index = 0; index < Math.min(total, screen.cap); index++) {
+    const [summary, status] = rows[index]?.querySelectorAll('h3 ~ p') ?? []
+    const card = `${key}${index}`
+    shape[card] = lineCount(summary) || (screen.previous[card] ?? 1)
+    shape[`${card}status`] = lineCount(status) || (screen.previous[`${card}status`] ?? 0)
+  }
+  return shape
+}
+
+function measureShares(screen: Screen, total: number) {
+  const rows = screen.root.querySelectorAll('[aria-label="Grupos encerrados"] li')
+  const shape: VisitShape = {}
+  for (let index = 0; index < Math.min(total, screen.cap); index++) {
+    const key = `finished${index}share`
+    shape[key] = rows[index]
+      ? rows[index].querySelector(':scope > button') !== null
+      : (screen.previous[key] ?? false)
+  }
+  return shape
+}
+
+function measureInvites(screen: Screen, total: number) {
+  const rows = screen.root.querySelectorAll('[aria-label="Convites da próxima temporada"] li')
+  const shape: VisitShape = {}
+  for (let index = 0; index < Math.min(total, screen.cap); index++) {
+    const [name, meta] = rows[index]?.querySelectorAll('p') ?? []
+    shape[`invite${index}`] = lineCount(name) || 1
+    shape[`invite${index}meta`] = lineCount(meta) || 1
+  }
+  return shape
 }
 
 export function painelMemory(
   groups: GroupWithStats[],
   invites: number,
-  root: Element,
-  cap: number,
+  screen: Screen,
 ): VisitShape {
   const ongoing = sortByUrgency(groups.filter((g) => g.competition_status !== 'finished'))
-  const finished = groups.filter((g) => g.competition_status === 'finished')
+  const finished = groups.length - ongoing.length
   const banner = deadlineBanner(ongoing)
-  const shape: VisitShape = {
+  return {
     active: ongoing.length,
-    finished: finished.length,
-    pending: ongoing.slice(0, cap).filter((g) => g.pending_predictions > 0).length,
-    share: root.querySelectorAll('[aria-label="Grupos encerrados"] li > button').length,
+    finished,
+    pending: ongoing.slice(0, screen.cap).filter((g) => g.pending_predictions > 0).length,
+    passkey:
+      screen.root.querySelector('[aria-label="Entrar mais rápido neste aparelho"]') !== null,
     banner: banner ? BANNER[banner.kind] : BANNER.none,
-    bannerLines: lineCount(root.querySelector('[aria-label="Próximo prazo"] p')),
+    bannerLines: lineCount(screen.root.querySelector('[aria-label="Próximo prazo"] p')),
     invites,
+    ...measureCards(screen, '[aria-labelledby="dashboard-groups-title"]', 'active', ongoing.length),
+    ...measureCards(screen, '[aria-label="Grupos encerrados"]', 'finished', finished),
+    ...measureShares(screen, finished),
+    ...measureInvites(screen, invites),
   }
-  const measure = (selector: string, key: string) => {
-    const rows = Array.from(root.querySelectorAll(`${selector} li`)).slice(0, cap)
-    rows.forEach((row, index) => {
-      const [summary, status] = row.querySelectorAll('h3 ~ p')
-      shape[`${key}${index}`] = lineCount(summary)
-      shape[`${key}status${index}`] = lineCount(status)
-    })
+}
+
+function remember(groups: GroupWithStats[], invites: number, root: Element) {
+  const previous = readVisitShape(SCOPE)
+  const cap = cardsThatFit(window.innerHeight)
+  const shape = painelMemory(groups, invites, { root, cap, previous })
+  if (JSON.stringify(shape) !== JSON.stringify(previous)) writeVisitShape(SCOPE, shape)
+}
+
+function onResizePerFrame(element: Element, run: () => void) {
+  if (typeof ResizeObserver === 'undefined') return undefined
+  let frame = 0
+  const observer = new ResizeObserver(() => {
+    cancelAnimationFrame(frame)
+    frame = requestAnimationFrame(run)
+  })
+  observer.observe(element)
+  return () => {
+    cancelAnimationFrame(frame)
+    observer.disconnect()
   }
-  measure('[aria-labelledby="dashboard-groups-title"]', 'active')
-  measure('[aria-label="Grupos encerrados"]', 'finished')
-  return shape
 }
 
 export function useRememberPainelShape(shown: boolean, groups: GroupWithStats[]) {
@@ -105,11 +177,11 @@ export function useRememberPainelShape(shown: boolean, groups: GroupWithStats[])
   const { invites, loadError } = useSeasonInvites()
   const inviteCount = invites?.length ?? 0
   useEffect(() => {
-    if (!shown || loadError || !ref.current) return
-    writeVisitShape(
-      SCOPE,
-      painelMemory(groups, inviteCount, ref.current, cardsThatFit(window.innerHeight)),
-    )
+    const root = ref.current
+    if (!shown || loadError || !root) return
+    const write = () => remember(groups, inviteCount, root)
+    write()
+    return onResizePerFrame(root, write)
   }, [shown, loadError, groups, inviteCount])
   return ref
 }

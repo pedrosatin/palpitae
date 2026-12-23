@@ -141,12 +141,97 @@ test.describe('Painel a 390 px', () => {
     const value = await stored()
     expect(value).not.toBeNull()
     expect(value).not.toContain(DEMO.ownerGroupId)
-    expect(Object.values(JSON.parse(value!)).every((item) => typeof item === 'number')).toBe(true)
+    expect(Object.values(JSON.parse(value!)).every((item) => typeof item !== 'string')).toBe(true)
     await page
       .getByRole('button', { name: /menu|conta/i })
       .first()
       .click()
     await page.getByRole('menuitem', { name: 'Sair' }).click()
     await expect.poll(stored).toBeNull()
+  })
+})
+
+const finishedGroup = (id: string, position: number | null) => ({
+  id,
+  name: 'Bolão encerrado',
+  is_admin: false,
+  competition_id: 'c',
+  competition_name: 'Brasileirão',
+  competition_status: 'finished',
+  created_at: '2026-01-01T00:00:00Z',
+  member_count: 5,
+  user_position: position,
+  user_points: 10,
+  pending_predictions: 0,
+  podium: null,
+})
+
+async function sameBoxes(page: Page, ready: () => Promise<void>) {
+  const boxes = () =>
+    page
+      .locator(`main ${ANCHORS.primeiraLinha}, main ${ANCHORS.titulo}`)
+      .evaluateAll((elements) =>
+        elements.map((element) => {
+          const box = element.getBoundingClientRect()
+          return [box.y, box.height]
+        }),
+      )
+  const release = await gate(page)
+  await page.reload()
+  await loading(page)
+  const pending = await boxes()
+  release()
+  await ready()
+  const done = await boxes()
+  expect(pending).toHaveLength(done.length)
+  pending.flat().forEach((value, index) => {
+    expect(Math.abs(value - done.flat()[index])).toBeLessThanOrEqual(TOLERANCE)
+  })
+}
+
+test.describe('Painel a 320 px com formas variáveis', () => {
+  test.use({ viewport: { width: 320, height: 844 }, isMobile: true, hasTouch: true })
+
+  test('convite com nome longo não desloca a lista', async ({ page }) => {
+    await mockApi(page)
+    const long = 'Bolão dos Amigos do Bar do Zé da Esquina de Cima'
+    await page.route('**/api/groups/season-invites', (route) =>
+      route.fulfill({
+        json: {
+          invites: [
+            {
+              id: 'convite',
+              group_id: 'novo',
+              group_name: long,
+              competition_id: 'c',
+              competition_name: 'Campeonato Brasileiro Série A',
+              season: '2027',
+              source_group_name: `${long} antigo`,
+            },
+          ],
+        },
+      }),
+    )
+    await page.goto('/')
+    await loaded(page)
+    await expect(page.getByText(long, { exact: true })).toBeVisible()
+    await sameBoxes(page, () => loaded(page))
+  })
+
+  test('só o segundo encerrado tem Compartilhar', async ({ page }) => {
+    await mockApi(page)
+    await page.route(LIST_API, (route) =>
+      route.fulfill({
+        json: {
+          groups: [finishedGroup('a', null), finishedGroup('b', 2)],
+          matched_invite_group_id: null,
+        },
+      }),
+    )
+    const ready = () =>
+      expect(page.getByRole('button', { name: 'Compartilhar resultado' })).toBeVisible()
+    await page.goto('/')
+    await ready()
+    await sameBoxes(page, ready)
   })
 })

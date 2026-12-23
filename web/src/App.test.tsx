@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { readVisitShape, writeVisitShape } from './lib/visitShape'
 import App from './App'
 import { StrictMode } from 'react'
 import { captureGuideOrigin, getGuideOrigin } from './analytics/guideOrigin'
@@ -755,6 +756,54 @@ describe('App', () => {
 
     for (const key of drafts) expect(localStorage.getItem(key) !== null).toBe(kept)
     expect(localStorage.getItem('palpitae:analytics-consent')).toBe('granted')
+  })
+
+  it.each([
+    {
+      reason: 'ausente',
+      response: { ok: true, json: async () => ({ authenticated: false }) },
+    },
+    { reason: 'recusada', response: { ok: false, status: 401 } },
+  ])('sessão $reason apaga a forma da visita', async ({ response }) => {
+    writeVisitShape('painel', { active: 3 })
+    fetchMock.mockResolvedValueOnce(response)
+    render(
+      <MemoryRouter>
+        <App />
+      </MemoryRouter>,
+    )
+    await screen.findByTestId('landing-page')
+    expect(readVisitShape('painel')).toEqual({})
+  })
+
+  it('falha de rede mantém a forma da visita', async () => {
+    writeVisitShape('painel', { active: 3 })
+    fetchMock.mockRejectedValueOnce(new Error('offline'))
+    render(
+      <MemoryRouter>
+        <App />
+      </MemoryRouter>,
+    )
+    await screen.findByTestId('landing-page')
+    expect(readVisitShape('painel')).toEqual({ active: 3 })
+  })
+
+  it('a expiração apaga a forma da conta anterior', async () => {
+    writeVisitShape('painel', { active: 3 })
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ user: { id: '1', email: 'test@example.com' } }),
+    })
+    render(
+      <MemoryRouter>
+        <App />
+      </MemoryRouter>,
+    )
+    await screen.findByTestId('dashboard-page')
+    expect(readVisitShape('painel')).toEqual({ active: 3 })
+    await waitFor(() => window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT)))
+    await screen.findByTestId('landing-page')
+    expect(readVisitShape('painel')).toEqual({})
   })
 
   it('um novo login descarta o aviso de expiração da sessão anterior', async () => {

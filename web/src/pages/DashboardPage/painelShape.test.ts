@@ -38,15 +38,14 @@ describe('painelShape', () => {
   it('limita os cartões ao que cabe na tela', () => {
     expect(cardsThatFit(844)).toBe(13)
     const shape = painelShapeFrom({ active: 999, finished: 999, invites: 999 }, 3)
-    expect([shape.active.length, shape.finished.length, shape.invites]).toEqual([3, 3, 3])
+    expect([shape.active.length, shape.finished.length, shape.invites.length]).toEqual([3, 3, 3])
   })
 
   it('guarda só números, sem nome nem id', () => {
     const memory = painelMemory(
       [group({ pending_predictions: 4 }), group({ competition_status: 'finished' })],
       1,
-      document.createElement('div'),
-      10,
+      { root: document.createElement('div'), cap: 10, previous: {} },
     )
     expect(memory).toMatchObject({
       active: 1,
@@ -55,7 +54,7 @@ describe('painelShape', () => {
       invites: 1,
       banner: BANNER.pending,
     })
-    expect(Object.values(memory).every((value) => typeof value === 'number')).toBe(true)
+    expect(Object.values(memory).every((value) => typeof value !== 'string')).toBe(true)
     expect(JSON.stringify(memory)).not.toMatch(/secreto|Campeonato/)
   })
 
@@ -69,8 +68,19 @@ describe('painelShape', () => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
       height: 40,
     } as DOMRect)
-    const memory = painelMemory([group({})], 0, root, 10)
-    expect(memory).toMatchObject({ active0: 2, activestatus0: 2 })
+    const memory = painelMemory([group({})], 0, { root, cap: 10, previous: {} })
+    expect(memory).toMatchObject({ active0: 2, active0status: 2 })
     expect(painelShapeFrom(memory, 10).active).toEqual([{ summary: 2, status: 2 }])
+  })
+
+  it('guarda Compartilhar e linhas do convite por posição', () => {
+    const root = document.createElement('div')
+    root.innerHTML =
+      '<section aria-label="Grupos encerrados"><ul><li></li><li><button></button></li></ul></section>'
+    const finished = group({ competition_status: 'finished' })
+    const memory = painelMemory([finished, finished], 1, { root, cap: 10, previous: {} })
+    const shape = painelShapeFrom(memory, 10)
+    expect(shape.finished.map((card) => card.share)).toEqual([false, true])
+    expect(shape.invites).toEqual([{ name: 1, meta: 1 }])
   })
 })

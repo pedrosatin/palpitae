@@ -2,22 +2,10 @@ import Button from '../Button'
 import { SkeletonText } from '../Skeleton'
 import styles from './GroupCard.module.css'
 import GroupRowBody from './GroupRowBody'
+import SkeletonLines from './SkeletonLines'
 
 const NAME_WIDTHS = ['18ch', '13ch', '21ch']
-const LINE_WIDTHS = ['30ch', '18ch']
-
-function Lines({ count }: { count: number }) {
-  return (
-    <p className={styles.summary}>
-      {Array.from({ length: count }, (_, line) => (
-        <span key={line}>
-          {line > 0 && <br />}
-          <SkeletonText width={LINE_WIDTHS[line % LINE_WIDTHS.length]} />
-        </span>
-      ))}
-    </p>
-  )
-}
+const SUMMARY_WIDTHS = ['30ch', '18ch']
 
 export default function GroupCardSkeleton({
   index,
@@ -47,8 +35,10 @@ export default function GroupCardSkeleton({
           <h3 className={styles.name}>
             <SkeletonText width={NAME_WIDTHS[index % NAME_WIDTHS.length]} />
           </h3>
-          <Lines count={summaryLines} />
-          {statusLines > 0 && <Lines count={statusLines} />}
+          <SkeletonLines className={styles.summary} count={summaryLines} widths={SUMMARY_WIDTHS} />
+          {statusLines > 0 && (
+            <SkeletonLines className={styles.summary} count={statusLines} widths={SUMMARY_WIDTHS} />
+          )}
         </GroupRowBody>
       </div>
       {share && (
