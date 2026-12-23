@@ -301,7 +301,7 @@
   text-align: center;
 }
 
-@media (min-width: 1120px) {
+@media (min-width: 70em) {
   .root {
     width: 100%;
     max-width: 45.5rem;

@@ -292,13 +292,13 @@
   }
 }
 
-@media (max-width: 359px) {
+@media (max-width: 22.4375em) {
   .rounds {
     margin-inline: calc(-1 * var(--space-2));
   }
 }
 
-@media (min-width: 1120px) {
+@media (min-width: 70em) {
   .root {
     width: 100%;
     max-width: 45.5rem;

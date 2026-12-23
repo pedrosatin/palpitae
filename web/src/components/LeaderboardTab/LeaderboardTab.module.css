@@ -205,7 +205,7 @@
   color: var(--color-on-mine);
 }
 
-@media (max-width: 389px) {
+@media (max-width: 24.3125em) {
   .thPts,
   .thExact,
   .thRound {
@@ -213,13 +213,20 @@
   }
 }
 
-@media (max-width: 374px) {
+@media (max-width: 23.375em) {
   .avatar {
     display: none;
   }
 }
 
-@media (max-width: 359px) {
+@media (max-width: 15em) {
+  .thRound,
+  .tdRound {
+    display: none;
+  }
+}
+
+@media (max-width: 22.4375em) {
   .thExact,
   .tdExact {
     display: none;
@@ -283,7 +290,7 @@
 .periodToggle {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-columns: minmax(min-content, 1fr);
   gap: var(--space-2);
 }
 
@@ -605,5 +612,11 @@
   .shareLink {
     display: inline-block;
     min-height: 44px;
+  }
+}
+
+@media (max-width: 19.9375em) {
+  .periodOption {
+    padding-inline: var(--space-1);
   }
 }

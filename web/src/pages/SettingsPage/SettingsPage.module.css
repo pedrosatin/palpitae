@@ -14,6 +14,7 @@
 
 .title {
   margin-bottom: var(--space-6);
+  overflow-wrap: anywhere;
 }
 
 .surface {
@@ -171,4 +172,11 @@ label.row:active:not(:has(:disabled)) {
   display: flex;
   justify-content: flex-end;
   gap: var(--space-3);
+}
+
+@media (max-width: 17em) {
+  div.row,
+  .passkeyRow {
+    flex-wrap: wrap;
+  }
 }

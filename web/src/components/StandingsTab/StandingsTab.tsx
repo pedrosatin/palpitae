@@ -207,7 +207,7 @@ function StandingsTable({
   deltas?: Map<string, number>
 }) {
   return (
-    <StandingsShell>
+    <StandingsShell group={group}>
           {teams.map((t, i) => {
             const row = draftRowKey(group, t.team_id)
             return (

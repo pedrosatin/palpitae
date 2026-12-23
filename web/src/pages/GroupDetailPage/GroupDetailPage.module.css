@@ -199,6 +199,7 @@
   grid-column: 3;
   grid-row: 1;
   min-height: 44px;
+  padding-block: 0;
   padding-inline: var(--space-2);
 }
 
@@ -237,12 +238,12 @@
   position: absolute;
   top: 0;
   right: 0;
-  min-width: 1.25rem;
-  padding: var(--space-1);
+  min-width: min(1.25rem, 20px);
+  padding: min(var(--space-1), 4px);
   border-radius: 999px;
   background: var(--color-action);
   color: var(--color-on-action);
-  font-size: var(--font-size-xs);
+  font-size: min(var(--font-size-xs), 12px);
   font-weight: var(--font-weight-bold);
   font-variant-numeric: tabular-nums;
 }
@@ -601,7 +602,7 @@
 
 .withRanking {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
+  grid-template-columns: minmax(0, 1fr) 22.5rem;
   gap: var(--space-8);
   align-items: start;
   max-width: 1120px;
@@ -674,7 +675,7 @@
   }
 }
 
-@media (min-width: 900px) {
+@media (min-width: 56.25em) {
   .groupBar {
     grid-template-columns: 44px minmax(0, 1fr) auto auto 44px 44px;
     grid-template-rows: minmax(60px, auto);
@@ -726,5 +727,11 @@
     display: grid;
     place-items: center;
     grid-column: 6;
+  }
+}
+
+@media (max-width: 15em) {
+  .tab {
+    font-size: var(--font-size-xs);
   }
 }

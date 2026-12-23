@@ -48,7 +48,7 @@
   gap: var(--space-4);
 }
 
-@media (min-width: 900px) {
+@media (min-width: 56.25em) {
   .sections {
     gap: var(--space-8);
   }

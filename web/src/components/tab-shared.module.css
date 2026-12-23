@@ -58,7 +58,7 @@
   text-align: center;
 }
 
-@media (max-width: 359px) {
+@media (max-width: 22.4375em) {
   .navBtn {
     min-width: 2rem;
     padding: 0;
