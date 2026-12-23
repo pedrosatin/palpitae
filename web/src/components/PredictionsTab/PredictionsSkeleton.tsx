@@ -1,11 +1,9 @@
 import Button from '../Button'
-import { ChevronLeftIcon, ChevronRightIcon } from '../Icons/Icons'
 import Select from '../Select'
 import MatchCardSkeleton from '../MatchCard/MatchCardSkeleton'
+import RoundNavSkeleton from '../RoundHeader/RoundNavSkeleton'
 import { SkeletonRegion, SkeletonText } from '../Skeleton'
-import shared from '../tab-shared.module.css'
 import styles from './PredictionsTab.module.css'
-import own from './PredictionsSkeleton.module.css'
 import { IMPORT_BAR, useImportBarShape } from './importBarShape'
 
 const TEAM_WIDTHS: [string, string][] = [
@@ -70,19 +68,7 @@ export default function PredictionsSkeleton({
     <SkeletonRegion scope={`palpitar:${groupId}`} label={label} className={styles.root}>
       {importBar !== IMPORT_BAR.none && <ImportBarSkeleton shape={importBar} />}
       <div className={styles.roundHeading}>
-        <div className={`${shared.roundNav} ${styles.roundBar} ${shared.compactNav}`}>
-          <Button variant="outline" className={shared.navBtn} disabled tabIndex={-1}>
-            <ChevronLeftIcon />
-            <span className={shared.navBtnLabel}>Anterior</span>
-          </Button>
-          <span className={`${shared.roundSelect} ${own.centered}`}>
-            <SkeletonText width="9ch" />
-          </span>
-          <Button variant="outline" className={shared.navBtn} disabled tabIndex={-1}>
-            <span className={shared.navBtnLabel}>Próxima</span>
-            <ChevronRightIcon />
-          </Button>
-        </div>
+        <RoundNavSkeleton className={styles.roundBar} />
         <p className={styles.roundProgress}>
           <span className={styles.progressPending}>
             <SkeletonText width="8ch" />
