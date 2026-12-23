@@ -13,6 +13,7 @@ let holds = 0
 let stalled: Array<() => void> = []
 let stallTimer: ReturnType<typeof setTimeout> | undefined
 let leaving = false
+let reloadDeferred = false
 let leaveTimer: ReturnType<typeof setTimeout> | undefined
 
 function lastReloadAt() {
@@ -51,18 +52,20 @@ function startReload() {
 function noteLeaving() {
   leaving = true
   clearTimeout(leaveTimer)
-  leaveTimer = setTimeout(() => {
-    leaving = false
-  }, LEAVE_GRACE_MS)
+  leaveTimer = setTimeout(stayedHere, LEAVE_GRACE_MS)
 }
 
-function reloadIfStillHere() {
+function stayedHere() {
+  leaving = false
+  if (!reloadDeferred) return
+  reloadDeferred = false
+  if (holds === 0 && markReload()) startReload()
+  else giveUpReload()
+}
+
+function deferReload() {
   reloading = true
-  clearTimeout(stallTimer)
-  stallTimer = setTimeout(() => {
-    if (markReload()) startReload()
-    else giveUpReload()
-  }, LEAVE_GRACE_MS)
+  reloadDeferred = true
 }
 
 export function holdAutoReload() {
@@ -80,6 +83,7 @@ export function hasUnsavedWork() {
 }
 
 export function reloadPage() {
+  reloadDeferred = false
   markReload()
   startReload()
 }
@@ -90,7 +94,7 @@ export function recoverFromMissingChunk() {
   const last = lastReloadAt()
   if (last !== null && Date.now() - last < RELOAD_GUARD_MS) return false
   if (!leaving && !markReload()) return false
-  if (leaving) reloadIfStillHere()
+  if (leaving) deferReload()
   else startReload()
   return true
 }
@@ -126,6 +130,7 @@ export function resetChunkRecoveryForTest({
   clearTimeout(stallTimer)
   stallTimer = undefined
   leaving = false
+  reloadDeferred = false
   clearTimeout(leaveTimer)
   try {
     if (recentReload) sessionStorage.setItem(RELOAD_KEY, String(Date.now()))

@@ -137,6 +137,38 @@ describe('recuperação de chunk ausente', () => {
     expect(reload).toHaveBeenCalledOnce()
   })
 
+  it('saída cancelada seguida de edição desiste da recarga e devolve o erro', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-01T12:00:00Z') })
+    const reload = vi.fn()
+    resetChunkRecoveryForTest({ reload })
+    installChunkRecovery()
+    const error = new TypeError('Failed to fetch dynamically imported module')
+
+    window.dispatchEvent(new Event('beforeunload'))
+    const outcome = expect(stallWhileReloading(error)).rejects.toBe(error)
+    holdAutoReload()
+    await vi.advanceTimersByTimeAsync(10_000)
+    await outcome
+    expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('nova tentativa de saída reinicia a espera da recarga adiada', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-01T12:00:00Z') })
+    const reload = vi.fn()
+    resetChunkRecoveryForTest({ reload })
+    installChunkRecovery()
+
+    window.dispatchEvent(new Event('beforeunload'))
+    recoverFromMissingChunk()
+    vi.advanceTimersByTime(9_000)
+    window.dispatchEvent(new Event('beforeunload'))
+    vi.advanceTimersByTime(9_999)
+    expect(reload).not.toHaveBeenCalled()
+
+    vi.advanceTimersByTime(1)
+    expect(reload).toHaveBeenCalledOnce()
+  })
+
   it('lazyWithReload só importa quando a rota renderiza', () => {
     const load = vi.fn(() => Promise.resolve({ default: () => null }))
     lazyWithReload(load)
