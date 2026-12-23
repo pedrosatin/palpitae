@@ -1,10 +1,15 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render as renderBase, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, it, expect, vi } from 'vitest'
 import { getBaseUiOverlays, resetBaseUiOverlaysForTest } from '../../lib/loadBaseUiOverlays'
 import { setThemePreference } from '../../lib/theme'
 import { GroupHeader, GroupTestingNotice } from './GroupHeader'
+
+function render(ui: ReactElement) {
+  return renderBase(ui, { wrapper: MemoryRouter })
+}
 
 describe('GroupHeader', () => {
   const defaultGroup = {
@@ -183,14 +188,12 @@ describe('GroupHeader', () => {
     ])('separa as ações e deixa %s por último no bloco do grupo', async (isAdmin, last) => {
       const user = userEvent.setup({ delay: null })
       render(
-        <MemoryRouter>
-          <GroupHeader
-            {...defaultProps}
-            isAdmin={isAdmin}
-            onOpenRules={vi.fn()}
-            account={account}
-          />
-        </MemoryRouter>,
+        <GroupHeader
+          {...defaultProps}
+          isAdmin={isAdmin}
+          onOpenRules={vi.fn()}
+          account={account}
+        />,
       )
 
       await user.click(screen.getByRole('button', { name: 'Opções do grupo' }))
@@ -212,11 +215,7 @@ describe('GroupHeader', () => {
       'oferece o bloco Tema em %s',
       async (trigger) => {
         const user = userEvent.setup({ delay: null })
-        render(
-          <MemoryRouter>
-            <GroupHeader {...defaultProps} account={account} />
-          </MemoryRouter>,
-        )
+        render(<GroupHeader {...defaultProps} account={account} />)
 
         await user.click(screen.getByRole('button', { name: trigger }))
 
