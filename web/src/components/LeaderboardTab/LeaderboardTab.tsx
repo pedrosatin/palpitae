@@ -86,6 +86,19 @@ function formatPartialUpdatedAt(iso: string): string {
   return date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 }
 
+function PeriodPlaceholder({ groupId, rows }: { groupId: string; rows: number }) {
+  return (
+    <>
+      <p className="sr-only" role="status">
+        Carregando recorte...
+      </p>
+      <SkeletonRegion scope={`recorte:${groupId}`}>
+        <PlaceholderTable rows={rows} round={null} />
+      </SkeletonRegion>
+    </>
+  )
+}
+
 const CUP_WITHOUT_TURNO_NOTE =
   'Sem turno: esta competição não tem rodadas corridas.'
 const LEAGUE_WITHOUT_TURNO_TEXT =
@@ -479,14 +492,7 @@ export default function LeaderboardTab({
       {periodEmpty && <p className={styles.periodEmpty}>{periodEmpty}</p>}
       {periodEnabled && periodError && <p className={styles.periodEmpty}>{PERIOD_ERROR_TEXT}</p>}
       {periodEnabled && periodLoading && (
-        <>
-          <p className="sr-only" role="status">
-            Carregando recorte...
-          </p>
-          <SkeletonRegion scope={`recorte:${groupId}`}>
-            <PlaceholderTable rows={placeholderRows} round={null} />
-          </SkeletonRegion>
-        </>
+        <PeriodPlaceholder groupId={groupId} rows={placeholderRows} />
       )}
 
       {inPeriodView && periods && periodPeriod && !periodEmpty && !periodError ? (
