@@ -266,19 +266,14 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
     const createdId = pendingCreatedGroupIdRef.current
     pendingCreatedGroupIdRef.current = null
     if (createdId) {
-      void queryClient.invalidateQueries({
-        queryKey: groupsQueryKey,
-        refetchType: 'none',
-      })
+      void queryClient.invalidateQueries({ queryKey: groupsQueryKey, refetchType: 'none' })
       void navigate(`/grupos/${createdId}`)
     }
   }
 
   useEffect(() => {
     if (!competitionFromLink || !searchParams.has('competicao')) return
-    setSearchParams((prev) => withoutParam(prev, 'competicao'), {
-      replace: true,
-    })
+    setSearchParams((prev) => withoutParam(prev, 'competicao'), { replace: true })
   }, [competitionFromLink, searchParams, setSearchParams])
 
   const [autoJoin, setAutoJoin] = useState(
@@ -312,10 +307,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
 
   const openGroupFromInvite = useCallback(
     (groupId: string, state?: { joinedGroupName: string }) => {
-      void navigate(`/grupos/${groupId}`, {
-        replace: Boolean(pendingInvite),
-        state,
-      })
+      void navigate(`/grupos/${groupId}`, { replace: Boolean(pendingInvite), state })
     },
     [navigate, pendingInvite],
   )
@@ -328,10 +320,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
   }
 
   function handleGroupJoined(group: { id: string; name: string }) {
-    void queryClient.invalidateQueries({
-      queryKey: groupsQueryKey,
-      refetchType: 'none',
-    })
+    void queryClient.invalidateQueries({ queryKey: groupsQueryKey, refetchType: 'none' })
     openGroupFromInvite(group.id, { joinedGroupName: group.name })
   }
 
