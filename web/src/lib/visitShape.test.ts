@@ -51,7 +51,7 @@ describe('forma da última visita', () => {
     localStorage.setItem('outra', '1')
     clearVisitShapes()
     expect(readVisitShape('painel')).toEqual({})
-    expect(localStorage.getItem('outra')).toBe('1')
+    expect(Object.keys(localStorage)).toEqual(['outra'])
   })
 
   it('não regrava depois que outra aba encerra a sessão, até uma nova sessão aqui', () => {
@@ -60,8 +60,8 @@ describe('forma da última visita', () => {
     writeVisitShape('painel', { active: 1 })
     expect(readVisitShape('painel')).toEqual({ active: 1 })
 
-    localStorage.clear()
-    window.dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: null }))
+    clearVisitShapes()
+    window.dispatchEvent(new StorageEvent('storage', { key: 'palpitae:sessao-encerrada' }))
     writeVisitShape('painel', { active: 1 })
     expect(readVisitShape('painel')).toEqual({})
 

@@ -156,12 +156,8 @@ test.describe('memória do Painel a 1280 px', () => {
   const stored = (page: Page) =>
     page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? 'null'), STORAGE_KEY)
 
-  test('sair em outra aba impede esta de regravar a forma', async ({ page, context }) => {
-    await mockApi(page)
-    await page.goto('/')
-    await loaded(page)
-    expect(await stored(page)).not.toBeNull()
-    const other = await context.newPage()
+  async function leaveInOtherTab(page: Page) {
+    const other = await page.context().newPage()
     await mockApi(other)
     await other.route('**/api/auth/logout', (route) => route.fulfill({ json: { ok: true } }))
     await other.goto('/')
@@ -172,7 +168,27 @@ test.describe('memória do Painel a 1280 px', () => {
       .click()
     await other.getByRole('menuitem', { name: 'Sair' }).click()
     await expect.poll(() => stored(other)).toBeNull()
+  }
+
+  test('sair em outra aba impede esta de regravar a forma', async ({ page }) => {
+    await mockApi(page)
+    await page.goto('/')
+    await loaded(page)
+    expect(await stored(page)).not.toBeNull()
+    await leaveInOtherTab(page)
     await page.setViewportSize({ width: 320, height: 844 })
+    await page.waitForTimeout(300)
+    expect(await stored(page)).toBeNull()
+  })
+
+  test('sair em outra aba vale também para a carga ainda pendente', async ({ page }) => {
+    await mockApi(page)
+    const release = await gate(page)
+    await page.goto('/')
+    await loading(page)
+    await leaveInOtherTab(page)
+    release()
+    await loaded(page)
     await page.waitForTimeout(300)
     expect(await stored(page)).toBeNull()
   })

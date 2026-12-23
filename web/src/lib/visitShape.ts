@@ -1,6 +1,7 @@
 import { clearStoredDrafts } from './predictionDraftStorage'
 
 const KEY_PREFIX = 'palpitae:forma-da-visita:'
+const ENDED_KEY = 'palpitae:sessao-encerrada'
 const MAX_COUNT = 999
 
 export type VisitShape = Record<string, number | boolean>
@@ -30,8 +31,8 @@ export function readVisitShape(scope: string): VisitShape {
 let endedElsewhere = false
 
 export function stopVisitShapesEndedElsewhere(): void {
-  window.addEventListener('storage', ({ key, newValue }) => {
-    if (key === null || (key.startsWith(KEY_PREFIX) && newValue === null)) endedElsewhere = true
+  window.addEventListener('storage', ({ key }) => {
+    if (key === null || key === ENDED_KEY) endedElsewhere = true
   })
 }
 
@@ -50,4 +51,10 @@ export function writeVisitShape(scope: string, shape: VisitShape): void {
 
 export function clearVisitShapes(): void {
   clearStoredDrafts(KEY_PREFIX)
+  try {
+    localStorage.setItem(ENDED_KEY, '1')
+    localStorage.removeItem(ENDED_KEY)
+  } catch {
+    return
+  }
 }
