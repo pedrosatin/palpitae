@@ -359,7 +359,9 @@ Cada usuário com sessão válida também tem um orçamento diário de linhas do
 `rows_read` e o `rows_written` que o D1 informa nas consultas da sessão e do
 handler e guarda o total em `request_limits`. As consultas do próprio limitador
 ficam fora da conta, e a linha de escrita só é gravada quando a requisição
-escreveu. Uma requisição só de leitura grava 4 linhas no D1, 2 do contador por
+escreveu. A conta de administrador (`isAdminUser`) não tem orçamento diário nem é
+somada, e segue sujeita ao limite por minuto. Nas demais contas, uma requisição só
+de leitura grava 4 linhas no D1, 2 do contador por
 minuto e 2 do balde de leitura, sem gastar o orçamento de escrita. A cota de 100
 mil escritas do Workers Free comporta 25 mil dessas requisições por dia. Uma
 requisição que escreve `w` linhas cobra `w + 4` do orçamento de escrita. Com o

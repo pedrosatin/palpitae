@@ -1,4 +1,4 @@
-import type { Env } from '../types'
+import type { Env, SessionState } from '../types'
 
 export const FEATURE_KEYS = ['create_group'] as const
 
@@ -49,6 +49,12 @@ export function isAdminUser(identity: AccountIdentity, env: AdminEnv): boolean {
   if (normalizedEmail !== adminEmail) return false
   const adminSub = env.ADMIN_GOOGLE_SUB?.trim()
   return !adminSub || identity.googleSub === adminSub
+}
+
+export function nonAdminUserId(session: SessionState | undefined, env: AdminEnv): string | null {
+  if (!session || !('payload' in session)) return null
+  const { sub, email, googleSub } = session.payload
+  return isAdminUser({ email, googleSub }, env) ? null : sub
 }
 
 export type PilotAccess = AdminEnv & Pick<Env, 'PILOT_EMAILS'>

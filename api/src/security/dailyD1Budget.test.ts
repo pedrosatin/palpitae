@@ -206,6 +206,37 @@ describe('orçamento diário de linhas do D1 por usuário', () => {
     expect(error).toHaveBeenCalledWith(expect.stringContaining('D1_DAILY_ROWS_READ_PER_USER'))
   })
 
+  it('não limita nem cobra o administrador, e mantém o limite dos demais e o por minuto', async () => {
+    freezeAt('2026-11-13T12:00:00Z')
+    const { rows, request, untilRefused, dailyHits } = await fixture({
+      ADMIN_EMAIL: 'heavy@example.com',
+      ADMIN_GOOGLE_SUB: '1',
+    })
+    rows.read = 300_000
+    rows.written = 6_000
+    expect((await untilRefused('/auth/me', 'heavy', 5)).response).toBeNull()
+    for (let i = 0; i < 2; i++) {
+      expect((await request('/predictions', 'heavy', 'PUT', PREDICTION)).status).toBeLessThan(300)
+    }
+    expect(await dailyHits('heavy', 'read')).toBeUndefined()
+    expect(await dailyHits('heavy', 'written')).toBeUndefined()
+    expect((await untilRefused('/auth/me', 'light', 5)).attempts).toBe(2)
+    const minute = await untilRefused('/auth/me', 'heavy', 301)
+    expect(await minute.response?.json()).toEqual({
+      error: 'Muitas requisições. Tente novamente em instantes.',
+    })
+  })
+
+  it('cobra a conta com o e-mail do administrador e outro sub do Google', async () => {
+    freezeAt('2026-11-13T12:00:00Z')
+    const { rows, untilRefused } = await fixture({
+      ADMIN_EMAIL: 'heavy@example.com',
+      ADMIN_GOOGLE_SUB: 'outro',
+    })
+    rows.read = 300_000
+    expect((await untilRefused('/auth/me', 'heavy', 5)).attempts).toBe(2)
+  })
+
   it('deixa o usuário sem orçamento sair da conta', async () => {
     freezeAt('2026-11-13T12:00:00Z')
     const { rows, request, untilRefused } = await fixture()
