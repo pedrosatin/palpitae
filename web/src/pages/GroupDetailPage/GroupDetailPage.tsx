@@ -462,7 +462,7 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
               />
             )
           : loading
-            ? () => <GroupHeaderPlaceholder groupId={String(groupId)} />
+            ? () => <GroupHeaderPlaceholder groupId={groupId} />
             : undefined
       }
     >

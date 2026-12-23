@@ -16,7 +16,6 @@ interface RankingColumnProps {
   shareLink?: string | null
 }
 
-/** Coluna do desktop: ranking sempre visível ao lado dos jogos, com o resumo da pontuação. */
 export function RankingColumnSkeleton(props: {
   groupId: string
   expectedRows?: number

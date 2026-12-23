@@ -5,7 +5,7 @@ import GroupHeaderFrame from './GroupHeaderFrame'
 export default function GroupHeaderPlaceholder({ groupId }: { groupId: string }) {
   return (
     <GroupHeaderFrame busy>
-      <SkeletonRegion scope={`cabecalho:${groupId}`} className={styles.groupMeta}>
+      <SkeletonRegion scope={`cabecalho:${groupId}`} className={styles.groupMetaLoading}>
         <div className={styles.groupName}>
           <SkeletonText width="12ch" />
         </div>
