@@ -7,6 +7,7 @@ import Header from '../../components/Header'
 import SkipLink, { MAIN_CONTENT_ID } from '../../components/SkipLink'
 import JoinGroupModal from '../../components/JoinGroupModal'
 import GroupRulesModal from '../../components/GroupRulesModal'
+import PredictionsSkeleton from '../../components/PredictionsTab/PredictionsSkeleton'
 import {
   GroupHeader,
   GroupHeaderPlaceholder,
@@ -139,6 +140,26 @@ function GroupLoadError({ onRetry, retrying }: { onRetry: () => void; retrying: 
       </ErrorState>
       <BackToGroups />
     </>
+  )
+}
+
+function PredictionsLoading({
+  groupId,
+  userId,
+  rankingColumn,
+}: {
+  groupId: string
+  userId: string
+  rankingColumn: boolean
+}) {
+  return (
+    <div className={styles.tabContent}>
+      <div className={rankingColumn ? styles.withRanking : undefined}>
+        <div className={styles.mainColumn}>
+          <PredictionsSkeleton groupId={groupId} userId={userId} label="Carregando grupo..." />
+        </div>
+      </div>
+    </div>
   )
 }
 
@@ -342,7 +363,12 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
 
   let content
   if (loading) {
-    content = <p className={styles.loadingText}>Carregando grupo...</p>
+    content =
+      activeTab === 'predictions' ? (
+        <PredictionsLoading groupId={groupId} userId={user.id} rankingColumn={rankingColumn} />
+      ) : (
+        <p className={styles.loadingText}>Carregando grupo...</p>
+      )
   } else if (error || !group) {
     content =
       error === GROUP_LOAD_ERROR ? (

@@ -1,0 +1,239 @@
+import { expect, test, type Page } from '@playwright/test'
+import { DEMO, mockApi } from './support/mockApi.ts'
+
+const TOLERANCE = 2
+const GROUP = `/grupos/${DEMO.ownerGroupId}`
+const GROUP_API = new RegExp(`/api/groups/${DEMO.ownerGroupId}$`)
+const LIST_API = /\/api\/groups(\?.*)?$/
+const MATCHES_API = /\/api\/matches\?/
+
+const ANCHORS = {
+  barra: '[class*="_importBar_"]',
+  rodada: '[class*="_roundHeading_"]',
+  dia: '[class*="_dayHeader_"]',
+  cartao: '[class*="_card_"]',
+  mandante: '[class*="_card_"] [class*="_team_"] > [class*="_md_"]',
+  visitante: '[class*="_card_"] [class*="_teamAway_"] > [class*="_md_"]',
+  stepperMandante: '[class*="_card_"] [class*="_stepper_"]:first-child',
+  stepperVisitante: '[class*="_card_"] [class*="_stepper_"]:last-child',
+}
+
+async function anchors(page: Page) {
+  await page.evaluate(() => document.fonts.ready)
+  return page.evaluate((selectors) => {
+    const main = document.querySelector('main')!
+    return Object.fromEntries(
+      Object.entries(selectors).map(([name, selector]) => {
+        const box = main.querySelector(selector)?.getBoundingClientRect()
+        return [name, box ? [box.x, box.y + window.scrollY, box.width, box.height] : null]
+      }),
+    )
+  }, ANCHORS)
+}
+
+type Anchors = Awaited<ReturnType<typeof anchors>>
+
+function expectSame(pending: Anchors, loaded: Anchors) {
+  for (const name of Object.keys(ANCHORS)) {
+    const before = pending[name]
+    const after = loaded[name]
+    expect(before === null, `${name} presente só em um dos estados`).toBe(after === null)
+    before?.forEach((value, index) => {
+      expect(Math.abs(value - after![index]), `${name}[${index}]`).toBeLessThanOrEqual(TOLERANCE)
+    })
+  }
+}
+
+async function gate(page: Page, pattern: RegExp) {
+  let release!: () => void
+  const open = new Promise<void>((done) => {
+    release = done
+  })
+  await page.route(pattern, async (route) => {
+    await open
+    await route.fallback()
+  })
+  return release
+}
+
+async function gateAll(page: Page) {
+  return {
+    group: await gate(page, GROUP_API),
+    list: await gate(page, LIST_API),
+    matches: await gate(page, MATCHES_API),
+  }
+}
+
+async function seeLoading(page: Page, label: 'grupo' | 'jogos') {
+  await expect(page.getByText(`Carregando ${label}...`)).toBeAttached({ timeout: 20000 })
+}
+
+async function loaded(page: Page) {
+  await expect(page.getByRole('group', { name: / contra / }).first()).toBeVisible({
+    timeout: 20000,
+  })
+  await expect(page.getByText('Carregando jogos...')).toHaveCount(0)
+}
+
+async function expectNoSideScroll(page: Page) {
+  const { scroll, client } = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    client: document.documentElement.clientWidth,
+  }))
+  expect(scroll).toBeLessThanOrEqual(client)
+}
+
+async function secondVisit(page: Page) {
+  const gates = await gateAll(page)
+  await page.reload()
+  await seeLoading(page, 'grupo')
+  const group = await anchors(page)
+  await expectNoSideScroll(page)
+  gates.group()
+  await seeLoading(page, 'jogos')
+  gates.matches()
+  const slowList = await anchors(page)
+  await expectNoSideScroll(page)
+  gates.list()
+  await loaded(page)
+  const done = await anchors(page)
+  expectSame(group, done)
+  expectSame(slowList, done)
+  return done
+}
+
+async function selectorList(page: Page) {
+  await page.addInitScript(() => {
+    const original = window.fetch
+    window.fetch = async (input, init) => {
+      const response = await original(input, init)
+      const url = new URL(input instanceof Request ? input.url : String(input), location.href)
+      if (url.pathname !== '/api/groups') return response
+      const body = await response.json()
+      for (const group of body.groups) group.points_exact = 3
+      return Response.json(body, { status: response.status })
+    }
+  })
+}
+
+for (const width of [320, 390, 1280]) {
+  test.describe(`âncoras do Palpitar a ${width} px`, () => {
+    test.use({ viewport: { width, height: 844 }, isMobile: width < 900, hasTouch: width < 900 })
+    test.setTimeout(60000)
+
+    test('URL direta na primeira visita, com a lista de grupos já carregada', async ({ page }) => {
+      await mockApi(page)
+      const releaseMatches = await gate(page, MATCHES_API)
+      await page.goto(GROUP)
+      await seeLoading(page, 'jogos')
+      await expect.poll(async () => (await anchors(page)).barra).not.toBeNull()
+      const pending = await anchors(page)
+      releaseMatches()
+      await loaded(page)
+      expectSame(pending, await anchors(page))
+    })
+
+    test('segunda visita, com grupo, lista e jogos lentos', async ({ page }) => {
+      await mockApi(page)
+      await page.goto(GROUP)
+      await loaded(page)
+      await secondVisit(page)
+    })
+
+    test('segunda visita com o seletor de importar aberto', async ({ page }) => {
+      await mockApi(page)
+      await selectorList(page)
+      await page.goto(GROUP)
+      await loaded(page)
+      await expect(page.getByRole('button', { name: 'Importar', exact: true })).toBeVisible()
+      await secondVisit(page)
+    })
+
+    test('vindo do Painel', async ({ page }) => {
+      await mockApi(page)
+      await page.goto('/')
+      const link = page.locator(`a[href="${GROUP}"]`).first()
+      await expect(link).toBeVisible()
+      const releaseGroup = await gate(page, GROUP_API)
+      const releaseMatches = await gate(page, MATCHES_API)
+      await link.click()
+      await seeLoading(page, 'grupo')
+      const group = await anchors(page)
+      releaseGroup()
+      await seeLoading(page, 'jogos')
+      const games = await anchors(page)
+      releaseMatches()
+      await loaded(page)
+      const done = await anchors(page)
+      expectSame(group, done)
+      expectSame(games, done)
+    })
+  })
+}
+
+test.describe('âncoras do Palpitar a 390 px com fonte raiz de 20px', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+
+  test('o esqueleto acompanha a fonte maior', async ({ page }) => {
+    await page.addInitScript(() => {
+      document.addEventListener('DOMContentLoaded', () => {
+        const style = document.createElement('style')
+        style.textContent = 'html { font-size: 20px !important; }'
+        document.head.append(style)
+      })
+    })
+    await mockApi(page)
+    await page.goto(GROUP)
+    await loaded(page)
+    await expect(page.locator('html')).toHaveCSS('font-size', '20px')
+    await secondVisit(page)
+  })
+})
+
+async function skeletonState(page: Page) {
+  return page.getByRole('status').evaluate((region) => {
+    const sheen = region.lastElementChild!
+    const [sweep] = sheen.getAnimations({ subtree: true })
+    return {
+      opacity: Number(getComputedStyle(region).opacity),
+      clock: sweep
+        ? Number(sweep.currentTime) - Number(sweep.effect!.getTiming().delay)
+        : Number.NaN,
+      now: performance.now(),
+    }
+  })
+}
+
+test.describe('continuidade do esqueleto a 390 px', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+
+  test('da carga do grupo à dos jogos não pisca nem recomeça', async ({ page }) => {
+    await mockApi(page)
+    const releaseGroup = await gate(page, GROUP_API)
+    await gate(page, MATCHES_API)
+    await page.goto(GROUP)
+    await seeLoading(page, 'grupo')
+    await page.waitForTimeout(900)
+    await expect(page.getByRole('status')).toHaveCount(1)
+    const before = await skeletonState(page)
+    expect(before.opacity).toBe(1)
+
+    releaseGroup()
+    await seeLoading(page, 'jogos')
+    await expect(page.getByRole('status')).toHaveCount(1)
+    const after = await skeletonState(page)
+    expect(after.opacity).toBe(1)
+    expect(Math.abs(after.clock - before.clock - (after.now - before.now))).toBeLessThan(100)
+  })
+
+  test('com movimento reduzido não há brilho', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await mockApi(page)
+    await gate(page, GROUP_API)
+    await page.goto(GROUP)
+    await seeLoading(page, 'grupo')
+    const sheen = page.getByRole('status').locator(':scope > :last-child')
+    await expect(sheen).toHaveCSS('display', 'none')
+    expect(Number.isNaN((await skeletonState(page)).clock)).toBe(true)
+  })
+})

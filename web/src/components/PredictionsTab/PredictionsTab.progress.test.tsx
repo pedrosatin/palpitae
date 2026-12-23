@@ -73,7 +73,7 @@ describe('PredictionsTab – progresso da rodada', () => {
     )
     renderTab()
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Faltam 2')
+    expect(await screen.findByText('Faltam 2')).toHaveAttribute('role', 'status')
     expect(screen.getByText(closing('em 2 h 15 min'))).toBeInTheDocument()
   })
 
@@ -121,7 +121,7 @@ describe('PredictionsTab – progresso da rodada', () => {
     const user = userEvent.setup()
     renderTab()
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Faltam 2')
+    expect(await screen.findByText('Faltam 2')).toHaveAttribute('role', 'status')
     const card = screen.getByRole('group', { name: 'Brasil contra Argentina, sem palpite' })
     await user.click(within(card).getByRole('button', { name: 'Aumentar placar Brasil' }))
     await user.click(within(card).getByRole('button', { name: 'Diminuir placar Argentina' }))

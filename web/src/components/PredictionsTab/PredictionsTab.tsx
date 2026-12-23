@@ -10,6 +10,7 @@ import type { Match } from '../MatchCard/types'
 import RoundHeader from '../RoundHeader/RoundHeader'
 import { leg1Context } from './matchDraft'
 import PredictionsImportBar from './PredictionsImportBar'
+import PredictionsSkeleton from './PredictionsSkeleton'
 import RoundProgress from './RoundProgress'
 import RoundSummary from './RoundSummary'
 import SaveBar from './SaveBar'
@@ -150,7 +151,7 @@ export default function PredictionsTab({
   }, [])
 
   if (loading) {
-    return <p className={styles.loading}>Carregando jogos...</p>
+    return <PredictionsSkeleton groupId={groupId} userId={userId} />
   }
 
   if (error) {
@@ -196,6 +197,7 @@ export default function PredictionsTab({
     <div ref={rootRef} className={`${styles.root} ${showSaveBar ? styles.rootWithSaveBar : ''}`}>
       <PredictionsImportBar
         {...{
+          groupId,
           otherGroups,
           importOptions,
           importPending,
