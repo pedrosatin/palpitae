@@ -162,6 +162,22 @@ describe('PredictionsTab – rascunho guardado no navegador', () => {
     expect(fireBeforeUnload()).toBe(false)
   })
 
+  it('segura a saída durante o envio, mesmo com o rascunho desfeito', async () => {
+    mockApi([makeMatch({ id: 'm1' })], [saved()])
+    const respond = vi.mocked(globalThis.fetch).getMockImplementation()!
+    vi.mocked(globalThis.fetch).mockImplementation((url, init) =>
+      init?.method === 'PUT' ? new Promise(() => {}) : respond(url, init),
+    )
+    renderTab()
+    await screen.findByRole('button', { name: 'Tudo salvo' })
+    await userEvent.click(screen.getByRole('button', { name: /Aumentar placar Argentina/i }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar 1 palpite' }))
+    await userEvent.click(screen.getByRole('button', { name: /Diminuir placar Argentina/i }))
+
+    expect(screen.getByLabelText('Placar Argentina')).toHaveValue(0)
+    expect(fireBeforeUnload()).toBe(true)
+  })
+
   it('envio parcial tira do storage só o rascunho do jogo confirmado', async () => {
     mockApi([makeMatch({ id: 'm1' }), makeMatch({ id: 'm2' })])
     const api = vi.mocked(globalThis.fetch).getMockImplementation()!

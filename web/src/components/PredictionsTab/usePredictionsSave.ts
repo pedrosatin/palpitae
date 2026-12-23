@@ -8,6 +8,7 @@ import {
   type SetStateAction,
 } from 'react'
 import { buildApiUrl } from '../../config'
+import { useBeforeUnloadWarning } from '../../hooks/useBeforeUnloadWarning'
 import { trackEvent } from '../../analytics/ga'
 import { apiFetch, CONNECTION_ERROR, readApiError } from '../../lib/api'
 import { invalidateGroupPredictions } from '../../lib/groupPredictions'
@@ -211,6 +212,7 @@ export function usePredictionsSave({
   const queryClient = useQueryClient()
   const status = useSaveBarStatus(selectedRound)
   const [pending, setPending] = useState(() => new Map<string, { token: number; key: string }>())
+  useBeforeUnloadWarning(pending.size > 0)
   const [cardErrors, setCardErrors] = useState(() => new Map<string, SaveError>())
   const [rollbackSeqs, setRollbackSeqs] = useState(() => new Map<string, number>())
   const [confirmedSeqs, setConfirmedSeqs] = useState(() => new Map<string, number>())
@@ -257,18 +259,14 @@ export function usePredictionsSave({
 
   function issue(items: PredictionUpdate[]): Tokens {
     const tokens: Tokens = new Map()
-    for (const { matchId } of items) {
-      const token = (issuedRef.current.get(matchId) ?? 0) + 1
-      issuedRef.current.set(matchId, token)
-      tokens.set(matchId, token)
+    const sent: typeof pending = new Map()
+    for (const item of items) {
+      const token = (issuedRef.current.get(item.matchId) ?? 0) + 1
+      issuedRef.current.set(item.matchId, token)
+      tokens.set(item.matchId, token)
+      sent.set(item.matchId, { token, key: updateKey(item) })
     }
-    setPending((prev) => {
-      const next = new Map(prev)
-      for (const item of items) {
-        next.set(item.matchId, { token: tokens.get(item.matchId)!, key: updateKey(item) })
-      }
-      return next
-    })
+    setPending((prev) => new Map([...prev, ...sent]))
     clearCardErrors(items.map((item) => item.matchId))
     return tokens
   }

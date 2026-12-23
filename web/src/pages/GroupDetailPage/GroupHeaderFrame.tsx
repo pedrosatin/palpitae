@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { trackEvent } from '../../analytics/ga'
+import HomeLink from '../../components/HomeLink'
 import styles from './GroupDetailPage.module.css'
 
 export default function GroupHeaderFrame({
@@ -12,14 +12,9 @@ export default function GroupHeaderFrame({
   return (
     <header className={styles.groupHeader} aria-busy={busy || undefined}>
       <div className={styles.groupBar}>
-        <a
-          href="/"
-          className={styles.groupHome}
-          aria-label="Palpitaê: voltar aos grupos"
-          onClick={() => trackEvent('click_header_logo')}
-        >
+        <HomeLink label="Palpitaê: voltar aos grupos" className={styles.groupHome}>
           <img src="/Icon.svg" alt="" width="32" height="32" />
-        </a>
+        </HomeLink>
         {children}
       </div>
     </header>

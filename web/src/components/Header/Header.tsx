@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import Avatar from '../Avatar'
 import Button from '../Button'
+import HomeLink from '../HomeLink'
 import LazyMenu from '../LazyMenu/LazyMenu'
 import { ThemeMenuGroup } from '../MenuGroups/MenuGroups'
 import { trackEvent } from '../../analytics/ga'
@@ -23,14 +24,9 @@ export default function Header({ user, onCreateGroup, onJoinGroup, onLogout }: H
   return (
     <header className={styles.header}>
       <div className={styles.inner}>
-        <a
-          href="/"
-          className={styles.logoLink}
-          aria-label="Ir para a home"
-          onClick={() => trackEvent('click_header_logo')}
-        >
+        <HomeLink label="Ir para a home" className={styles.logoLink}>
           <img src="/logo-text.svg" alt="Palpitae" className={styles.logo} />
-        </a>
+        </HomeLink>
 
         <div className={styles.actions}>
           <Button
