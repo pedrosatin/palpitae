@@ -9,7 +9,6 @@ import JoinGroupModal from '../../components/JoinGroupModal'
 import GroupRulesModal from '../../components/GroupRulesModal'
 import {
   GroupHeader,
-  GroupHeaderPlaceholder,
   GroupTestingNotice,
   type GroupAccount,
 } from './GroupHeader'
@@ -27,6 +26,7 @@ import { useMediaQuery } from '../../hooks/useMediaQuery'
 import styles from './GroupDetailPage.module.css'
 import { type User, TAB_LABELS, isGroupId, parseGroupDetail } from './types'
 import GroupLoading from './GroupLoading'
+import GroupHeaderPlaceholder from './GroupHeaderPlaceholder'
 import GroupTabs from './GroupTabs'
 import GroupTabContent from './GroupTabContent'
 import GroupSoloInviteBanner from './GroupSoloInviteBanner'
@@ -462,7 +462,7 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
               />
             )
           : loading
-            ? () => <GroupHeaderPlaceholder />
+            ? () => <GroupHeaderPlaceholder groupId={String(groupId)} />
             : undefined
       }
     >

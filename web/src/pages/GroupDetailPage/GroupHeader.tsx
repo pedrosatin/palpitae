@@ -16,6 +16,7 @@ import { formatPoints } from '../../lib/formatPoints'
 import { MoreIcon } from '../../components/Icons/Icons'
 import type { BaseUiOverlays } from '../../lib/loadBaseUiOverlays'
 import styles from './GroupDetailPage.module.css'
+import GroupHeaderFrame from './GroupHeaderFrame'
 
 export interface GroupAccount {
   user: User
@@ -278,36 +279,6 @@ function AccountMenu({ account }: { account: GroupAccount }) {
         )}
       />
     </div>
-  )
-}
-
-function GroupHeaderFrame({ children, busy }: { children: ReactNode; busy?: boolean }) {
-  return (
-    <header className={styles.groupHeader} aria-busy={busy || undefined}>
-      <div className={styles.groupBar}>
-        <a
-          href="/"
-          className={styles.groupHome}
-          aria-label="Palpitaê: voltar aos grupos"
-          onClick={() => trackEvent('click_header_logo')}
-        >
-          <img src="/Icon.svg" alt="" width="32" height="32" />
-        </a>
-        {children}
-      </div>
-    </header>
-  )
-}
-
-export function GroupHeaderPlaceholder() {
-  return (
-    <GroupHeaderFrame busy>
-      <div className={styles.groupMeta} aria-hidden="true">
-        <div className={styles.groupName}>&nbsp;</div>
-        <div className={styles.competition}>&nbsp;</div>
-      </div>
-      <div className={styles.tabs} aria-hidden="true" />
-    </GroupHeaderFrame>
   )
 }
 
