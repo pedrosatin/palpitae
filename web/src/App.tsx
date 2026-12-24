@@ -117,7 +117,10 @@ function AuthenticatedRoutes({
         <Route path="/" element={<DashboardPage user={user} onLogout={onLogout} />} />
         <Route path="/convite/:code" element={<InviteRedirect />} />
         <Route path="/grupo/:publicId" element={<GroupJoinPage user={user} />} />
-        <Route path="/grupos/:groupId" element={<GroupDetailPage user={user} onLogout={onLogout} />} />
+        <Route
+          path="/grupos/:groupId"
+          element={<GroupDetailPage user={user} onLogout={onLogout} />}
+        />
         <Route
           path="/configuracoes"
           element={<SettingsPage user={user} onLogout={onLogout} onLogoutAll={onLogoutAll} />}
@@ -181,8 +184,10 @@ function usePrefetchAuthRoute(pathname: string) {
   useEffect(() => {
     if (!hasKnownSession()) return
     const kind = authRouteKind(pathname)
-    if (kind === 'grupo') void loadGroupDetailPage()
-    else if (kind === 'painel') void loadDashboardPage()
+    const load =
+      kind === 'grupo' ? loadGroupDetailPage : kind === 'painel' ? loadDashboardPage : null
+    // A falha é do lazyWithReload, que baixa de novo e recupera quando a tela monta.
+    load?.().catch(() => undefined)
   }, [pathname])
 }
 

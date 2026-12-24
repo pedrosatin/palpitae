@@ -479,6 +479,40 @@ describe('App', () => {
     expect(fetchMock).toHaveBeenCalledWith(`${config.apiUrl}/auth/me`, { credentials: 'include' })
   })
 
+  it('se o código da tela não baixa em paralelo, a sessão expirada chega à landing sem erro solto', async () => {
+    localStorage.setItem('palpitae:sessao-conhecida', '1')
+    const failure = Promise.reject(new TypeError('Failed to fetch dynamically imported module'))
+    const handled = vi.spyOn(failure, 'catch')
+    vi.mocked(loadDashboardPage).mockReturnValueOnce(failure)
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 401 })
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <App />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByTestId('landing-page')).toBeInTheDocument()
+    expect(handled).toHaveBeenCalledTimes(1)
+  })
+
+  it('se o código da tela não baixa em paralelo, a sessão válida ainda abre o painel', async () => {
+    localStorage.setItem('palpitae:sessao-conhecida', '1')
+    vi.mocked(loadDashboardPage).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: () => Promise.resolve({ user: { id: 'u1', email: 'u1@example.com', nickname: 'Uma' } }),
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <App />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByTestId('dashboard-page')).toBeInTheDocument()
+  })
+
   it('com sessão conhecida, a landing pré-renderizada cede ao esqueleto enquanto a sessão carrega', () => {
     localStorage.setItem('palpitae:sessao-conhecida', '1')
     fetchMock.mockImplementation(() => new Promise(() => {}))
