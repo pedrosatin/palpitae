@@ -1,5 +1,7 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { render as renderRtl, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ReactElement } from 'react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readVisitShape, writeVisitShape } from './lib/visitShape'
@@ -12,11 +14,25 @@ import { config } from './config'
 import { SESSION_EXPIRED_EVENT } from './lib/api'
 import { groupsListQueryKey } from './lib/groupsList'
 import { appQueryClient } from './lib/queryClient'
+import { loadDashboardPage, loadGroupDetailPage } from './lib/routeChunks'
 import { draftStorageKey } from './lib/predictionDraftStorage'
 import { standingsDraftKey } from './lib/standingsDraftStorage'
 
 vi.mock('./analytics/ga', () => ({ trackEvent: vi.fn(), trackPageView: vi.fn() }))
 const mockTrackEvent = vi.mocked(ga.trackEvent)
+
+vi.mock('./lib/routeChunks', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>()
+  return {
+    ...actual,
+    loadDashboardPage: vi.fn(actual.loadDashboardPage as () => Promise<unknown>),
+    loadGroupDetailPage: vi.fn(actual.loadGroupDetailPage as () => Promise<unknown>),
+  }
+})
+
+function render(ui: ReactElement) {
+  return renderRtl(<QueryClientProvider client={appQueryClient}>{ui}</QueryClientProvider>)
+}
 
 function LocationProbe() {
   const location = useLocation()
@@ -68,6 +84,8 @@ describe('App', () => {
 
   beforeEach(() => {
     fetchMock.mockReset()
+    vi.mocked(loadDashboardPage).mockClear()
+    vi.mocked(loadGroupDetailPage).mockClear()
     vi.stubGlobal('fetch', fetchMock)
     localStorage.clear()
     sessionStorage.clear()
@@ -76,7 +94,6 @@ describe('App', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
-    vi.restoreAllMocks()
     localStorage.clear()
     sessionStorage.clear()
   })
@@ -390,6 +407,90 @@ describe('App', () => {
     )
 
     expect(container).toBeEmptyDOMElement()
+  })
+
+  it('com sessão conhecida e /auth/me atrasado, mostra o esqueleto e pede o código da tela', () => {
+    localStorage.setItem('palpitae:sessao-conhecida', '1')
+    fetchMock.mockImplementation(() => new Promise(() => {}))
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <App />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole('status')).toHaveTextContent('Carregando...')
+    expect(loadDashboardPage).toHaveBeenCalled()
+    expect(fetchMock).toHaveBeenCalledWith(`${config.apiUrl}/auth/me`, { credentials: 'include' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('com sessão conhecida em /grupos, mostra o esqueleto do grupo antes do /auth/me', () => {
+    localStorage.setItem('palpitae:sessao-conhecida', '1')
+    fetchMock.mockImplementation(() => new Promise(() => {}))
+
+    render(
+      <MemoryRouter initialEntries={['/grupos/g1']}>
+        <App />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('Carregando grupo...')).toBeInTheDocument()
+    expect(loadGroupDetailPage).toHaveBeenCalled()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('visitante sem sinal local não vê esqueleto na landing nem no login enquanto a sessão carrega', () => {
+    fetchMock.mockImplementation(() => new Promise(() => {}))
+
+    const home = render(
+      <MemoryRouter initialEntries={['/']}>
+        <App />
+      </MemoryRouter>,
+    )
+    expect(home.container).toBeEmptyDOMElement()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(loadDashboardPage).not.toHaveBeenCalled()
+    home.unmount()
+
+    const login = render(
+      <MemoryRouter initialEntries={['/entrar']}>
+        <App />
+      </MemoryRouter>,
+    )
+    expect(login.container).toBeEmptyDOMElement()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('sessão expirada com sinal local termina no fluxo não autenticado sem buscar dados', async () => {
+    localStorage.setItem('palpitae:sessao-conhecida', '1')
+    writeVisitShape('painel', { active: 1 })
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 401 })
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <App />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByTestId('landing-page')).toBeInTheDocument()
+    expect(screen.queryByTestId('dashboard-page')).not.toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledWith(`${config.apiUrl}/auth/me`, { credentials: 'include' })
+  })
+
+  it('com sessão conhecida, a landing pré-renderizada cede ao esqueleto enquanto a sessão carrega', () => {
+    localStorage.setItem('palpitae:sessao-conhecida', '1')
+    fetchMock.mockImplementation(() => new Promise(() => {}))
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <App landingPrerenderizada />
+      </MemoryRouter>,
+    )
+
+    expect(screen.queryByTestId('landing-page')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Carregando...')
   })
 
   it('handles localStorage errors gracefully when setting known session', async () => {
