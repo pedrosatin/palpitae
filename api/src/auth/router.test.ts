@@ -63,10 +63,20 @@ function fakeEnv(email: string): AppContext['Bindings'] {
   }
 }
 
+const executionCtx = {
+  waitUntil: vi.fn(),
+  passThroughOnException: vi.fn(),
+  props: {},
+} as unknown as ExecutionContext
+
 async function requestWithCookie(email: string) {
   const token = await signJwt({ sub: 'user-1', email }, JWT_SECRET, 3600)
   const headers = new Headers({ Cookie: `session=${token}` })
-  return app.fetch(new Request('http://localhost/auth/me', { headers }), fakeEnv(email))
+  return app.fetch(
+    new Request('http://localhost/auth/me', { headers }),
+    fakeEnv(email),
+    executionCtx,
+  )
 }
 
 describe('auth router', () => {
@@ -668,6 +678,7 @@ describe('auth router', () => {
           headers: { Cookie: `session=outro; homolog_session=${token}` },
         }),
         homologEnv(),
+        executionCtx,
       )
       expect(await asHomolog.json()).toMatchObject({ user: { id: 'user-1' } })
     })

@@ -59,10 +59,39 @@ export async function consumeLimit(
   limit: number,
   now = Math.floor(Date.now() / 1000),
 ): Promise<boolean> {
+  return withinLimit(await consumeStatement(db, key, limit, now).first<{ hits: number }>(), limit)
+}
+
+function withinLimit(row: { hits: number } | null | undefined, limit: number): boolean {
+  return row != null && row.hits <= limit
+}
+
+function consumeStatement(
+  db: D1Database,
+  key: string,
+  limit: number,
+  now: number,
+  budget?: { keys: DailyKeys; limits: DailyLimits },
+): D1PreparedStatement {
   const windowStart = Math.floor(now / WINDOW_SECONDS) * WINDOW_SECONDS
-  const result = await db
+  const unlessExhausted = budget
+    ? `NOT EXISTS (SELECT 1 FROM request_limits
+        WHERE bucket_key IN (?, ?) AND window_start >= ?
+          AND hits >= CASE bucket_key WHEN ? THEN ? ELSE ? END)`
+    : 'true'
+  const budgetBinds = budget
+    ? [
+        budget.keys.read,
+        budget.keys.written,
+        dayStart(now),
+        budget.keys.read,
+        budget.limits.read,
+        budget.limits.written,
+      ]
+    : []
+  return db
     .prepare(`INSERT INTO request_limits (bucket_key, window_start, hits, expires_at)
-      VALUES (?, ?, 1, ?)
+      SELECT ?, ?, 1, ? WHERE ${unlessExhausted}
       ON CONFLICT (bucket_key) DO UPDATE SET
         hits = CASE WHEN request_limits.window_start >= excluded.window_start
           THEN request_limits.hits + 1 ELSE 1 END,
@@ -71,9 +100,7 @@ export async function consumeLimit(
       WHERE request_limits.window_start < excluded.window_start
          OR request_limits.hits < ?
       RETURNING hits`)
-    .bind(key, windowStart, windowStart + WINDOW_SECONDS, limit)
-    .first<{ hits: number }>()
-  return result !== null && result.hits <= limit
+    .bind(key, windowStart, windowStart + WINDOW_SECONDS, ...budgetBinds, limit)
 }
 
 export type DailyKeys = { read: string; written: string }
@@ -144,23 +171,30 @@ async function dailyBucketKeys(secret: string, userId: string): Promise<DailyKey
   return { read, written }
 }
 
-/** Se o usuário já gastou no dia de hoje as linhas lidas ou escritas do orçamento. */
-export async function dailyBudgetExhausted(
+// Com o orçamento esgotado o balde por minuto não é gravado: a recusa por orçamento só lê.
+export async function consumeWithinBudget(
   db: D1Database,
-  keys: DailyKeys,
-  limits: DailyLimits,
-  now = Math.floor(Date.now() / 1000),
-): Promise<boolean> {
-  const { results } = await db
-    .prepare(
-      `SELECT bucket_key, hits FROM request_limits
+  budget: { keys: DailyKeys; limits: DailyLimits },
+  key: string,
+  limit: number,
+  now: number,
+): Promise<'ok' | 'budget' | 'rate'> {
+  const [spent, consumed] = await db.batch<{ bucket_key: string; hits: number }>([
+    db
+      .prepare(
+        `SELECT bucket_key, hits FROM request_limits
       WHERE bucket_key IN (?, ?) AND window_start >= ?`,
-    )
-    .bind(keys.read, keys.written, dayStart(now))
-    .all<{ bucket_key: string; hits: number }>()
-  return results.some((row) =>
-    row.bucket_key === keys.read ? row.hits >= limits.read : row.hits >= limits.written,
+      )
+      .bind(budget.keys.read, budget.keys.written, dayStart(now)),
+    consumeStatement(db, key, limit, now, budget),
+  ])
+  const exhausted = spent.results.some((row) =>
+    row.bucket_key === budget.keys.read
+      ? row.hits >= budget.limits.read
+      : row.hits >= budget.limits.written,
   )
+  if (exhausted) return 'budget'
+  return withinLimit(consumed.results[0], limit) ? 'ok' : 'rate'
 }
 
 /**
@@ -444,17 +478,17 @@ export const requestLimits = createMiddleware<AppContext>(async (c, next) => {
     if (budgetedUserId) {
       daily = await dailyBucketKeys(c.env.JWT_SECRET, budgetedUserId)
       c.set('dailyKeys', daily)
-      // Vem antes do balde por minuto, que gravaria uma linha. A recusa por orçamento
-      // só lê.
-      if (
-        !DAILY_BUDGET_EXEMPT.has(c.req.path) &&
-        (await dailyBudgetExhausted(db, daily, dailyD1Limits(c.env), now))
-      ) {
-        return dailyBudgetExceededResponse(c, now)
-      }
     }
     const key = await bucketKey(c.env.JWT_SECRET, `${category}:${identity}`)
-    if (!(await consumeLimit(db, key, limit, now))) {
+    let verdict: 'ok' | 'budget' | 'rate'
+    if (daily && !DAILY_BUDGET_EXEMPT.has(c.req.path)) {
+      const budget = { keys: daily, limits: dailyD1Limits(c.env) }
+      verdict = await consumeWithinBudget(db, budget, key, limit, now)
+    } else {
+      verdict = (await consumeLimit(db, key, limit, now)) ? 'ok' : 'rate'
+    }
+    if (verdict === 'budget') return dailyBudgetExceededResponse(c, now)
+    if (verdict === 'rate') {
       c.header('Retry-After', String(WINDOW_SECONDS - (now % WINDOW_SECONDS)))
       return c.json({ error: 'Muitas requisições. Tente novamente em instantes.' }, 429)
     }
@@ -472,17 +506,18 @@ export const requestLimits = createMiddleware<AppContext>(async (c, next) => {
   await next()
 
   if (!daily) return
-  try {
-    await chargeDailyBudget(db, daily, usage)
-  } catch (error) {
+  const charge = chargeDailyBudget(db, daily, usage).catch((error) =>
     logError(
       c.env.AE,
       'security_storage_error',
       '[limits] Orçamento diário do D1 indisponível:',
       error,
       { blobs: ['request_limits', 'daily_d1'] },
-    )
-  }
+    ),
+  )
+  // A gravação espera a cobrança para que a próxima já encontre o saldo descontado.
+  if (isRead) c.executionCtx.waitUntil(charge)
+  else await charge
 })
 
 function safeOrigin(url: string | undefined): string | null {
