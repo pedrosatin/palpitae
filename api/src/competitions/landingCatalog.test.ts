@@ -13,7 +13,10 @@ const CATALOG = new URL(
 
 // O Brasileirão Série A foi cadastrado direto no D1 de produção (a 0012 só marca
 // o tipo), então não há seed para conferir. Nasce com o default 'public'.
-const SEEDED_OUTSIDE_MIGRATIONS = new Set(['campeonato-brasileiro-serie-a-2026'])
+const SEEDED_OUTSIDE_MIGRATIONS = new Set([
+  'campeonato-brasileiro-serie-a-2026',
+  'campeonato-brasileiro-serie-a-2027',
+])
 
 // A Copa do Brasil nasce em piloto na migration 0021 e virou pública pelo promote
 // administrativo, que não passa por migration.

@@ -8,6 +8,7 @@ import { catalogFaqAnswer, COMPETITION_CATALOG } from '../src/pages/LandingPage/
 import { normalizeGaId } from './analytics'
 import {
   guides,
+  guideOgImagePath,
   renderGuide,
   renderIndex,
   renderLlmsTxt,
@@ -180,7 +181,7 @@ describe('guide catalog', () => {
       expect(article!.dateModified).toBe(g.updated)
       expect((article!.datePublished as string) <= (article!.dateModified as string)).toBe(true)
       expect(article!.image).toBe(`https://palpitae.com.br/og/guias/${g.slug}-2026-12.png`)
-      expectOgImage(`og/guias/${g.slug}-2026-12.png`)
+      expectOgImage(guideOgImagePath(g.slug))
     }
   })
 })
@@ -190,9 +191,9 @@ describe('guia do Brasileirão 2027', () => {
   const doc = new DOMParser().parseFromString(renderGuide(guide), 'text/html')
   const pageText = doc.body.textContent ?? ''
 
-  it('fala em criar bolão do Brasileirão 2027 no título, no H1 e na descrição', () => {
-    const term = /criar um bolão do Brasileirão 2027/
-    expect(doc.title).toMatch(term)
+  it('fala em bolão do Brasileirão 2027 no título, no H1 e na descrição', () => {
+    const term = /bolão do Brasileirão 2027/i
+    expect(doc.title).toMatch(/^Bolão do Brasileirão 2027/)
     expect(doc.querySelector('h1')!.textContent).toMatch(term)
     expect(doc.querySelector('meta[name="description"]')!.getAttribute('content')).toMatch(term)
   })
@@ -203,15 +204,24 @@ describe('guia do Brasileirão 2027', () => {
     )
   })
 
-  it('cita só a data de início do calendário da CBF, sem data de rodada', () => {
-    expect(pageText).toContain('27 de janeiro de 2027')
-    expect(pageText).toContain('CBF')
+  it('cita só as datas divulgadas pela CBF e liga para a tabela', () => {
     const months =
       'janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro'
-    const dates = [...pageText.matchAll(new RegExp(`\\d{1,2} de (?:${months})`, 'g'))].map(
+    const dates = [...pageText.matchAll(new RegExp(`\\d{1,2}º? de (?:${months})`, 'g'))].map(
       (m) => m[0],
     )
-    expect(new Set(dates)).toEqual(new Set(['27 de janeiro']))
+    expect(new Set(dates)).toEqual(new Set(['28 de janeiro', '1º de dezembro']))
+    expect(pageText).toContain('27 e 28 de janeiro de 2027')
+    expect(doc.querySelector('a[href^="https://www.cbf.com.br/"]')).toBeTruthy()
+  })
+
+  it('lista os 10 jogos da 1ª rodada no HTML', () => {
+    const heading = [...doc.querySelectorAll('h2')].find(
+      (h2) => h2.textContent === 'Jogos da 1ª rodada do Brasileirão 2027',
+    )!
+    const list = heading.nextElementSibling!.nextElementSibling!
+    expect(list.tagName).toBe('UL')
+    expect(list.querySelectorAll('li')).toHaveLength(10)
   })
 
   it('leva os dois botões e o link do topo ao login com a origem do guia e a Série A 2027', () => {
@@ -249,14 +259,12 @@ describe('guia do Brasileirão 2027', () => {
     }
   })
 
-  it('condiciona a temporada 2027 à lista de competições e os jogos à tabela', () => {
-    expect(pageText).toContain(
-      'Na pré-temporada ele fica pronto sem jogos, e as partidas entram quando a tabela for publicada.',
-    )
-    expect(pageText).toContain('Quando a Série A 2027 aparecer na lista de competições')
+  it('diz que já dá para criar o grupo, sem prometer jogos carregados', () => {
+    expect(guide.intro).toMatch(/^Já dá para criar o bolão/)
+    expect(pageText).toContain('os jogos entram nele quando forem carregados')
     expect(pageText).toContain(catalogFaqAnswer())
     expect(renderGuide(guide)).not.toContain('Série A 2026')
-    expect(pageText).not.toMatch(/2027[^.]*(já está|disponível)/)
+    expect(renderGuide(guide)).not.toMatch(/(estiver|aparecer|entrar) na lista/)
   })
 
   it('preserva o conteúdo útil do guia anterior', () => {
@@ -369,11 +377,10 @@ describe('guia leve sua liga', () => {
     expect(html).not.toContain('Série A 2026')
   })
 
-  it('condiciona a reserva da Série A 2027 à lista de competições', () => {
-    expect(guide.description).toContain('quando ele entrar na lista')
-    expect(guide.cta!.text).toContain('quando ela estiver na lista')
-    expect(pageText).toContain('assim que ela aparecer na lista')
-    expect(pageText).toContain('assim que a Série A 2027 aparecer na lista de competições')
+  it('oferece a reserva da Série A 2027 sem condição de espera', () => {
+    expect(guide.description).toContain('Reserve já o grupo do Brasileirão 2027')
+    expect(pageText).toContain('já dá para reservar o grupo da Série A 2027')
+    expect(html).not.toMatch(/(estiver|aparecer|entrar) na lista/)
   })
 
   it('compara os costumes da liga com os recursos do grupo', () => {

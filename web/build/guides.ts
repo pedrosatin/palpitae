@@ -26,7 +26,7 @@ import { THEME_BOOTSTRAP_SCRIPT, THEME_COLOR } from '../src/lib/theme.ts'
 const SITE_URL = 'https://palpitae.com.br'
 const SITE_IMAGE_ALT = 'Palpitae | Bolão de futebol online grátis com os amigos'
 const OG_IMAGE_URL = `${SITE_URL}/og-home-2026-12.png`
-const guideOgImagePath = (slug: string) => `/og/guias/${slug}-2026-12.png`
+export const guideOgImagePath = (slug: string) => `/og/guias/${slug}-2026-12.png`
 const LOGIN_PATH = '/entrar'
 
 function loginHref(from: string, competitionSlug?: string): string {
@@ -49,6 +49,7 @@ interface GuideSection {
   body: string[]
   items?: string[]
   figure?: GuideFigure
+  link?: { href: string; label: string }
 }
 
 interface GuideFaq {
@@ -251,16 +252,16 @@ export const guides: Guide[] = [
   },
   {
     slug: 'bolao-do-brasileirao',
-    title: 'Como criar um bolão do Brasileirão 2027',
+    title: 'Bolão do Brasileirão 2027 grátis entre amigos',
     teaser:
       'Como criar um bolão do Brasileirão 2027 grátis: passo a passo com pontuação, convite no WhatsApp e tabela junto do ranking.',
     description:
-      'Como criar um bolão do Brasileirão 2027 grátis no Palpitae: passo a passo com pontuação, WhatsApp e tabela. Sem dinheiro. Não é casa de apostas.',
+      'Crie já seu bolão do Brasileirão 2027 grátis no Palpitae. Veja os jogos da 1ª rodada, a pontuação e o convite pelo WhatsApp. Sem dinheiro.',
     intro:
-      'O bolão do Brasileirão no Palpitae é grátis, sem depósito, Pix, odds ou prêmio em dinheiro. A disputa é só de pontos entre amigos. Quando a Série A estiver na lista de competições, entre com a conta Google, escolha o campeonato, defina a pontuação e chame a turma pelo WhatsApp.',
+      'Já dá para criar o bolão do Brasileirão Série A 2027 no Palpitae. É grátis, sem depósito, Pix, odds ou prêmio em dinheiro, e a disputa é só de pontos entre amigos. Entre com a conta Google, crie o grupo, defina a pontuação e chame a turma pelo WhatsApp.',
     cta: {
       heading: 'Entre e crie o grupo do bolão',
-      text: 'Depois de entrar com a conta Google, o formulário abre com a Série A 2027 escolhida quando ela estiver na lista.',
+      text: 'Depois de entrar com a conta Google, o formulário abre com a Série A 2027 escolhida.',
       label: 'Criar bolão no Palpitae',
     },
     competitionSlug: 'campeonato-brasileiro-serie-a-2027',
@@ -268,7 +269,7 @@ export const guides: Guide[] = [
       {
         heading: 'Como criar o bolão do Brasileirão no Palpitae',
         body: [
-          'Você entra com a conta Google, abre Criar grupo, dá um nome ao bolão e escolhe a Série A, quando ela estiver na lista de competições. As regras já vêm preenchidas no modo Clássico. Para mudar a pontuação ou a visibilidade dos palpites, abra Regras do grupo antes de criar.',
+          'Você entra com a conta Google, abre Criar grupo, dá um nome ao bolão e escolhe a Série A 2027. As regras já vêm preenchidas no modo Clássico. Para mudar a pontuação ou a visibilidade dos palpites, abra Regras do grupo antes de criar.',
           'Cada participante entra pelo convite, palpita até o apito inicial de cada jogo e acompanha o ranking do grupo ao lado da tabela do campeonato.',
         ],
         figure: {
@@ -314,11 +315,32 @@ export const guides: Guide[] = [
         },
       },
       {
-        heading: 'Quando o Brasileirão 2027 entra no Palpitae',
+        heading: 'O grupo do Brasileirão 2027 antes da estreia',
         body: [
-          'O calendário divulgado pela CBF marca o início da Série A em 27 de janeiro de 2027. A data e o horário de cada jogo dependem da tabela da CBF.',
-          `Quando a Série A 2027 aparecer na lista de competições do formulário de criação, você reserva o grupo, mesmo antes da tabela. Na pré-temporada ele fica pronto sem jogos, e as partidas entram quando a tabela for publicada. ${catalogFaqAnswer()}`,
+          `A Série A 2027 já está na criação de grupo. Em pré-temporada, o grupo fica pronto para receber os participantes, e os jogos entram nele quando forem carregados. ${catalogFaqAnswer()}`,
         ],
+      },
+      {
+        heading: 'Jogos da 1ª rodada do Brasileirão 2027',
+        body: [
+          'A tabela básica da CBF marca a 1ª rodada para 27 e 28 de janeiro de 2027, quarta e quinta-feira. A notícia da CBF ainda não informa o horário nem o dia exato de cada jogo.',
+        ],
+        items: [
+          'Fluminense x Mirassol',
+          'Vasco x Corinthians',
+          'Palmeiras x Fortaleza',
+          'São Paulo x Bahia',
+          'Novorizontino x Coritiba',
+          'Atlético-MG x Juventude',
+          'Grêmio x Red Bull Bragantino',
+          'Athletico-PR x Santos',
+          'Vitória x Cruzeiro',
+          'Vila Nova x Flamengo',
+        ],
+        link: {
+          href: 'https://www.cbf.com.br/futebol-brasileiro/noticias/campeonato-brasileiro-serie-a/a/cbf-divulga-tabela-do-campeonato-brasileiro-serie-a-2027',
+          label: 'Ver a tabela divulgada pela CBF',
+        },
       },
       {
         heading: 'Por que o Brasileirão dá um ótimo bolão',
@@ -344,12 +366,12 @@ export const guides: Guide[] = [
       {
         question: 'Quando começa o Brasileirão 2027?',
         answer:
-          'A Série A começa em 27 de janeiro de 2027, segundo o calendário divulgado pela CBF. A data de cada rodada depende da tabela.',
+          'A 1ª rodada está marcada para 27 e 28 de janeiro de 2027, e a última para 1º de dezembro, segundo a tabela básica da CBF.',
       },
       {
         question: 'Já dá para criar o bolão do Brasileirão 2027?',
         answer:
-          'Assim que a Série A 2027 aparecer na lista de competições do formulário de criação. Não é preciso esperar os jogos: na pré-temporada o grupo fica pronto, e as partidas entram quando a tabela for publicada.',
+          'Sim. Escolha a Série A 2027 ao criar o grupo. Ele fica em pré-temporada, e os jogos entram nele quando forem carregados.',
       },
       {
         question: 'Quantos jogos tem o Brasileirão Série A?',
@@ -368,7 +390,7 @@ export const guides: Guide[] = [
       },
     ],
     published: '2026-07-12',
-    updated: '2026-12-21',
+    updated: '2026-12-24',
   },
   {
     slug: 'leve-sua-liga',
@@ -376,12 +398,12 @@ export const guides: Guide[] = [
     teaser:
       'A temporada 2026 é a última do Cartola. Monte a liga de amigos no Palpitaê: bolão de placar exato, grátis, com convite pelo WhatsApp.',
     description:
-      'Monte um bolão de placar grátis com sua liga de amigos. Comece por um campeonato com jogos ou reserve o Brasileirão 2027 quando ele entrar na lista.',
+      'Monte um bolão de placar grátis com sua liga de amigos. Reserve já o grupo do Brasileirão 2027 ou jogue agora a Premier League ou a Champions.',
     intro:
       'Se você organizava a liga de amigos, de trabalho ou de família no Cartola, a temporada 2026 é a última. O Palpitaê é um bolão de placar exato entre amigos: cada um registra o placar dos jogos, ganha pontos e disputa o ranking do grupo. O app é gratuito, não movimenta dinheiro e não tem escalação de jogadores. Abaixo está o passo a passo para montar a liga e duas formas de começar.',
     cta: {
       heading: 'Escolha como começar a liga',
-      text: 'Comece já na Premier League ou na Liga dos Campeões, ou reserve o grupo do Brasileirão 2027 na pré-temporada, ainda sem jogos. Depois do login com Google, o formulário abre com a competição escolhida quando ela estiver na lista.',
+      text: 'Comece já na Premier League ou na Liga dos Campeões, ou reserve já o grupo do Brasileirão 2027, que está em pré-temporada. Depois do login com Google, o formulário abre com a competição escolhida.',
       label: 'Reservar Brasileirão 2027',
       buttons: [
         {
@@ -427,7 +449,7 @@ export const guides: Guide[] = [
         body: [
           '1. Entre com a conta Google e abra Criar grupo. Dê um nome à liga e escolha a competição. As regras começam no modo Clássico, com 3 pontos no placar exato e 1 no resultado. Para mudar, abra Regras do grupo.',
           '2. Depois que o grupo existe, use o botão Chamar a galera no WhatsApp. No celular ele abre o compartilhamento nativo; no computador monta a mensagem com o link do convite. Também dá para copiar o link ou o código.',
-          '3. Cada amigo entra pelo convite, registra os palpites até o apito inicial de cada jogo e acompanha o ranking do grupo. Em competição de pré-temporada, o grupo fica pronto e os jogos aparecem quando a tabela for publicada.',
+          '3. Cada amigo entra pelo convite, registra os palpites até o apito inicial de cada jogo e acompanha o ranking do grupo. Em competição de pré-temporada, o grupo fica pronto e os jogos entram quando forem carregados.',
         ],
         figure: {
           src: '/screenshots/guias/criar-grupo-pontuacao.png',
@@ -457,8 +479,8 @@ export const guides: Guide[] = [
       {
         heading: 'Duas formas de começar',
         body: [
-          'Se a liga gira em torno do Brasileirão, reserve o grupo da Série A 2027 assim que ela aparecer na lista. Em pré-temporada o grupo existe sem jogos; quando a tabela sair, os confrontos entram e o app avisa. Assim a turma fica reunida antes da primeira rodada.',
-          `Se a liga quer jogar agora, escolha uma competição que já tenha jogos. ${catalogFaqAnswer()} Quem chega no meio da temporada começa com zero pontos no que já passou e disputa a partir das rodadas ainda abertas.`,
+          'Se a liga gira em torno do Brasileirão, já dá para reservar o grupo da Série A 2027. Ele fica em pré-temporada, e os jogos entram quando forem carregados. Assim a turma fica reunida antes da primeira rodada.',
+          `Se a liga quer jogar agora, escolha a Premier League ou a Liga dos Campeões. Quem chega no meio da temporada começa com zero pontos no que já passou e disputa a partir das rodadas ainda abertas.`,
         ],
       },
     ],
@@ -481,12 +503,12 @@ export const guides: Guide[] = [
       {
         question: 'Dá para criar o grupo do Brasileirão 2027 antes dos jogos?',
         answer:
-          'Sim, assim que a Série A 2027 aparecer na lista de competições. Em pré-temporada o grupo fica sem jogos na tabela. Quando a tabela for publicada, os confrontos entram no grupo e os membros passam a palpitar.',
+          'Sim, já dá. O grupo fica em pré-temporada, e os jogos entram nele quando forem carregados. A partir daí os membros passam a palpitar.',
       },
       {
         question: 'Quais competições dá para jogar agora?',
         answer:
-          `${catalogFaqAnswer()} A lista muda conforme as temporadas avançam.`,
+          `${catalogFaqAnswer()} A Série A 2027 está em pré-temporada. A lista muda conforme as temporadas avançam.`,
       },
       {
         question: 'O Palpitaê movimenta dinheiro?',
@@ -495,7 +517,7 @@ export const guides: Guide[] = [
       },
     ],
     published: '2026-12-09',
-    updated: '2026-12-21',
+    updated: '2026-12-24',
   },
   {
     slug: 'bolao-copa-do-mundo',
@@ -632,14 +654,23 @@ export const guides: Guide[] = [
   },
   {
     slug: 'bolao-online-gratis',
-    title: 'Como funciona um bolão online grátis',
+    title: 'Criar bolão online grátis: como funciona',
     teaser:
       'Como funciona um bolão online grátis: convite por link, palpites pelo celular e pontuação automática, sem planilha e sem conta de cabeça.',
     description:
-      'Como funciona um bolão de futebol online e grátis: criar o grupo, convidar amigos por link, palpitar pelo celular e ver a pontuação calculada a cada jogo.',
+      'Criar bolão online grátis em 3 passos: entre com o Google, crie o grupo e mande o link. Palpites pelo celular e pontuação calculada a cada jogo.',
     intro:
-      'Bolão online é o bolão de sempre com a parte chata automatizada. Os palpites ficam registrados com horário, os resultados entram sozinhos e a classificação se atualiza depois de cada jogo.',
+      'Para criar um bolão online grátis no Palpitae são 3 passos: entrar com a conta Google, criar o grupo e mandar o link para os amigos. Criar o grupo, convidar, palpitar e ver a classificação não custa nada.',
     sections: [
+      {
+        heading: 'Como criar o bolão em 3 passos',
+        body: ['Não precisa instalar nada. Tudo é feito no navegador do celular ou do computador.'],
+        items: [
+          '1. Entre com a conta Google.',
+          '2. Abra Criar grupo, dê um nome e escolha o campeonato. A regra Clássico já vem marcada, e você pode trocar.',
+          '3. Mande o link ou o código do convite para os amigos.',
+        ],
+      },
       {
         heading: 'O que muda em relação ao bolão no papel',
         body: [
@@ -648,11 +679,9 @@ export const guides: Guide[] = [
         ],
       },
       {
-        heading: 'Passo a passo de um bolão online',
+        heading: 'Depois que o grupo existe',
         body: [
-          'O processo segue a mesma ordem em quase toda plataforma. Alguém cria o grupo e escolhe o campeonato. Em seguida define a regra de pontuação e manda o convite. Cada participante entra, vê a lista de jogos e preenche os placares antes de cada partida.',
-          'Quando o jogo termina, o placar oficial entra no sistema e os pontos de cada palpite são calculados. A classificação do grupo é refeita na hora, e todo mundo vê quem subiu e quem caiu na rodada.',
-          'Para quem participa, o trabalho se resume a abrir o app antes da rodada e preencher os jogos. Para quem organiza, termina no envio do convite.',
+          'Cada participante vê a lista de jogos e preenche os placares antes de cada partida. Quando o jogo termina, o placar oficial entra no sistema, os pontos são calculados e a classificação do grupo é refeita.',
         ],
       },
       {
@@ -701,7 +730,7 @@ export const guides: Guide[] = [
       },
     ],
     published: '2026-10-05',
-    updated: '2026-12-19',
+    updated: '2026-12-24',
   },
   {
     slug: 'planilha-de-bolao',
@@ -1084,7 +1113,10 @@ export function renderGuide(g: Guide, gaId = ''): string {
         ? `<ul>\n${s.items.map((item) => `<li>${escapeHtml(item)}</li>`).join('\n')}\n</ul>`
         : ''
       const figure = s.figure ? renderFigure(s.figure) : ''
-      return [`<h2>${escapeHtml(s.heading)}</h2>`, paragraphs, list, figure]
+      const link = s.link
+        ? `<p><a href="${escapeHtml(s.link.href)}">${escapeHtml(s.link.label)}</a></p>`
+        : ''
+      return [`<h2>${escapeHtml(s.heading)}</h2>`, paragraphs, list, link, figure]
         .filter(Boolean)
         .join('\n')
     })
