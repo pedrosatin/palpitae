@@ -27,39 +27,43 @@ type TabContext = {
   shape: ReturnType<typeof useGroupShape>
 }
 
-const TAB_SKELETONS: Record<Tab, (context: TabContext) => ReactNode> = {
-  predictions: ({ groupId, userId, preseason, shape }) =>
-    preseason ? (
-      <MembersSkeleton groupId={groupId} members={shape.members} label={LABEL} />
-    ) : (
-      <PredictionsSkeleton groupId={groupId} userId={userId} label={LABEL} />
-    ),
-  'group-picks': ({ groupId, preseason, shape }) =>
-    preseason ? (
-      <MembersSkeleton groupId={groupId} members={shape.members} label={LABEL} />
-    ) : (
-      <GroupPicksSkeleton groupId={groupId} label={LABEL} />
-    ),
-  leaderboard: ({ groupId, preseason, shape }) =>
-    preseason || shape.rankingPending ? null : (
-      <LeaderboardSkeleton
-        groupId={groupId}
-        expectedRows={shape.members}
-        showTurno={shape.showTurno}
-        label={LABEL}
-      />
-    ),
-  standings: ({ groupId, preseason, shape }) =>
-    preseason || !shape.standingsKnown ? null : (
-      <StandingsSkeleton scopeKey={groupId} label={LABEL} />
-    ),
-  members: () => null,
+function skeletonForTab(tab: Tab, context: TabContext): ReactNode {
+  const { groupId, userId, preseason, shape } = context
+  switch (tab) {
+    case 'predictions':
+      return preseason ? (
+        <MembersSkeleton groupId={groupId} members={shape.members} label={LABEL} />
+      ) : (
+        <PredictionsSkeleton groupId={groupId} userId={userId} label={LABEL} />
+      )
+    case 'group-picks':
+      return preseason ? (
+        <MembersSkeleton groupId={groupId} members={shape.members} label={LABEL} />
+      ) : (
+        <GroupPicksSkeleton groupId={groupId} label={LABEL} />
+      )
+    case 'leaderboard':
+      return preseason || shape.rankingPending ? null : (
+        <LeaderboardSkeleton
+          groupId={groupId}
+          expectedRows={shape.members}
+          showTurno={shape.showTurno}
+          label={LABEL}
+        />
+      )
+    case 'standings':
+      return preseason || !shape.standingsKnown ? null : (
+        <StandingsSkeleton scopeKey={groupId} label={LABEL} />
+      )
+    case 'members':
+      return null
+  }
 }
 
 export default function GroupLoading({ groupId, userId, tab, rankingColumn, requestedTab }: GroupLoadingProps) {
   const preseason = useExpectedPreseason(groupId, userId)
   const shape = useGroupShape(groupId, userId)
-  const skeleton = TAB_SKELETONS[tab]({ groupId, userId, preseason, shape })
+  const skeleton = skeletonForTab(tab, { groupId, userId, preseason, shape })
 
   if (!skeleton) return <p className={styles.loadingText}>{LABEL}</p>
 

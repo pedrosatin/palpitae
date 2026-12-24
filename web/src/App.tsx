@@ -1,49 +1,36 @@
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef } from 'react'
 import {
   matchPath,
   Navigate,
   Route,
   Routes,
   useLocation,
-  useNavigate,
   useParams,
   useSearchParams,
 } from 'react-router-dom'
-import { trackLoginIfPending } from './analytics/funnel'
 import { trackEvent } from './analytics/ga'
 import { captureGuideOrigin } from './analytics/guideOrigin'
-import {
-  captureEntryOrigin,
-  captureInviteEntry,
-  clearSignupAttribution,
-} from './analytics/signupOrigin'
+import { captureEntryOrigin, captureInviteEntry } from './analytics/signupOrigin'
 import { useGaPageView } from './analytics/useGaPageView'
+import AuthRouteSkeleton from './components/AuthRouteSkeleton'
 import { RouteErrorBoundary } from './components/ErrorBoundary'
 import HomologBanner from './components/HomologBanner'
 import type { CompleteOneTap } from './components/PublicEntry/GoogleOneTap'
-import { buildApiUrl } from './config'
-import { clearSessionExpired, notifyLogoutUnconfirmed, SESSION_EXPIRED_EVENT } from './lib/api'
 import { lazyWithReload } from './lib/chunkRecovery'
-import { appQueryClient } from './lib/queryClient'
 import { INVITE_PATH_PREFIX } from './lib/invite'
 import { loggedInLoginTarget, pageLoadedFromHistory } from './lib/loginRedirect'
-import { resetOneTapAutoSelect, suppressOneTapAutoSelect } from './lib/oneTapPreference'
-import { maybeOfferPasskeyAfterGoogleLogin } from './lib/passkeyPrompt'
-import { clearUserStorage } from './lib/clearUserStorage'
-import {
-  forgetVisitShapesOnExpiry,
-  hasKnownSession,
-  rejectedSession,
-  setKnownSession,
-} from './lib/knownSession'
+import { forgetVisitShapesOnExpiry, hasKnownSession } from './lib/knownSession'
+import { authRouteKind, loadDashboardPage, loadGroupDetailPage } from './lib/routeChunks'
+import { useSessionCheck, type AuthStatus } from './hooks/useSessionCheck'
+import { useSessionEnd } from './hooks/useSessionEnd'
 import LandingPage from './pages/LandingPage'
 import type { User } from './types'
 
 const LoginPage = lazyWithReload(() => import('./pages/LoginPage'))
 const InvitePage = lazyWithReload(() => import('./pages/InvitePage'))
 const GroupJoinPage = lazyWithReload(() => import('./pages/GroupJoinPage/GroupJoinPage'))
-const DashboardPage = lazyWithReload(() => import('./pages/DashboardPage'))
-const GroupDetailPage = lazyWithReload(() => import('./pages/GroupDetailPage'))
+const DashboardPage = lazyWithReload(loadDashboardPage)
+const GroupDetailPage = lazyWithReload(loadGroupDetailPage)
 const SharedSimulationPage = lazyWithReload(() => import('./pages/SharedSimulationPage'))
 const SettingsPage = lazyWithReload(() => import('./pages/SettingsPage'))
 const AdminMetricsPage = lazyWithReload(() => import('./pages/AdminMetricsPage'))
@@ -76,7 +63,88 @@ function VisitorHome({
   )
 }
 
-type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated' | 'unavailable' | 'unknown'
+function VisitorRoutes({
+  status,
+  paintLandingEarly,
+  completeOneTap,
+}: {
+  status: AuthStatus
+  paintLandingEarly: boolean
+  completeOneTap?: CompleteOneTap
+}) {
+  return (
+    <Suspense fallback={null}>
+      <Routes>
+        <Route
+          path="/"
+          element={
+            <VisitorHome authResolved={status !== 'loading'} completeSignIn={completeOneTap} />
+          }
+        />
+        <Route path="/convite/:code" element={<InvitePage completeOneTap={completeOneTap} />} />
+        <Route
+          path="/grupo/:publicId"
+          element={<GroupJoinPage completeOneTap={completeOneTap} />}
+        />
+        <Route
+          path="/simulacao/:competitionId"
+          element={<SharedSimulationPage completeOneTap={completeOneTap} />}
+        />
+        <Route
+          path="/entrar"
+          element={paintLandingEarly ? null : <LoginPage completeOneTap={completeOneTap} />}
+        />
+        <Route path="*" element={paintLandingEarly ? null : <LoginPage />} />
+      </Routes>
+    </Suspense>
+  )
+}
+
+function AuthenticatedRoutes({
+  user,
+  onLogout,
+  onLogoutAll,
+}: {
+  user: User
+  onLogout: () => void
+  onLogoutAll: () => void
+}) {
+  const location = useLocation()
+  const fallback = authRouteKind(location.pathname) !== null ? <AuthRouteSkeleton /> : null
+  return (
+    <Suspense fallback={fallback}>
+      <Routes>
+        <Route path="/" element={<DashboardPage user={user} onLogout={onLogout} />} />
+        <Route path="/convite/:code" element={<InviteRedirect />} />
+        <Route path="/grupo/:publicId" element={<GroupJoinPage user={user} />} />
+        <Route
+          path="/grupos/:groupId"
+          element={<GroupDetailPage user={user} onLogout={onLogout} />}
+        />
+        <Route
+          path="/configuracoes"
+          element={<SettingsPage user={user} onLogout={onLogout} onLogoutAll={onLogoutAll} />}
+        />
+        <Route path="/simulacao/:competitionId" element={<SharedSimulationPage signedIn />} />
+        <Route path="/admin/metricas" element={<AdminMetricsPage />} />
+        <Route path="/admin/oportunidades" element={<AdminRadarPage />} />
+        <Route
+          path="/entrar"
+          element={
+            <Navigate
+              to={loggedInLoginTarget(
+                location.search,
+                location.key === 'default' && pageLoadedFromHistory(),
+              )}
+              replace
+            />
+          }
+        />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Suspense>
+  )
+}
 
 forgetVisitShapesOnExpiry()
 
@@ -112,13 +180,27 @@ export default function App({
   )
 }
 
+function usePrefetchAuthRoute(pathname: string) {
+  useEffect(() => {
+    if (!hasKnownSession()) return
+    const kind = authRouteKind(pathname)
+    const load =
+      kind === 'grupo' ? loadGroupDetailPage : kind === 'painel' ? loadDashboardPage : null
+    // A falha é do lazyWithReload, que baixa de novo e recupera quando a tela monta.
+    load?.().catch(() => undefined)
+  }, [pathname])
+}
+
 function AppRoutes({ landingPrerenderizada }: { landingPrerenderizada: boolean }) {
-  const [status, setStatus] = useState<AuthStatus>('loading')
-  const [user, setUser] = useState<User | null>(null)
-  const [retrying, setRetrying] = useState(false)
   const location = useLocation()
-  const navigate = useNavigate()
+  const session = useSessionCheck()
+  const { handleLogout, handleLoggedOutEverywhere } = useSessionEnd({
+    bumpSession: session.bumpSession,
+    setUser: session.setUser,
+    setStatus: session.setStatus,
+  })
   useGaPageView()
+  usePrefetchAuthRoute(location.pathname)
   const capturedLocation = useRef<string | null>(null)
 
   useEffect(() => {
@@ -131,203 +213,43 @@ function AppRoutes({ landingPrerenderizada }: { landingPrerenderizada: boolean }
 
   useEffect(() => captureEntryOrigin(), [])
 
-  const sessionCheck = useRef(0)
-  const checkSession = useCallback((afterSignIn?: () => void) => {
-    const check = ++sessionCheck.current
-    appQueryClient.clear()
-    return fetch(buildApiUrl('/auth/me'), { credentials: 'include' })
-      .then((res) => {
-        if (res.status >= 500) return null
-        if (!res.ok) throw rejectedSession(res.status)
-        return res.json() as Promise<{ user: User } | { authenticated: false }>
-      })
-      .then((data) => {
-        if (check !== sessionCheck.current) return
-        if (data === null) {
-          setStatus('unavailable')
-        } else if ('user' in data) {
-          afterSignIn?.()
-          clearSessionExpired()
-          setUser(data.user)
-          setStatus('authenticated')
-          setKnownSession(true)
-          const loginMethod = trackLoginIfPending(true)
-          if (loginMethod) maybeOfferPasskeyAfterGoogleLogin(loginMethod)
-          if (loginMethod || afterSignIn) resetOneTapAutoSelect()
-        } else {
-          setStatus('unauthenticated')
-          setKnownSession(false)
-          trackLoginIfPending(false)
-        }
-      })
-      .catch(() => {
-        if (check !== sessionCheck.current) return
-        setStatus('unknown')
-        trackLoginIfPending(false)
-      })
-      .finally(() => {
-        if (check === sessionCheck.current) setRetrying(false)
-      })
-  }, [])
+  const sessionKnown = hasKnownSession()
+  const loading = session.status === 'loading'
+  const paintLandingEarly = loading && landingPrerenderizada && !sessionKnown
+  const inviteOrJoin =
+    matchPath('/convite/:code', location.pathname) !== null ||
+    matchPath('/grupo/:publicId', location.pathname) !== null
+  const paintInviteEarly = loading && inviteOrJoin
+  const paintAuthSkeleton = loading && sessionKnown && authRouteKind(location.pathname) !== null
+  const publicRoute = location.pathname === '/' || inviteOrJoin
 
-  useEffect(() => {
-    void checkSession()
-  }, [checkSession])
+  if (loading && !paintLandingEarly && !paintInviteEarly && !paintAuthSkeleton) return null
 
-  const completeOneTap: CompleteOneTap = useCallback(
-    (target, isCurrent) =>
-      checkSession(() => {
-        if (!isCurrent()) return
-        const { pathname, search, hash } = new URL(target || '/', window.location.origin)
-        void navigate({ pathname, search, hash }, { replace: true })
-      }),
-    [checkSession, navigate],
-  )
-  const visitorOneTap = status === 'unauthenticated' ? completeOneTap : undefined
-
-  function retrySession() {
-    setRetrying(true)
-    checkSession()
-  }
-
-  const endSession = useCallback(
-    ({
-      clearDrafts = false,
-      beforeLeave,
-    }: { clearDrafts?: boolean; beforeLeave?: () => void } = {}) => {
-      sessionCheck.current++
-      if (clearDrafts) {
-        clearUserStorage()
-        clearSessionExpired()
-      }
-      appQueryClient.clear()
-      beforeLeave?.()
-      setUser(null)
-      setStatus('unauthenticated')
-    },
-    [],
-  )
-
-  useEffect(() => {
-    const onExpired = () => endSession()
-    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired)
-    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired)
-  }, [endSession])
-
-  function handleLogout() {
-    suppressOneTapAutoSelect()
-    clearSignupAttribution()
-    fetch(buildApiUrl('/auth/logout'), {
-      method: 'POST',
-      credentials: 'include',
-    })
-      .then(
-        (res) => res.ok,
-        () => false,
-      )
-      .then((confirmed) => {
-        endSession({
-          clearDrafts: true,
-          beforeLeave: confirmed
-            ? undefined
-            : () => {
-                notifyLogoutUnconfirmed()
-                navigate('/entrar', { replace: true })
-              },
-        })
-      })
-  }
-
-  function handleLoggedOutEverywhere() {
-    suppressOneTapAutoSelect()
-    clearSignupAttribution()
-    endSession({ clearDrafts: true })
-  }
-
-  const paintLandingEarly = status === 'loading' && landingPrerenderizada
-  const isInviteRoute = matchPath('/convite/:code', location.pathname) !== null
-  const isGroupJoinRoute = matchPath('/grupo/:publicId', location.pathname) !== null
-
-  const paintInviteEarly = status === 'loading' && (isInviteRoute || isGroupJoinRoute)
-
-  if (status === 'loading' && !paintLandingEarly && !paintInviteEarly) return null
-
-  const publicRoute = location.pathname === '/' || isInviteRoute || isGroupJoinRoute
-  if (status === 'unavailable' && (!publicRoute || hasKnownSession()))
+  if (session.status === 'unavailable' && (!publicRoute || sessionKnown)) {
     return (
       <Suspense fallback={null}>
-        <AuthUnavailable onRetry={retrySession} retrying={retrying} />
+        <AuthUnavailable onRetry={session.retrySession} retrying={session.retrying} />
       </Suspense>
     )
+  }
 
-  if (status !== 'authenticated')
+  if (paintAuthSkeleton) return <AuthRouteSkeleton />
+
+  if (session.user && session.status === 'authenticated') {
     return (
-      <Suspense fallback={null}>
-        <Routes>
-          <Route
-            path="/"
-            element={
-              <VisitorHome
-                authResolved={status !== 'loading'}
-                completeSignIn={visitorOneTap}
-              />
-            }
-          />
-          <Route path="/convite/:code" element={<InvitePage completeOneTap={visitorOneTap} />} />
-          <Route
-            path="/grupo/:publicId"
-            element={<GroupJoinPage completeOneTap={visitorOneTap} />}
-          />
-          <Route
-            path="/simulacao/:competitionId"
-            element={<SharedSimulationPage completeOneTap={visitorOneTap} />}
-          />
-          <Route
-            path="/entrar"
-            element={paintLandingEarly ? null : <LoginPage completeOneTap={visitorOneTap} />}
-          />
-          <Route path="*" element={paintLandingEarly ? null : <LoginPage />} />
-        </Routes>
-      </Suspense>
+      <AuthenticatedRoutes
+        user={session.user}
+        onLogout={handleLogout}
+        onLogoutAll={handleLoggedOutEverywhere}
+      />
     )
+  }
 
   return (
-    <Suspense fallback={null}>
-      <Routes>
-        <Route path="/" element={<DashboardPage user={user!} onLogout={handleLogout} />} />
-        <Route path="/convite/:code" element={<InviteRedirect />} />
-        <Route path="/grupo/:publicId" element={<GroupJoinPage user={user} />} />
-        <Route
-          path="/grupos/:groupId"
-          element={<GroupDetailPage user={user!} onLogout={handleLogout} />}
-        />
-        <Route
-          path="/configuracoes"
-          element={
-            <SettingsPage
-              user={user!}
-              onLogout={handleLogout}
-              onLogoutAll={handleLoggedOutEverywhere}
-            />
-          }
-        />
-        <Route path="/simulacao/:competitionId" element={<SharedSimulationPage signedIn />} />
-        <Route path="/admin/metricas" element={<AdminMetricsPage />} />
-        <Route path="/admin/oportunidades" element={<AdminRadarPage />} />
-        <Route
-          path="/entrar"
-          element={
-            <Navigate
-              to={loggedInLoginTarget(
-                location.search,
-                location.key === 'default' && pageLoadedFromHistory(),
-              )}
-              replace
-            />
-          }
-        />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </Suspense>
+    <VisitorRoutes
+      status={session.status}
+      paintLandingEarly={paintLandingEarly}
+      completeOneTap={session.visitorOneTap}
+    />
   )
 }
