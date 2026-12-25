@@ -228,6 +228,8 @@ export function settleDraftEntries(entries: DraftEntries, settled: SettledDraft[
   return { drafts, penaltyDrafts }
 }
 
+export const UNLOADED_PREDICTIONS = new Map<string, Prediction>()
+
 /**
  * Tira os rascunhos digitados sobre um palpite salvo que depois mudou. Sem
  * nada a tirar, devolve o mesmo objeto e o estado não muda.
