@@ -114,8 +114,8 @@ tirar do arquivo no R2 os eventos de negócio e de segurança, como `account_cre
    linhas ou mais (o que pode acontecer já na primeira página), o export lê só os eventos fora
    da lista de volume dali em diante (`blob1 NOT IN`, até 2 páginas). Uma última consulta,
    agrupada por `blob1`, diz quais tipos de volume ainda tinham linhas sem ler. A lista de
-   volume é `oauth_error`, `matches_cache`, `request_perf`, `provider_http_attempt` e
-   `poller_run`, e está em `VOLUME_EVENT_TYPES`, em `export.ts`.
+   volume é `oauth_error`, `login_failure`, `invite_opened`, `matches_cache`, `request_perf`,
+   `provider_http_attempt` e `poller_run`, e está em `VOLUME_EVENT_TYPES`, em `export.ts`.
 
 O arquivo nunca passa de 30 mil linhas e fica em ordem de tempo. A cada página de negócio, as
 linhas de volume mais recentes da primeira fase saem até o total caber no teto, então os

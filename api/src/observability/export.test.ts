@@ -593,7 +593,7 @@ describe('eventos de negócio e de segurança no dia truncado', () => {
 
   it('volume de um tipo de negócio além do teto deixa o dia aberto', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const flood: AeRow[] = oauthNoise(52_000).map((r) => ({ ...r, blob1: 'login_failure' }))
+    const flood: AeRow[] = oauthNoise(52_000).map((r) => ({ ...r, blob1: 'prediction_saved' }))
     vi.stubGlobal('fetch', fakeAe(flood))
     const { bucket, store } = fakeBucket()
 
@@ -601,6 +601,41 @@ describe('eventos de negócio e de segurança no dia truncado', () => {
 
     expect(store.get(key)?.customMetadata?.complete).toBe('0')
   })
+
+  it.each([
+    { eventType: 'login_failure', count: 43_200 },
+    { eventType: 'invite_opened', count: 50_000 },
+  ])(
+    '$count linhas de $eventType no dia preservam os eventos de negócio e segurança no arquivo',
+    async ({ eventType, count }) => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      vi.spyOn(console, 'info').mockImplementation(() => {})
+      const flood: AeRow[] = Array.from({ length: count }, (_, i) => ({
+        timestamp: at(Math.floor(i / 2)),
+        blob1: eventType,
+      }))
+      const securityAndBusiness: AeRow[] = [
+        { timestamp: '2026-06-20 10:00:00', blob1: 'account_created', blob2: 'sintetico' },
+        { timestamp: '2026-06-20 20:00:00', blob1: 'logout_all', blob2: 'hash-1' },
+        { timestamp: '2026-06-20 21:00:00', blob1: 'group_deleted', blob2: 'g-1' },
+        { timestamp: '2026-06-20 22:00:00', blob1: 'security_storage_error', blob2: 'request_limits' },
+      ]
+      vi.stubGlobal('fetch', fakeAe([...flood, ...securityAndBusiness]))
+      const { bucket, store } = fakeBucket()
+
+      await exportRecentDays(envWith(bucket), new Date('2026-06-22T00:05:00Z'), 2)
+
+      const rows = lines(store.get(key)?.body).map((l) => JSON.parse(l) as AeRow)
+      expect(rows.length).toBeLessThanOrEqual(30_000)
+      for (const expected of securityAndBusiness) {
+        expect(rows.filter((r) => r.blob1 === expected.blob1)).toHaveLength(1)
+      }
+      expect(store.get(key)?.customMetadata).toMatchObject({
+        complete: '1',
+        truncatedTypes: eventType,
+      })
+    },
+  )
 
   it('dia sem excesso sai idêntico ao export de uma consulta só, na ordem do AE', async () => {
     const rows: AeRow[] = [

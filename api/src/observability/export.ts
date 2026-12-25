@@ -12,6 +12,8 @@ const DAY_ROW_CAP = MAX_PAGES * ROW_LIMIT
 
 const VOLUME_EVENT_TYPES = [
   'oauth_error',
+  'login_failure',
+  'invite_opened',
   'matches_cache',
   'request_perf',
   'provider_http_attempt',
