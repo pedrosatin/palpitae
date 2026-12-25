@@ -371,15 +371,18 @@ orçamento esgotado, a API responde 429 com `Retry-After` até a virada, antes d
 balde por minuto, sem gravar no D1.
 
 Requisições sem sessão válida também têm orçamento diário de escrita no D1 por
-identidade (sem balde global único): 2 mil linhas escritas por dia por IP (ou
-prefixo `/64` em IPv6) e para o balde de Workers de terceiros
-(`proxy:anonymous:worker`), substituível por `D1_DAILY_ROWS_WRITTEN_PER_ANON`, e
-10 mil linhas escritas por dia para o balde compartilhado do próprio proxy sem
-segredo (`proxy:anonymous:frontend`). Cada requisição anônima aceita soma 4 linhas
-do limitador (2 do balde por minuto e 2 do balde diário) mais as linhas gravadas
-pela rota, o que dá 500 leituras anônimas por dia por IP (2% da cota) e 2.500 no
-balde de contingência do front. Com o orçamento esgotado, a API responde 429 com
-`Retry-After` até a virada sem gravar no D1. Nas escritas em lote de `POST /predictions/replicate`,
+identidade (sem balde global único), separado entre tráfego comum e rotas de
+login (`oauth`: `/auth/google*`, `/auth/callback*`, `/auth/passkeys/login*`) para
+que leituras anônimas numa rede compartilhada não bloqueiem a entrada dos demais:
+2 mil linhas escritas por dia em leituras/escritas comuns (`D1_DAILY_ROWS_WRITTEN_PER_ANON`,
+500 leituras/dia, 2% da cota) e 1,5 mil linhas por dia em `oauth`
+(`D1_DAILY_ROWS_WRITTEN_PER_ANON_OAUTH`, ~100 logins completos/dia, 1,5% da cota)
+por IP (ou prefixo `/64` em IPv6) e para `proxy:anonymous:worker` — no máximo
+3,5% da cota somando os dois baldes. O balde de contingência do próprio proxy sem
+segredo (`proxy:anonymous:frontend`) recebe 10 mil linhas/dia no comum e 7,5 mil
+em `oauth`. Cada requisição anônima aceita soma 4 linhas do limitador (2 do balde
+por minuto e 2 do balde diário) mais as linhas gravadas pela rota. Com o orçamento
+esgotado, a API responde 429 com `Retry-After` até a virada sem gravar no D1. Nas escritas em lote de `POST /predictions/replicate`,
 `POST /predictions/import` e `PUT /predictions/bulk`, o handler confere o número
 de instruções planejadas contra o saldo restante de escrita antes do `db.batch`
 e recusa com 429 sem gravar nada quando o lote ultrapassa o saldo. A conta é de 1

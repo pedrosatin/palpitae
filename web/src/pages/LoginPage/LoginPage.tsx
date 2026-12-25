@@ -21,7 +21,13 @@ function consumeLoginNotice(): string | null {
   return sessionExpired ? SESSION_EXPIRED_NOTICE : null
 }
 
-export default function LoginPage({ completeOneTap }: { completeOneTap?: CompleteOneTap }) {
+export default function LoginPage({
+  completeOneTap,
+  completePasskey,
+}: {
+  completeOneTap?: CompleteOneTap
+  completePasskey?: CompleteOneTap
+}) {
   useDocumentTitle('Entrar')
 
   const [notice] = useState(consumeLoginNotice)
@@ -36,7 +42,7 @@ export default function LoginPage({ completeOneTap }: { completeOneTap?: Complet
       </div>
 
       <PublicGoogleLogin completeOneTap={completeOneTap}>
-        <PasskeyLoginButton completeSignIn={completeOneTap} />
+        <PasskeyLoginButton completeSignIn={completePasskey ?? completeOneTap} />
       </PublicGoogleLogin>
 
       <Link to="/" className={styles.landingLink} onClick={() => trackEvent('click_login_conheca')}>

@@ -53,6 +53,8 @@ const DAILY_D1_ROWS = { read: 250_000, written: 5_000 }
 export const DAILY_READ_COST_PER_REQUEST = 200
 const DAILY_ANON_WRITTEN = 2_000
 const DAILY_ANON_SHARED_WRITTEN = 10_000
+const DAILY_ANON_OAUTH_WRITTEN = 1_500
+const DAILY_ANON_SHARED_OAUTH_WRITTEN = 7_500
 
 // Linhas que a gravação do balde diário escreve para cada linha do balde, com a linha
 // e a entrada dela no índice de expiração. A própria gravação não tem como se medir.
@@ -89,9 +91,18 @@ export function dailyD1Limits(env: {
 }
 
 function dailyAnonWriteLimit(
-  env: { D1_DAILY_ROWS_WRITTEN_PER_ANON?: string },
+  env: { D1_DAILY_ROWS_WRITTEN_PER_ANON?: string; D1_DAILY_ROWS_WRITTEN_PER_ANON_OAUTH?: string },
+  category: Category,
   shared: boolean,
 ): number {
+  if (category === 'oauth') {
+    if (shared) return DAILY_ANON_SHARED_OAUTH_WRITTEN
+    return rowLimit(
+      'D1_DAILY_ROWS_WRITTEN_PER_ANON_OAUTH',
+      env.D1_DAILY_ROWS_WRITTEN_PER_ANON_OAUTH,
+      DAILY_ANON_OAUTH_WRITTEN,
+    )
+  }
   if (shared) return DAILY_ANON_SHARED_WRITTEN
   return rowLimit(
     'D1_DAILY_ROWS_WRITTEN_PER_ANON',
@@ -438,8 +449,9 @@ export const requestLimits = createMiddleware<AppContext>(async (c, next) => {
         budget = { keys: daily, limits: dailyD1Limits(c.env) }
       }
     } else if (!userId) {
-      anonDailyKey = await bucketKey(c.env.JWT_SECRET, `d1_written:${identity}`)
-      budget = { key: anonDailyKey, limit: dailyAnonWriteLimit(c.env, shared) }
+      const anonPrefix = category === 'oauth' ? 'd1_written_oauth' : 'd1_written'
+      anonDailyKey = await bucketKey(c.env.JWT_SECRET, `${anonPrefix}:${identity}`)
+      budget = { key: anonDailyKey, limit: dailyAnonWriteLimit(c.env, category, shared) }
     }
     const key = await bucketKey(c.env.JWT_SECRET, `${category}:${identity}`)
     const verdict = await consumeWithinBudget(db, budget, key, limit, now)

@@ -496,7 +496,7 @@ describe('custo fixo de leituras baratas e orçamento diário anônimo', () => {
   it('conta as gravações da rota no orçamento diário anônimo', async () => {
     freezeAt('2026-11-13T12:00:00Z')
     const { env, rows } = await fixture({
-      D1_DAILY_ROWS_WRITTEN_PER_ANON: '20',
+      D1_DAILY_ROWS_WRITTEN_PER_ANON_OAUTH: '20',
     } as Partial<Env>)
     rows.written = 2
     const ctx = {
@@ -523,5 +523,87 @@ describe('custo fixo de leituras baratas e orçamento diário anônimo', () => {
     const refused = await call()
     expect(refused.status).toBe(429)
     expect(((await refused.json()) as { error: string }).error).toMatch(/limite diário/i)
+  })
+
+  it('orçamento comum esgotado no IP não bloqueia rotas de login no mesmo IP', async () => {
+    freezeAt('2026-11-13T12:00:00Z')
+    const { env } = await fixture({
+      D1_DAILY_ROWS_WRITTEN_PER_ANON: '40',
+      GOOGLE_CLIENT_ID: 'google-client-id',
+    } as Partial<Env>)
+    const ctx = {
+      waitUntil: vi.fn(),
+      passThroughOnException: vi.fn(),
+      props: {},
+    } as unknown as ExecutionContext
+    const ip = '198.51.100.77'
+    const call = (path: string, method = 'GET', extraHeaders: Record<string, string> = {}) =>
+      worker.fetch(
+        new Request(`https://api.palpitae.com.br${path}`, {
+          method,
+          headers: { 'CF-Connecting-IP': ip, ...extraHeaders },
+        }),
+        env,
+        ctx,
+      )
+
+    for (let i = 0; i < 10; i++) {
+      expect((await call('/public/competitions')).status).toBe(200)
+    }
+    expect((await call('/public/competitions')).status).toBe(429)
+    expect((await call('/auth/me')).status).toBe(429)
+
+    expect((await call('/auth/google')).status).toBe(302)
+    expect((await call('/auth/google/one-tap')).status).toBe(200)
+    expect(
+      (await call('/auth/passkeys/login/options', 'POST', { Origin: env.FRONTEND_URL })).status,
+    ).toBe(200)
+  })
+
+  it('orçamento diário de login corta o próprio IP sem bloquear leituras comuns nem outro IP', async () => {
+    freezeAt('2026-11-13T23:50:00Z')
+    const { sqlite, env } = await fixture({
+      D1_DAILY_ROWS_WRITTEN_PER_ANON_OAUTH: '20',
+      GOOGLE_CLIENT_ID: 'google-client-id',
+    } as Partial<Env>)
+    const ctx = {
+      waitUntil: vi.fn(),
+      passThroughOnException: vi.fn(),
+      props: {},
+    } as unknown as ExecutionContext
+    const call = (path: string, ip: string) =>
+      worker.fetch(
+        new Request(`https://api.palpitae.com.br${path}`, {
+          headers: { 'CF-Connecting-IP': ip },
+        }),
+        env,
+        ctx,
+      )
+
+    for (let i = 0; i < 5; i++) {
+      expect((await call('/auth/google/one-tap', '198.51.100.88')).status).toBe(200)
+    }
+    const refused = await call('/auth/google/one-tap', '198.51.100.88')
+    expect(refused.status).toBe(429)
+    expect(refused.headers.get('Retry-After')).toBe(String(10 * 60))
+    const body = (await refused.json()) as { error: string }
+    expect(body.error).toMatch(/limite diário/i)
+
+    const oauthDailyKey = await bucketKey(env.JWT_SECRET, 'd1_written_oauth:ip:198.51.100.88')
+    const hitsBefore = (
+      sqlite.prepare('SELECT hits FROM request_limits WHERE bucket_key = ?').get(oauthDailyKey) as {
+        hits: number
+      }
+    ).hits
+    expect((await call('/auth/google', '198.51.100.88')).status).toBe(429)
+    const hitsAfter = (
+      sqlite.prepare('SELECT hits FROM request_limits WHERE bucket_key = ?').get(oauthDailyKey) as {
+        hits: number
+      }
+    ).hits
+    expect(hitsAfter).toBe(hitsBefore)
+
+    expect((await call('/public/competitions', '198.51.100.88')).status).toBe(200)
+    expect((await call('/auth/google/one-tap', '198.51.100.89')).status).toBe(200)
   })
 })
