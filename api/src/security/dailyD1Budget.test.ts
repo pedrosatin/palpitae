@@ -89,8 +89,9 @@ async function fixture(vars: Partial<Env> = {}) {
       ]),
     ),
   )
+  const waitUntil = vi.fn()
   const ctx = {
-    waitUntil: vi.fn(),
+    waitUntil,
     passThroughOnException: vi.fn(),
     props: {},
   } as unknown as ExecutionContext
@@ -129,7 +130,7 @@ async function fixture(vars: Partial<Env> = {}) {
       | undefined
     return row?.hits
   }
-  return { sqlite, env, ctx, rows, request, untilRefused, dailyHits }
+  return { sqlite, env, waitUntil, rows, request, untilRefused, dailyHits }
 }
 
 function unavailable(): D1PreparedStatement {
@@ -273,11 +274,11 @@ describe('linhas que o balde diário grava', () => {
   })
 
   it('a leitura responde sem esperar a cobrança do dia, e a gravação espera', async () => {
-    const { ctx, request } = await fixture()
+    const { waitUntil, request } = await fixture()
     expect((await request('/auth/me', 'heavy')).status).toBe(200)
-    expect(ctx.waitUntil).toHaveBeenCalledTimes(1)
+    expect(waitUntil).toHaveBeenCalledTimes(1)
     expect((await request('/predictions', 'heavy', 'PUT', PREDICTION)).status).toBe(200)
-    expect(ctx.waitUntil).toHaveBeenCalledTimes(1)
+    expect(waitUntil).toHaveBeenCalledTimes(1)
   })
 
   it('as consultas do próprio limitador ficam fora da medição', async () => {

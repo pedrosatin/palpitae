@@ -9,11 +9,11 @@ import {
   bucketKey,
   CLIENT_IP_HEADER,
   clearExpiredSecurityRecords,
-  consumeLimit,
   ipBucketIdentity,
   PROXY_SECRET_HEADER,
   SHARED_PROXY_LIMITS,
 } from './limits'
+import { consumeLimit } from './requestBuckets'
 import type { Env } from '../types'
 import { createSqliteD1 } from '../testing/sqliteD1'
 

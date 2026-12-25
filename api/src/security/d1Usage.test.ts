@@ -3,12 +3,8 @@ import type { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { reportD1Rows } from '../testing/d1RowsReported'
 import { createSqliteD1 } from '../testing/sqliteD1'
-import {
-  chargeDailyBudget,
-  consumeWithinBudget,
-  DAILY_BUCKET_ROWS_WRITTEN_PER_ROW,
-  dailyD1Limits,
-} from './limits'
+import { chargeDailyBudget, DAILY_BUCKET_ROWS_WRITTEN_PER_ROW, dailyD1Limits } from './limits'
+import { consumeWithinBudget } from './requestBuckets'
 import { meterD1Rows, type D1RowUsage } from './d1Usage'
 
 const handles: DatabaseSync[] = []

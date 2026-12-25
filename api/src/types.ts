@@ -1,6 +1,6 @@
 import type { AccountIdentity } from './auth/permissions'
 import type { SessionPayload } from './auth/session'
-import type { DailyKeys } from './security/limits'
+import type { DailyKeys } from './security/requestBuckets'
 
 export type Env = {
   DB: D1Database
