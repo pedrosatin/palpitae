@@ -76,24 +76,25 @@ const LIVE_MATCH_SQL = `m.status = 'live' AND m.postponed = 0 AND ${NUMBERED_ROU
 
 const UNSCORED_MATCH_SQL = `m.postponed = 0 AND (m.status != 'finished' OR m.scored_at IS NULL)`
 
-const ROUNDS_TO_REFRESH_SQL = `SELECT DISTINCT m.competition_id, m.round
+const ROUNDS_TO_REFRESH_SQL = `WITH stored AS MATERIALIZED (
+    SELECT s.competition_id, s.round, MAX(s.updated_at) AS updated_at
+    FROM live_round_snapshots s
+    JOIN groups g ON g.id = s.group_id AND g.competition_id = s.competition_id
+    WHERE g.deleted_at IS NULL
+    GROUP BY s.competition_id, s.round)
+  SELECT DISTINCT m.competition_id, m.round
   FROM matches m
   WHERE ${LIVE_MATCH_SQL}
   UNION
   SELECT s.competition_id, s.round
-  FROM live_round_snapshots s
-  WHERE NOT EXISTS (
-      SELECT 1 FROM matches m
-      WHERE m.competition_id = s.competition_id AND ${LIVE_MATCH_SQL})
-    AND EXISTS (
-      SELECT 1 FROM matches m
-      WHERE m.competition_id = s.competition_id AND m.round = s.round
-        AND ${UNSCORED_MATCH_SQL})
-    AND EXISTS (
-      SELECT 1 FROM matches m
-      WHERE m.competition_id = s.competition_id AND m.round = s.round
-        AND m.postponed = 0 AND m.status = 'finished'
-        AND (m.scored_at IS NULL OR julianday(m.scored_at) >= julianday(s.updated_at)))`
+  FROM stored s
+  JOIN matches m ON m.competition_id = s.competition_id AND m.round = s.round
+  WHERE m.postponed = 0
+    AND s.competition_id NOT IN (SELECT m.competition_id FROM matches m WHERE ${LIVE_MATCH_SQL})
+  GROUP BY s.competition_id, s.round
+  HAVING MAX(${UNSCORED_MATCH_SQL})
+    AND MAX(m.status = 'finished'
+      AND (m.scored_at IS NULL OR julianday(m.scored_at) >= julianday(s.updated_at)))`
 
 const GROUPS_FOR_ROUND_SQL = `SELECT g.id AS group_id, g.competition_id, ? AS round
   FROM groups g

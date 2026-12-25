@@ -327,6 +327,44 @@ describe('refreshLiveRoundSnapshots', () => {
     expect((await refreshLiveRoundSnapshots(db, '2026-03-01T18:00:00.000Z')).upserted).toBe(0)
   })
 
+  it.each([
+    ['de grupo excluído', `UPDATE groups SET deleted_at = '2026-03-01T16:00:00Z' WHERE id = 'g2'`],
+    ['de grupo que mudou de competição', `UPDATE groups SET competition_id = 'c2' WHERE id = 'g2'`],
+    ['de grupo sem membros', `DELETE FROM group_members WHERE group_id = 'g2'`],
+    [
+      'atrasada em grupo ativo',
+      `CREATE TRIGGER congela BEFORE UPDATE ON live_round_snapshots
+       WHEN OLD.group_id = 'g2' BEGIN SELECT RAISE(IGNORE); END`,
+    ],
+  ])('para de regravar depois do placar final com parcial %s', async (_, change) => {
+    const { sqlite, db } = setup()
+    sqlite.exec(`
+      INSERT INTO competitions (id,name,slug,status) VALUES ('c2','C2','test-c2','ongoing');
+      INSERT INTO groups (id,name,competition_id,owner_user_id,invite_code)
+        VALUES ('g2','Outro','c','ana','EFGH-1234');
+      INSERT INTO group_members (id,group_id,user_id,role) VALUES ('m4','g2','ana','owner');
+    `)
+    expect((await refreshLiveRoundSnapshots(db, '2026-03-01T15:30:00Z')).upserted).toBe(2)
+    sqlite.exec(change)
+    sqlite.exec(`UPDATE matches SET status = 'finished', home_score = 1, away_score = 1,
+      scored_at = '2026-03-01 16:55:00' WHERE id = 'm-live'`)
+
+    expect((await refreshLiveRoundSnapshots(db, '2026-03-01T17:00:00Z')).upserted).toBeGreaterThan(0)
+    expect((await refreshLiveRoundSnapshots(db, '2026-03-01T17:30:00Z')).upserted).toBe(0)
+    expect((await refreshLiveRoundSnapshots(db, '2026-03-01T18:00:00Z')).upserted).toBe(0)
+    expect(await readLivePartial(db, 'g1')).toMatchObject({ updated_at: '2026-03-01T17:00:00Z' })
+  })
+
+  it('não refaz nada quando só um grupo excluído tem parcial', async () => {
+    const { sqlite, db } = setup()
+    await refreshLiveRoundSnapshots(db, '2026-03-01T15:30:00Z')
+    sqlite.exec(`
+      UPDATE groups SET deleted_at = '2026-03-01T16:00:00Z' WHERE id = 'g1';
+      UPDATE matches SET status = 'finished', scored_at = '2026-03-01 16:55:00' WHERE id = 'm-live';
+    `)
+    expect((await refreshLiveRoundSnapshots(db, '2026-03-01T17:00:00Z')).upserted).toBe(0)
+  })
+
   it('refaz só a rodada ao vivo quando a parcial guardada é de outra rodada da competição', async () => {
     const { sqlite, db } = setup()
     await refreshLiveRoundSnapshots(db, '2026-03-01T15:30:00Z')
