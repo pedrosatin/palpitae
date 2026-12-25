@@ -21,7 +21,7 @@ import {
 } from '../../lib/competitionMatches'
 import { invalidateGroupPredictions } from '../../lib/groupPredictions'
 import { groupsListQueryOptions, invalidateGroupsList } from '../../lib/groupsList'
-import { isMatchLocked } from '../../lib/predictionDrafts'
+import { isMatchLocked, UNLOADED_PREDICTIONS } from '../../lib/predictionDrafts'
 import type { PredictionMap } from '../../lib/predictionOptimistic'
 import { draftStorageKey } from '../../lib/predictionDraftStorage'
 import { acceptsFrom } from '../../lib/predictionCopy'
@@ -111,7 +111,7 @@ function usePredictionsFetch(
   confirmedRef: MutableRefObject<PredictionMap>,
 ) {
   const matchesQuery = useQuery(competitionMatchesQueryOptions(competitionId))
-  const [predictions, setPredictions] = useState<PredictionMap>(new Map())
+  const [predictions, setPredictions] = useState<PredictionMap>(UNLOADED_PREDICTIONS)
   const [importCompleted, setImportCompleted] = useState(false)
   const [importSources, setImportSources] = useState<ImportSources>(null)
   const [predictionsLoading, setPredictionsLoading] = useState(true)

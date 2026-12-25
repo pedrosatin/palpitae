@@ -7,6 +7,7 @@ import {
   roundsWithDrafts,
   savedBase,
   settleDraftEntries,
+  UNLOADED_PREDICTIONS,
   type DraftEntries,
   type PenaltyWinner,
   type SettledDraft,
@@ -46,6 +47,7 @@ export function usePredictionDrafts(
   const matchesLoaded = matches.length > 0
 
   useEffect(() => {
+    if (predictions === UNLOADED_PREDICTIONS) return
     if (matchesLoaded) setEntries((prev) => dropStaleDrafts(prev, predictions))
   }, [matchesLoaded, predictions])
 
@@ -58,8 +60,9 @@ export function usePredictionDrafts(
   const unsavedRounds = useMemo(() => roundsWithDrafts(matches, kept), [matches, kept])
 
   useEffect(() => {
-    if (storageKey && matchesLoaded) writeStoredDrafts(storageKey, kept)
-  }, [storageKey, matchesLoaded, kept])
+    if (storageKey && matchesLoaded && predictions !== UNLOADED_PREDICTIONS)
+      writeStoredDrafts(storageKey, kept)
+  }, [storageKey, matchesLoaded, predictions, kept])
   useBeforeUnloadWarning(unsavedDrafts.drafts.size + unsavedDrafts.penaltyDrafts.size > 0)
 
   function entryFor<T>(matchId: string, value: T) {

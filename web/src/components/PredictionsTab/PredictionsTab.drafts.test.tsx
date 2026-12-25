@@ -118,6 +118,32 @@ describe('PredictionsTab – rascunho guardado no navegador', () => {
     expect(screen.getByLabelText('Placar Argentina')).toHaveValue(1)
   })
 
+  it('restaura o placar alterado quando os jogos chegam antes dos palpites', async () => {
+    mockApi([makeMatch({ id: 'm1' })], [saved()])
+    storeDraft({ m1: { home: '1', away: '1' } }, {}, savedBase(saved()))
+    const before = localStorage.getItem(KEY)
+    const respond = vi.mocked(globalThis.fetch).getMockImplementation()!
+    let sendPredictions = () => {}
+    const waiting = new Promise<void>((resolve) => {
+      sendPredictions = resolve
+    })
+    vi.mocked(globalThis.fetch).mockImplementation(async (url, init) => {
+      const target = url instanceof Request ? url.url : String(url)
+      if (target.includes('/predictions?')) await waiting
+      return respond(url, init)
+    })
+
+    const { queryClient } = renderTab()
+    await waitFor(() => expect(queryClient.getQueryData(['matches', 'c1'])).toBeDefined())
+    await act(async () => {})
+    expect(localStorage.getItem(KEY)).toBe(before)
+
+    await act(async () => sendPredictions())
+    expect(await screen.findByRole('button', { name: 'Salvar 1 palpite' })).toBeEnabled()
+    expect(screen.getByLabelText('Placar Argentina')).toHaveValue(1)
+    expect(storedIds()?.scores).toEqual(['m1'])
+  })
+
   it('descarta o rascunho quando o palpite salvo mudou em outro aparelho', async () => {
     const api = mockApi([makeMatch({ id: 'm1' })], [saved()])
     const user = userEvent.setup()
@@ -217,8 +243,8 @@ describe('PredictionsTab – rascunho guardado no navegador', () => {
   })
 
   it('mantém o storage intacto quando a busca dos palpites falha', async () => {
-    mockApi([makeMatch({ id: 'm1' })], [], { predictionsFail: true })
-    storeDraft({ m1: { home: '2', away: '1' } })
+    mockApi([makeMatch({ id: 'm1' }), makeMatch({ id: 'm2' })], [], { predictionsFail: true })
+    storeDraft({ m1: { home: '2', away: '1' } }, { m2: 'home' }, savedBase(saved()))
     const before = localStorage.getItem(KEY)
 
     renderTab()
