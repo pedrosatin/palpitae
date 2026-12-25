@@ -10,7 +10,7 @@ A coleta consultou a API ao vivo em 24 de outubro de 2026, sem autenticação, p
 
 O parâmetro `dates=YYYYMMDD` segue o dia do calendário local da liga (BRT), não o dia UTC de `events[].date`. Exemplos: a semifinal com kickoff `2026-05-21T00:00Z` responde em `dates=20260520`; a volta da final `2026-06-03T00:00Z` responde em `dates=20260602`; o jogo Vitória 1×0 Ceará (`2026-05-07T00:30Z`) responde em `dates=20260506`. Os curls da seção Reprodução usam a chave que devolve o evento, e o mando (`homeAway`) bate com o payload.
 
-O recorte de contrato deste spike está em `api/src/providers/__fixtures__/espn-bra-copa-do-nordeste-scoreboard.json`, no mesmo estilo das fixtures de copa e da Série B presentes nesta branch: campos pesados removidos (`details`, `odds`, `broadcasts`, `links`, `statistics`) e eventos de dias diferentes reunidos num único scoreboard. A fixture guarda 1 jogo de `group-stage` (Group C), 2 quartas em jogo único, 1 semifinal com `leg` 1 e o par ida/volta da final (`finals`). O calendário da fixture replica as 4 entradas de fase ao vivo. O teste `api/src/providers/espnFixtures.test.ts` (bloco `fixture ESPN bra.copa_do_nordeste`) fixa os campos que sustentam o veredito.
+O recorte de contrato deste spike está em `api/src/providers/__fixtures__/espn-bra-copa-do-nordeste-scoreboard.json`, no mesmo estilo das fixtures de copa e da Série B presentes nesta branch: campos pesados removidos (`details`, `odds`, `broadcasts`, `links`, `statistics`) e eventos de dias diferentes reunidos num único scoreboard. A fixture guarda 1 jogo de `group-stage` (Group C), 2 quartas em jogo único, 1 semifinal com `leg` 1 e o par ida/volta da final (`finals`). O calendário da fixture replica as 4 entradas de fase ao vivo.
 
 ## Slug e descoberta
 
