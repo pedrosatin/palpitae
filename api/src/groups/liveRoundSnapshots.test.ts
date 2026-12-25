@@ -288,6 +288,58 @@ describe('refreshLiveRoundSnapshots', () => {
     ).toEqual({ n: 0 })
   })
 
+  it('refaz a parcial com o placar final quando o último jogo ao vivo encerra e a rodada continua', async () => {
+    const { sqlite, db } = setup()
+    sqlite.exec(`INSERT INTO leaderboard (group_id,user_id,total_points,exact_hits) VALUES
+      ('g1','ana',3,1), ('g1','bia',0,0), ('g1','cia',1,0)`)
+    await refreshLiveRoundSnapshots(db, '2026-03-01T15:30:00Z')
+    const before = await readLivePartial(db, 'g1')
+    if (before.status !== 'live') throw new Error('sem parcial')
+    expect(before.standings.find((s) => s.user_id === 'ana')?.season_points).toBe(6)
+
+    sqlite.exec(`
+      UPDATE matches SET status = 'finished', home_score = 1, away_score = 1, scored_at = '2026-03-01 16:55:00' WHERE id = 'm-live';
+    `)
+    const closed = await refreshLiveRoundSnapshots(db, '2026-03-01T17:00:00Z')
+    expect(closed).toEqual({ upserted: 1, deleted: 0, skipped: false })
+
+    const after = await readLivePartial(db, 'g1')
+    if (after.status !== 'live') throw new Error('sem parcial')
+    expect(after.updated_at).toBe('2026-03-01T17:00:00Z')
+    expect(after.standings.map((s) => [s.user_id, s.round_points, s.season_points])).toEqual([
+      ['ana', 3, 3],
+      ['cia', 1, 1],
+      ['bia', 0, 0],
+    ])
+
+    const idle = await refreshLiveRoundSnapshots(db, '2026-03-01T17:30:00Z')
+    expect(idle).toEqual({ upserted: 0, deleted: 0, skipped: false })
+  })
+
+  it('refaz a parcial no mesmo tick que pontua, com scored_at posterior ao início do tick, e depois para', async () => {
+    const { sqlite, db } = setup()
+    await refreshLiveRoundSnapshots(db, '2026-03-01T15:30:00.000Z')
+    sqlite.exec(`
+      UPDATE matches SET status = 'finished', home_score = 1, away_score = 1, scored_at = '2026-03-01 17:00:04' WHERE id = 'm-live';
+    `)
+    expect((await refreshLiveRoundSnapshots(db, '2026-03-01T17:00:00.000Z')).upserted).toBe(1)
+    await refreshLiveRoundSnapshots(db, '2026-03-01T17:30:00.000Z')
+    expect((await refreshLiveRoundSnapshots(db, '2026-03-01T18:00:00.000Z')).upserted).toBe(0)
+  })
+
+  it('refaz só a rodada ao vivo quando a parcial guardada é de outra rodada da competição', async () => {
+    const { sqlite, db } = setup()
+    await refreshLiveRoundSnapshots(db, '2026-03-01T15:30:00Z')
+    sqlite.exec(`
+      UPDATE matches SET status = 'finished', scored_at = NULL WHERE id = 'm-live';
+      INSERT INTO matches
+        (id,competition_id,external_id,provider,home_team_id,away_team_id,start_time,status,round,home_score,away_score)
+      VALUES ('m-next','c','m-next','test','h','v','2026-03-02T12:00:00Z','live','10',0,0);
+    `)
+    expect((await refreshLiveRoundSnapshots(db, '2026-03-02T12:30:00Z')).upserted).toBe(1)
+    expect(await readLivePartial(db, 'g1')).toMatchObject({ status: 'live', round: '10' })
+  })
+
   it('atualiza vários grupos ao vivo num tick com chamadas independentes de grupos', async () => {
     const { sqlite, db } = setup()
     sqlite.exec(`
