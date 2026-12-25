@@ -409,7 +409,7 @@ describe('App', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('com sessão conhecida e /auth/me atrasado, mostra o esqueleto e pede o código da tela', () => {
+  it('com sessão conhecida e /auth/me atrasado, mostra o esqueleto e pede o código da tela', async () => {
     localStorage.setItem('palpitae:sessao-conhecida', '1')
     fetchMock.mockImplementation(() => new Promise(() => {}))
 
@@ -420,7 +420,7 @@ describe('App', () => {
     )
 
     expect(screen.getByRole('status')).toHaveTextContent('Carregando...')
-    expect(screen.getByRole('banner')).toHaveAttribute('aria-busy', 'true')
+    expect(await screen.findByRole('banner')).toHaveAttribute('aria-busy', 'true')
     expect(screen.queryByRole('button', { name: 'Criar grupo' })).not.toBeInTheDocument()
     expect(loadDashboardPage).toHaveBeenCalled()
     expect(fetchMock).toHaveBeenCalledWith(`${config.apiUrl}/auth/me`, { credentials: 'include' })

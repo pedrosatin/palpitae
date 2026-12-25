@@ -12,7 +12,6 @@ import { trackEvent } from './analytics/ga'
 import { captureGuideOrigin } from './analytics/guideOrigin'
 import { captureEntryOrigin, captureInviteEntry } from './analytics/signupOrigin'
 import { useGaPageView } from './analytics/useGaPageView'
-import AuthRouteSkeleton from './components/AuthRouteSkeleton'
 import { RouteErrorBoundary } from './components/ErrorBoundary'
 import HomologBanner from './components/HomologBanner'
 import type { CompleteOneTap } from './components/PublicEntry/GoogleOneTap'
@@ -26,6 +25,7 @@ import { useSessionEnd } from './hooks/useSessionEnd'
 import LandingPage from './pages/LandingPage'
 import type { User } from './types'
 
+const FullAuthRouteSkeleton = lazyWithReload(() => import('./components/AuthRouteSkeleton'))
 const LoginPage = lazyWithReload(() => import('./pages/LoginPage'))
 const InvitePage = lazyWithReload(() => import('./pages/InvitePage'))
 const GroupJoinPage = lazyWithReload(() => import('./pages/GroupJoinPage/GroupJoinPage'))
@@ -261,5 +261,20 @@ function AppRoutes({ landingPrerenderizada }: { landingPrerenderizada: boolean }
       completeOneTap={session.visitorOneTap}
       completePasskey={session.completeOneTap}
     />
+  )
+}
+
+function AuthRouteSkeleton() {
+  const { pathname } = useLocation()
+  const preview = (
+    <main style={{ padding: '2rem', textAlign: 'center' }}>
+      <img src="/logo-text.svg" alt="Palpitae" width="128" />
+      <p role="status">{authRouteKind(pathname) === 'grupo' ? 'Carregando grupo...' : 'Carregando...'}</p>
+    </main>
+  )
+  return (
+    <Suspense fallback={preview}>
+      <FullAuthRouteSkeleton />
+    </Suspense>
   )
 }
