@@ -67,10 +67,12 @@ function VisitorRoutes({
   status,
   paintLandingEarly,
   completeOneTap,
+  completePasskey,
 }: {
   status: AuthStatus
   paintLandingEarly: boolean
   completeOneTap?: CompleteOneTap
+  completePasskey: CompleteOneTap
 }) {
   return (
     <Suspense fallback={null}>
@@ -92,9 +94,16 @@ function VisitorRoutes({
         />
         <Route
           path="/entrar"
-          element={paintLandingEarly ? null : <LoginPage completeOneTap={completeOneTap} />}
+          element={
+            paintLandingEarly ? null : (
+              <LoginPage completeOneTap={completeOneTap} completePasskey={completePasskey} />
+            )
+          }
         />
-        <Route path="*" element={paintLandingEarly ? null : <LoginPage />} />
+        <Route
+          path="*"
+          element={paintLandingEarly ? null : <LoginPage completePasskey={completePasskey} />}
+        />
       </Routes>
     </Suspense>
   )
@@ -250,6 +259,7 @@ function AppRoutes({ landingPrerenderizada }: { landingPrerenderizada: boolean }
       status={session.status}
       paintLandingEarly={paintLandingEarly}
       completeOneTap={session.visitorOneTap}
+      completePasskey={session.completeOneTap}
     />
   )
 }

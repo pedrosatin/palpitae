@@ -98,8 +98,16 @@ import { logError } from './observability/events'
 
 const env = {
   DB: {
-    prepare: () => ({ bind: () => ({ first: async () => ({ hits: 1 }) }) }),
-    batch: vi.fn(async () => []),
+    prepare: (sql: string) => ({
+      bind: () => ({
+        first: async () => ({ hits: 1 }),
+        all: async () => ({ results: sql.includes('INSERT INTO request_limits') ? [{ hits: 1 }] : [] }),
+        run: async () => ({ success: true }),
+      }),
+    }),
+    batch: vi.fn(async (statements: { all: () => Promise<unknown> }[]) =>
+      Promise.all(statements.map((statement) => statement.all())),
+    ),
   } as never,
   AE: { writeDataPoint: vi.fn() } as never,
   RESEND_API_KEY: 'rk',

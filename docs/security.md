@@ -286,7 +286,7 @@ que não estão na política: se isso aparecer, só as medições do GA são afe
 O limite do body é 64 KiB, aplicado antes da leitura do JSON. O endpoint bulk aceita
 até 100 palpites por requisição. As quotas usam uma janela fixa de 60 segundos:
 
-| Categoria | Por usuário ou IP | Balde anônimo compartilhado |
+| Categoria | Por usuário, IP ou Worker de terceiro | Balde compartilhado do front (sem segredo) |
 |---|---|---|
 | Início e callback de OAuth, GET e POST do One Tap, login com passkey | 30 | 300 |
 | Leituras | 300 | 3000 |
@@ -306,9 +306,10 @@ A identidade de cada requisição é uma só:
 - Sem sessão, vinda do proxy do Pages (ou da Function de preview de convite) com o
   segredo correto: o IP do visitante repassado em `X-Palpitae-Client-IP`.
 - Sem sessão, vinda de um Worker sem o segredo correto (header `CF-Worker` ou
-  `CF-Connecting-IP` igual ao endereço de saída dos Workers): um balde anônimo
-  compartilhado, com o teto da última coluna. São dois baldes separados: um para o
-  próprio front e outro para qualquer outro Worker. O balde do front reconhece o
+  `CF-Connecting-IP` igual ao endereço de saída dos Workers): dois baldes separados,
+  um para o próprio front (`proxy:anonymous:frontend`, com o teto compartilhado da
+  última coluna) e outro para qualquer Worker de terceiro (`proxy:anonymous:worker`,
+  com o teto comum de 300/60/30 por minuto). O balde do front reconhece o
   `CF-Worker` igual ao host do `FRONTEND_URL`, a um domínio pai dele ou ao
   `FRONTEND_WORKER_ZONE`. O valor dessa variável é `palpitae-web.pages.dev`, que a
   Cloudflare preenche no proxy do Pages. Por isso, sem o segredo, o front fica no
@@ -358,15 +359,30 @@ Cada usuário com sessão válida também tem um orçamento diário de linhas do
 250 mil lidas e 5 mil escritas, que vira à 00:00 UTC (ADR-022). O limitador soma o
 `rows_read` e o `rows_written` que o D1 informa nas consultas da sessão e do
 handler e guarda o total em `request_limits`. As consultas do próprio limitador
-ficam fora da conta, e a linha de escrita só é gravada quando a requisição
+ficam fora da medição, e a linha de escrita só é gravada quando a requisição
 escreveu. A conta de administrador (`isAdminUser`) não tem orçamento diário nem é
-somada, e segue sujeita ao limite por minuto. Nas demais contas, uma requisição só
-de leitura grava 4 linhas no D1, 2 do contador por
-minuto e 2 do balde de leitura, sem gastar o orçamento de escrita. A cota de 100
-mil escritas do Workers Free comporta 25 mil dessas requisições por dia. Uma
+somada, e segue sujeita ao limite por minuto. Nas demais contas, cada requisição
+que lê ou não escreve soma um custo fixo de 200 unidades ao balde diário de
+leitura (`rows_read + 200`): como cada leitura grava 4 linhas no D1 (2 do contador
+por minuto e 2 do balde diário), o corte vem em no máximo 1.250 leituras por dia
+(5 mil linhas gravadas, os 5% da cota), sem gastar o orçamento de escrita. Uma
 requisição que escreve `w` linhas cobra `w + 4` do orçamento de escrita. Com o
 orçamento esgotado, a API responde 429 com `Retry-After` até a virada, antes do
-balde por minuto. Nas escritas em lote de `POST /predictions/replicate`,
+balde por minuto, sem gravar no D1.
+
+Requisições sem sessão válida também têm orçamento diário de escrita no D1 por
+identidade (sem balde global único), separado entre tráfego comum e rotas de
+login (`oauth`: `/auth/google*`, `/auth/callback*`, `/auth/passkeys/login*`) para
+que leituras anônimas numa rede compartilhada não bloqueiem a entrada dos demais:
+2 mil linhas escritas por dia em leituras/escritas comuns (`D1_DAILY_ROWS_WRITTEN_PER_ANON`,
+500 leituras/dia, 2% da cota) e 1,5 mil linhas por dia em `oauth`
+(`D1_DAILY_ROWS_WRITTEN_PER_ANON_OAUTH`, ~100 logins completos/dia, 1,5% da cota)
+por IP (ou prefixo `/64` em IPv6) e para `proxy:anonymous:worker` — no máximo
+3,5% da cota somando os dois baldes. O balde de contingência do próprio proxy sem
+segredo (`proxy:anonymous:frontend`) recebe 10 mil linhas/dia no comum e 7,5 mil
+em `oauth`. Cada requisição anônima aceita soma 4 linhas do limitador (2 do balde
+por minuto e 2 do balde diário) mais as linhas gravadas pela rota. Com o orçamento
+esgotado, a API responde 429 com `Retry-After` até a virada sem gravar no D1. Nas escritas em lote de `POST /predictions/replicate`,
 `POST /predictions/import` e `PUT /predictions/bulk`, o handler confere o número
 de instruções planejadas contra o saldo restante de escrita antes do `db.batch`
 e recusa com 429 sem gravar nada quando o lote ultrapassa o saldo. A conta é de 1
