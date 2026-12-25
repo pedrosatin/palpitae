@@ -1,4 +1,5 @@
 import { matchPath, useLocation } from 'react-router-dom'
+import HeaderPlaceholder from './Header/HeaderPlaceholder'
 import SkipLink, { MAIN_CONTENT_ID } from './SkipLink'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import DashboardSkeleton from '../pages/DashboardPage/DashboardSkeleton'
@@ -40,6 +41,7 @@ export default function AuthRouteSkeleton() {
   return (
     <div className={dashboardStyles.root}>
       <SkipLink />
+      <HeaderPlaceholder />
       <main id={MAIN_CONTENT_ID} tabIndex={-1} className={dashboardStyles.main}>
         <DashboardSkeleton canCreateGroup={false} showPasskeyOffer />
       </main>

@@ -420,6 +420,8 @@ describe('App', () => {
     )
 
     expect(screen.getByRole('status')).toHaveTextContent('Carregando...')
+    expect(screen.getByRole('banner')).toHaveAttribute('aria-busy', 'true')
+    expect(screen.queryByRole('button', { name: 'Criar grupo' })).not.toBeInTheDocument()
     expect(loadDashboardPage).toHaveBeenCalled()
     expect(fetchMock).toHaveBeenCalledWith(`${config.apiUrl}/auth/me`, { credentials: 'include' })
     expect(fetchMock).toHaveBeenCalledTimes(1)
