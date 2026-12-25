@@ -16,10 +16,13 @@ for (const width of [320, 390, 900, 1280]) {
       })
 
       const main = page.getByRole('main')
-      const loading = main.getByText('Carregando grupo...')
       await page.goto(`/grupos/${DEMO.ownerGroupId}?tab=group-picks`)
-      await expect(loading).toBeVisible()
-      const loadingY = (await main.boundingBox())?.y
+      const measured = await page.waitForFunction(() => {
+        const loadingMain = document.querySelector('main')
+        if (!loadingMain?.textContent?.includes('Carregando grupo...')) return null
+        return { y: loadingMain.getBoundingClientRect().y }
+      })
+      const loadingY = (await measured.jsonValue())?.y
 
       await expect(page.getByRole('navigation', { name: 'Abas do grupo' })).toBeVisible()
       const loadedY = (await main.boundingBox())?.y

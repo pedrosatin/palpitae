@@ -111,9 +111,15 @@ async function pendingAnchors(page: Page, label: string, selectors: Record<strin
 }
 
 async function loadedAnchors(page: Page, label: string, selectors: Record<string, string>) {
-  await expect(page.getByText('Carregando grupo...')).toHaveCount(0, { timeout: 20000 })
-  await expect(page.getByText(label)).toHaveCount(0, { timeout: 20000 })
-  await expect(page.locator(`main :is(${Object.values(selectors).at(-1)!})`).first()).toBeVisible()
+  await page.waitForFunction(
+    ({ labels, wanted }) => {
+      const main = document.querySelector('main')
+      if (!main || labels.some((text) => document.body.innerText.includes(text))) return false
+      return wanted.every((selector) => main.querySelector(selector))
+    },
+    { labels: ['Carregando grupo...', label], wanted: Object.values(selectors) },
+    { timeout: 20000 },
+  )
   await page.waitForTimeout(500)
   return anchors(page, selectors)
 }
