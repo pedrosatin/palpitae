@@ -10,8 +10,14 @@ import { nonAdminUserId } from '../auth/permissions'
 import { sessionHash } from '../auth/session'
 import { logError } from '../observability/events'
 import { meterD1Rows, type D1RowUsage } from './d1Usage'
-
-const WINDOW_SECONDS = 60
+import {
+  consumeWithinBudget,
+  DAY_SECONDS,
+  dayStart,
+  WINDOW_SECONDS,
+  type DailyKeys,
+  type DailyLimits,
+} from './requestBuckets'
 
 type AnonymousCategory = 'read' | 'write' | 'oauth'
 type Category = AnonymousCategory | 'revocation'
@@ -42,8 +48,6 @@ const WORKER_EGRESS_IP = '2a06:98c0:3600::103'
 
 const IP_PATTERN = /^[0-9a-fA-F:.]{2,45}$/
 
-const DAY_SECONDS = 86_400
-
 const DAILY_D1_ROWS = { read: 250_000, written: 5_000 }
 
 // Linhas que a gravação do balde diário escreve para cada linha do balde, com a linha
@@ -52,32 +56,6 @@ const DAILY_D1_ROWS = { read: 250_000, written: 5_000 }
 export const DAILY_BUCKET_ROWS_WRITTEN_PER_ROW = 2
 
 const DAILY_BUDGET_EXEMPT = new Set(['/auth/logout', '/auth/logout-all'])
-
-export async function consumeLimit(
-  db: D1Database,
-  key: string,
-  limit: number,
-  now = Math.floor(Date.now() / 1000),
-): Promise<boolean> {
-  const windowStart = Math.floor(now / WINDOW_SECONDS) * WINDOW_SECONDS
-  const result = await db
-    .prepare(`INSERT INTO request_limits (bucket_key, window_start, hits, expires_at)
-      VALUES (?, ?, 1, ?)
-      ON CONFLICT (bucket_key) DO UPDATE SET
-        hits = CASE WHEN request_limits.window_start >= excluded.window_start
-          THEN request_limits.hits + 1 ELSE 1 END,
-        window_start = MAX(request_limits.window_start, excluded.window_start),
-        expires_at = MAX(request_limits.expires_at, excluded.expires_at)
-      WHERE request_limits.window_start < excluded.window_start
-         OR request_limits.hits < ?
-      RETURNING hits`)
-    .bind(key, windowStart, windowStart + WINDOW_SECONDS, limit)
-    .first<{ hits: number }>()
-  return result !== null && result.hits <= limit
-}
-
-export type DailyKeys = { read: string; written: string }
-type DailyLimits = { read: number; written: number }
 
 const DAILY_BUDGET_ERROR =
   'Você atingiu o limite diário de uso. Tente de novo depois das 21h, horário de Brasília.'
@@ -114,10 +92,6 @@ function rowLimit(name: string, raw: string | undefined, fallback: number): numb
   return fallback
 }
 
-function dayStart(now: number): number {
-  return Math.floor(now / DAY_SECONDS) * DAY_SECONDS
-}
-
 function dailyBudgetRetryAfter(now = Math.floor(Date.now() / 1000)): number {
   return dayStart(now) + DAY_SECONDS - now
 }
@@ -142,25 +116,6 @@ async function dailyBucketKeys(secret: string, userId: string): Promise<DailyKey
     bucketKey(secret, `d1_written:user:${userId}`),
   ])
   return { read, written }
-}
-
-/** Se o usuário já gastou no dia de hoje as linhas lidas ou escritas do orçamento. */
-export async function dailyBudgetExhausted(
-  db: D1Database,
-  keys: DailyKeys,
-  limits: DailyLimits,
-  now = Math.floor(Date.now() / 1000),
-): Promise<boolean> {
-  const { results } = await db
-    .prepare(
-      `SELECT bucket_key, hits FROM request_limits
-      WHERE bucket_key IN (?, ?) AND window_start >= ?`,
-    )
-    .bind(keys.read, keys.written, dayStart(now))
-    .all<{ bucket_key: string; hits: number }>()
-  return results.some((row) =>
-    row.bucket_key === keys.read ? row.hits >= limits.read : row.hits >= limits.written,
-  )
 }
 
 /**
@@ -399,6 +354,26 @@ function requestCategory(path: string, isRead: boolean): AnonymousCategory {
   return isRead ? 'read' : 'write'
 }
 
+// Sessão válida usa o usuário, exceto na revogação, que usa o hash do token.
+// O IP do proxy do Pages não identifica o visitante.
+async function requestBucket(
+  c: Context<AppContext>,
+  userId: string | null,
+  isRead: boolean,
+): Promise<{ category: Category; identity: string; limit: number }> {
+  const category = requestCategory(c.req.path, isRead)
+  if (!userId) {
+    const { identity, shared } = await anonymousIdentity(c)
+    return { category, identity, limit: (shared ? SHARED_PROXY_LIMITS : LIMITS)[category] }
+  }
+  const token = getCookie(c, cookieName(c.env, 'session'))
+  if (token && c.req.method === 'POST' && DAILY_BUDGET_EXEMPT.has(c.req.path)) {
+    const identity = `session:${await sessionHash(token)}`
+    return { category: 'revocation', identity, limit: LIMITS.revocation }
+  }
+  return { category, identity: `user:${userId}`, limit: LIMITS[category] }
+}
+
 export const requestLimits = createMiddleware<AppContext>(async (c, next) => {
   if (c.req.path === '/health' || c.req.method === 'OPTIONS') return next()
   const isRead = c.req.method === 'GET' || c.req.method === 'HEAD'
@@ -406,7 +381,6 @@ export const requestLimits = createMiddleware<AppContext>(async (c, next) => {
   if (!isRead && origin && origin !== c.env.FRONTEND_URL && origin !== safeOrigin(c.env.BASE_URL)) {
     return c.json({ error: 'Origem não autorizada' }, 403)
   }
-  let category: Category = requestCategory(c.req.path, isRead)
 
   // Daqui em diante as consultas da sessão e do handler passam pelo medidor. As do
   // próprio limitador usam `db`, sem medidor, e ficam fora do orçamento. O env é
@@ -416,26 +390,10 @@ export const requestLimits = createMiddleware<AppContext>(async (c, next) => {
   c.env = { ...c.env, DB: meterD1Rows(db, usage) }
   c.set('limiterDb', db)
 
-  // Sessão válida usa o usuário, exceto na revogação, que usa o hash do token.
-  // O IP do proxy do Pages não identifica o visitante.
   const session = await resolveSession(c)
   const userId = session && 'payload' in session ? session.payload.sub : null
-  let identity: string
-  let limit = LIMITS[category]
+  const { category, identity, limit } = await requestBucket(c, userId, isRead)
   let daily: DailyKeys | null = null
-  if (userId) {
-    if (c.req.method === 'POST' && DAILY_BUDGET_EXEMPT.has(c.req.path)) {
-      category = 'revocation'
-      identity = `session:${await sessionHash(getCookie(c, cookieName(c.env, 'session'))!)}`
-      limit = LIMITS[category]
-    } else {
-      identity = `user:${userId}`
-    }
-  } else {
-    const anonymous = await anonymousIdentity(c)
-    identity = anonymous.identity
-    if (anonymous.shared) limit = SHARED_PROXY_LIMITS[category]
-  }
 
   // Um só instante para a checagem e o Retry-After, que não podem cair em dias diferentes.
   const now = Math.floor(Date.now() / 1000)
@@ -444,17 +402,15 @@ export const requestLimits = createMiddleware<AppContext>(async (c, next) => {
     if (budgetedUserId) {
       daily = await dailyBucketKeys(c.env.JWT_SECRET, budgetedUserId)
       c.set('dailyKeys', daily)
-      // Vem antes do balde por minuto, que gravaria uma linha. A recusa por orçamento
-      // só lê.
-      if (
-        !DAILY_BUDGET_EXEMPT.has(c.req.path) &&
-        (await dailyBudgetExhausted(db, daily, dailyD1Limits(c.env), now))
-      ) {
-        return dailyBudgetExceededResponse(c, now)
-      }
     }
     const key = await bucketKey(c.env.JWT_SECRET, `${category}:${identity}`)
-    if (!(await consumeLimit(db, key, limit, now))) {
+    const budget =
+      daily && !DAILY_BUDGET_EXEMPT.has(c.req.path)
+        ? { keys: daily, limits: dailyD1Limits(c.env) }
+        : null
+    const verdict = await consumeWithinBudget(db, budget, key, limit, now)
+    if (verdict === 'budget') return dailyBudgetExceededResponse(c, now)
+    if (verdict === 'rate') {
       c.header('Retry-After', String(WINDOW_SECONDS - (now % WINDOW_SECONDS)))
       return c.json({ error: 'Muitas requisições. Tente novamente em instantes.' }, 429)
     }
@@ -471,19 +427,27 @@ export const requestLimits = createMiddleware<AppContext>(async (c, next) => {
 
   await next()
 
-  if (!daily) return
-  try {
-    await chargeDailyBudget(db, daily, usage)
-  } catch (error) {
+  if (daily) await settleDailyBudget(c, daily, usage)
+})
+
+async function settleDailyBudget(
+  c: Context<AppContext>,
+  daily: DailyKeys,
+  usage: D1RowUsage,
+): Promise<void> {
+  const charge = chargeDailyBudget(c.get('limiterDb') ?? c.env.DB, daily, usage).catch((error) =>
     logError(
       c.env.AE,
       'security_storage_error',
       '[limits] Orçamento diário do D1 indisponível:',
       error,
       { blobs: ['request_limits', 'daily_d1'] },
-    )
-  }
-})
+    ),
+  )
+  // A gravação espera a cobrança para que a próxima já encontre o saldo descontado.
+  if (c.req.method === 'GET' || c.req.method === 'HEAD') c.executionCtx.waitUntil(charge)
+  else await charge
+}
 
 function safeOrigin(url: string | undefined): string | null {
   if (!url) return null

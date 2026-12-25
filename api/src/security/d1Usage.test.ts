@@ -3,12 +3,8 @@ import type { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { reportD1Rows } from '../testing/d1RowsReported'
 import { createSqliteD1 } from '../testing/sqliteD1'
-import {
-  chargeDailyBudget,
-  DAILY_BUCKET_ROWS_WRITTEN_PER_ROW,
-  dailyBudgetExhausted,
-  dailyD1Limits,
-} from './limits'
+import { chargeDailyBudget, DAILY_BUCKET_ROWS_WRITTEN_PER_ROW, dailyD1Limits } from './limits'
+import { consumeWithinBudget } from './requestBuckets'
 import { meterD1Rows, type D1RowUsage } from './d1Usage'
 
 const handles: DatabaseSync[] = []
@@ -64,15 +60,36 @@ describe('balde diário do D1', () => {
 
   it('soma as requisições do dia e recomeça no dia seguinte', async () => {
     const { db } = setup()
+    const consume = (now: number) =>
+      consumeWithinBudget(db, { keys, limits }, 'minute-key', 10, now)
 
     await chargeDailyBudget(db, keys, { rowsRead: 60, rowsWritten: 1 }, day + 10)
-    expect(await dailyBudgetExhausted(db, keys, limits, day + 20)).toBe(false)
+    expect(await consume(day + 20)).toBe('ok')
     await chargeDailyBudget(db, keys, { rowsRead: 40, rowsWritten: 1 }, day + 30)
-    expect(await dailyBudgetExhausted(db, keys, limits, day + 40)).toBe(true)
+    expect(await consume(day + 40)).toBe('budget')
 
-    expect(await dailyBudgetExhausted(db, keys, limits, day + 86_400)).toBe(false)
+    expect(await consume(day + 86_400)).toBe('ok')
     await chargeDailyBudget(db, keys, { rowsRead: 5, rowsWritten: 0 }, day + 86_400)
-    expect(await dailyBudgetExhausted(db, keys, limits, day + 86_401)).toBe(false)
+    expect(await consume(day + 86_401)).toBe('ok')
+  })
+
+  it('com o orçamento esgotado não grava o balde por minuto, nem com uma só das chaves', async () => {
+    for (const usage of [
+      { rowsRead: 100, rowsWritten: 0 },
+      { rowsRead: 0, rowsWritten: 20 },
+    ]) {
+      const { sqlite, db } = setup()
+      await chargeDailyBudget(db, keys, usage, day)
+      expect(await consumeWithinBudget(db, { keys, limits }, 'minute-key', 10, day)).toBe('budget')
+      expect(hits(sqlite, 'minute-key')).toBeUndefined()
+    }
+  })
+
+  it('com saldo no dia, recusa pelo limite por minuto sem passar dele', async () => {
+    const { sqlite, db } = setup()
+    const consume = () => consumeWithinBudget(db, { keys, limits }, 'minute-key', 2, day)
+    expect([await consume(), await consume(), await consume()]).toEqual(['ok', 'ok', 'rate'])
+    expect(hits(sqlite, 'minute-key')).toEqual({ hits: 2 })
   })
 
   const hits = (sqlite: DatabaseSync, key: string) =>

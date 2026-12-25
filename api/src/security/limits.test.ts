@@ -8,11 +8,11 @@ import {
   bucketKey,
   clearExpiredSecurityRecords,
   CLIENT_IP_HEADER,
-  consumeLimit,
   ipBucketIdentity,
   PROXY_SECRET_HEADER,
   requestLimits,
 } from './limits'
+import { consumeLimit } from './requestBuckets'
 
 describe('bucketKey', () => {
   it('generates a stable HMAC-SHA256 hex string', async () => {
