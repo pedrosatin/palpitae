@@ -310,7 +310,8 @@ export async function continueGroupToNextSeason(
          )
          AND NOT EXISTS (
            SELECT 1 FROM group_season_invites i
-           WHERE i.target_group_id = ? AND i.user_id = gm.user_id AND i.status = 'pending'
+           WHERE i.target_group_id = ? AND i.user_id = gm.user_id
+             AND i.status IN ('pending', 'ignored')
          )`,
     )
     .bind(source.id, ownerUserId, successor.id, successor.id)

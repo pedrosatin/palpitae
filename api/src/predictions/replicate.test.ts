@@ -362,6 +362,21 @@ describe('POST /predictions/replicate', () => {
     expect(stored('g2', 'm2')).toMatchObject({ h: 1, a: 1 })
   })
 
+  it('não conta como gravado o jogo que travou entre a leitura e a escrita', async () => {
+    const { replicate, sqlite, hooks } = setup()
+    hooks.beforeBatch = () => sqlite.exec(`UPDATE matches SET status = 'live' WHERE id = 'm1'`)
+    const { body } = await replicate({
+      source_group_id: 'src',
+      target_group_ids: ['g2', 'g3'],
+      match_ids: ['m1', 'm2'],
+    })
+    expect(body.groups).toEqual([
+      { group_id: 'g2', saved: 1, replaced: 0 },
+      { group_id: 'g3', saved: 1, replaced: 0 },
+    ])
+    expect(body.locked_matches).toEqual(['m1'])
+  })
+
   it('não grava o jogo cujo início passou entre o planejamento e a escrita', async () => {
     const { replicate, stored, sqlite } = setup()
     // O relógio do handler fica 10 s atrás do relógio do banco. `status` e `locked_at` não mudam.

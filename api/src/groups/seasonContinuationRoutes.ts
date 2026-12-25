@@ -125,7 +125,7 @@ export function registerSeasonContinuationRoutes(router: GroupsApp) {
         invite.target_group_id,
         await hashUserId(userId),
         'continuar_temporada',
-        await readRecentSignupFlag(db, userId),
+        await readRecentSignupFlag(db, inserted.memberId),
       ],
     })
     logEvent(c.env.AE, 'season_invite_accepted', {
