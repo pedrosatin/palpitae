@@ -13,7 +13,7 @@ describe('constants', () => {
   it('should have the correct SCORING_HELP_TEXT', () => {
     expect(SCORING_HELP_TEXT).toEqual({
       exact: 'Placar exato: pontos para quem crava o placar da partida (ex.: 2 a 1).',
-      winner: 'Vencedor: pontos para quem acerta só o resultado — mandante, visitante ou empate — sem cravar o placar.',
+      winner: 'Vencedor: pontos para quem acerta só o resultado (mandante, visitante ou empate), sem cravar o placar.',
     });
   });
 

@@ -23,10 +23,9 @@ function dateParts(iso: string) {
   }
 }
 
-/** Data com hora, como `sáb, 14/11 · 18:30`. */
 export function formatMatchDate(iso: string): string {
   const { weekday, date, time } = dateParts(iso)
-  return `${weekday}, ${date} · ${time}`
+  return `${weekday}, ${date}, ${time}`
 }
 
 /** Só a hora de Brasília, como `18:30`. */

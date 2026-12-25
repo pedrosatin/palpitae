@@ -28,6 +28,7 @@ import type { User } from '../../types'
 import PasskeysSection from './PasskeysSection'
 import styles from './SettingsPage.module.css'
 
+const REMINDER_HINT = 'E-mail às 7h nos dias com jogo sem palpite.'
 const REMINDER_RULE =
   'Nos dias em que você tem jogo sem palpite, enviamos um e-mail às 7h, horário de Brasília, com os jogos daquele dia e o horário em que cada um fecha. Se já palpitou todos, você não recebe nada.'
 
@@ -246,7 +247,7 @@ export default function SettingsPage({ user, onLogout, onLogoutAll }: SettingsPa
               <label className={styles.row}>
                 <span className={styles.rowText}>
                   <span className={styles.rowLabel}>Lembretes de palpite</span>
-                  <span className={styles.rowHint}>{REMINDER_RULE}</span>
+                  <span className={styles.rowHint}>{REMINDER_HINT}</span>
                 </span>
                 <input
                   type="checkbox"

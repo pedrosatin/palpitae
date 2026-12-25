@@ -587,7 +587,7 @@ describe('DashboardPage, próximo prazo e ordem por urgência', () => {
     expect(within(ongoingSection).getByText('faltam 10')).toBeInTheDocument()
     expect(within(ongoingSection).getByText('1 jogo ao vivo')).toBeInTheDocument()
     expect(
-      within(ongoingSection).getByText('Fase de pontos completa ✓ · próximo jogo hoje 17:00'),
+      within(ongoingSection).getByText('Fase de pontos completa ✓'),
     ).toBeInTheDocument()
     expect(screen.getByText('Grupo do Satin')).toBeInTheDocument()
 
@@ -618,7 +618,8 @@ describe('DashboardPage, próximo prazo e ordem por urgência', () => {
     expect(banner).toHaveTextContent('Rodada 35 toda palpitada')
     expect(banner).not.toHaveTextContent(/até/)
     expect(within(banner).queryByRole('link')).not.toBeInTheDocument()
-    expect(screen.getByText('Rodada 35 completa ✓ · próximo jogo sáb 18:30')).toBeInTheDocument()
+    expect(screen.getByText('Rodada 35 completa ✓')).toBeInTheDocument()
+    expect(screen.getByText('próximo jogo sáb 18:30')).toBeInTheDocument()
     expect(screen.getByText('Sem jogos marcados')).toBeInTheDocument()
   })
 
@@ -669,7 +670,8 @@ describe('DashboardPage, próximo prazo e ordem por urgência', () => {
     const banner = await screen.findByRole('region', { name: 'Próximo prazo' })
     expect(within(banner).getByRole('heading', { name: 'Faltam 3 palpites' })).toBeInTheDocument()
     expect(document.body).not.toHaveTextContent('LEAGUE_STAGE_2')
-    expect(screen.getByText('Tudo palpitado ✓ · próximo jogo sáb 18:30')).toBeInTheDocument()
+    expect(screen.getByText('Tudo palpitado ✓')).toBeInTheDocument()
+    expect(screen.getByText('próximo jogo sáb 18:30')).toBeInTheDocument()
   })
 
   it('busca o painel de novo depois do início do jogo de prazo, sem tela de carregamento', async () => {

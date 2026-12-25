@@ -78,9 +78,9 @@ describe('buildShareCardData', () => {
     expect(buildShareCardData(base, 'http://localhost:5173').domain).toBe('localhost:5173')
   })
 
-  it('falls back to competition_id when the name is missing', () => {
+  it('usa o nome do grupo quando falta o nome do campeonato', () => {
     const data = buildShareCardData({ ...base, competition_name: null }, 'https://palpitae.app')
-    expect(data.competition).toBe('comp-1')
+    expect(data.competition).toBe(base.name)
   })
 })
 

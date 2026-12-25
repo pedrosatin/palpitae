@@ -8,7 +8,7 @@ import { trackEvent } from '../../analytics/ga'
 import {
   groupRoundStatus,
   groupRoundStatusLabel,
-  groupRoundStatusText,
+  groupRoundStatusVisualParts,
   type DeadlineMatch,
   type RoundAgreement,
 } from '../../lib/dashboardStatus'
@@ -52,19 +52,17 @@ interface GroupCardProps {
   onClick: () => void
 }
 
-function finishedSummary(group: GroupWithStats) {
+function finishedSummaryParts(group: GroupWithStats): string[] {
   const champion = group.podium?.find((entry) => entry.position === 1)
   return [
     'Encerrado',
     champion &&
       `campeão: ${champion.is_you ? 'você' : champion.display}, ${formatPoints(champion.points)} pts`,
     group.user_position != null && `você ficou em ${group.user_position}º`,
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  ].filter((part): part is string => Boolean(part))
 }
 
-function groupSummary(group: GroupWithStats) {
+function groupSummaryParts(group: GroupWithStats): string[] {
   const members = group.member_count === 1 ? '1 membro' : `${group.member_count} membros`
   const standing =
     group.user_position != null
@@ -73,12 +71,10 @@ function groupSummary(group: GroupWithStats) {
         ? null
         : members
   return [
-    group.competition_name ?? group.competition_id,
+    group.competition_name,
     standing,
     group.user_points == null ? null : `${formatPoints(group.user_points)} pts`,
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  ].filter((part): part is string => Boolean(part))
 }
 
 export default function GroupCard({ group, nowMs, onClick }: GroupCardProps) {
@@ -94,7 +90,8 @@ export default function GroupCard({ group, nowMs, onClick }: GroupCardProps) {
     group.member_count != null &&
     group.user_points != null
   const pending = status?.kind === 'pending'
-  const summary = finished ? finishedSummary(group) : groupSummary(group)
+  const summaryParts = finished ? finishedSummaryParts(group) : groupSummaryParts(group)
+  const summaryTitle = summaryParts.join(', ')
 
   return (
     <li className={styles.row}>
@@ -127,13 +124,11 @@ export default function GroupCard({ group, nowMs, onClick }: GroupCardProps) {
           <h3 className={styles.name} title={group.name}>
             {group.name}
           </h3>
-          <p id={descriptionId} className={styles.summary} title={summary}>
-            {summary}
-          </p>
+          <StatusLine id={descriptionId} parts={summaryParts} label={summaryTitle} title={summaryTitle} />
           {status && !pending && (
             <StatusLine
               id={statusId}
-              text={groupRoundStatusText(status, nowMs)}
+              parts={groupRoundStatusVisualParts(status, nowMs)}
               label={groupRoundStatusLabel(status, nowMs)}
             />
           )}
@@ -159,16 +154,31 @@ export default function GroupCard({ group, nowMs, onClick }: GroupCardProps) {
   )
 }
 
-function StatusLine({ id, text, label }: { id: string; text: string; label: string }) {
-  if (text === label)
+function StatusLine({
+  id,
+  parts,
+  label,
+  title,
+}: {
+  id: string
+  parts: string[]
+  label: string
+  title?: string
+}) {
+  if (parts.length === 1 && parts[0] === label) {
     return (
-      <p id={id} className={styles.summary}>
-        {text}
+      <p id={id} className={styles.summary} title={title}>
+        {label}
       </p>
     )
+  }
   return (
-    <p id={id} className={styles.summary}>
-      <span aria-hidden="true">{text}</span>
+    <p id={id} className={styles.summary} title={title}>
+      <span className={styles.summaryParts} aria-hidden="true">
+        {parts.map((part) => (
+          <span key={part}>{part}</span>
+        ))}
+      </span>
       <span className="sr-only">{label}</span>
     </p>
   )

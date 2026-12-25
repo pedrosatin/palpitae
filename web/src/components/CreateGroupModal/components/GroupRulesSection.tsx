@@ -20,7 +20,7 @@ function rulesSummary(form: CreateGroupForm): string {
   }
   parts.push(form.predictionsVisibility === 'hidden' ? 'Oculto até o jogo' : 'Sempre visível')
   parts.push(form.doubleMatchEnabled ? 'Dobro ligado' : 'Dobro desligado')
-  return parts.join(' · ')
+  return parts.join(', ')
 }
 
 export default function GroupRulesSection({ form }: { form: CreateGroupForm }) {

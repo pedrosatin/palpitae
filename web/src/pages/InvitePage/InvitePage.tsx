@@ -91,7 +91,7 @@ function InviteActions({
 }) {
   return (
     <>
-      <p className={styles.free}>Grátis, entre amigos, sem apostas.</p>
+      <p className={styles.free}>Grátis e sem apostas.</p>
       <PublicGoogleLogin
         label="Entrar com Google e participar"
         redirect={`?convite=${encodeURIComponent(code)}`}

@@ -74,7 +74,7 @@ function PositionChange({ change }: { change: number | null | undefined }) {
         {places}
       </span>
       <span className="sr-only">
-        {` — ${up ? 'subiu' : 'caiu'} ${places} ${places === 1 ? 'posição' : 'posições'}`}
+        {`, ${up ? 'subiu' : 'caiu'} ${places} ${places === 1 ? 'posição' : 'posições'}`}
       </span>
     </span>
   )
@@ -485,7 +485,7 @@ export default function LeaderboardTab({
             Parcial provisória do ranking disponível.
           </span>
           Parcial provisória
-          {bannerLabel ? ` · atualizada às ${bannerLabel}` : ''}
+          {bannerLabel ? `, atualizada às ${bannerLabel}` : ''}
         </p>
       </Collapse>
 

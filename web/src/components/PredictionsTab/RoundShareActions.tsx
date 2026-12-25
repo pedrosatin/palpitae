@@ -270,7 +270,7 @@ export function RoundShareActions({
       )}
       {canShareUnlikely && (
         <Button
-          variant="primary"
+          variant={crossed.length > 0 ? 'secondary' : 'primary'}
           size="sm"
           onClick={onShareUnlikely}
           disabled={sharingUnlikely}

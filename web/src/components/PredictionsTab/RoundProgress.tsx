@@ -28,15 +28,12 @@ export default function RoundProgress({ roundMatches, predictions, now }: RoundP
         {progressLabel(progress)}
       </span>
       {progress.nextClosing && (
-        <>
-          <span aria-hidden="true">·</span>
-          <span>
-            o próximo fecha{' '}
-            <strong className={styles.progressClosing}>
-              {closingText(progress.nextClosing, now)}
-            </strong>
-          </span>
-        </>
+        <span>
+          o próximo fecha{' '}
+          <strong className={styles.progressClosing}>
+            {closingText(progress.nextClosing, now)}
+          </strong>
+        </span>
       )}
     </p>
   )

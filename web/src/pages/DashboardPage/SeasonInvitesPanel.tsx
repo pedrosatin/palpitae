@@ -60,7 +60,7 @@ export default function SeasonInvitesPanel() {
               <p className={styles.seasonInviteMeta}>
                 {invite.competition_name} {invite.season}
                 {invite.source_group_name !== invite.group_name
-                  ? ` · de ${invite.source_group_name}`
+                  ? `, de ${invite.source_group_name}`
                   : ''}
               </p>
             </div>

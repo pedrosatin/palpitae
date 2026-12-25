@@ -34,7 +34,7 @@ export function tieSummary(match: Match, leg1: Match | undefined): TieSummary | 
   const decidedOnPenalties = home === away && winner !== null
   summary.aggregate =
     `Agregado ${home} × ${away}` +
-    (winner ? ` · ${name} avançou${decidedOnPenalties ? ' nos pênaltis' : ''}` : '')
+    (winner ? `, ${name} avançou${decidedOnPenalties ? ' nos pênaltis' : ''}` : '')
   return summary
 }
 

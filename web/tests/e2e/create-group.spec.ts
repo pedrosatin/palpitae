@@ -26,7 +26,7 @@ async function createdBody(page: Page, submit: () => Promise<void>) {
 test('sem grupo: cria com as regras padrão sem abrir a seção', async ({ page }) => {
   const dialog = await openFromEmptyDashboard(page)
   await expect(dialog.getByRole('button', { name: /^Regras do grupo/ })).toContainText(
-    'Clássico (3/1 pts) · Oculto até o jogo · Dobro ligado',
+    'Clássico (3/1 pts), Oculto até o jogo, Dobro ligado',
   )
   await expect(dialog.locator('#points-exact')).toHaveCount(0)
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth)

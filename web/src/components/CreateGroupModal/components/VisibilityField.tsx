@@ -31,9 +31,6 @@ export default function VisibilityField({
           aria-pressed={predictionsVisibility === 'hidden'}
         >
           <span className={styles.visibilityTitle}>Oculto até o jogo começar</span>
-          <span className={styles.visibilityDesc}>
-            Outros palpites só aparecem quando o jogo começar
-          </span>
         </button>
         <button
           type="button"

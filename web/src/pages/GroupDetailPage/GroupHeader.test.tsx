@@ -34,7 +34,7 @@ describe('GroupHeader', () => {
   it('mostra o nome completo, o resumo e o link para o painel', () => {
     render(<GroupHeader {...defaultProps} />)
     expect(screen.getByRole('heading', { name: 'My Group' })).toHaveAttribute('title', 'My Group')
-    expect(screen.getByText('#3 · 120 pts · Competition One')).toBeInTheDocument()
+    expect(screen.getByText('#3, 120 pts, Competition One')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Palpitaê: voltar aos grupos' })).toHaveAttribute(
       'href',
       '/',
@@ -53,7 +53,7 @@ describe('GroupHeader', () => {
     )
     await userEvent.click(screen.getByRole('button', { name: /2 pedidos pendentes/ }))
     expect(
-      await screen.findByRole('menuitem', { name: 'Membros · 2 pedidos pendentes' }),
+      await screen.findByRole('menuitem', { name: 'Membros, 2 pedidos pendentes' }),
     ).toHaveAttribute('aria-current', 'page')
     expect(screen.getAllByText('My Group')).toHaveLength(2)
   })
@@ -65,7 +65,8 @@ describe('GroupHeader', () => {
         group={{ ...defaultGroup, competition_name: null, user_position: null }}
       />,
     )
-    expect(screen.getByText('— · 120 pts · comp1')).toBeInTheDocument()
+    expect(screen.getByText('120 pts')).toBeInTheDocument()
+    expect(screen.queryByText(/comp1/)).not.toBeInTheDocument()
   })
 
   it('mostra aviso em teste quando a competição antecipada está sinalizada', () => {

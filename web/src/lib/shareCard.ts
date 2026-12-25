@@ -56,7 +56,7 @@ export function buildShareCardData(group: RankedGroup, origin: string): ShareCar
   })
 
   return {
-    competition: group.competition_name ?? group.competition_id,
+    competition: group.competition_name ?? group.name,
     position: group.user_position,
     total: group.member_count,
     isChampion: group.user_position === 1,

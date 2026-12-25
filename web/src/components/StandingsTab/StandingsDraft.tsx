@@ -96,11 +96,11 @@ function DraftGame({
   const { match, pick, adjusted } = game
   const actual = matchScore(match)
   const floor = match.status === 'scheduled' ? ZERO : match.status === 'live' ? actual : null
-  const status =
+  const statusParts =
     match.status === 'finished'
-      ? 'Encerrado'
+      ? ['Encerrado']
       : match.status === 'live'
-        ? `Ao vivo · ${actual ? scoreText(actual) : 'sem placar'}`
+        ? ['Ao vivo', actual ? scoreText(actual) : 'sem placar']
         : null
 
   return (
@@ -121,7 +121,9 @@ function DraftGame({
         ))}
       </div>
       <div className={styles.gameInfo}>
-        {status && <span>{status}</span>}
+        {statusParts?.map((part) => (
+          <span key={part}>{part}</span>
+        ))}
         <span>{pick ? `seu palpite ${scoreText(pick)}` : 'sem palpite'}</span>
         {adjusted && <span className={styles.adjusted}>ajustado</span>}
       </div>
@@ -135,8 +137,14 @@ function DraftSummary({ games }: { games: DraftMatch[] }) {
   const adjusted = open.filter((game) => game.adjusted).length
   return (
     <p className={styles.summary}>
-      <strong>Rascunho</strong> · não altera seus palpites · {filled} de {open.length} jogos com
-      placar · {adjusted} {adjusted === 1 ? 'ajustado' : 'ajustados'}
+      <strong>Rascunho</strong>
+      <span>não altera seus palpites</span>
+      <span>
+        {filled} de {open.length} jogos com placar
+      </span>
+      <span>
+        {adjusted} {adjusted === 1 ? 'ajustado' : 'ajustados'}
+      </span>
     </p>
   )
 }

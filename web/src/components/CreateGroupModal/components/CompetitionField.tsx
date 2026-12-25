@@ -90,7 +90,7 @@ export default function CompetitionField({ form }: CompetitionFieldProps) {
       )}
       {selectedOngoing && (
         <p id={ONGOING_HINT_ID} role="status" className={styles.statusHint}>
-          Esse campeonato já começou — dá para criar o grupo e palpitar as rodadas que faltam.
+          Esse campeonato já começou. Dá para criar o grupo e palpitar as rodadas que faltam.
         </p>
       )}
       {selected?.preseason && (

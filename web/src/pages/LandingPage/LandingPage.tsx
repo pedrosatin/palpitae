@@ -172,7 +172,7 @@ function Features() {
       <p className={styles.sectionLead}>Ajuste o placar de cada jogo e salve a rodada num toque.</p>
       <div className={styles.features}>
         <Feature
-          title="Veja a classificação do grupo ao vivo"
+          title="Veja o ranking do grupo ao vivo"
           description="Posição, pontos da rodada, total e placares exatos ficam legíveis no celular."
           shot="/screenshots/ranking.png"
           shotAlt="Ranking do bolão no celular, com Marina, Rafa, Bia e outros participantes, pontos da rodada, total e placares exatos"
@@ -240,7 +240,7 @@ function Scoring() {
   return (
     <section id="pontuacao" className={styles.section} aria-labelledby="pontuacao-titulo">
       <h2 id="pontuacao-titulo" className={styles.sectionTitle}>
-        Cravou o placar, leva mais
+        Pontuação
       </h2>
       <p className={styles.sectionLead}>
         Cada jogo vale pontos conforme o quanto você chegou perto do resultado real.
@@ -380,7 +380,7 @@ function Cta() {
 function Footer() {
   return (
     <footer className={styles.footer}>
-      <span className={styles.footerNote}>Palpitae — Bolões de futebol com seus amigos</span>
+      <span className={styles.footerNote}>Palpitae, bolões de futebol com seus amigos</span>
       <a
         href="/guias/"
         className={styles.footerLink}

@@ -43,6 +43,15 @@ function removeConfirmMessage(item: PasskeyListItem): string {
   return 'Você não poderá mais entrar com esta passkey neste aparelho.'
 }
 
+function PasskeyDates({ item }: { item: PasskeyListItem }) {
+  return (
+    <span className={styles.rowHint}>
+      <span>Criada em {formatPasskeyDate(item.createdAt)}</span>
+      {item.lastUsedAt ? <span>Último uso {formatPasskeyDate(item.lastUsedAt)}</span> : null}
+    </span>
+  )
+}
+
 export default function PasskeysSection({ userId }: { userId: string }) {
   const queryClient = useQueryClient()
   const { confirm, confirmDialog } = useConfirm()
@@ -163,10 +172,7 @@ export default function PasskeysSection({ userId }: { userId: string }) {
               <li key={item.id} className={styles.passkeyRow}>
                 <span className={styles.rowText}>
                   <span className={styles.rowLabel}>{label}</span>
-                  <span className={styles.rowHint}>
-                    Criada em {created}
-                    {item.lastUsedAt ? ` · Último uso ${formatPasskeyDate(item.lastUsedAt)}` : ''}
-                  </span>
+                  <PasskeyDates item={item} />
                 </span>
                 <Button
                   variant="danger"

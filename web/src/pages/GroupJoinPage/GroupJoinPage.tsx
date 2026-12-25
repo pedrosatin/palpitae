@@ -251,7 +251,7 @@ function GroupJoinContent({
         </>
       )}
 
-      <p className={styles.free}>Grátis, entre amigos, sem apostas.</p>
+      <p className={styles.free}>Grátis e sem apostas.</p>
 
       {alreadyMember && membership ? (
         <>

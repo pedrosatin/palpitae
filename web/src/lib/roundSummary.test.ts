@@ -191,13 +191,13 @@ describe('roundHeadline', () => {
 
   it('resume o rei e quantos cravaram', () => {
     expect(roundHeadline([row('Ana', 7, 2), row('Bruno', 3, 1), row('Carla', 0)], own, 3)).toBe(
-      'Rei: Ana · 2 cravaram',
+      'Rei: Ana, 2 cravaram',
     )
   })
 
   it('empate no topo vira reis, com quem vê primeiro', () => {
     expect(roundHeadline([row('Ana', 7, 1), row('Bia', 7, 0, true)], own, 3)).toBe(
-      'Reis: você e Ana · 1 cravou',
+      'Reis: você e Ana, 1 cravou',
     )
   })
 

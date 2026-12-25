@@ -9,7 +9,7 @@ export default function HomologBanner({ enabled = true }: { enabled?: boolean })
     <>
       <link rel="stylesheet" href="/homolog.css" precedence="default" />
       <p className="homolog-banner" data-testid="homolog-banner">
-        HOMOLOGAÇÃO · dados fictícios
+        HOMOLOGAÇÃO, dados fictícios
       </p>
     </>
   )
