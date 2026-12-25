@@ -39,15 +39,16 @@ export function usePredictionDrafts(
   matches: Match[],
   predictions: Map<string, Prediction>,
   now: number,
+  predictionsLoaded: boolean,
 ) {
   const [entries, setEntries] = useState<DraftEntries>(() =>
     storageKey ? readStoredDrafts(storageKey) : emptyDrafts(),
   )
-  const matchesLoaded = matches.length > 0
+  const loaded = predictionsLoaded && matches.length > 0
 
   useEffect(() => {
-    if (matchesLoaded) setEntries((prev) => dropStaleDrafts(prev, predictions))
-  }, [matchesLoaded, predictions])
+    if (loaded) setEntries((prev) => dropStaleDrafts(prev, predictions))
+  }, [loaded, predictions])
 
   const closedAt = lastStartUpTo(matches, now)
   const kept = useMemo(
@@ -58,8 +59,8 @@ export function usePredictionDrafts(
   const unsavedRounds = useMemo(() => roundsWithDrafts(matches, kept), [matches, kept])
 
   useEffect(() => {
-    if (storageKey && matchesLoaded) writeStoredDrafts(storageKey, kept)
-  }, [storageKey, matchesLoaded, kept])
+    if (storageKey && loaded) writeStoredDrafts(storageKey, kept)
+  }, [storageKey, loaded, kept])
   useBeforeUnloadWarning(unsavedDrafts.drafts.size + unsavedDrafts.penaltyDrafts.size > 0)
 
   function entryFor<T>(matchId: string, value: T) {

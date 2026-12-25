@@ -170,6 +170,7 @@ function usePredictionsFetch(
     matches: matchesQuery.data?.matches ?? [],
     predictions,
     setPredictions,
+    predictionsLoaded: !predictionsLoading && predictionsError === null,
     loading: matchesQuery.isPending || predictionsLoading,
     error: matchesError ?? predictionsError,
     roundIndex,
@@ -396,6 +397,7 @@ export function usePredictionsTab(
     matches,
     predictions,
     setPredictions,
+    predictionsLoaded,
     loading,
     error,
     roundIndex,
@@ -429,7 +431,13 @@ export function usePredictionsTab(
     handlePenaltyDraftChange,
     settleDrafts,
     typedDraft,
-  } = usePredictionDrafts(userId ? draftStorageKey(userId, groupId) : null, matches, predictions, now)
+  } = usePredictionDrafts(
+    userId ? draftStorageKey(userId, groupId) : null,
+    matches,
+    predictions,
+    now,
+    predictionsLoaded,
+  )
 
   const {
     importExpanded,
