@@ -128,7 +128,8 @@ describe('PredictionsTab – rascunho guardado no navegador', () => {
       sendPredictions = resolve
     })
     vi.mocked(globalThis.fetch).mockImplementation(async (url, init) => {
-      if (url.toString().includes('/predictions?')) await waiting
+      const target = url instanceof Request ? url.url : String(url)
+      if (target.includes('/predictions?')) await waiting
       return respond(url, init)
     })
 
