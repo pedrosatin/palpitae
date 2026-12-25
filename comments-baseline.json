@@ -1,6 +1,6 @@
 {
   "generatedAt": "2026-12-17T13:45:37.158Z",
-  "totalBanableLines": 3273,
+  "totalBanableLines": 3206,
   "files": {
     "api/migrations/0006_soft_delete_groups.sql": 2,
     "api/migrations/0007_add_email_unsubscribe.sql": 2,
@@ -192,7 +192,6 @@
     "api/src/predictions/router.ts": 192,
     "api/src/providers/espn.test.ts": 2,
     "api/src/providers/espn.ts": 13,
-    "api/src/providers/espnFixtures.test.ts": 67,
     "api/src/public/router.ts": 50,
     "api/src/radar/articles.ts": 5,
     "api/src/radar/espnRadar.test.ts": 2,

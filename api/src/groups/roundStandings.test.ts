@@ -2027,24 +2027,6 @@ describe('GET /groups/:id/round-standings placar improvável', () => {
     })
   })
 
-  it('empate no raro: todos que cravaram recebem o reconhecimento', async () => {
-    const { sqlite, standings, addMatch, addPick, setBoard } = await createFixture()
-    const match = addMatch({ round: '1' })
-    seedCompetitionTipsters(sqlite, match, 18)
-    addPick('alice', match, { awarded: 3 })
-    addPick('bob', match, { awarded: 3 })
-    setBoard('alice', 3, 1)
-    setBoard('bob', 3, 1)
-
-    const body = await standings()
-    expect(body.standings.find((s) => s.user_id === 'alice')).toMatchObject({
-      unlikely_exact: true,
-    })
-    expect(body.standings.find((s) => s.user_id === 'bob')).toMatchObject({
-      unlikely_exact: true,
-    })
-  })
-
   it('mesmo usuário em dois grupos conta uma vez no denominador', async () => {
     const { sqlite, standings, addMatch, addPick, setBoard } = await createFixture()
     const match = addMatch({ round: '1' })

@@ -64,7 +64,7 @@ export type Env = {
 // Resultado da verificação do cookie de sessão guardado no contexto da requisição.
 export type SessionState = { payload: SessionPayload } | { error: unknown }
 
-export type Variables = {
+type Variables = {
   userId: string
   userEmail: string
   // E-mail e `sub` do Google da conta, como o D1 os grava. Base de admin e de piloto.
