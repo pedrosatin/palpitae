@@ -25,7 +25,8 @@ import {
   MAX_ACTIVE_MEMBERSHIPS,
   OWNED_CAP_ERROR,
 } from './groupCaps'
-import { classifiedRuleChangeStatements } from '../matches/scoring'
+import { planClassifiedRuleChange } from '../matches/scoring'
+import { enforceDailyWriteBudget } from '../security/limits'
 import { roundAgreement, roundLabel } from '../matches/rounds'
 import {
   parsePendingSummary,
@@ -786,35 +787,58 @@ router.patch(
       return c.json({ error: 'Apenas o administrador pode editar o grupo' }, 403)
     }
 
-    const updates: string[] = []
-    const values: (string | number)[] = []
+    const otherUpdates: string[] = []
+    const otherValues: (string | number)[] = []
     if (name !== undefined) {
-      updates.push('name = ?')
-      values.push(name)
-    }
-    if (pointsClassified !== undefined) {
-      updates.push('points_classified = ?')
-      values.push(pointsClassified)
+      otherUpdates.push('name = ?')
+      otherValues.push(name)
     }
     if (body.join_requests_enabled !== undefined) {
-      updates.push('join_requests_enabled = ?')
-      values.push(body.join_requests_enabled ? 1 : 0)
+      otherUpdates.push('join_requests_enabled = ?')
+      otherValues.push(body.join_requests_enabled ? 1 : 0)
     }
     if (body.double_match_enabled !== undefined) {
-      updates.push('double_match_enabled = ?')
-      values.push(body.double_match_enabled ? 1 : 0)
+      otherUpdates.push('double_match_enabled = ?')
+      otherValues.push(body.double_match_enabled ? 1 : 0)
     }
-    const updateGroup = db
-      .prepare(`UPDATE groups SET ${updates.join(', ')} WHERE id = ?`)
-      .bind(...values, groupId)
+
+    let classifiedChanged = false
     if (pointsClassified !== undefined) {
+      if (pointsClassified !== group.points_classified) {
+        classifiedChanged = true
+      } else if (otherUpdates.length > 0) {
+        const result = await db
+          .prepare(
+            `UPDATE groups SET ${otherUpdates.join(', ')} WHERE id = ? AND points_classified = ?`,
+          )
+          .bind(...otherValues, groupId, pointsClassified)
+          .run()
+        classifiedChanged = result.meta.changes === 0
+      } else {
+        const current = await db
+          .prepare('SELECT points_classified FROM groups WHERE id = ?')
+          .bind(groupId)
+          .first<{ points_classified: number }>()
+        classifiedChanged = current?.points_classified !== pointsClassified
+      }
+    }
+
+    if (classifiedChanged && pointsClassified !== undefined) {
+      const updates = [...otherUpdates, 'points_classified = ?']
+      const values = [...otherValues, pointsClassified]
+      const updateGroup = db
+        .prepare(`UPDATE groups SET ${updates.join(', ')} WHERE id = ?`)
+        .bind(...values, groupId)
       for (let attempt = 0; attempt < 3; attempt++) {
-        const [snapshotGuard, ...scoringUpdates] = await classifiedRuleChangeStatements(
+        const { statements, updatedPredictions } = await planClassifiedRuleChange(
           db,
           groupId,
           group.competition_id,
           pointsClassified,
         )
+        const [snapshotGuard, ...scoringUpdates] = statements
+        const budgetError = await enforceDailyWriteBudget(c, updatedPredictions + 2)
+        if (budgetError) return budgetError
         try {
           await db.batch([snapshotGuard!, updateGroup, ...scoringUpdates])
           break
@@ -825,13 +849,16 @@ router.patch(
             return c.json({ error: 'Os resultados mudaram durante a edição. Tente novamente.' }, 409)
         }
       }
-    } else {
-      await updateGroup.run()
+    } else if (pointsClassified === undefined && otherUpdates.length > 0) {
+      await db
+        .prepare(`UPDATE groups SET ${otherUpdates.join(', ')} WHERE id = ?`)
+        .bind(...otherValues, groupId)
+        .run()
     }
 
     // Só registra rename quando o nome (ou a pontuação, que recalcula) mudou.
     // Ligar/desligar pedidos pelo link não é rename.
-    if (name !== undefined || pointsClassified !== undefined) {
+    if (name !== undefined || classifiedChanged) {
       logEvent(c.env.AE, 'group_renamed', {
         blobs: [groupId, await hashUserId(userId)],
       })
