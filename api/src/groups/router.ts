@@ -25,7 +25,7 @@ import {
   MAX_ACTIVE_MEMBERSHIPS,
   OWNED_CAP_ERROR,
 } from './groupCaps'
-import { classifiedRuleChangeStatements } from '../matches/scoring'
+import { applyGroupPatch } from './groupPatch'
 import { roundAgreement, roundLabel } from '../matches/rounds'
 import {
   parsePendingSummary,
@@ -786,52 +786,26 @@ router.patch(
       return c.json({ error: 'Apenas o administrador pode editar o grupo' }, 403)
     }
 
-    const updates: string[] = []
-    const values: (string | number)[] = []
-    if (name !== undefined) {
-      updates.push('name = ?')
-      values.push(name)
-    }
-    if (pointsClassified !== undefined) {
-      updates.push('points_classified = ?')
-      values.push(pointsClassified)
-    }
-    if (body.join_requests_enabled !== undefined) {
-      updates.push('join_requests_enabled = ?')
-      values.push(body.join_requests_enabled ? 1 : 0)
-    }
-    if (body.double_match_enabled !== undefined) {
-      updates.push('double_match_enabled = ?')
-      values.push(body.double_match_enabled ? 1 : 0)
-    }
-    const updateGroup = db
-      .prepare(`UPDATE groups SET ${updates.join(', ')} WHERE id = ?`)
-      .bind(...values, groupId)
-    if (pointsClassified !== undefined) {
-      for (let attempt = 0; attempt < 3; attempt++) {
-        const [snapshotGuard, ...scoringUpdates] = await classifiedRuleChangeStatements(
-          db,
-          groupId,
-          group.competition_id,
-          pointsClassified,
-        )
-        try {
-          await db.batch([snapshotGuard!, updateGroup, ...scoringUpdates])
-          break
-        } catch (error) {
-          const detail = String(error) + String(error instanceof Error ? error.cause : '')
-          if (!detail.includes('classified_snapshot_changed')) throw error
-          if (attempt === 2)
-            return c.json({ error: 'Os resultados mudaram durante a edição. Tente novamente.' }, 409)
-        }
-      }
-    } else {
-      await updateGroup.run()
-    }
+    const { classifiedChanged, error } = await applyGroupPatch(
+      c,
+      db,
+      {
+        id: groupId,
+        competition_id: group.competition_id,
+        points_classified: group.points_classified,
+      },
+      {
+        name,
+        pointsClassified,
+        joinRequestsEnabled: body.join_requests_enabled,
+        doubleMatchEnabled: body.double_match_enabled,
+      },
+    )
+    if (error) return error
 
     // Só registra rename quando o nome (ou a pontuação, que recalcula) mudou.
     // Ligar/desligar pedidos pelo link não é rename.
-    if (name !== undefined || pointsClassified !== undefined) {
+    if (name !== undefined || classifiedChanged) {
       logEvent(c.env.AE, 'group_renamed', {
         blobs: [groupId, await hashUserId(userId)],
       })

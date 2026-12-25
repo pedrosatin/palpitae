@@ -72,6 +72,10 @@ app.use('*', async (c, next) => {
 })
 // Primeiro da fila, para cobrir também o que os middlewares seguintes respondem sozinhos.
 app.use('*', defaultCacheControl)
+app.use('/notifications/unsubscribe', async (c, next) => {
+  await next()
+  if (c.req.method === 'GET') c.res.headers.set('Referrer-Policy', 'same-origin')
+})
 app.use('*', secureHeaders())
 
 app.use(

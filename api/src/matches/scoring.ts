@@ -576,12 +576,12 @@ export async function scoreUnprocessedMatches(
 }
 
 /** Statements for an atomic group-rule change; other groups and scoring flags stay untouched. */
-export async function classifiedRuleChangeStatements(
+export async function planClassifiedRuleChange(
   db: D1Database,
   groupId: string,
   competitionId: string,
   pointsClassified: number,
-) {
+): Promise<{ statements: D1PreparedStatement[]; updatedPredictions: number }> {
   const { results: matches } = await db
     .prepare(
       `SELECT id, competition_id, home_team_id, away_team_id, start_time, home_score, away_score,
@@ -656,13 +656,28 @@ export async function classifiedRuleChangeStatements(
     AND (SELECT json_group_array(json_array(${pickFields.join(', ')})) FROM (SELECT * FROM predictions WHERE group_id = ? ORDER BY id)) = ?
     THEN 1 ELSE json_extract('{}', 'classified_snapshot_changed') END`)
     .bind(competitionId, matchSnapshot, groupId, pickSnapshot)
-  return [
-    guard,
-    db
-      .prepare(`UPDATE predictions SET classified_points = (
-      SELECT json_extract(value, '$.points') FROM json_each(?) WHERE json_extract(value, '$.id') = predictions.id
-    ) WHERE group_id = ? AND id IN (SELECT json_extract(value, '$.id') FROM json_each(?))`)
-      .bind(JSON.stringify(updates), groupId, JSON.stringify(updates)),
-    leaderboardRefreshStatement(db, [groupId]),
-  ]
+  return {
+    updatedPredictions: updates.length,
+    statements: [
+      guard,
+      db
+        .prepare(
+          `UPDATE predictions SET classified_points = json_extract(u.value, '$.points')
+      FROM json_each(?) AS u
+      WHERE predictions.id = json_extract(u.value, '$.id') AND +predictions.group_id = ?`,
+        )
+        .bind(JSON.stringify(updates), groupId),
+      leaderboardRefreshStatement(db, [groupId]),
+    ],
+  }
+}
+
+export async function classifiedRuleChangeStatements(
+  db: D1Database,
+  groupId: string,
+  competitionId: string,
+  pointsClassified: number,
+) {
+  const { statements } = await planClassifiedRuleChange(db, groupId, competitionId, pointsClassified)
+  return statements
 }
