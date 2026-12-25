@@ -55,12 +55,18 @@ adminRouter.delete('/users/:id', async (c) => {
   const user = await db.prepare('SELECT id FROM users WHERE id = ?').bind(userId).first()
   if (!user) return c.json({ error: 'Conta não encontrada' }, 404)
 
-  const [transferred, deleted] = await db.batch<{ id: string; owner_user_id?: string }>([
+  const [transferred, , deleted] = await db.batch<{ id: string; owner_user_id?: string }>([
     db
       .prepare(
         `UPDATE groups SET owner_user_id = (${NEXT_OWNER_SQL})
           WHERE owner_user_id = ?1 AND (${NEXT_OWNER_SQL}) IS NOT NULL
           RETURNING id, owner_user_id`,
+      )
+      .bind(userId),
+    db
+      .prepare(
+        `UPDATE groups SET predecessor_group_id = NULL
+          WHERE predecessor_group_id IN (SELECT id FROM groups WHERE owner_user_id = ?)`,
       )
       .bind(userId),
     db.prepare('DELETE FROM groups WHERE owner_user_id = ? RETURNING id').bind(userId),

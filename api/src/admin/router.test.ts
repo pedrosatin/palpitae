@@ -216,6 +216,100 @@ describe('Exclusão de conta pelo operador', () => {
     expect(rows("SELECT id FROM users WHERE id = 'pedido'")).toEqual([])
     expect(rows("SELECT id FROM group_join_requests WHERE id = 'jr-pend'")).toEqual([])
   })
+
+  it('exclui dono quando membro aceitou a nova temporada e saiu do grupo antigo', async () => {
+    const { sqlite, call, rows } = setup()
+    sqlite.exec(`
+      INSERT INTO competitions (id,name,slug,season,status,external_id,provider) VALUES
+        ('c-2026','Liga','liga-2026','2026','finished','LIGA','football-data'),
+        ('c-2027','Liga','liga-2027','2027','ongoing','LIGA','football-data');
+      INSERT INTO groups (id,name,competition_id,owner_user_id,invite_code)
+        VALUES ('temp-2026','Temporada','c-2026','ana','TEMP-2026');
+      INSERT INTO group_members (id,group_id,user_id,role,joined_at) VALUES
+        ('t26-ana','temp-2026','ana','owner','2026-01-01 00:00:00'),
+        ('t26-bia','temp-2026','bia','member','2026-01-02 00:00:00');
+    `)
+
+    const continued = await call('ana', '/groups/temp-2026/continue-season', 'POST')
+    expect(continued.status).toBe(201)
+    const successorId = (continued.body.group as { id: string }).id
+
+    const invites = await call('bia', '/groups/season-invites')
+    const inviteId = (invites.body.invites as { id: string }[])[0]!.id
+    expect((await call('bia', `/groups/season-invites/${inviteId}/accept`, 'POST')).status).toBe(
+      200,
+    )
+    expect((await call('bia', '/groups/temp-2026/members/bia', 'DELETE')).status).toBe(200)
+
+    const res = await call('admin', '/admin/users/ana', 'DELETE')
+    expect(res.status).toBe(200)
+    expect(res.body.deleted_groups).toEqual(['sozinha', 'temp-2026'])
+    expect(res.body.transferred_groups).toContainEqual({
+      group_id: successorId,
+      new_owner_user_id: 'bia',
+    })
+    expect(rows("SELECT id FROM users WHERE id = 'ana'")).toEqual([])
+    expect(rows(`SELECT id FROM groups WHERE id = 'temp-2026'`)).toEqual([])
+    expect(
+      rows(`SELECT id, name, owner_user_id, predecessor_group_id FROM groups WHERE id = '${successorId}'`),
+    ).toEqual([{ id: successorId, name: 'Temporada', owner_user_id: 'bia', predecessor_group_id: null }])
+    expect(
+      rows(`SELECT user_id, role FROM group_members WHERE group_id = '${successorId}'`),
+    ).toEqual([{ user_id: 'bia', role: 'owner' }])
+  })
+
+  it('exclui dono sozinho no grupo antigo quando outra pessoa entrou só no grupo novo', async () => {
+    const { sqlite, call, rows } = setup()
+    sqlite.exec(`
+      INSERT INTO competitions (id,name,slug,season,status,external_id,provider) VALUES
+        ('c-2026','Liga','liga-2026','2026','finished','LIGA','football-data'),
+        ('c-2027','Liga','liga-2027','2027','ongoing','LIGA','football-data');
+      INSERT INTO groups (id,name,competition_id,owner_user_id,invite_code)
+        VALUES ('solo-2026','Solo','c-2026','ana','SOLO-2026');
+      INSERT INTO group_members (id,group_id,user_id,role,joined_at)
+        VALUES ('s26-ana','solo-2026','ana','owner','2026-01-01 00:00:00');
+    `)
+
+    const continued = await call('ana', '/groups/solo-2026/continue-season', 'POST')
+    expect(continued.status).toBe(201)
+    const successor = continued.body.group as { id: string; invite_code: string }
+    sqlite.exec(`
+      INSERT INTO group_members (id,group_id,user_id,role,joined_at)
+        VALUES ('s27-dani','${successor.id}','dani','member','2026-01-03 00:00:00');
+    `)
+
+    const res = await call('admin', '/admin/users/ana', 'DELETE')
+    expect(res.status).toBe(200)
+    expect(res.body.deleted_groups).toEqual(['solo-2026', 'sozinha'])
+    expect(res.body.transferred_groups).toContainEqual({
+      group_id: successor.id,
+      new_owner_user_id: 'dani',
+    })
+    expect(rows("SELECT id FROM users WHERE id = 'ana'")).toEqual([])
+    expect(
+      rows(`SELECT id, owner_user_id, predecessor_group_id FROM groups WHERE id = '${successor.id}'`),
+    ).toEqual([{ id: successor.id, owner_user_id: 'dani', predecessor_group_id: null }])
+  })
+
+  it('mantém predecessor_group_id quando o grupo antigo também muda de dono', async () => {
+    const { sqlite, call, rows } = setup()
+    sqlite.exec(`
+      INSERT INTO competitions (id,name,slug,season,status,external_id,provider) VALUES
+        ('c-2027','Liga','liga-2027','2027','ongoing','LIGA','football-data');
+      INSERT INTO groups (id,name,competition_id,owner_user_id,invite_code,predecessor_group_id)
+        VALUES ('bolao-2027','Bolão 2027','c-2027','ana','BOLA-2027','bolao');
+      INSERT INTO group_members (id,group_id,user_id,role,joined_at) VALUES
+        ('b27-ana','bolao-2027','ana','owner','2026-01-01 00:00:00'),
+        ('b27-dani','bolao-2027','dani','member','2026-01-02 00:00:00');
+    `)
+
+    const res = await call('admin', '/admin/users/ana', 'DELETE')
+    expect(res.status).toBe(200)
+    expect(res.body.deleted_groups).toEqual(['sozinha'])
+    expect(
+      rows("SELECT id, owner_user_id, predecessor_group_id FROM groups WHERE id = 'bolao-2027'"),
+    ).toEqual([{ id: 'bolao-2027', owner_user_id: 'dani', predecessor_group_id: 'bolao' }])
+  })
 })
 
 describe('Papel de dono em group_members', () => {
