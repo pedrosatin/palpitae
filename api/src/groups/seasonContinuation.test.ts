@@ -22,7 +22,12 @@ async function token(userId: string, email = `${userId}@example.com`) {
   return signJwt({ sub: userId, email, jti: crypto.randomUUID() }, JWT_SECRET, 3600)
 }
 
-async function fixture(opts?: { withNext?: boolean; withMember?: boolean }) {
+async function fixture(opts?: {
+  withNext?: boolean
+  withMember?: boolean
+  pilotNext?: boolean
+  pilotOwner?: boolean
+}) {
   const { sqlite, db } = createSqliteD1()
   handles.push(sqlite)
   const withNext = opts?.withNext !== false
@@ -32,7 +37,8 @@ async function fixture(opts?: { withNext?: boolean; withMember?: boolean }) {
     INSERT INTO users (id, email, provider, provider_id) VALUES
       ('owner', 'owner@example.com', 'google', '1'),
       ('member', 'member@example.com', 'google', '2'),
-      ('member2', 'member2@example.com', 'google', '3');
+      ('member2', 'member2@example.com', 'google', '3'),
+      ('stranger', 'stranger@example.com', 'google', '9');
     INSERT INTO competitions
       (id, name, slug, external_id, provider, season, status, type, penalty_phases, visibility)
     VALUES
@@ -41,7 +47,9 @@ async function fixture(opts?: { withNext?: boolean; withMember?: boolean }) {
       ${
         withNext
           ? `,( 'comp-2027', 'Brasileirão Série A', 'campeonato-brasileiro-serie-a-2027',
-       '2013', 'football-data', '2027', 'upcoming', 'league', '[]', 'public')`
+       '2013', 'football-data', '2027', 'upcoming', 'league', '[]', '${
+         opts?.pilotNext ? 'pilot' : 'public'
+       }')`
           : ''
       };
     INSERT INTO groups
@@ -73,6 +81,7 @@ async function fixture(opts?: { withNext?: boolean; withMember?: boolean }) {
     FOOTBALL_API_KEY: 'test-key',
     RESEND_API_KEY: 're_test',
     AE: { writeDataPoint },
+    ...(opts?.pilotOwner ? { PILOT_EMAILS: 'owner@example.com' } : {}),
   } as unknown as Env
   const ctx = {
     waitUntil,
@@ -97,6 +106,16 @@ async function fixture(opts?: { withNext?: boolean; withMember?: boolean }) {
   return { sqlite, db, request, fetchMock, waitUntil, writeDataPoint }
 }
 
+function fillWithGroups(sqlite: DatabaseSync, count: number, groupOwner: string) {
+  const pad = (i: number) => String(i).padStart(2, '0')
+  sqlite.exec(`
+    INSERT INTO groups (id, name, competition_id, owner_user_id, invite_code) VALUES
+      ${Array.from({ length: count }, (_, i) => `('xg-${pad(i)}', 'Grupo extra ${pad(i)}', 'comp-2026', '${groupOwner}', 'XG0-${pad(i)}')`).join(',')};
+    INSERT INTO group_members (id, group_id, user_id) VALUES
+      ${Array.from({ length: count }, (_, i) => `('xgm-${pad(i)}', 'xg-${pad(i)}', 'owner')`).join(',')};
+  `)
+}
+
 describe('continuar grupo na próxima temporada', () => {
   it('cria o grupo sucessor com o mesmo nome e regras, e convida os membros', async () => {
     const { request, sqlite, waitUntil } = await fixture()
@@ -111,12 +130,14 @@ describe('continuar grupo na próxima temporada', () => {
         name: string
         competition_id: string
         points_exact?: number
+        invite_code?: string
       }
     }
     expect(body.created).toBe(true)
     expect(body.invites_created).toBe(2)
     expect(body.group.name).toBe('Bolão da Firma')
     expect(body.group.competition_id).toBe('comp-2027')
+    expect(body.group.invite_code).toMatch(/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/)
 
     const successor = sqlite
       .prepare(
@@ -165,7 +186,7 @@ describe('continuar grupo na próxima temporada', () => {
   })
 
   it('repetir a ação não cria grupo duplicado', async () => {
-    const { request } = await fixture()
+    const { request, sqlite } = await fixture()
 
     const first = await request('/groups/group-2026/continue-season', 'owner', 'POST')
     expect(first.status).toBe(201)
@@ -174,13 +195,19 @@ describe('continuar grupo na próxima temporada', () => {
     const second = await request('/groups/group-2026/continue-season', 'owner', 'POST')
     expect(second.status).toBe(200)
     const secondBody = (await second.json()) as {
-      group: { id: string }
+      group: { id: string; invite_code: string; public_id: string }
       created: boolean
       invites_created: number
     }
     expect(secondBody.created).toBe(false)
     expect(secondBody.group.id).toBe(firstBody.group.id)
     expect(secondBody.invites_created).toBe(0)
+    expect(secondBody.group.invite_code).toMatch(/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/)
+    const stored = sqlite
+      .prepare('SELECT invite_code, public_id FROM groups WHERE id = ?')
+      .get(firstBody.group.id) as { invite_code: string; public_id: string }
+    expect(secondBody.group.invite_code).toBe(stored.invite_code)
+    expect(secondBody.group.public_id).toBe(stored.public_id)
   })
 
   it('só o dono continua e só quando existe a temporada seguinte', async () => {
@@ -191,6 +218,9 @@ describe('continuar grupo na próxima temporada', () => {
       'POST',
     )
     expect(memberRes.status).toBe(403)
+    expect(await memberRes.json()).toEqual({
+      error: 'Só o dono do grupo pode continuar na próxima temporada',
+    })
 
     const withoutNext = await fixture({ withNext: false })
     const missing = await withoutNext.request(
@@ -199,6 +229,68 @@ describe('continuar grupo na próxima temporada', () => {
       'POST',
     )
     expect(missing.status).toBe(404)
+    expect(await missing.json()).toEqual({
+      error: 'A próxima temporada desta competição ainda não está disponível',
+    })
+  })
+
+  it('grupo desconhecido ou apagado responde 404', async () => {
+    const { request, sqlite } = await fixture()
+    sqlite.exec(`UPDATE groups SET deleted_at = datetime('now') WHERE id = 'group-2026'`)
+
+    const missing = await request('/groups/grupo-inexistente/continue-season', 'owner', 'POST')
+    expect(missing.status).toBe(404)
+    expect(await missing.json()).toEqual({ error: 'Grupo não encontrado' })
+
+    const deleted = await request('/groups/group-2026/continue-season', 'owner', 'POST')
+    expect(deleted.status).toBe(404)
+    expect(await deleted.json()).toEqual({ error: 'Grupo não encontrado' })
+  })
+
+  it('temporada seguinte piloto só aparece para quem tem acesso de piloto', async () => {
+    const blind = await fixture({ pilotNext: true })
+    const blindRes = await blind.request('/groups/group-2026/continue-season', 'owner', 'POST')
+    expect(blindRes.status).toBe(404)
+    expect(await blindRes.json()).toEqual({
+      error: 'A próxima temporada desta competição ainda não está disponível',
+    })
+
+    const pilot = await fixture({ pilotNext: true, pilotOwner: true })
+    const res = await pilot.request('/groups/group-2026/continue-season', 'owner', 'POST')
+    expect(res.status).toBe(201)
+    const body = (await res.json()) as { group: { competition_id: string }; created: boolean }
+    expect(body.created).toBe(true)
+    expect(body.group.competition_id).toBe('comp-2027')
+  })
+
+  it('dono no teto de grupos criados recebe 409 e não cria sucessor', async () => {
+    const { request, sqlite } = await fixture()
+    fillWithGroups(sqlite, 19, 'owner')
+
+    const res = await request('/groups/group-2026/continue-season', 'owner', 'POST')
+    expect(res.status).toBe(409)
+    expect(await res.json()).toEqual({
+      error: 'Você já tem 20 grupos criados. Exclua um para criar outro.',
+    })
+    const successors = sqlite
+      .prepare(`SELECT COUNT(*) AS n FROM groups WHERE predecessor_group_id = 'group-2026'`)
+      .get() as { n: number }
+    expect(successors.n).toBe(0)
+  })
+
+  it('dono no teto de participações recebe 409 e não cria sucessor', async () => {
+    const { request, sqlite } = await fixture()
+    fillWithGroups(sqlite, 49, 'stranger')
+
+    const res = await request('/groups/group-2026/continue-season', 'owner', 'POST')
+    expect(res.status).toBe(409)
+    expect(await res.json()).toEqual({
+      error: 'Você já participa de 50 grupos. Saia de um para criar outro.',
+    })
+    const successors = sqlite
+      .prepare(`SELECT COUNT(*) AS n FROM groups WHERE predecessor_group_id = 'group-2026'`)
+      .get() as { n: number }
+    expect(successors.n).toBe(0)
   })
 
   it('GET do grupo traz next_season só para o dono', async () => {
@@ -224,6 +316,38 @@ describe('continuar grupo na próxima temporada', () => {
     const memberRes = await request('/groups/group-2026', 'member')
     const memberBody = (await memberRes.json()) as { group: { next_season?: unknown } }
     expect(memberBody.group.next_season).toBeUndefined()
+  })
+
+  it('convite inexistente ou já decidido dá erro claro', async () => {
+    const { request } = await fixture()
+
+    const missingAccept = await request(
+      '/groups/season-invites/inexistente/accept',
+      'member',
+      'POST',
+    )
+    expect(missingAccept.status).toBe(404)
+    expect(await missingAccept.json()).toEqual({ error: 'Convite não encontrado' })
+    const missingIgnore = await request(
+      '/groups/season-invites/inexistente/ignore',
+      'member',
+      'POST',
+    )
+    expect(missingIgnore.status).toBe(404)
+    expect(await missingIgnore.json()).toEqual({ error: 'Convite não encontrado' })
+
+    await request('/groups/group-2026/continue-season', 'owner', 'POST')
+    const list = await request('/groups/season-invites', 'member')
+    const { invites } = (await list.json()) as { invites: { id: string }[] }
+    await request(`/groups/season-invites/${invites[0]!.id}/ignore`, 'member', 'POST')
+
+    const reaccept = await request(
+      `/groups/season-invites/${invites[0]!.id}/accept`,
+      'member',
+      'POST',
+    )
+    expect(reaccept.status).toBe(409)
+    expect(await reaccept.json()).toEqual({ error: 'Este convite não está mais pendente' })
   })
 
   it('membro vê o convite, aceita e só então entra; ignorar não entra', async () => {

@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { signJwt } from '../auth/jwt'
 import { scoreUnprocessedMatches } from '../matches/scoring'
 import { createSqliteD1 } from '../testing/sqliteD1'
@@ -25,20 +25,26 @@ function setup() {
   handles.push(sqlite)
   sqlite.exec(`
     INSERT INTO users (id,email,provider,provider_id) VALUES
-      ('a','a@test.com','google','a'), ('b','b@test.com','google','b'), ('x','x@test.com','google','x');
-    INSERT INTO competitions (id,name,slug,status,penalty_phases) VALUES
-      ('c','C','test-c','ongoing','["FINAL"]'), ('o','O','test-o','ongoing','[]');
+      ('a','a@test.com','google','a'), ('b','b@test.com','google','b'),
+      ('x','x@test.com','google','x'), ('p','pilot@test.com','google','p');
+    INSERT INTO competitions (id,name,slug,status,penalty_phases,visibility) VALUES
+      ('c','C','test-c','ongoing','["FINAL"]','public'),
+      ('o','O','test-o','ongoing','[]','public'),
+      ('pc','PC','test-pc','ongoing','[]','pilot');
     INSERT INTO teams (id,name,slug) VALUES ('h','H','h'), ('v','V','v');
     INSERT INTO matches (id,competition_id,external_id,provider,home_team_id,away_team_id,start_time,status,round,phase) VALUES
       ('m1','c','e1','test','h','v','2099-01-01T00:00:00Z','scheduled','1','REGULAR_SEASON'),
       ('m2','c','e2','test','v','h','2099-01-02T00:00:00Z','scheduled','1','REGULAR_SEASON'),
       ('m3','c','e3','test','h','v','2099-01-08T00:00:00Z','scheduled','2','REGULAR_SEASON'),
       ('fin','c','e4','test','h','v','2099-02-01T00:00:00Z','scheduled','FINAL','FINAL'),
-      ('other','o','e5','test','h','v','2099-01-01T00:00:00Z','scheduled','1','REGULAR_SEASON');
+      ('other','o','e5','test','h','v','2099-01-01T00:00:00Z','scheduled','1','REGULAR_SEASON'),
+      ('pm1','pc','e7','test','h','v','2099-01-01T00:00:00Z','scheduled','1','REGULAR_SEASON');
     INSERT INTO groups (id,name,competition_id,owner_user_id,invite_code,points_exact,points_winner,points_penalty,points_classified)
-      VALUES ('g','Grupo','c','a','g',3,1,2,4);
-    INSERT INTO group_members (id,group_id,user_id) VALUES ('1','g','a'), ('2','g','b');
+      VALUES ('g','Grupo','c','a','g',3,1,2,4), ('pg','Piloto','pc','a','pg',3,1,2,4);
+    INSERT INTO group_members (id,group_id,user_id) VALUES
+      ('1','g','a'), ('2','g','b'), ('3','pg','a'), ('4','pg','p');
   `)
+  const writeDataPoint = vi.fn()
   const app = new Hono<AppContext>()
   app.route('/predictions', predictionsRouter)
   async function request(userId: string, method: string, path: string, body?: unknown) {
@@ -49,7 +55,12 @@ function setup() {
         headers: { Cookie: `session=${token}`, 'Content-Type': 'application/json' },
         body: body === undefined ? undefined : JSON.stringify(body),
       }),
-      { DB: db, JWT_SECRET: 'secret' } as AppContext['Bindings'],
+      {
+        DB: db,
+        JWT_SECRET: 'secret',
+        PILOT_EMAILS: 'pilot@test.com',
+        AE: { writeDataPoint },
+      } as unknown as AppContext['Bindings'],
     )
   }
   const choose = (matchId: string, userId = 'a') =>
@@ -59,7 +70,7 @@ function setup() {
     expect(res.status).toBe(200)
     return ((await res.json()) as DoubleList).double_matches
   }
-  return { sqlite, db, request, choose, list }
+  return { sqlite, db, request, choose, list, writeDataPoint }
 }
 
 describe('jogo em dobro: escolha e troca', () => {
@@ -69,6 +80,27 @@ describe('jogo em dobro: escolha e troca', () => {
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ ok: true, round: '1', match_id: 'm1' })
     expect(await list()).toEqual([{ round: '1', match_id: 'm1', locked: false }])
+  })
+
+  it('repetir a mesma escolha confirma sem regravar nem contar como troca', async () => {
+    const { choose, sqlite, writeDataPoint } = setup()
+    await choose('m1')
+    const updatedAt = () =>
+      (sqlite.prepare('SELECT updated_at FROM double_matches').get() as { updated_at: string })
+        .updated_at
+    const before = updatedAt()
+
+    const again = await choose('m1')
+    expect(again.status).toBe(200)
+    expect(await again.json()).toEqual({ ok: true, round: '1', match_id: 'm1' })
+    expect(updatedAt()).toBe(before)
+
+    await choose('m2')
+    const chosen = writeDataPoint.mock.calls
+      .map(([point]) => point as { indexes: string[]; blobs: string[]; doubles: number[] })
+      .filter((point) => point.indexes[0] === 'double_match_chosen')
+    expect(chosen.map((point) => point.blobs[4])).toEqual(['choose', 'swap'])
+    expect(chosen.map((point) => point.doubles)).toEqual([[1], [1]])
   })
 
   it('troca o jogo da rodada sem acumular duas escolhas', async () => {
@@ -104,7 +136,15 @@ describe('jogo em dobro: escolha e troca', () => {
     await choose('m1')
     const res = await request('a', 'DELETE', '/double?group_id=g&match_id=m1')
     expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ ok: true })
     expect(await list()).toEqual([])
+  })
+
+  it('remoção sem escolha confirma sem erro', async () => {
+    const { request } = setup()
+    const res = await request('a', 'DELETE', '/double?group_id=g&match_id=m1')
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ ok: true })
   })
 })
 
@@ -133,7 +173,19 @@ describe('jogo em dobro: trava no início do jogo', () => {
     sqlite.exec(`UPDATE matches SET locked_at = '2020-01-01T00:00:00Z' WHERE id = 'm1'`)
     const res = await request('a', 'DELETE', '/double?group_id=g&match_id=m1')
     expect(res.status).toBe(422)
+    expect(await res.json()).toEqual({ error: DOUBLE_MATCH_LOCKED_MSG })
     expect(await list()).toEqual([{ round: '1', match_id: 'm1', locked: true }])
+  })
+
+  it('remoção que perde a corrida de travamento recusa com 422 de travado', async () => {
+    const { request, choose, list, sqlite } = setup()
+    await choose('m1')
+    sqlite.exec(`CREATE TRIGGER block_delete BEFORE DELETE ON double_matches
+      BEGIN SELECT RAISE(IGNORE); END`)
+    const res = await request('a', 'DELETE', '/double?group_id=g&match_id=m1')
+    expect(res.status).toBe(422)
+    expect(await res.json()).toEqual({ error: DOUBLE_MATCH_LOCKED_MSG })
+    expect(await list()).toEqual([{ round: '1', match_id: 'm1', locked: false }])
   })
 
   it('jogo adiado segue aberto para escolha e troca', async () => {
@@ -155,6 +207,14 @@ describe('jogo em dobro: validações', () => {
     expect((await request('x', 'GET', '/double?group_id=g')).status).toBe(403)
   })
 
+  it('quem não é membro não remove a escolha: 403 com erro claro', async () => {
+    const { request, choose } = setup()
+    await choose('m1')
+    const res = await request('x', 'DELETE', '/double?group_id=g&match_id=m1')
+    expect(res.status).toBe(403)
+    expect(await res.json()).toEqual({ error: 'Acesso negado' })
+  })
+
   it('jogo de outra competição responde 404 com erro claro', async () => {
     const { choose } = setup()
     const res = await choose('other')
@@ -169,12 +229,48 @@ describe('jogo em dobro: validações', () => {
     expect(await res.json()).toEqual({ error: DOUBLE_MATCH_REQUIRED_MSG })
   })
 
+  it('listagem sem group_id responde 400', async () => {
+    const { request } = setup()
+    const res = await request('a', 'GET', '/double')
+    expect(res.status).toBe(400)
+    expect(await res.json()).toEqual({ error: 'group_id é obrigatório' })
+  })
+
+  it('remoção sem match_id responde 400', async () => {
+    const { request } = setup()
+    const res = await request('a', 'DELETE', '/double?group_id=g')
+    expect(res.status).toBe(400)
+    expect(await res.json()).toEqual({ error: DOUBLE_MATCH_REQUIRED_MSG })
+  })
+
+  it('remoção de jogo de outra competição responde 404', async () => {
+    const { request } = setup()
+    const res = await request('a', 'DELETE', '/double?group_id=g&match_id=other')
+    expect(res.status).toBe(404)
+    expect(await res.json()).toEqual({ error: DOUBLE_MATCH_NOT_FOUND_MSG })
+  })
+
   it('jogo removido leva a escolha junto, sem erro na leitura', async () => {
     const { choose, list, sqlite } = setup()
     await choose('m1')
     sqlite.exec(`DELETE FROM matches WHERE id = 'm1'`)
     expect(await list()).toEqual([])
     expect((await choose('m2')).status).toBe(200)
+  })
+})
+
+describe('jogo em dobro: competição piloto', () => {
+  it('grupo de competição piloto só aparece para quem tem acesso de piloto', async () => {
+    const { request } = setup()
+    const put = await request('a', 'PUT', '/double', { group_id: 'pg', match_id: 'pm1' })
+    expect(put.status).toBe(404)
+    expect(await put.json()).toEqual({ error: 'Grupo não encontrado' })
+    expect((await request('a', 'GET', '/double?group_id=pg')).status).toBe(404)
+    expect((await request('a', 'DELETE', '/double?group_id=pg&match_id=pm1')).status).toBe(404)
+
+    const pilotPut = await request('p', 'PUT', '/double', { group_id: 'pg', match_id: 'pm1' })
+    expect(pilotPut.status).toBe(200)
+    expect(await pilotPut.json()).toEqual({ ok: true, round: '1', match_id: 'pm1' })
   })
 })
 
