@@ -130,7 +130,7 @@ function GroupMenu({
                     onClick={onMembersClick}
                     aria-current={membersActive ? 'page' : undefined}
                   >
-                    Membros{pendingCount > 0 && ` · ${pendingLabel}`}
+                    Membros{pendingCount > 0 && `, ${pendingLabel}`}
                   </a>
                 }
               />
@@ -283,7 +283,12 @@ function AccountMenu({ account }: { account: GroupAccount }) {
 }
 
 export function GroupHeader({ group, tabs, onOpenInvite, ...menuProps }: GroupHeaderProps) {
-  const summary = `${positionLabel(group.user_position ?? null)} · ${formatPoints(group.user_points ?? 0)} pts · ${group.competition_name ?? group.competition_id}`
+  const summaryParts = [
+    group.user_position ? positionLabel(group.user_position) : null,
+    `${formatPoints(group.user_points ?? 0)} pts`,
+    group.competition_name,
+  ].filter((part): part is string => Boolean(part))
+  const summary = summaryParts.join(', ')
   return (
     <GroupHeaderFrame>
       <div className={styles.groupMeta}>

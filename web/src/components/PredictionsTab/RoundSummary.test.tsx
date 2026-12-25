@@ -6,6 +6,7 @@ import { makeMatch } from '../matchFixtures'
 import type { Match, Prediction } from '../MatchCard/types'
 import RoundSummary from './RoundSummary'
 import { trackEvent } from '../../analytics/ga'
+import buttonStyles from '../Button/Button.module.css'
 
 vi.mock('../../analytics/ga', () => ({ trackEvent: vi.fn() }))
 
@@ -382,6 +383,35 @@ describe('RoundSummary', () => {
       await screen.findByText('Você cruzou o marco de 5 placares exatos neste grupo.'),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Compartilhar marco' })).toBeInTheDocument()
+  })
+
+  it('deixa um só botão principal quando marco e placar improvável aparecem juntos', async () => {
+    mockGroupApi([groupPick('me', 'a', 2, 1, 3)], true, {
+      round: '34',
+      standings: [
+        {
+          user_id: 'me',
+          round_points: 3,
+          position_change: null,
+          exact_hits: 5,
+          exact_milestone: 5,
+          exact_milestones_crossed: [5],
+          unlikely_exact: true,
+        },
+      ],
+    })
+
+    renderSummary([done('a', 2, 1)], [own('a', 2, 1, 3)], {
+      inviteCode: 'AAAA-BBBB',
+      isOwner: true,
+    })
+
+    expect(await screen.findByRole('button', { name: 'Compartilhar marco' })).toHaveClass(
+      buttonStyles.primary,
+    )
+    expect(screen.getByRole('button', { name: 'Compartilhar placar improvável' })).toHaveClass(
+      buttonStyles.secondary,
+    )
   })
 
   it('não redispara o destaque do marco quando a API não reporta cruzamento', async () => {
@@ -819,7 +849,7 @@ describe('RoundSummary', () => {
 
       expect(toggle()).toHaveAttribute('aria-expanded', 'false')
       expect(toggle()).toHaveTextContent('Você fez 4 pontos')
-      await waitFor(() => expect(toggle()).toHaveTextContent('Rei: Bruno · 2 cravaram'))
+      await waitFor(() => expect(toggle()).toHaveTextContent('Rei: Bruno, 2 cravaram'))
       expect(body()).toHaveAttribute('data-collapsed', 'true')
       expect(body()).toHaveTextContent('Carla ficou com a lanterna da rodada')
     })

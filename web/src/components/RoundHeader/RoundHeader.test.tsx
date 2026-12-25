@@ -141,14 +141,14 @@ describe('RoundHeader – rodada com jogo adiado', () => {
   it('marca a opção da rodada adiada com a contagem', () => {
     render(<RoundHeader {...baseProps} postponedByRound={new Map([['21', 4]])} />)
 
-    expect(screen.getByRole('option', { name: 'Rodada 21 · 4 adiados' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Rodada 21, 4 adiados' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Rodada 22' })).toBeInTheDocument()
   })
 
   it('usa singular quando é um jogo só', () => {
     render(<RoundHeader {...baseProps} postponedByRound={new Map([['21', 1]])} />)
 
-    expect(screen.getByRole('option', { name: 'Rodada 21 · 1 adiado' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Rodada 21, 1 adiado' })).toBeInTheDocument()
   })
 
   it('sem a prop, nenhum rótulo é alterado', () => {
@@ -180,9 +180,9 @@ describe('RoundHeader – rodada com rascunho não salvo', () => {
     )
 
     expect(
-      screen.getByRole('option', { name: 'Rodada 21 · 1 remarcado, não salvo' }),
+      screen.getByRole('option', { name: 'Rodada 21, 1 remarcado, não salvo' }),
     ).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Rodada 35' })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: 'Rodada 36 · não salvo' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Rodada 36, não salvo' })).toBeInTheDocument()
   })
 })

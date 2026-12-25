@@ -15,15 +15,15 @@ const HOUR = 60 * MIN
 
 describe('formatMatchDate', () => {
   it('mostra dia da semana sem ponto, data e hora de Brasília', () => {
-    expect(formatMatchDate('2026-11-14T21:30:00Z')).toBe('sáb, 14/11 · 18:30')
+    expect(formatMatchDate('2026-11-14T21:30:00Z')).toBe('sáb, 14/11, 18:30')
   })
 
   it('usa o dia de Brasília quando o UTC já virou o dia', () => {
-    expect(formatMatchDate('2026-11-15T02:00:00Z')).toBe('sáb, 14/11 · 23:00')
+    expect(formatMatchDate('2026-11-15T02:00:00Z')).toBe('sáb, 14/11, 23:00')
   })
 
   it('escreve meia-noite como 00:00', () => {
-    expect(formatMatchDate('2026-11-16T03:00:00Z')).toBe('seg, 16/11 · 00:00')
+    expect(formatMatchDate('2026-11-16T03:00:00Z')).toBe('seg, 16/11, 00:00')
   })
 })
 

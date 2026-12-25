@@ -101,7 +101,7 @@ export default function MatchCard(props: MatchCardProps) {
       role="group"
       aria-label={groupLabel}
       aria-busy={saving}
-      className={`${styles.card} ${doubled ? styles.cardDoubled : ''}`}
+      className={styles.card}
     >
       <MatchTeams
         match={match}

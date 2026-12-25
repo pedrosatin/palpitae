@@ -40,7 +40,7 @@ export default function RoundHeader({
       leftoverMatchesMarker(postponedByRound?.get(r) ?? 0, rescheduledByRound?.get(r) ?? 0),
       unsavedRounds?.has(r) ? 'não salvo' : '',
     ].filter(Boolean)
-    return markers.length > 0 ? `${labelFor(r)} · ${markers.join(', ')}` : labelFor(r)
+    return markers.length > 0 ? `${labelFor(r)}, ${markers.join(', ')}` : labelFor(r)
   }
 
   return (

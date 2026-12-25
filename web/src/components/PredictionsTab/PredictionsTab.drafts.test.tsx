@@ -231,12 +231,12 @@ describe('PredictionsTab – rascunho guardado no navegador', () => {
     storeDraft({ m2: { home: '1', away: '0' } })
 
     renderTab()
-    expect(await screen.findByRole('option', { name: 'Rodada 2 · não salvo' })).toBeInTheDocument()
+    expect(await screen.findByRole('option', { name: 'Rodada 2, não salvo' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Rodada 1' })).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: /Aumentar placar Argentina/i }))
     await userEvent.click(screen.getByRole('button', { name: /Diminuir placar Brasil/i }))
-    expect(screen.getByRole('option', { name: 'Rodada 1 · não salvo' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Rodada 1, não salvo' })).toBeInTheDocument()
   })
 
   it('sem rascunho pendente, não pede confirmação ao sair', async () => {
@@ -454,7 +454,7 @@ describe('PredictionsTab – jogo que começa com a aba aberta', () => {
 
   it('depois do início, o rascunho sai do seletor, do aviso de saída e do storage', async () => {
     renderTab()
-    expect(await screen.findByRole('option', { name: 'Rodada 1 · não salvo' })).toBeInTheDocument()
+    expect(await screen.findByRole('option', { name: 'Rodada 1, não salvo' })).toBeInTheDocument()
     await waitFor(() => expect(fireBeforeUnload()).toBe(true))
 
     await act(() => vi.advanceTimersByTimeAsync(40_000))

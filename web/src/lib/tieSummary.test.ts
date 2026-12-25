@@ -83,7 +83,7 @@ describe('tieSummary', () => {
       home_score: 2,
       away_score: 2,
     }
-    expect(tieSummary(leg2, leg1)?.aggregate).toBe('Agregado 2 × 3 · Palmeiras avançou')
+    expect(tieSummary(leg2, leg1)?.aggregate).toBe('Agregado 2 × 3, Palmeiras avançou')
   })
 
   it('aponta o vencedor dos pênaltis quando o agregado empata', () => {
@@ -94,7 +94,7 @@ describe('tieSummary', () => {
       away_score: 0,
       penalty_winner: 'home' as const,
     }
-    expect(tieSummary(leg2, leg1)?.aggregate).toBe('Agregado 1 × 1 · Vasco avançou nos pênaltis')
+    expect(tieSummary(leg2, leg1)?.aggregate).toBe('Agregado 1 × 1, Vasco avançou nos pênaltis')
   })
 
   it('mostra só o agregado quando empata sem vencedor registrado', () => {

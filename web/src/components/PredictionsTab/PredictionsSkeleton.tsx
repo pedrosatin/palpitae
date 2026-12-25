@@ -73,7 +73,6 @@ export default function PredictionsSkeleton({
           <span className={styles.progressPending}>
             <SkeletonText width="8ch" />
           </span>
-          <span aria-hidden="true" />
           <span>
             <SkeletonText width="24ch" />
           </span>

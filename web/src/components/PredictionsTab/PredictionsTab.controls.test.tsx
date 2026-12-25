@@ -269,7 +269,7 @@ describe('PredictionsTab – resultado do envio em lote', () => {
     await act(async () => bulk.finish())
     expect(await screen.findByRole('button', { name: 'Tudo salvo nesta rodada' })).toBeDisabled()
     expect(screen.queryByText('Erro ao salvar palpites')).not.toBeInTheDocument()
-    expect(screen.getByRole('option', { name: 'Rodada 1 · não salvo' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Rodada 1, não salvo' })).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: /rodada anterior/i }))
     expect(screen.getByText('Erro ao salvar palpites')).toBeInTheDocument()

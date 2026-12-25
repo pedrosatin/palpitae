@@ -48,14 +48,14 @@ describe('GroupCard', () => {
     renderGroup({ is_admin: true })
     expect(screen.getByRole('heading', { name: 'Meu Grupo' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Abrir grupo Meu Grupo' })).toHaveAccessibleDescription(
-      'Brasileirão 2026 · 2º de 5 · 10 pts',
+      'Brasileirão 2026, 2º de 5, 10 pts',
     )
     expect(screen.queryByText('Admin')).not.toBeInTheDocument()
   })
 
   it('mostra a contagem de membros antes de existir posição', () => {
     renderGroup({ user_position: null })
-    expect(screen.getByText('Brasileirão 2026 · 5 membros · 10 pts')).toBeInTheDocument()
+    expect(screen.getByText('Brasileirão 2026, 5 membros, 10 pts')).toBeInTheDocument()
   })
 
   it.each([
@@ -76,21 +76,21 @@ describe('GroupCard', () => {
         current_round_agreement: 'fs',
         next_match_at: '2026-11-14T21:30:00Z',
       } as const,
-      'Rodada 35 completa ✓ · próximo jogo sáb 18:30',
+      'Rodada 35 completa ✓',
     ],
   ])('mostra o status sem pendência (%j)', (fields, text) => {
     renderGroup(fields)
     expect(screen.getByText(text)).toBeInTheDocument()
   })
 
-  it('descreve a rodada completa ao leitor de tela sem "✓" e "·"', () => {
+  it('descreve a rodada completa ao leitor de tela sem "✓"', () => {
     renderGroup({
       current_round_label: 'Rodada 35',
       current_round_agreement: 'fs',
       next_match_at: '2026-11-14T21:30:00Z',
     })
     expect(screen.getByRole('link', { name: 'Abrir grupo Meu Grupo' })).toHaveAccessibleDescription(
-      'Brasileirão 2026 · 2º de 5 · 10 pts Rodada 35 completa, próximo jogo sáb 18:30',
+      'Brasileirão 2026, 2º de 5, 10 pts Rodada 35 completa, próximo jogo sáb 18:30',
     )
   })
 
@@ -119,7 +119,7 @@ describe('GroupCard', () => {
   it('resume o resultado e abre o cartão de compartilhamento', async () => {
     renderGroup({ ...finished, pending_predictions: 8 })
     expect(
-      screen.getByText('Encerrado · campeão: João, 152 pts · você ficou em 2º'),
+      screen.getByText('Encerrado, campeão: João, 152 pts, você ficou em 2º'),
     ).toBeInTheDocument()
     expect(screen.queryByText('faltam 8')).not.toBeInTheDocument()
 

@@ -105,11 +105,7 @@ describe('SettingsPage', () => {
     renderPage()
 
     expect(await screen.findByText('Lembretes de palpite')).toBeInTheDocument()
-    expect(
-      screen.getByText(
-        'Nos dias em que você tem jogo sem palpite, enviamos um e-mail às 7h, horário de Brasília, com os jogos daquele dia e o horário em que cada um fecha. Se já palpitou todos, você não recebe nada.',
-      ),
-    ).toBeInTheDocument()
+    expect(screen.getByText('E-mail às 7h nos dias com jogo sem palpite.')).toBeInTheDocument()
     expect(screen.queryByText(/dia anterior/i)).not.toBeInTheDocument()
   })
 

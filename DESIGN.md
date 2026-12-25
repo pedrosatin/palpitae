@@ -150,6 +150,12 @@ Regras de motion, toque, cor e dados extremos do app web (`web/`). Cada regra tr
 - **Imagem do produto na landing e nos guias é recorte de tela de celular a 360 px de CSS, gravado com pelo menos 1,75x de densidade, e aparece perto de 1:1. Tela de desktop reduzida nunca.** Check: e2e `landing.spec.ts` › "a 390 px cabe em 5.000 px, com login na primeira tela e capturas em tamanho legível".
   Why: a landing tinha 8.853 px no celular e "as 'capturas do produto' são telas de desktop reduzidas, ilegíveis".
   <!-- 2026-12-05: ticket 07 do redesign Caderneta; diagnostico.md, item 10 -->
+- **Texto de tela não une rótulos com "·", "|" ou travessão: cada rótulo é um elemento separado com espaço no layout (`gap`), ou a frase usa vírgula.** Check: `rg` em `web/src` sem achar ` · ` em rótulo de tela (exceto selos do ranking no modal de palpites, imagem de compartilhamento, título de aba, texto de compartilhamento/WhatsApp, guias e Admin).
+  Why: o espaço ou a frase mostra a relação entre os rótulos, e o leitor de tela pode soletrar o símbolo.
+  <!-- 2026-12-24: pedido do operador: aplicar o post deslop-ui -->
+- **Um só botão primário por grupo de ações; os demais do mesmo grupo ficam `secondary`.** Check: `RoundShareActions` quando marco e placar improvável aparecem juntos.
+  Why: dois verdes lado a lado competem pela mesma ação.
+  <!-- 2026-12-24: pedido do operador: aplicar o post deslop-ui -->
 
 ## Color
 
@@ -166,6 +172,12 @@ Regras de motion, toque, cor e dados extremos do app web (`web/`). Cada regra tr
 - **Verde-limão preenche ações e selos com texto escuro. No tema escuro, também marca foco, aba e progresso. Links e texto verde usam `--color-accent`. Nenhum tema usa brilho verde.** Check: `tokens.test.ts` mede contraste dos pares da paleta A.
   Why: sobre branco, o verde-limão mede 1,5:1. Os tokens de texto, controles e traços precisam de contraste nos dois temas.
   <!-- 2026-12-05: redesign Caderneta, contrato visual da direção A -->
+- **Nenhuma barra lateral colorida como destaque de cartão ou linha; selo ou texto marca o estado (ex.: ×2 no jogo em dobro).** Check: `MatchCard` sem `box-shadow` inset colorido.
+  Why: o selo já comunica o estado com texto; a barra repete a informação só pela cor.
+  <!-- 2026-12-24: pedido do operador: aplicar o post deslop-ui -->
+- **Id interno nunca aparece na tela; sem nome amigável, o campo some.** Check: cabeçalho do grupo e cartão do painel omitem campeonato sem `competition_name`.
+  Why: `competition_id` e similares são chave de API, não rótulo para o palpiteiro.
+  <!-- 2026-12-24: pedido do operador: aplicar o post deslop-ui -->
 - **Página estática (guias, privacidade, 404) não tem paleta própria: `web/build/guides.ts` lê os tokens de `variables.css` no build e os declara em `:root` e `:root[data-theme="light"]`.** Check: `guides.test.ts` › "declara a paleta de variables.css e não escreve cor fora dos tokens".
   Why: o CSS à parte ficou com as cores antigas depois que o app trocou de paleta.
   <!-- 2026-12-05: ticket 07 do redesign Caderneta: "o `PAGE_CSS` passa a declarar os mesmos tokens da paleta A" -->

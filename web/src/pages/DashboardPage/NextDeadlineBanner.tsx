@@ -52,7 +52,7 @@ export default function NextDeadlineBanner({
               <strong>{formatLongWhen(match.start_time, nowMs)}</strong>
             </>
           )}
-          {groupsWithPending > 1 && `${match ? ' · ' : ''}em ${groupsWithPending} grupos`}
+          {groupsWithPending > 1 && `${match ? ', ' : ''}em ${groupsWithPending} grupos`}
         </p>
       )}
     </NextDeadlineBannerShell>

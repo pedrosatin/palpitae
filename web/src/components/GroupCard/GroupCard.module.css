@@ -50,6 +50,12 @@
   overflow-wrap: anywhere;
 }
 
+.summaryParts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+}
+
 .pending {
   max-width: 40%;
   overflow-wrap: anywhere;

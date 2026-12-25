@@ -150,16 +150,11 @@ function statusParts(
   }
 }
 
-/** Texto visível da linha de status, como "Rodada 35 completa ✓ · próximo jogo sáb 18:30". */
-export function groupRoundStatusText(status: GroupRoundStatus, nowMs: number): string {
+export function groupRoundStatusVisualParts(status: GroupRoundStatus, nowMs: number): string[] {
   const { parts, complete } = statusParts(status, nowMs)
-  return (complete ? [`${parts[0]} ✓`, ...parts.slice(1)] : parts).join(' · ')
+  return complete ? [`${parts[0]} ✓`, ...parts.slice(1)] : parts
 }
 
-/**
- * A linha de status para leitor de tela, sem "✓" e "·", que ele lê como
- * símbolos. Exemplo: "Rodada 35 completa, próximo jogo sáb 18:30".
- */
 export function groupRoundStatusLabel(status: GroupRoundStatus, nowMs: number): string {
   return statusParts(status, nowMs).parts.join(', ')
 }

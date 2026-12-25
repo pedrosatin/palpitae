@@ -38,7 +38,7 @@ export default function GroupSoloInviteBanner({
   return (
     <section className={styles.soloInviteBanner} aria-label="Convite do bolão">
       <p className={styles.soloInviteText}>
-        Seu bolão ainda só tem você — mande o link no grupo do WhatsApp
+        Seu bolão ainda só tem você. Mande o link no grupo do WhatsApp
       </p>
       <div className={styles.soloInviteActions}>
         <WhatsAppShareButton

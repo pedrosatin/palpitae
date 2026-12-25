@@ -271,10 +271,10 @@ describe('LeaderboardTab rodada', () => {
     await waitFor(() => screen.getByText('Ana'))
     const pedro = within(rowOf('Pedro'))
     expect(pedro.getByText('▲2')).toHaveAttribute('aria-hidden', 'true')
-    expect(pedro.getByText('— subiu 2 posições').textContent).toBe(' — subiu 2 posições')
+    expect(pedro.getByText(', subiu 2 posições').textContent).toBe(', subiu 2 posições')
     const ana = within(rowOf('Ana'))
     expect(ana.getByText('▼1')).toHaveAttribute('aria-hidden', 'true')
-    expect(ana.getByText('— caiu 1 posição').textContent).toBe(' — caiu 1 posição')
+    expect(ana.getByText(', caiu 1 posição').textContent).toBe(', caiu 1 posição')
   })
 
   it('não mostra seta para variação 0 ou null', async () => {

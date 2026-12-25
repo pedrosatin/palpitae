@@ -18,6 +18,10 @@
 }
 
 .summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  align-items: baseline;
   color: var(--color-warning);
   background: var(--color-warning-bg);
 }

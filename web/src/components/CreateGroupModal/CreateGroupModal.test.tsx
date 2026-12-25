@@ -85,7 +85,7 @@ describe('CreateGroupModal', () => {
 
     expect(screen.getByRole('group', { name: 'Em andamento' })).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Em breve' })).toBeInTheDocument()
-    expect(screen.getByText('Esse campeonato já começou — dá para criar o grupo e palpitar as rodadas que faltam.')).toBeInTheDocument()
+    expect(screen.getByText('Esse campeonato já começou. Dá para criar o grupo e palpitar as rodadas que faltam.')).toBeInTheDocument()
   })
 
   it('renders a flat list when there is only one status', async () => {
@@ -174,7 +174,7 @@ describe('CreateGroupModal', () => {
     renderWithQuery(<CreateGroupModal {...defaultProps} />)
     const toggle = screen.getByRole('button', { name: /^Regras do grupo/ })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    expect(toggle).toHaveTextContent('Clássico (3/1 pts) · Oculto até o jogo · Dobro ligado')
+    expect(toggle).toHaveTextContent('Clássico (3/1 pts), Oculto até o jogo, Dobro ligado')
     expect(screen.queryByText('Visibilidade dos palpites')).not.toBeInTheDocument()
 
     await userEvent.click(toggle)
@@ -182,7 +182,7 @@ describe('CreateGroupModal', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Sempre visível/ }))
     await userEvent.click(screen.getByRole('checkbox', { name: /vale o dobro dos pontos/ }))
 
-    expect(toggle).toHaveTextContent('Só vencedor (0/1 pts) · Sempre visível · Dobro desligado')
+    expect(toggle).toHaveTextContent('Só vencedor (0/1 pts), Sempre visível, Dobro desligado')
     expect(mockTrackEvent).toHaveBeenCalledWith('click_create_group_regras', { open: true })
   })
 

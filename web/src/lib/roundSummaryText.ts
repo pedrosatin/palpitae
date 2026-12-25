@@ -50,7 +50,7 @@ export function roundHeadline(
   }
   if (pointsExact > 0) parts.push(exactCountText(roundExactScorers(standings).length))
   if (parts.length === 0) return `Você fez ${pointsLabel(own.points)}`
-  return capitalize(parts.join(' · '))
+  return capitalize(parts.join(', '))
 }
 
 export function lanternText(lanterns: RoundStanding[]): string | null {

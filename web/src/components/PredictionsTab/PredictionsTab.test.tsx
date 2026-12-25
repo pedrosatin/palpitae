@@ -732,9 +732,9 @@ describe('PredictionsTab – múltiplas rodadas com jogo adiado', () => {
     render(<PredictionsTab groupId="g1" competitionId="c1" />)
 
     await waitFor(() => {
-      expect(screen.getByRole('option', { name: 'Rodada 4 · 1 adiado' })).toBeInTheDocument()
+      expect(screen.getByRole('option', { name: 'Rodada 4, 1 adiado' })).toBeInTheDocument()
     })
-    expect(screen.getByRole('option', { name: 'Rodada 21 · 2 adiados' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Rodada 21, 2 adiados' })).toBeInTheDocument()
   })
 })
 
@@ -769,7 +769,7 @@ describe('PredictionsTab – rodada antiga com jogo remarcado', () => {
     expect(screen.getByText(/1 jogo remarcado/i)).toHaveTextContent(
       'Rodada 21 tem 1 jogo remarcado. O palpite segue aberto. Ver rodada',
     )
-    expect(screen.getByRole('option', { name: 'Rodada 21 · 1 remarcado' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Rodada 21, 1 remarcado' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /ver rodada/i }))
     expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('21')
@@ -805,7 +805,7 @@ describe('PredictionsTab – rodada antiga com jogo remarcado', () => {
     expect(screen.getByText(/1 jogo remarcado/i)).toHaveTextContent(
       'Rodada 9 tem 1 jogo remarcado. O palpite segue aberto. Ver rodada',
     )
-    expect(screen.getByRole('option', { name: 'Rodada 9 · 1 remarcado' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Rodada 9, 1 remarcado' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Rodada 21' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /ver rodada/i }))

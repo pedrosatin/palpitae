@@ -55,7 +55,7 @@ export default function SharedDraftSkeleton() {
         </p>
         <SkeletonRegion scope="simulacao-compartilhada" className={draft.shell}>
           <p className={draft.summary}>
-            <SkeletonText text="Rascunho · não altera seus palpites · 0 de 10 jogos com placar · 0 ajustados" />
+            <SkeletonText text="Rascunho não altera seus palpites 0 de 10 jogos com placar 0 ajustados" />
           </p>
           <div className={draft.tablePane}>
             <StandingsSkeletonTable teams={TEAMS} group={false} />

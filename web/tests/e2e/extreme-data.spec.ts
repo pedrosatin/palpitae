@@ -332,11 +332,11 @@ test('cabeçalho do grupo a 320 px: nome em uma linha, posição e pontos antes 
   await expect(name).toHaveCSS('text-overflow', 'ellipsis')
 
   const summary = name.locator('xpath=following-sibling::p')
-  await expect(summary).toHaveText('#1 · 3.800 pts · UEFA Europa League')
+  await expect(summary).toHaveText('#1, 3.800 pts, UEFA Europa League')
   const numbersFit = await summary.evaluate((element) => {
     const range = document.createRange()
     range.setStart(element.firstChild!, 0)
-    range.setEnd(element.firstChild!, '#1 · 3.800 pts'.length)
+    range.setEnd(element.firstChild!, '#1, 3.800 pts'.length)
     return range.getBoundingClientRect().right <= element.getBoundingClientRect().right
   })
   expect(numbersFit).toBe(true)

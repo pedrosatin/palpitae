@@ -164,8 +164,10 @@ export default function PasskeysSection({ userId }: { userId: string }) {
                 <span className={styles.rowText}>
                   <span className={styles.rowLabel}>{label}</span>
                   <span className={styles.rowHint}>
-                    Criada em {created}
-                    {item.lastUsedAt ? ` · Último uso ${formatPasskeyDate(item.lastUsedAt)}` : ''}
+                    <span>Criada em {created}</span>
+                    {item.lastUsedAt ? (
+                      <span>Último uso {formatPasskeyDate(item.lastUsedAt)}</span>
+                    ) : null}
                   </span>
                 </span>
                 <Button

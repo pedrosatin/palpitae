@@ -93,10 +93,10 @@ test.describe('Painel', () => {
         expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44)
       }
       await expect(first).toHaveAccessibleDescription(
-        'Liga dos Campeões · 1º de 6 · 7 pts faltam 8',
+        'Liga dos Campeões, 1º de 6, 7 pts faltam 8',
       )
       await expect(
-        finished.getByText('Encerrado · campeão: Ana, 10 pts · você ficou em 1º'),
+        finished.getByText('Encerrado, campeão: Ana, 10 pts, você ficou em 1º'),
       ).toBeVisible()
       await expect(finished.getByRole('button', { name: 'Compartilhar resultado' })).toBeVisible()
       const activeBox = (await ongoing.boundingBox())!

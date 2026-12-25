@@ -1220,9 +1220,9 @@ describe('StandingsTab — tabela com meus palpites', () => {
     const low = panel.getByRole('button', { name: 'Menos um gol do Botafogo' })
     expect(low).toHaveAttribute('aria-disabled', 'true')
     await user.click(low)
-    expect(panel.getByRole('listitem', { name: 'Botafogo × Fluminense' })).toHaveTextContent(
-      'Ao vivo · 1x0',
-    )
+    const liveGame = panel.getByRole('listitem', { name: 'Botafogo × Fluminense' })
+    expect(liveGame).toHaveTextContent('Ao vivo')
+    expect(liveGame).toHaveTextContent('1x0')
     const home = panel.getByRole('button', { name: 'Mais um gol do Flamengo' })
     const away = panel.getByRole('button', { name: 'Mais um gol do Palmeiras' })
     const game = panel.getByRole('listitem', { name: 'Flamengo × Palmeiras' })

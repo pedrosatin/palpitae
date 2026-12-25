@@ -49,7 +49,7 @@ function expectInviteDetails() {
   expect(screen.getByText('Pedro te chamou para o bolão')).toBeInTheDocument()
   expect(screen.getByText('6 pessoas')).toBeInTheDocument()
   expect(screen.getByText('3 no placar exato, 1 no resultado')).toBeInTheDocument()
-  expect(screen.getByText('Grátis, entre amigos, sem apostas.')).toBeInTheDocument()
+  expect(screen.getByText('Grátis e sem apostas.')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: CTA })).toBeInTheDocument()
 }
 

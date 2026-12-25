@@ -167,8 +167,8 @@ export function RenameGroupModal({
               />
             </div>
             <p>
-              Por acertar quem avança no jogo decisivo. Em ida e volta, considera seus dois
-              palpites. 0 desliga. Alterar este valor recalcula os pontos dos jogos já encerrados.
+              Bônus por acertar quem avança. Em ida e volta, valem seus dois palpites. 0 desliga.
+              Mudar o valor recalcula os pontos dos jogos encerrados.
             </p>
           </>
         )}

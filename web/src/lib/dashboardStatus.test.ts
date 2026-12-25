@@ -7,7 +7,7 @@ import {
   formatShortWhen,
   groupRoundStatus,
   groupRoundStatusLabel,
-  groupRoundStatusText,
+  groupRoundStatusVisualParts,
   lastPassedBoundary,
   pendingCountText,
   sortByUrgency,
@@ -48,13 +48,13 @@ function group(id: string, fields: Partial<RoundStatusFields> = {}): RoundStatus
 describe('groupRoundStatus e texto do card', () => {
   const text = (fields: Partial<RoundStatusFields>) => {
     const status = groupRoundStatus(group('g', fields))
-    return status ? groupRoundStatusText(status, NOW) : null
+    return status ? groupRoundStatusVisualParts(status, NOW).join(', ') : null
   }
 
   it('mostra os jogos sem palpite e quando fecha o primeiro', () => {
     expect(
       text({ pending_predictions: 10, next_deadline: deadline('2026-11-14T21:30:00Z') }),
-    ).toBe('10 sem palpite · fecha sáb 18:30')
+    ).toBe('10 sem palpite, fecha sáb 18:30')
   })
 
   it('mostra só a contagem quando o pendente é adiado sem data', () => {
@@ -68,30 +68,30 @@ describe('groupRoundStatus e texto do card', () => {
         current_round_agreement: 'fs',
         next_match_at: '2026-11-14T21:30:00Z',
       }),
-    ).toBe('Rodada 35 completa ✓ · próximo jogo sáb 18:30')
+    ).toBe('Rodada 35 completa ✓, próximo jogo sáb 18:30')
   })
 
   it('concorda "completa" pela concordância que a API manda, não pelo rótulo', () => {
     const complete = (current_round_label: string, current_round_agreement: RoundAgreement) =>
       text({ current_round_label, current_round_agreement, next_match_at: '2026-11-14T21:30:00Z' })
 
-    expect(complete('Semifinais', 'fp')).toBe('Semifinais completas ✓ · próximo jogo sáb 18:30')
-    expect(complete('Playoffs', 'mp')).toBe('Playoffs completos ✓ · próximo jogo sáb 18:30')
-    expect(complete('Repescagem', 'fs')).toBe('Repescagem completa ✓ · próximo jogo sáb 18:30')
-    expect(complete('Mata-mata', 'ms')).toBe('Mata-mata completo ✓ · próximo jogo sáb 18:30')
+    expect(complete('Semifinais', 'fp')).toBe('Semifinais completas ✓, próximo jogo sáb 18:30')
+    expect(complete('Playoffs', 'mp')).toBe('Playoffs completos ✓, próximo jogo sáb 18:30')
+    expect(complete('Repescagem', 'fs')).toBe('Repescagem completa ✓, próximo jogo sáb 18:30')
+    expect(complete('Mata-mata', 'ms')).toBe('Mata-mata completo ✓, próximo jogo sáb 18:30')
   })
 
   it('não mostra rótulo sem concordância, que é o código cru de rodada desconhecida', () => {
     expect(
       text({ current_round_label: 'LEAGUE_STAGE_2', next_match_at: '2026-11-14T21:30:00Z' }),
-    ).toBe('Tudo palpitado ✓ · próximo jogo sáb 18:30')
+    ).toBe('Tudo palpitado ✓, próximo jogo sáb 18:30')
     expect(
       text({
         current_round_label: 'LEAGUE_STAGE_2',
         current_round_agreement: null,
         next_match_at: '2026-11-14T21:30:00Z',
       }),
-    ).toBe('Tudo palpitado ✓ · próximo jogo sáb 18:30')
+    ).toBe('Tudo palpitado ✓, próximo jogo sáb 18:30')
   })
 
   it('mostra os jogos ao vivo quando não há pendência', () => {
@@ -108,7 +108,7 @@ describe('groupRoundStatus e texto do card', () => {
         live_matches: 2,
         next_deadline: deadline('2026-11-12T22:00:00Z'),
       }),
-    ).toBe('3 sem palpite · fecha hoje 19:00')
+    ).toBe('3 sem palpite, fecha hoje 19:00')
   })
 
   it('mostra sem jogos marcados quando não há próximo jogo', () => {

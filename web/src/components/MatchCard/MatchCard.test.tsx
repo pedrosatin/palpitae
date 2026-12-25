@@ -875,7 +875,7 @@ describe('MatchCard placar da ida e agregado', () => {
       { leg1Match: leg1 },
     )
     expect(screen.getByText('Ida: Argentina 1 × 0 Brasil')).toBeInTheDocument()
-    expect(screen.getByText('Agregado 1 × 2 · Argentina avançou')).toBeInTheDocument()
+    expect(screen.getByText('Agregado 1 × 2, Argentina avançou')).toBeInTheDocument()
   })
 
   it('diz que o classificado saiu nos pênaltis', () => {
@@ -891,7 +891,7 @@ describe('MatchCard placar da ida e agregado', () => {
       },
       { leg1Match: leg1 },
     )
-    expect(screen.getByText('Agregado 1 × 1 · Brasil avançou nos pênaltis')).toBeInTheDocument()
+    expect(screen.getByText('Agregado 1 × 1, Brasil avançou nos pênaltis')).toBeInTheDocument()
   })
 })
 
