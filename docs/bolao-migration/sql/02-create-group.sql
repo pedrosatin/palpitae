@@ -5,7 +5,7 @@
 --
 -- Os valores entre <...> são placeholders: os IDs reais e o código de convite
 -- ficam fora do repositório. Gere o convite no formato XXXX-XXXX (o mesmo de
--- generateInviteCode em api/src/groups/router.ts).
+-- generateInviteCode em api/src/groups/inviteCodes.ts).
 --
 -- Aplicar com:
 --   npx wrangler d1 execute palpitae --remote --file docs/bolao-migration/sql/02-create-group.sql

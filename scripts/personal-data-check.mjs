@@ -58,7 +58,7 @@ const UUID_EXEMPT_PATHS = [/^docs\/bolao-migration\/sql\/01b-seed-teams-matches\
 /** Trecho que antecede um UUID de recurso público de terceiro (logo da ESPN). */
 const UUID_EXEMPT_PREFIX = /espncdn\.com\/guid\/$/
 
-// Mesmo alfabeto de `generateInviteCode` em api/src/groups/router.ts: letras
+// Mesmo alfabeto de `generateInviteCode` em api/src/groups/inviteCodes.ts: letras
 // maiúsculas sem I e O, dígitos sem 0 e 1, em dois blocos de 4 com hífen.
 const INVITE_CODE = /(?<![A-Za-z0-9-])([A-HJ-NP-Z2-9]{4})-([A-HJ-NP-Z2-9]{4})(?![A-Za-z0-9-])/g
 // Código dentro de um link `/convite/<código>` ou de `invite_code=<código>`: a API e a

@@ -1,7 +1,7 @@
 import type { D1Database } from '@cloudflare/workers-types'
 import { KNOCKOUT_PHASES } from '../matches/rounds'
 import { EXACT_HIT_SQL, PREDICTION_POINTS_SQL } from '../matches/scoring'
-import { notBannedSql } from './ranking'
+import { notBannedSql, compareBinary } from './ranking'
 
 interface PeriodStandingRow {
   user_id: string
@@ -89,11 +89,6 @@ const MIN_LINEAR_ROUNDS = 2
  */
 export function turnoCutRound(lastRound: number): number {
   return Math.ceil(lastRound / 2)
-}
-
-function compareBinary(a: string, b: string): number {
-  if (a === b) return 0
-  return a < b ? -1 : 1
 }
 
 type MemberAcc = PeriodStandingRow & { joined_at: string }

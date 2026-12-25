@@ -1,7 +1,7 @@
 import type { D1Database, D1PreparedStatement } from '@cloudflare/workers-types'
 import { calculatePoints, MULTIPLIER_SQL } from '../matches/scoring'
 import { CallBudgetExhaustedError, callsLeft, type CallBudget } from '../matches/callBudget'
-import { notBannedSql } from './ranking'
+import { notBannedSql, compareBinary } from './ranking'
 
 export const LIVE_SNAPSHOT_MIN_CALLS = 2
 
@@ -145,11 +145,6 @@ const UPSERT_SQL = `INSERT INTO live_round_snapshots (group_id, competition_id, 
 const READ_SQL = `SELECT round, updated_at, payload
   FROM live_round_snapshots
   WHERE group_id = ?`
-
-function compareBinary(a: string, b: string): number {
-  if (a === b) return 0
-  return a < b ? -1 : 1
-}
 
 function hasStarted(match: MatchScoreRow): boolean {
   return match.status === 'live' || match.status === 'finished'

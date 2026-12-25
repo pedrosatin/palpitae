@@ -84,19 +84,3 @@ export function applyPredictionUpdates(
   }
   return recomputeAllClassified(next, allMatches)
 }
-
-export function rollbackPredictions(
-  prev: PredictionMap,
-  matchIds: string[],
-  confirmed: PredictionMap,
-  allMatches: Match[],
-): PredictionMap {
-  if (matchIds.length === 0) return prev
-  const next = new Map(prev)
-  for (const matchId of matchIds) {
-    const original = confirmed.get(matchId)
-    if (original) next.set(matchId, original)
-    else next.delete(matchId)
-  }
-  return recomputeAllClassified(next, allMatches)
-}

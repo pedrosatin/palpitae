@@ -7,6 +7,7 @@ import {
   OWNED_CAP_ERROR,
   CREATE_MEMBERSHIP_CAP_ERROR,
 } from './groupCaps'
+import { isUniqueViolation, pickUniqueInviteCode } from './inviteCodes'
 import { generatePublicId } from './joinRequests'
 
 const SEASON_CONTINUE_OWNER_ONLY = 'Só o dono do grupo pode continuar na próxima temporada'
@@ -29,31 +30,6 @@ export type SeasonInviteRow = {
   competition_name: string
   season: string
   source_group_name: string
-}
-
-function generateInviteCode(): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-  const array = new Uint8Array(8)
-  crypto.getRandomValues(array)
-  const raw = Array.from(array)
-    .map((b) => chars[b % chars.length])
-    .join('')
-  return `${raw.slice(0, 4)}-${raw.slice(4)}`
-}
-
-async function pickUniqueInviteCode(db: D1Database): Promise<string | null> {
-  const candidates = Array.from({ length: 5 }, () => generateInviteCode())
-  const placeholders = candidates.map(() => '?').join(',')
-  const existing = await db
-    .prepare(`SELECT invite_code FROM groups WHERE invite_code IN (${placeholders})`)
-    .bind(...candidates)
-    .all<{ invite_code: string }>()
-  const existingSet = new Set(existing.results.map((r) => r.invite_code))
-  return candidates.find((c) => !existingSet.has(c)) ?? null
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  return error instanceof Error && /UNIQUE constraint failed/i.test(error.message)
 }
 
 export async function findNextSeasonCompetition(
