@@ -50,6 +50,7 @@ export type Env = {
   // 5000 escritas. Valor que não seja inteiro positivo volta ao padrão.
   D1_DAILY_ROWS_READ_PER_USER?: string
   D1_DAILY_ROWS_WRITTEN_PER_USER?: string
+  D1_DAILY_ROWS_WRITTEN_PER_ANON?: string
   // Segredo compartilhado com o proxy do Pages para confiar no IP repassado.
   PROXY_SHARED_SECRET?: string
   // CF-Worker que a Cloudflare preenche no proxy do Pages, no formato `<projeto>.pages.dev`.

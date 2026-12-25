@@ -27,6 +27,9 @@ function fakeEnv(email: string): AppContext['Bindings'] {
     FOOTBALL_API_KEY: 'test-api-key',
     RESEND_API_KEY: 'test-resend-key',
     DB: {
+      async batch(statements: { all: () => Promise<unknown> }[]) {
+        return Promise.all(statements.map((statement) => statement.all()))
+      },
       prepare(sql: string) {
         return {
           bind() {
@@ -549,6 +552,9 @@ describe('auth router', () => {
       return {
         ...fakeEnv(''),
         DB: {
+          async batch(statements: { all: () => Promise<unknown> }[]) {
+            return Promise.all(statements.map((statement) => statement.all()))
+          },
           prepare(sql: string) {
             return {
               bind() {

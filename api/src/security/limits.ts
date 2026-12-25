@@ -15,6 +15,7 @@ import {
   DAY_SECONDS,
   dayStart,
   WINDOW_SECONDS,
+  type DailyBudget,
   type DailyKeys,
   type DailyLimits,
 } from './requestBuckets'
@@ -49,11 +50,15 @@ const WORKER_EGRESS_IP = '2a06:98c0:3600::103'
 const IP_PATTERN = /^[0-9a-fA-F:.]{2,45}$/
 
 const DAILY_D1_ROWS = { read: 250_000, written: 5_000 }
+export const DAILY_READ_COST_PER_REQUEST = 200
+const DAILY_ANON_WRITTEN = 2_000
+const DAILY_ANON_SHARED_WRITTEN = 10_000
 
 // Linhas que a gravação do balde diário escreve para cada linha do balde, com a linha
 // e a entrada dela no índice de expiração. A própria gravação não tem como se medir.
 // O valor só entra na linha de escrita, quando a requisição escreveu algo.
 export const DAILY_BUCKET_ROWS_WRITTEN_PER_ROW = 2
+const ANON_LIMITER_ROWS_WRITTEN = 2 * DAILY_BUCKET_ROWS_WRITTEN_PER_ROW
 
 const DAILY_BUDGET_EXEMPT = new Set(['/auth/logout', '/auth/logout-all'])
 
@@ -81,6 +86,18 @@ export function dailyD1Limits(env: {
       DAILY_D1_ROWS.written,
     ),
   }
+}
+
+function dailyAnonWriteLimit(
+  env: { D1_DAILY_ROWS_WRITTEN_PER_ANON?: string },
+  shared: boolean,
+): number {
+  if (shared) return DAILY_ANON_SHARED_WRITTEN
+  return rowLimit(
+    'D1_DAILY_ROWS_WRITTEN_PER_ANON',
+    env.D1_DAILY_ROWS_WRITTEN_PER_ANON,
+    DAILY_ANON_WRITTEN,
+  )
 }
 
 function rowLimit(name: string, raw: string | undefined, fallback: number): number {
@@ -192,6 +209,14 @@ export async function chargeDailyBudget(
     charges.push([keys.written, usage.rowsWritten + bucketRows * DAILY_BUCKET_ROWS_WRITTEN_PER_ROW])
   }
   if (charges.length === 0) return
+  await upsertDailyCharges(db, charges, now)
+}
+
+async function upsertDailyCharges(
+  db: D1Database,
+  charges: [key: string, hits: number][],
+  now = Math.floor(Date.now() / 1000),
+): Promise<void> {
   const start = dayStart(now)
   const end = start + DAY_SECONDS
   await db
@@ -311,7 +336,7 @@ export async function anonymousIdentity(
     const source = isFrontendZone(workerZone, c.env.FRONTEND_URL, c.env.FRONTEND_WORKER_ZONE)
       ? 'frontend'
       : 'worker'
-    return { identity: `proxy:anonymous:${source}`, shared: true }
+    return { identity: `proxy:anonymous:${source}`, shared: source === 'frontend' }
   }
   return {
     identity: `ip:${connectingIp ? ipBucketIdentity(connectingIp) : 'local'}`,
@@ -360,18 +385,23 @@ async function requestBucket(
   c: Context<AppContext>,
   userId: string | null,
   isRead: boolean,
-): Promise<{ category: Category; identity: string; limit: number }> {
+): Promise<{ category: Category; identity: string; limit: number; shared: boolean }> {
   const category = requestCategory(c.req.path, isRead)
   if (!userId) {
     const { identity, shared } = await anonymousIdentity(c)
-    return { category, identity, limit: (shared ? SHARED_PROXY_LIMITS : LIMITS)[category] }
+    return {
+      category,
+      identity,
+      limit: (shared ? SHARED_PROXY_LIMITS : LIMITS)[category],
+      shared,
+    }
   }
   const token = getCookie(c, cookieName(c.env, 'session'))
   if (token && c.req.method === 'POST' && DAILY_BUDGET_EXEMPT.has(c.req.path)) {
     const identity = `session:${await sessionHash(token)}`
-    return { category: 'revocation', identity, limit: LIMITS.revocation }
+    return { category: 'revocation', identity, limit: LIMITS.revocation, shared: false }
   }
-  return { category, identity: `user:${userId}`, limit: LIMITS[category] }
+  return { category, identity: `user:${userId}`, limit: LIMITS[category], shared: false }
 }
 
 export const requestLimits = createMiddleware<AppContext>(async (c, next) => {
@@ -392,22 +422,26 @@ export const requestLimits = createMiddleware<AppContext>(async (c, next) => {
 
   const session = await resolveSession(c)
   const userId = session && 'payload' in session ? session.payload.sub : null
-  const { category, identity, limit } = await requestBucket(c, userId, isRead)
+  const { category, identity, limit, shared } = await requestBucket(c, userId, isRead)
   let daily: DailyKeys | null = null
+  let anonDailyKey: string | null = null
 
   // Um só instante para a checagem e o Retry-After, que não podem cair em dias diferentes.
   const now = Math.floor(Date.now() / 1000)
   try {
     const budgetedUserId = nonAdminUserId(session, c.env)
+    let budget: DailyBudget | null = null
     if (budgetedUserId) {
       daily = await dailyBucketKeys(c.env.JWT_SECRET, budgetedUserId)
       c.set('dailyKeys', daily)
+      if (!DAILY_BUDGET_EXEMPT.has(c.req.path)) {
+        budget = { keys: daily, limits: dailyD1Limits(c.env) }
+      }
+    } else if (!userId) {
+      anonDailyKey = await bucketKey(c.env.JWT_SECRET, `d1_written:${identity}`)
+      budget = { key: anonDailyKey, limit: dailyAnonWriteLimit(c.env, shared) }
     }
     const key = await bucketKey(c.env.JWT_SECRET, `${category}:${identity}`)
-    const budget =
-      daily && !DAILY_BUDGET_EXEMPT.has(c.req.path)
-        ? { keys: daily, limits: dailyD1Limits(c.env) }
-        : null
     const verdict = await consumeWithinBudget(db, budget, key, limit, now)
     if (verdict === 'budget') return dailyBudgetExceededResponse(c, now)
     if (verdict === 'rate') {
@@ -427,7 +461,15 @@ export const requestLimits = createMiddleware<AppContext>(async (c, next) => {
 
   await next()
 
-  if (daily) await settleDailyBudget(c, daily, usage)
+  if (daily) {
+    const readCharge =
+      usage.rowsRead > 0 || usage.rowsWritten === 0
+        ? usage.rowsRead + DAILY_READ_COST_PER_REQUEST
+        : 0
+    await settleDailyBudget(c, daily, { rowsRead: readCharge, rowsWritten: usage.rowsWritten })
+  } else if (anonDailyKey) {
+    await settleAnonymousDailyBudget(c, anonDailyKey, usage.rowsWritten + ANON_LIMITER_ROWS_WRITTEN)
+  }
 })
 
 async function settleDailyBudget(
@@ -445,8 +487,37 @@ async function settleDailyBudget(
     ),
   )
   // A gravação espera a cobrança para que a próxima já encontre o saldo descontado.
-  if (c.req.method === 'GET' || c.req.method === 'HEAD') c.executionCtx.waitUntil(charge)
-  else await charge
+  await deferOrAwait(c, charge)
+}
+
+async function settleAnonymousDailyBudget(
+  c: Context<AppContext>,
+  key: string,
+  written: number,
+): Promise<void> {
+  const charge = upsertDailyCharges(c.get('limiterDb') ?? c.env.DB, [[key, written]]).catch(
+    (error) =>
+      logError(
+        c.env.AE,
+        'security_storage_error',
+        '[limits] Orçamento diário do D1 indisponível:',
+        error,
+        { blobs: ['request_limits', 'daily_d1'] },
+      ),
+  )
+  await deferOrAwait(c, charge)
+}
+
+function deferOrAwait(c: Context<AppContext>, task: Promise<unknown>): Promise<void> {
+  if (c.req.method === 'GET' || c.req.method === 'HEAD') {
+    try {
+      c.executionCtx.waitUntil(task)
+      return Promise.resolve()
+    } catch {
+      return task.then(() => undefined)
+    }
+  }
+  return task.then(() => undefined)
 }
 
 function safeOrigin(url: string | undefined): string | null {

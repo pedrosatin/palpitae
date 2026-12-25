@@ -74,6 +74,7 @@ async function fixture(vars: Partial<Env> = {}) {
     JWT_SECRET: 'test-secret',
     BASE_URL: 'https://api.palpitae.com.br',
     FRONTEND_URL: 'https://palpitae.com.br',
+    FRONTEND_WORKER_ZONE: 'palpitae-web.pages.dev',
     FOOTBALL_API_KEY: 'test-key',
     ...vars,
   } as Env
@@ -319,5 +320,208 @@ describe('linhas que o balde diário grava', () => {
     const written = (await dailyHits('heavy', 'written')) ?? 0
     expect((written - 2 * DAILY_BUCKET_ROWS_WRITTEN_PER_ROW) % 3).toBe(0)
     expect(written).toBeGreaterThanOrEqual(3 + 2 * DAILY_BUCKET_ROWS_WRITTEN_PER_ROW)
+  })
+})
+
+describe('custo fixo de leituras baratas e orçamento diário anônimo', () => {
+  it('corta conta que só faz leituras baratas antes de passar da parcela diária de escrita', async () => {
+    freezeAt('2026-11-13T12:00:00Z')
+    const { sqlite, env, rows, request, untilRefused } = await fixture({
+      D1_DAILY_ROWS_READ_PER_USER: '2000',
+    } as Partial<Env>)
+    rows.read = 2
+
+    const refused = await untilRefused('/auth/me', 'heavy', 20)
+    expect(refused.response?.status).toBe(429)
+    expect(refused.attempts).toBeLessThanOrEqual(11)
+    expect(refused.response?.headers.get('Retry-After')).toBe(String(12 * 3600))
+    const body = (await refused.response?.json()) as { error: string }
+    expect(body.error).toMatch(/limite diário/i)
+    const minuteKey = await bucketKey(env.JWT_SECRET, 'read:user:heavy')
+    const minuteRow = sqlite
+      .prepare('SELECT hits FROM request_limits WHERE bucket_key = ?')
+      .get(minuteKey) as { hits: number }
+    expect(minuteRow.hits * 2 * DAILY_BUCKET_ROWS_WRITTEN_PER_ROW).toBeLessThanOrEqual(40)
+    expect((await request('/auth/me', 'light')).status).toBe(200)
+  })
+
+  it('mantém logout e logout-all funcionando com o orçamento diário esgotado', async () => {
+    freezeAt('2026-11-13T12:00:00Z')
+    const { env, rows, request, untilRefused } = await fixture({
+      D1_DAILY_ROWS_READ_PER_USER: '2000',
+    } as Partial<Env>)
+    rows.read = 2
+
+    expect((await untilRefused('/auth/me', 'heavy', 20)).response?.status).toBe(429)
+
+    const logoutAll = await worker.fetch(
+      new Request('https://api.palpitae.com.br/auth/logout-all', {
+        method: 'POST',
+        headers: {
+          Origin: env.FRONTEND_URL,
+          Cookie: `session=${await signJwt(
+            { sub: 'heavy', email: 'heavy@example.com', jti: crypto.randomUUID() },
+            env.JWT_SECRET,
+            3 * 86400,
+          )}`,
+        },
+      }),
+      env,
+      { waitUntil: vi.fn(), passThroughOnException: vi.fn(), props: {} } as unknown as ExecutionContext,
+    )
+    expect(logoutAll.status).toBe(200)
+    expect((await request('/groups', 'heavy')).status).toBe(401)
+  })
+
+  it('corta cliente anônimo direto no orçamento diário sem afetar outro IP e libera na virada', async () => {
+    freezeAt('2026-11-13T23:50:00Z')
+    const { sqlite, env } = await fixture({
+      D1_DAILY_ROWS_WRITTEN_PER_ANON: '40',
+    } as Partial<Env>)
+    const ctx = {
+      waitUntil: vi.fn(),
+      passThroughOnException: vi.fn(),
+      props: {},
+    } as unknown as ExecutionContext
+    const anon = (ip: string) =>
+      worker.fetch(
+        new Request('https://api.palpitae.com.br/public/competitions', {
+          headers: { 'CF-Connecting-IP': ip },
+        }),
+        env,
+        ctx,
+      )
+
+    let refused: Response | null = null
+    let attempts = 0
+    for (let i = 1; i <= 20; i++) {
+      attempts = i
+      const res = await anon('198.51.100.1')
+      if (res.status === 429) {
+        refused = res
+        break
+      }
+      expect(res.status).toBe(200)
+    }
+
+    expect(refused?.status).toBe(429)
+    expect(attempts).toBe(11)
+    expect(refused?.headers.get('Retry-After')).toBe(String(10 * 60))
+    const body = (await refused?.json()) as { error: string }
+    expect(body.error).toMatch(/limite diário/i)
+
+    const minuteKey = await bucketKey(env.JWT_SECRET, 'read:ip:198.51.100.1')
+    const dailyKey = await bucketKey(env.JWT_SECRET, 'd1_written:ip:198.51.100.1')
+    const readHits = (key: string) =>
+      (sqlite.prepare('SELECT hits FROM request_limits WHERE bucket_key = ?').get(key) as {
+        hits: number
+      }).hits
+    const minuteBefore = readHits(minuteKey)
+    const dailyBefore = readHits(dailyKey)
+    expect((await anon('198.51.100.1')).status).toBe(429)
+    expect(readHits(minuteKey)).toBe(minuteBefore)
+    expect(readHits(dailyKey)).toBe(dailyBefore)
+
+    expect((await anon('198.51.100.2')).status).toBe(200)
+
+    vi.setSystemTime(new Date('2026-11-14T00:00:00Z'))
+    expect((await anon('198.51.100.1')).status).toBe(200)
+  })
+
+  it('corta Worker de terceiro no orçamento diário e em 300/min sem afetar o site ou IP direto', async () => {
+    freezeAt('2026-11-13T12:00:00Z')
+    const { env } = await fixture({
+      D1_DAILY_ROWS_WRITTEN_PER_ANON: '40',
+    } as Partial<Env>)
+    const ctx = {
+      waitUntil: vi.fn(),
+      passThroughOnException: vi.fn(),
+      props: {},
+    } as unknown as ExecutionContext
+    const call = (headers: Record<string, string>) =>
+      worker.fetch(
+        new Request('https://api.palpitae.com.br/public/competitions', { headers }),
+        env,
+        ctx,
+      )
+    const thirdParty = {
+      'CF-Worker': 'terceiro.workers.dev',
+      'CF-Connecting-IP': '2a06:98c0:3600::103',
+    }
+
+    let refused: Response | null = null
+    let attempts = 0
+    for (let i = 1; i <= 20; i++) {
+      attempts = i
+      const res = await call(thirdParty)
+      if (res.status === 429) {
+        refused = res
+        break
+      }
+      expect(res.status).toBe(200)
+    }
+
+    expect(refused?.status).toBe(429)
+    expect(attempts).toBe(11)
+    const body = (await refused?.json()) as { error: string }
+    expect(body.error).toMatch(/limite diário/i)
+
+    expect((await call({ 'CF-Connecting-IP': '198.51.100.9' })).status).toBe(200)
+    expect(
+      (
+        await call({
+          'CF-Worker': 'palpitae-web.pages.dev',
+          'CF-Connecting-IP': '2a06:98c0:3600::103',
+        })
+      ).status,
+    ).toBe(200)
+
+    const rateFixture = await fixture({
+      D1_DAILY_ROWS_WRITTEN_PER_ANON: '50000',
+    } as Partial<Env>)
+    const rateCall = () =>
+      worker.fetch(
+        new Request('https://api.palpitae.com.br/public/competitions', { headers: thirdParty }),
+        rateFixture.env,
+        ctx,
+      )
+    for (let i = 0; i < 300; i++) {
+      expect((await rateCall()).status).toBe(200)
+    }
+    const overMinute = await rateCall()
+    expect(overMinute.status).toBe(429)
+    expect(((await overMinute.json()) as { error: string }).error).toMatch(/Muitas requisições/)
+  })
+
+  it('conta as gravações da rota no orçamento diário anônimo', async () => {
+    freezeAt('2026-11-13T12:00:00Z')
+    const { env, rows } = await fixture({
+      D1_DAILY_ROWS_WRITTEN_PER_ANON: '20',
+    } as Partial<Env>)
+    rows.written = 2
+    const ctx = {
+      waitUntil: vi.fn(),
+      passThroughOnException: vi.fn(),
+      props: {},
+    } as unknown as ExecutionContext
+    const call = () =>
+      worker.fetch(
+        new Request('https://api.palpitae.com.br/auth/passkeys/login/options', {
+          method: 'POST',
+          headers: {
+            Origin: env.FRONTEND_URL,
+            'CF-Connecting-IP': '198.51.100.44',
+          },
+        }),
+        env,
+        ctx,
+      )
+
+    for (let i = 0; i < 3; i++) {
+      expect((await call()).status).toBe(200)
+    }
+    const refused = await call()
+    expect(refused.status).toBe(429)
+    expect(((await refused.json()) as { error: string }).error).toMatch(/limite diário/i)
   })
 })

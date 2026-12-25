@@ -144,7 +144,7 @@ describe('anonymousIdentity', () => {
   describe('zona do projeto Pages (FRONTEND_WORKER_ZONE)', () => {
     const env = { FRONTEND_URL: 'https://test.com', FRONTEND_WORKER_ZONE: 'palpitae-web.pages.dev' }
     const frontend = { identity: 'proxy:anonymous:frontend', shared: true }
-    const worker = { identity: 'proxy:anonymous:worker', shared: true }
+    const worker = { identity: 'proxy:anonymous:worker', shared: false }
 
     it('manda o proxy do Pages sem segredo para o balde do front', async () => {
       const context = createMockContext(env, { 'CF-Worker': 'palpitae-web.pages.dev' })
@@ -194,7 +194,7 @@ describe('anonymousIdentity', () => {
       { 'CF-Connecting-IP': '2a06:98c0:3600::103' },
     )
     const result = await anonymousIdentity(context)
-    expect(result).toEqual({ identity: 'proxy:anonymous:worker', shared: true })
+    expect(result).toEqual({ identity: 'proxy:anonymous:worker', shared: false })
   })
 
   it('should fallback to local when no matching headers are present', async () => {

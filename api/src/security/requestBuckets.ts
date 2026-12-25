@@ -3,7 +3,9 @@ export const DAY_SECONDS = 86_400
 
 export type DailyKeys = { read: string; written: string }
 export type DailyLimits = { read: number; written: number }
-type DailyBudget = { keys: DailyKeys; limits: DailyLimits }
+export type DailyBudget =
+  | { keys: DailyKeys; limits: DailyLimits }
+  | { key: string; limit: number }
 
 export function dayStart(now: number): number {
   return Math.floor(now / DAY_SECONDS) * DAY_SECONDS
@@ -30,13 +32,14 @@ function consumeStatement(
   budget?: DailyBudget,
 ): D1PreparedStatement {
   const windowStart = Math.floor(now / WINDOW_SECONDS) * WINDOW_SECONDS
-  const unlessExhausted = budget
-    ? `NOT EXISTS (SELECT 1 FROM request_limits
+  let unlessExhausted = 'true'
+  let budgetBinds: (string | number)[] = []
+  if (budget) {
+    if ('keys' in budget) {
+      unlessExhausted = `NOT EXISTS (SELECT 1 FROM request_limits
         WHERE bucket_key IN (?, ?) AND window_start >= ?
           AND hits >= CASE bucket_key WHEN ? THEN ? ELSE ? END)`
-    : 'true'
-  const budgetBinds = budget
-    ? [
+      budgetBinds = [
         budget.keys.read,
         budget.keys.written,
         dayStart(now),
@@ -44,7 +47,12 @@ function consumeStatement(
         budget.limits.read,
         budget.limits.written,
       ]
-    : []
+    } else {
+      unlessExhausted = `NOT EXISTS (SELECT 1 FROM request_limits
+        WHERE bucket_key = ? AND window_start >= ? AND hits >= ?)`
+      budgetBinds = [budget.key, dayStart(now), budget.limit]
+    }
+  }
   return db
     .prepare(`INSERT INTO request_limits (bucket_key, window_start, hits, expires_at)
       SELECT ?, ?, 1, ? WHERE ${unlessExhausted}
@@ -68,20 +76,32 @@ export async function consumeWithinBudget(
   now: number,
 ): Promise<'ok' | 'budget' | 'rate'> {
   if (!budget) return (await consumeLimit(db, key, limit, now)) ? 'ok' : 'rate'
-  const [spent, consumed] = await db.batch<{ bucket_key: string; hits: number }>([
-    db
-      .prepare(
-        `SELECT bucket_key, hits FROM request_limits
+  const readBudget =
+    'keys' in budget
+      ? db
+          .prepare(
+            `SELECT bucket_key, hits FROM request_limits
       WHERE bucket_key IN (?, ?) AND window_start >= ?`,
-      )
-      .bind(budget.keys.read, budget.keys.written, dayStart(now)),
+          )
+          .bind(budget.keys.read, budget.keys.written, dayStart(now))
+      : db
+          .prepare(
+            `SELECT bucket_key, hits FROM request_limits
+      WHERE bucket_key = ? AND window_start >= ?`,
+          )
+          .bind(budget.key, dayStart(now))
+  const [spent, consumed] = await db.batch<{ bucket_key: string; hits: number }>([
+    readBudget,
     consumeStatement(db, key, limit, now, budget),
   ])
-  const exhausted = spent.results.some((row) =>
-    row.bucket_key === budget.keys.read
-      ? row.hits >= budget.limits.read
-      : row.hits >= budget.limits.written,
-  )
+  const exhausted =
+    'keys' in budget
+      ? spent.results.some((row) =>
+          row.bucket_key === budget.keys.read
+            ? row.hits >= budget.limits.read
+            : row.hits >= budget.limits.written,
+        )
+      : spent.results.some((row) => row.hits >= budget.limit)
   if (exhausted) return 'budget'
   return withinLimit(consumed.results[0], limit) ? 'ok' : 'rate'
 }

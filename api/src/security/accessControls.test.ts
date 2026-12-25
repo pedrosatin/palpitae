@@ -11,7 +11,6 @@ import {
   clearExpiredSecurityRecords,
   ipBucketIdentity,
   PROXY_SECRET_HEADER,
-  SHARED_PROXY_LIMITS,
 } from './limits'
 import { consumeLimit } from './requestBuckets'
 import type { Env } from '../types'
@@ -601,7 +600,7 @@ describe('access controls with a real SQL database', () => {
 
   it('separa o proxy do Pages dos demais Workers no balde anônimo sem o segredo', async () => {
     const { anonymous, exhaust } = await fixture()
-    await exhaust('read:proxy:anonymous:worker', SHARED_PROXY_LIMITS.read)
+    await exhaust('read:proxy:anonymous:worker', 300)
     const viaWorker = (zone: string) =>
       anonymous('/public/invites/nope', {
         'CF-Worker': zone,
