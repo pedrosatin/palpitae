@@ -274,6 +274,46 @@ describe('continuar grupo na próxima temporada', () => {
     expect(afterBody.invites).toHaveLength(0)
   })
 
+  it('repetir a ação não convida de novo quem ignorou', async () => {
+    const { request, sqlite } = await fixture()
+    await request('/groups/group-2026/continue-season', 'owner', 'POST')
+    const list = await request('/groups/season-invites', 'member2')
+    const { invites } = (await list.json()) as { invites: { id: string }[] }
+    await request(`/groups/season-invites/${invites[0]!.id}/ignore`, 'member2', 'POST')
+    sqlite.exec(`
+      INSERT INTO users (id, email, provider, provider_id)
+        VALUES ('late', 'late@example.com', 'google', '4');
+      INSERT INTO group_members (id, group_id, user_id) VALUES ('gm-late', 'group-2026', 'late');
+    `)
+
+    const again = await request('/groups/group-2026/continue-season', 'owner', 'POST')
+
+    expect(((await again.json()) as { invites_created: number }).invites_created).toBe(1)
+    const pendingFor = async (user: string) => {
+      const response = await request('/groups/season-invites', user)
+      return ((await response.json()) as { invites: unknown[] }).invites.length
+    }
+    expect(await pendingFor('member2')).toBe(0)
+    expect(await pendingFor('member')).toBe(1)
+    expect(await pendingFor('late')).toBe(1)
+  })
+
+  it('registra se quem aceitou o convite tem cadastro recente', async () => {
+    const { request, sqlite, writeDataPoint } = await fixture()
+    sqlite.exec(`UPDATE users SET created_at = '2020-01-01 00:00:00' WHERE id = 'member2'`)
+    await request('/groups/group-2026/continue-season', 'owner', 'POST')
+    for (const user of ['member', 'member2']) {
+      const list = await request('/groups/season-invites', user)
+      const { invites } = (await list.json()) as { invites: { id: string }[] }
+      await request(`/groups/season-invites/${invites[0]!.id}/accept`, user, 'POST')
+    }
+
+    const joined = writeDataPoint.mock.calls
+      .map(([point]) => point as { indexes: string[]; blobs: string[] })
+      .filter((point) => point.indexes[0] === 'group_joined')
+    expect(joined.map((point) => point.blobs[4])).toEqual(['1', '0'])
+  })
+
   it('deduplica e-mail por (temporada nova, usuário) entre vários grupos de origem', async () => {
     const { request, sqlite, waitUntil, fetchMock } = await fixture()
 

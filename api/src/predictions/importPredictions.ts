@@ -1,6 +1,7 @@
 import { getGroupMembership } from '../groups/membership'
 import { notBannedSql } from '../groups/ranking'
 import { lockedSql, SQL_NOW } from '../matches/locking'
+import { refusedWrites } from './refusedWrites'
 import { acceptsFrom, type CopyGroup, MAX_BATCH_STATEMENTS, planCopy } from './replicate'
 
 /** Status HTTP que o adapter mapeia a partir de erros de domínio. */
@@ -200,7 +201,7 @@ export async function importPredictions(
   ])
   // A escrita recusa o jogo que travou depois do plano e, com `only_missing`, o
   // que o destino palpitou nesse intervalo. Nenhum dos dois foi importado.
-  const refused = plan.statementMatches.filter((_, i) => written[i].meta.changes === 0)
+  const refused = refusedWrites(plan.writes, written).map((write) => write.matchId)
   const imported = planned - refused.length
   if (refused.length > 0) {
     const locked = await db
