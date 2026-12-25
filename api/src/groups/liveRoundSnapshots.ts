@@ -30,7 +30,7 @@ export type LivePartialResponse =
   | { status: 'live'; round: string; updated_at: string; standings: LivePartialStanding[] }
   | { status: 'none' }
 
-interface LiveRoundTarget {
+interface RoundTarget {
   competition_id: string
   round: string
 }
@@ -72,13 +72,31 @@ interface MemberRow {
 
 const NUMBERED_ROUND_SQL = `m.round GLOB '[0-9]*' AND m.round NOT GLOB '*[^0-9]*'`
 
-const LIVE_ROUNDS_SQL = `SELECT DISTINCT competition_id, round
-  FROM matches m
-  WHERE m.status = 'live'
-    AND m.postponed = 0
-    AND ${NUMBERED_ROUND_SQL}`
+const LIVE_MATCH_SQL = `m.status = 'live' AND m.postponed = 0 AND ${NUMBERED_ROUND_SQL}`
 
-const GROUPS_FOR_LIVE_SQL = `SELECT g.id AS group_id, g.competition_id, ? AS round
+const UNSCORED_MATCH_SQL = `m.postponed = 0 AND (m.status != 'finished' OR m.scored_at IS NULL)`
+
+const ROUNDS_TO_REFRESH_SQL = `WITH stored AS MATERIALIZED (
+    SELECT s.competition_id, s.round, MAX(s.updated_at) AS updated_at
+    FROM live_round_snapshots s
+    JOIN groups g ON g.id = s.group_id AND g.competition_id = s.competition_id
+    WHERE g.deleted_at IS NULL
+    GROUP BY s.competition_id, s.round)
+  SELECT DISTINCT m.competition_id, m.round
+  FROM matches m
+  WHERE ${LIVE_MATCH_SQL}
+  UNION
+  SELECT s.competition_id, s.round
+  FROM stored s
+  JOIN matches m ON m.competition_id = s.competition_id AND m.round = s.round
+  WHERE m.postponed = 0
+    AND s.competition_id NOT IN (SELECT m.competition_id FROM matches m WHERE ${LIVE_MATCH_SQL})
+  GROUP BY s.competition_id, s.round
+  HAVING MAX(${UNSCORED_MATCH_SQL})
+    AND MAX(m.status = 'finished'
+      AND (m.scored_at IS NULL OR julianday(m.scored_at) >= julianday(s.updated_at)))`
+
+const GROUPS_FOR_ROUND_SQL = `SELECT g.id AS group_id, g.competition_id, ? AS round
   FROM groups g
   WHERE g.deleted_at IS NULL
     AND g.competition_id = ?`
@@ -257,8 +275,8 @@ export function computeLivePartialStandings(
     }))
 }
 
-async function fetchLiveRounds(db: D1Database): Promise<LiveRoundTarget[]> {
-  const { results } = await db.prepare(LIVE_ROUNDS_SQL).all<LiveRoundTarget>()
+async function fetchRoundsToRefresh(db: D1Database): Promise<RoundTarget[]> {
+  const { results } = await db.prepare(ROUNDS_TO_REFRESH_SQL).all<RoundTarget>()
   return results ?? []
 }
 
@@ -272,7 +290,7 @@ async function fetchGroupsForRound(
   round: string,
 ): Promise<GroupTarget[]> {
   const { results } = await db
-    .prepare(GROUPS_FOR_LIVE_SQL)
+    .prepare(GROUPS_FOR_ROUND_SQL)
     .bind(round, competitionId)
     .all<GroupTarget>()
   return results ?? []
@@ -281,7 +299,7 @@ async function fetchGroupsForRound(
 const SNAPSHOT_PRUNE_SQL = `SELECT s.group_id,
     (SELECT COUNT(*) FROM matches m
       WHERE m.competition_id = s.competition_id AND m.round = s.round
-        AND m.postponed = 0 AND (m.status != 'finished' OR m.scored_at IS NULL)) AS unscored
+        AND ${UNSCORED_MATCH_SQL}) AS unscored
   FROM live_round_snapshots s`
 
 async function pruneSnapshots(db: D1Database, budget?: CallBudget): Promise<number> {
@@ -307,11 +325,11 @@ export async function refreshLiveRoundSnapshots(
 ): Promise<LiveSnapshotOutcome> {
   try {
     gate(budget, LIVE_SNAPSHOT_MIN_CALLS)
-    const liveRounds = await fetchLiveRounds(db)
+    const rounds = await fetchRoundsToRefresh(db)
     const targets: GroupTarget[] = []
-    if (liveRounds.length > 0) {
-      gate(budget, liveRounds.length)
-      for (const target of liveRounds) {
+    if (rounds.length > 0) {
+      gate(budget, rounds.length)
+      for (const target of rounds) {
         targets.push(...(await fetchGroupsForRound(db, target.competition_id, target.round)))
       }
     }
