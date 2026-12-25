@@ -80,6 +80,7 @@ function unsubscribeFormPage(token: string) {
 }
 
 router.get('/unsubscribe', async (c) => {
+  c.header('Referrer-Policy', 'same-origin')
   const token = c.req.query('token')
   if (!token) {
     return c.html(confirmationPage('Link inválido ou expirado.'), 400)
@@ -92,25 +93,30 @@ router.get('/unsubscribe', async (c) => {
   return c.html(unsubscribeFormPage(token))
 })
 
-/**
- * POST /notifications/unsubscribe?token=...
- * Public — target of the List-Unsubscribe-Post one-click header (RFC 8058). The
- * mail client sends `List-Unsubscribe=One-Click` in the body; the token stays in
- * the URL. Returns 200 text, no page.
- */
 router.post('/unsubscribe', async (c) => {
+  const wantsHtml = (c.req.header('Accept') ?? '').includes('text/html')
   const token = c.req.query('token')
-  if (!token) return c.text('invalid token', 400)
+  if (!token) {
+    return wantsHtml
+      ? c.html(confirmationPage('Link inválido ou expirado.'), 400)
+      : c.text('invalid token', 400)
+  }
 
   let userId: string
   try {
     userId = await verifyUnsubTokenForEnv(token, c.env)
   } catch {
-    return c.text('invalid token', 400)
+    return wantsHtml
+      ? c.html(confirmationPage('Link inválido ou expirado.'), 400)
+      : c.text('invalid token', 400)
   }
 
+  const isOneClick = wantsHtml && (await c.req.text()).includes('List-Unsubscribe=One-Click')
   await markEmailUnsubscribed(c.env.DB, c.env.AE, userId, 'link')
 
+  if (wantsHtml && !isOneClick) {
+    return c.html(confirmationPage('Lembretes cancelados.'), 200)
+  }
   return c.text('unsubscribed', 200)
 })
 

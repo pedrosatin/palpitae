@@ -1,8 +1,11 @@
+import type { DatabaseSync } from 'node:sqlite'
 import { Hono } from 'hono'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { signJwt } from '../auth/jwt'
+import worker from '../index'
+import { createSqliteD1 } from '../testing/sqliteD1'
 import { withSessionAccounts } from '../testing/session'
-import type { AppContext } from '../types'
+import type { AppContext, Env } from '../types'
 import { notificationsRouter } from './router'
 import { signUnsubToken } from './unsubscribeToken'
 
@@ -188,5 +191,132 @@ describe('notifications router — preferences', () => {
       fakeEnv(fakeDb({ sqls: [], binds: [] })),
     )
     expect(res.status).toBe(400)
+  })
+})
+
+describe('descadastro pela API completa (cabeçalhos e origem)', () => {
+  const handles: DatabaseSync[] = []
+  afterEach(() => {
+    for (const sqlite of handles.splice(0)) sqlite.close()
+  })
+
+  function setupWorker() {
+    const { sqlite, db } = createSqliteD1()
+    handles.push(sqlite)
+    sqlite.exec(`
+      INSERT INTO users (id, email, provider, provider_id)
+      VALUES ('u-unsub', 'unsub@test.com', 'google', 'u-unsub');
+    `)
+    const env = {
+      DB: db,
+      JWT_SECRET,
+      BASE_URL: 'https://api.test',
+      FRONTEND_URL: 'https://front.test',
+    } as Env
+    const ctx = {
+      waitUntil() {},
+      passThroughOnException() {},
+      props: {},
+    } as unknown as ExecutionContext
+    return { sqlite, env, ctx }
+  }
+
+  it('GET /notifications/unsubscribe envia Referrer-Policy same-origin sem mudar as demais rotas', async () => {
+    const { env, ctx } = setupWorker()
+    const token = await signUnsubToken('u-unsub', JWT_SECRET)
+
+    const unsubRes = await worker.fetch(
+      new Request(`https://api.test/notifications/unsubscribe?token=${token}`, {
+        headers: { 'CF-Connecting-IP': '192.0.2.1' },
+      }),
+      env,
+      ctx,
+    )
+    expect(unsubRes.status).toBe(200)
+    expect(unsubRes.headers.get('Referrer-Policy')).toBe('same-origin')
+
+    const healthRes = await worker.fetch(new Request('https://api.test/health'), env, ctx)
+    expect(healthRes.status).toBe(200)
+    expect(healthRes.headers.get('Referrer-Policy')).toBe('no-referrer')
+  })
+
+  it('POST do botão no navegador cancela os lembretes e devolve confirmação em português', async () => {
+    const { sqlite, env, ctx } = setupWorker()
+    const token = await signUnsubToken('u-unsub', JWT_SECRET)
+
+    const res = await worker.fetch(
+      new Request(`https://api.test/notifications/unsubscribe?token=${token}`, {
+        method: 'POST',
+        headers: {
+          Origin: 'https://api.test',
+          Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'CF-Connecting-IP': '192.0.2.1',
+        },
+        body: '',
+      }),
+      env,
+      ctx,
+    )
+
+    expect(res.status).toBe(200)
+    expect(res.headers.get('Content-Type')).toContain('text/html')
+    const html = await res.text()
+    expect(html).toContain('Lembretes cancelados')
+    const row = sqlite
+      .prepare('SELECT email_unsubscribed_at FROM users WHERE id = ?')
+      .get('u-unsub') as { email_unsubscribed_at: string | null }
+    expect(row.email_unsubscribed_at).not.toBeNull()
+  })
+
+  it('POST de um clique (RFC 8058) continua devolvendo texto unsubscribed', async () => {
+    const { sqlite, env, ctx } = setupWorker()
+    const token = await signUnsubToken('u-unsub', JWT_SECRET)
+
+    const res = await worker.fetch(
+      new Request(`https://api.test/notifications/unsubscribe?token=${token}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'CF-Connecting-IP': '192.0.2.1',
+        },
+        body: 'List-Unsubscribe=One-Click',
+      }),
+      env,
+      ctx,
+    )
+
+    expect(res.status).toBe(200)
+    expect(res.headers.get('Content-Type')).toContain('text/plain')
+    expect(await res.text()).toBe('unsubscribed')
+    const row = sqlite
+      .prepare('SELECT email_unsubscribed_at FROM users WHERE id = ?')
+      .get('u-unsub') as { email_unsubscribed_at: string | null }
+    expect(row.email_unsubscribed_at).not.toBeNull()
+  })
+
+  it('continua recusando Origin null e origem de outro site em mutações', async () => {
+    const { sqlite, env, ctx } = setupWorker()
+    const token = await signUnsubToken('u-unsub', JWT_SECRET)
+
+    for (const origin of ['null', 'https://outro.example']) {
+      const res = await worker.fetch(
+        new Request(`https://api.test/notifications/unsubscribe?token=${token}`, {
+          method: 'POST',
+          headers: {
+            Origin: origin,
+            'CF-Connecting-IP': '192.0.2.1',
+          },
+        }),
+        env,
+        ctx,
+      )
+      expect(res.status).toBe(403)
+    }
+
+    const row = sqlite
+      .prepare('SELECT email_unsubscribed_at FROM users WHERE id = ?')
+      .get('u-unsub') as { email_unsubscribed_at: string | null }
+    expect(row.email_unsubscribed_at).toBeNull()
   })
 })
