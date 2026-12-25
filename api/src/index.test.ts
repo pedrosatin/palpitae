@@ -105,8 +105,8 @@ const env = {
         run: async () => ({ success: true }),
       }),
     }),
-    batch: vi.fn(async (statements: { all?: () => Promise<unknown> }[]) =>
-      Promise.all(statements.map((statement) => statement.all?.() ?? { results: [] })),
+    batch: vi.fn(async (statements: { all: () => Promise<unknown> }[]) =>
+      Promise.all(statements.map((statement) => statement.all())),
     ),
   } as never,
   AE: { writeDataPoint: vi.fn() } as never,
