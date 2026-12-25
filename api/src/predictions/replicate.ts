@@ -11,6 +11,7 @@ import { hashUserId, logEvent } from '../observability'
 import { enforceDailyWriteBudget } from '../security/limits'
 import type { AppContext } from '../types'
 import { guardedUpsertParams, prepareGuardedUpsert } from './guardedUpsert'
+import { discountRefused, refusedWrites, type PlannedWrite } from './refusedWrites'
 import { type Leg1ScorePair, resolvePenaltyPick } from './penaltyPick'
 import {
   mapReplicatePredictionError,
@@ -220,7 +221,7 @@ function isSamePrediction(
 
 type Plan = {
   statements: D1PreparedStatement[]
-  statementMatches: string[]
+  writes: PlannedWrite[]
   results: ReplicateGroupResult[]
 }
 
@@ -239,7 +240,7 @@ function planWrites(input: {
   const insert = prepareGuardedUpsert(db, { onlyMissing })
   const allSourceByMatch = new Map(input.open.map((r) => [r.match_id, r]))
   const statements: D1PreparedStatement[] = []
-  const statementMatches: string[] = []
+  const writes: PlannedWrite[] = []
   const results: ReplicateGroupResult[] = []
 
   for (const group of targets) {
@@ -290,11 +291,11 @@ function planWrites(input: {
           }),
         ),
       )
-      statementMatches.push(source.match_id)
+      writes.push({ matchId: source.match_id, result, replaces: current !== undefined })
     }
     results.push(result)
   }
-  return { statements, statementMatches, results }
+  return { statements, writes, results }
 }
 
 export type CopyPlan = Plan & {
@@ -328,7 +329,7 @@ export async function planCopy(
   const open = sourceRows.filter((r) => !lockedSet.has(r.match_id))
   const empty = targets.map((g) => ({ group_id: g.id, saved: 0, replaced: 0 }))
   if (targets.length === 0 || open.length === 0) {
-    return { statements: [], statementMatches: [], results: empty, lockedMatches, missingMatches }
+    return { statements: [], writes: [], results: empty, lockedMatches, missingMatches }
   }
 
   const ties = await fetchTies(db, source.competition_id, open)
@@ -444,10 +445,12 @@ export async function handleReplicatePost(
   if (plan.statements.length > 0) {
     const budgetError = await enforceDailyWriteBudget(c, plan.statements.length)
     if (budgetError) return budgetError
-    await runInBatches(db, plan.statements)
+    const written = await runInBatches(db, plan.statements)
+    const refused = refusedWrites(plan.writes, written)
+    lockedMatches.push(...discountRefused(refused))
     logEvent(c.env.AE, 'prediction_saved', {
       blobs: [sourceGroupId, '', await hashUserId(userId), 'replicate', sourceGroup.competition_id],
-      doubles: [plan.statements.length],
+      doubles: [plan.statements.length - refused.length],
     })
   }
 

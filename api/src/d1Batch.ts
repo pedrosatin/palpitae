@@ -1,4 +1,4 @@
-import type { D1Database, D1PreparedStatement } from '@cloudflare/workers-types'
+import type { D1Database, D1PreparedStatement, D1Result } from '@cloudflare/workers-types'
 
 /** Limite de instruções por `db.batch` do D1. */
 export const D1_BATCH_LIMIT = 100
@@ -10,10 +10,10 @@ export const D1_BATCH_LIMIT = 100
 export async function runInBatches(
   db: D1Database,
   statements: D1PreparedStatement[],
-): Promise<void> {
+): Promise<D1Result[]> {
   const batches = []
   for (let i = 0; i < statements.length; i += D1_BATCH_LIMIT) {
     batches.push(db.batch(statements.slice(i, i + D1_BATCH_LIMIT)))
   }
-  await Promise.all(batches)
+  return (await Promise.all(batches)).flat()
 }
