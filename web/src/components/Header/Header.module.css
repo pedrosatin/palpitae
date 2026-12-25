@@ -35,6 +35,10 @@
   gap: var(--space-3);
 }
 
+.reserved {
+  visibility: hidden;
+}
+
 .joinButton {
   --color-text-primary: var(--color-on-bar);
   --color-text-secondary: var(--color-bar-muted);

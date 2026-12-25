@@ -185,6 +185,7 @@ test.describe('com toque', () => {
 
   test('logo do grupo, InfoHint e "Como pontua" encolhem na pressão', async ({ page }) => {
     await openSignedIn(page, { path: predictions })
+    await expect(page.getByRole('navigation', { name: 'Abas do grupo' })).toBeVisible()
     await expectScalePress(
       page,
       page.getByRole('link', { name: 'Palpitaê: voltar aos grupos' }),
