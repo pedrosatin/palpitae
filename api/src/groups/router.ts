@@ -25,8 +25,7 @@ import {
   MAX_ACTIVE_MEMBERSHIPS,
   OWNED_CAP_ERROR,
 } from './groupCaps'
-import { planClassifiedRuleChange } from '../matches/scoring'
-import { enforceDailyWriteBudget } from '../security/limits'
+import { applyGroupPatch } from './groupPatch'
 import { roundAgreement, roundLabel } from '../matches/rounds'
 import {
   parsePendingSummary,
@@ -787,74 +786,22 @@ router.patch(
       return c.json({ error: 'Apenas o administrador pode editar o grupo' }, 403)
     }
 
-    const otherUpdates: string[] = []
-    const otherValues: (string | number)[] = []
-    if (name !== undefined) {
-      otherUpdates.push('name = ?')
-      otherValues.push(name)
-    }
-    if (body.join_requests_enabled !== undefined) {
-      otherUpdates.push('join_requests_enabled = ?')
-      otherValues.push(body.join_requests_enabled ? 1 : 0)
-    }
-    if (body.double_match_enabled !== undefined) {
-      otherUpdates.push('double_match_enabled = ?')
-      otherValues.push(body.double_match_enabled ? 1 : 0)
-    }
-
-    let classifiedChanged = false
-    if (pointsClassified !== undefined) {
-      if (pointsClassified !== group.points_classified) {
-        classifiedChanged = true
-      } else if (otherUpdates.length > 0) {
-        const result = await db
-          .prepare(
-            `UPDATE groups SET ${otherUpdates.join(', ')} WHERE id = ? AND points_classified = ?`,
-          )
-          .bind(...otherValues, groupId, pointsClassified)
-          .run()
-        classifiedChanged = result.meta.changes === 0
-      } else {
-        const current = await db
-          .prepare('SELECT points_classified FROM groups WHERE id = ?')
-          .bind(groupId)
-          .first<{ points_classified: number }>()
-        classifiedChanged = current?.points_classified !== pointsClassified
-      }
-    }
-
-    if (classifiedChanged && pointsClassified !== undefined) {
-      const updates = [...otherUpdates, 'points_classified = ?']
-      const values = [...otherValues, pointsClassified]
-      const updateGroup = db
-        .prepare(`UPDATE groups SET ${updates.join(', ')} WHERE id = ?`)
-        .bind(...values, groupId)
-      for (let attempt = 0; attempt < 3; attempt++) {
-        const { statements, updatedPredictions } = await planClassifiedRuleChange(
-          db,
-          groupId,
-          group.competition_id,
-          pointsClassified,
-        )
-        const [snapshotGuard, ...scoringUpdates] = statements
-        const budgetError = await enforceDailyWriteBudget(c, updatedPredictions + 2)
-        if (budgetError) return budgetError
-        try {
-          await db.batch([snapshotGuard!, updateGroup, ...scoringUpdates])
-          break
-        } catch (error) {
-          const detail = String(error) + String(error instanceof Error ? error.cause : '')
-          if (!detail.includes('classified_snapshot_changed')) throw error
-          if (attempt === 2)
-            return c.json({ error: 'Os resultados mudaram durante a edição. Tente novamente.' }, 409)
-        }
-      }
-    } else if (pointsClassified === undefined && otherUpdates.length > 0) {
-      await db
-        .prepare(`UPDATE groups SET ${otherUpdates.join(', ')} WHERE id = ?`)
-        .bind(...otherValues, groupId)
-        .run()
-    }
+    const { classifiedChanged, error } = await applyGroupPatch(
+      c,
+      db,
+      {
+        id: groupId,
+        competition_id: group.competition_id,
+        points_classified: group.points_classified,
+      },
+      {
+        name,
+        pointsClassified,
+        joinRequestsEnabled: body.join_requests_enabled,
+        doubleMatchEnabled: body.double_match_enabled,
+      },
+    )
+    if (error) return error
 
     // Só registra rename quando o nome (ou a pontuação, que recalcula) mudou.
     // Ligar/desligar pedidos pelo link não é rename.

@@ -80,7 +80,6 @@ function unsubscribeFormPage(token: string) {
 }
 
 router.get('/unsubscribe', async (c) => {
-  c.header('Referrer-Policy', 'same-origin')
   const token = c.req.query('token')
   if (!token) {
     return c.html(confirmationPage('Link inválido ou expirado.'), 400)

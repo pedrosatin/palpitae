@@ -9,6 +9,7 @@ import { classifiedRuleChangeStatements, scoreUnprocessedMatches } from './scori
 const SECRET = 'test-secret-classified'
 const API = 'https://api.test'
 const FRONT = 'https://front.test'
+const USERS = ['u1', 'u2', 'u3', 'u4'] as const
 
 const handles: DatabaseSync[] = []
 afterEach(() => {
@@ -23,6 +24,177 @@ function mulberry32(seed: number) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
+}
+
+type Rng = () => number
+type GroupConfig = {
+  id: string
+  exact: number
+  winner: number
+  penalty: number
+  oldClassified: number
+  newClassified: number
+}
+type MatchSpec = {
+  id: string
+  home: string
+  away: string
+  phase: string
+  leg: number | null
+  status: string
+  hs: number | null
+  as: number | null
+  pw: string | null
+}
+
+function randInt(rng: Rng, min: number, max: number): number {
+  return min + Math.floor(rng() * (max - min + 1))
+}
+
+function randomWinner(rng: Rng): 'home' | 'away' {
+  return rng() < 0.5 ? 'home' : 'away'
+}
+
+function buildGroupConfigs(rng: Rng): GroupConfig[] {
+  return [
+    {
+      id: 'g-target',
+      exact: randInt(rng, 2, 5),
+      winner: randInt(rng, 1, 2),
+      penalty: randInt(rng, 0, 2),
+      oldClassified: randInt(rng, 0, 5),
+      newClassified: randInt(rng, 0, 10),
+    },
+    {
+      id: 'g-other',
+      exact: randInt(rng, 2, 5),
+      winner: randInt(rng, 1, 2),
+      penalty: randInt(rng, 0, 2),
+      oldClassified: randInt(rng, 0, 5),
+      newClassified: randInt(rng, 0, 5),
+    },
+  ]
+}
+
+function buildMatchSpecs(rng: Rng): MatchSpec[] {
+  const ko1Home = randInt(rng, 0, 3)
+  const ko1Away = randInt(rng, 0, 3)
+  const leg1Home = randInt(rng, 0, 3)
+  const leg1Away = randInt(rng, 0, 3)
+  const leg2Home = randInt(rng, 0, 3)
+  const leg2Away = randInt(rng, 0, 3)
+  const aggregateTied = leg1Home + leg2Away === leg1Away + leg2Home
+
+  return [
+    {
+      id: 'm-grp',
+      home: 't1',
+      away: 't2',
+      phase: 'GROUP_STAGE',
+      leg: null,
+      status: 'finished',
+      hs: randInt(rng, 0, 3),
+      as: randInt(rng, 0, 3),
+      pw: null,
+    },
+    {
+      id: 'm-ko-single-1',
+      home: 't1',
+      away: 't2',
+      phase: 'LAST_16',
+      leg: null,
+      status: 'finished',
+      hs: ko1Home,
+      as: ko1Away,
+      pw: ko1Home === ko1Away ? randomWinner(rng) : null,
+    },
+    {
+      id: 'm-ko-single-2',
+      home: 't3',
+      away: 't4',
+      phase: 'QUARTER_FINALS',
+      leg: null,
+      status: 'finished',
+      hs: 1,
+      as: 1,
+      pw: randomWinner(rng),
+    },
+    {
+      id: 'm-ko-leg1',
+      home: 't5',
+      away: 't6',
+      phase: 'SEMI_FINALS',
+      leg: 1,
+      status: 'finished',
+      hs: leg1Home,
+      as: leg1Away,
+      pw: null,
+    },
+    {
+      id: 'm-ko-leg2',
+      home: 't6',
+      away: 't5',
+      phase: 'SEMI_FINALS',
+      leg: 2,
+      status: 'finished',
+      hs: leg2Home,
+      as: leg2Away,
+      pw: aggregateTied ? randomWinner(rng) : null,
+    },
+    {
+      id: 'm-ko-sched',
+      home: 't7',
+      away: 't8',
+      phase: 'FINAL',
+      leg: null,
+      status: 'scheduled',
+      hs: null,
+      as: null,
+      pw: null,
+    },
+  ]
+}
+
+function groupSeedSqls(group: GroupConfig): string[] {
+  const memberSqls = USERS.map(
+    (u) =>
+      `INSERT INTO group_members (id, group_id, user_id, role, joined_at)
+       VALUES ('gm-${group.id}-${u}', '${group.id}', '${u}', '${u === 'u1' ? 'owner' : 'member'}', '2026-01-01 00:00:00')`,
+  )
+  return [
+    `INSERT INTO groups (id, name, competition_id, owner_user_id, invite_code, points_exact, points_winner, points_penalty, points_classified)
+     VALUES ('${group.id}', '${group.id}', 'c1', 'u1', 'INV-${group.id}', ${group.exact}, ${group.winner}, ${group.penalty}, ${group.oldClassified})`,
+    ...memberSqls,
+  ]
+}
+
+function matchInsertSql(match: MatchSpec, index: number): string {
+  const day = String(10 + index).padStart(2, '0')
+  const pwSql = match.pw ? `'${match.pw}'` : 'NULL'
+  return `INSERT INTO matches (id, competition_id, external_id, provider, home_team_id, away_team_id, start_time, status, round, phase, leg, home_score, away_score, penalty_winner)
+   VALUES ('${match.id}', 'c1', 'ext-${match.id}', 'test', '${match.home}', '${match.away}', '2026-06-${day}T19:00:00Z', '${match.status}', '${index + 1}', '${match.phase}', ${match.leg ?? 'NULL'}, ${match.hs ?? 'NULL'}, ${match.as ?? 'NULL'}, ${pwSql})`
+}
+
+function maybePredictionSql(rng: Rng, groupId: string, userId: string, matchId: string): string | null {
+  if (rng() < 0.15) return null
+  const ph = randInt(rng, 0, 3)
+  const pa = randInt(rng, 0, 3)
+  const ppw = ph === pa && rng() < 0.7 ? `'${randomWinner(rng)}'` : 'NULL'
+  return `INSERT INTO predictions (id, user_id, group_id, match_id, predicted_home_score, predicted_away_score, predicted_penalty_winner)
+   VALUES ('p-${groupId}-${userId}-${matchId}', '${userId}', '${groupId}', '${matchId}', ${ph}, ${pa}, ${ppw})`
+}
+
+function userPredictionSqls(rng: Rng, groupId: string, userId: string, matches: MatchSpec[]): string[] {
+  const sqls: string[] = []
+  for (const m of matches) {
+    const sql = maybePredictionSql(rng, groupId, userId, m.id)
+    if (sql) sqls.push(sql)
+  }
+  return sqls
+}
+
+function predictionSeedSqls(rng: Rng, groups: GroupConfig[], matches: MatchSpec[]): string[] {
+  return groups.flatMap((g) => USERS.flatMap((u) => userPredictionSqls(rng, g.id, u, matches)))
 }
 
 function legacyUpdateClassified(
@@ -42,12 +214,12 @@ function legacyUpdateClassified(
 
 function seedRandomCompetition(seed: number) {
   const rng = mulberry32(seed)
-  const int = (min: number, max: number) => min + Math.floor(rng() * (max - min + 1))
-
   const a = createSqliteD1()
   const b = createSqliteD1()
   handles.push(a.sqlite, b.sqlite)
 
+  const groups = buildGroupConfigs(rng)
+  const matches = buildMatchSpecs(rng)
   const sqls: string[] = [
     `INSERT INTO competitions (id, name, slug, season, status, type, penalty_phases, visibility)
      VALUES ('c1', 'Copa', 'copa-rnd', '2026', 'ongoing', 'cup', '["LAST_16","QUARTER_FINALS","SEMI_FINALS","FINAL"]', 'public')`,
@@ -57,160 +229,17 @@ function seedRandomCompetition(seed: number) {
     `INSERT INTO users (id, email, provider, provider_id) VALUES
       ('u1','u1@t.com','google','u1'),('u2','u2@t.com','google','u2'),
       ('u3','u3@t.com','google','u3'),('u4','u4@t.com','google','u4')`,
+    ...groups.flatMap(groupSeedSqls),
+    ...matches.map(matchInsertSql),
+    ...predictionSeedSqls(rng, groups, matches),
   ]
-
-  const groupConfigs = [
-    {
-      id: 'g-target',
-      exact: int(2, 5),
-      winner: int(1, 2),
-      penalty: int(0, 2),
-      oldClassified: int(0, 5),
-      newClassified: int(0, 10),
-    },
-    {
-      id: 'g-other',
-      exact: int(2, 5),
-      winner: int(1, 2),
-      penalty: int(0, 2),
-      oldClassified: int(0, 5),
-      newClassified: int(0, 5),
-    },
-  ]
-
-  for (const g of groupConfigs) {
-    sqls.push(
-      `INSERT INTO groups (id, name, competition_id, owner_user_id, invite_code, points_exact, points_winner, points_penalty, points_classified)
-       VALUES ('${g.id}', '${g.id}', 'c1', 'u1', 'INV-${g.id}', ${g.exact}, ${g.winner}, ${g.penalty}, ${g.oldClassified})`,
-    )
-    for (const u of ['u1', 'u2', 'u3', 'u4']) {
-      sqls.push(
-        `INSERT INTO group_members (id, group_id, user_id, role, joined_at)
-         VALUES ('gm-${g.id}-${u}', '${g.id}', '${u}', '${u === 'u1' ? 'owner' : 'member'}', '2026-01-01 00:00:00')`,
-      )
-    }
-  }
-
-  const matchSpecs: Array<{
-    id: string
-    home: string
-    away: string
-    phase: string
-    leg: number | null
-    status: string
-    hs: number | null
-    as: number | null
-    pw: string | null
-  }> = [
-    {
-      id: 'm-grp',
-      home: 't1',
-      away: 't2',
-      phase: 'GROUP_STAGE',
-      leg: null,
-      status: 'finished',
-      hs: int(0, 3),
-      as: int(0, 3),
-      pw: null,
-    },
-    {
-      id: 'm-ko-single-1',
-      home: 't1',
-      away: 't2',
-      phase: 'LAST_16',
-      leg: null,
-      status: 'finished',
-      hs: int(0, 3),
-      as: int(0, 3),
-      pw: null,
-    },
-    {
-      id: 'm-ko-single-2',
-      home: 't3',
-      away: 't4',
-      phase: 'QUARTER_FINALS',
-      leg: null,
-      status: 'finished',
-      hs: 1,
-      as: 1,
-      pw: rng() < 0.5 ? 'home' : 'away',
-    },
-    {
-      id: 'm-ko-leg1',
-      home: 't5',
-      away: 't6',
-      phase: 'SEMI_FINALS',
-      leg: 1,
-      status: 'finished',
-      hs: int(0, 3),
-      as: int(0, 3),
-      pw: null,
-    },
-    {
-      id: 'm-ko-leg2',
-      home: 't6',
-      away: 't5',
-      phase: 'SEMI_FINALS',
-      leg: 2,
-      status: 'finished',
-      hs: int(0, 3),
-      as: int(0, 3),
-      pw: null,
-    },
-    {
-      id: 'm-ko-sched',
-      home: 't7',
-      away: 't8',
-      phase: 'FINAL',
-      leg: null,
-      status: 'scheduled',
-      hs: null,
-      as: null,
-      pw: null,
-    },
-  ]
-
-  for (const m of matchSpecs) {
-    if (m.phase === 'LAST_16' && m.hs === m.as) {
-      m.pw = rng() < 0.5 ? 'home' : 'away'
-    }
-  }
-  const leg1 = matchSpecs.find((m) => m.id === 'm-ko-leg1')!
-  const leg2 = matchSpecs.find((m) => m.id === 'm-ko-leg2')!
-  if (leg1.hs! + leg2.as! === leg1.as! + leg2.hs!) {
-    leg2.pw = rng() < 0.5 ? 'home' : 'away'
-  }
-
-  for (let i = 0; i < matchSpecs.length; i++) {
-    const m = matchSpecs[i]!
-    const day = String(10 + i).padStart(2, '0')
-    sqls.push(
-      `INSERT INTO matches (id, competition_id, external_id, provider, home_team_id, away_team_id, start_time, status, round, phase, leg, home_score, away_score, penalty_winner)
-       VALUES ('${m.id}', 'c1', 'ext-${m.id}', 'test', '${m.home}', '${m.away}', '2026-06-${day}T19:00:00Z', '${m.status}', '${i + 1}', '${m.phase}', ${m.leg ?? 'NULL'}, ${m.hs ?? 'NULL'}, ${m.as ?? 'NULL'}, ${m.pw ? `'${m.pw}'` : 'NULL'})`,
-    )
-  }
-
-  for (const g of groupConfigs) {
-    for (const u of ['u1', 'u2', 'u3', 'u4']) {
-      for (const m of matchSpecs) {
-        if (rng() < 0.15) continue
-        const ph = int(0, 3)
-        const pa = int(0, 3)
-        const ppw = ph === pa && rng() < 0.7 ? (rng() < 0.5 ? "'home'" : "'away'") : 'NULL'
-        sqls.push(
-          `INSERT INTO predictions (id, user_id, group_id, match_id, predicted_home_score, predicted_away_score, predicted_penalty_winner)
-           VALUES ('p-${g.id}-${u}-${m.id}', '${u}', '${g.id}', '${m.id}', ${ph}, ${pa}, ${ppw})`,
-        )
-      }
-    }
-  }
 
   for (const sql of sqls) {
     a.sqlite.exec(sql)
     b.sqlite.exec(sql)
   }
 
-  return { a, b, targetNewClassified: groupConfigs[0]!.newClassified }
+  return { a, b, targetNewClassified: groups[0]!.newClassified }
 }
 
 function setupGroupApi(pointsClassified = 2, knockoutMatches = 6) {
@@ -268,16 +297,9 @@ describe('recálculo de points_classified', () => {
         'c1',
         targetNewClassified,
       )
-      const updatesParam = (legacyStatements[1] as unknown as { _params?: unknown[] })._params?.[0]
-      let updates: { id: string; points: number }[]
-      if (typeof updatesParam === 'string') {
-        updates = JSON.parse(updatesParam) as { id: string; points: number }[]
-      } else {
-        const rows = a.sqlite
-          .prepare('SELECT id, classified_points AS points FROM predictions WHERE group_id = ?')
-          .all('g-target') as { id: string; points: number }[]
-        updates = rows
-      }
+      const updates = a.sqlite
+        .prepare('SELECT id, classified_points AS points FROM predictions WHERE group_id = ?')
+        .all('g-target') as { id: string; points: number }[]
       b.sqlite
         .prepare('UPDATE groups SET points_classified = ? WHERE id = ?')
         .run(targetNewClassified, 'g-target')
