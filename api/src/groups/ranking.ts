@@ -45,3 +45,12 @@ export function userPositionSql(groupExpr: string, userExpr: string): string {
     WHERE user_id = ${userExpr} AND scored_user_id IS NOT NULL
   )`
 }
+
+/**
+ * Comparação binária que espelha o `ASC` de `rankingOrderSql` no JavaScript.
+ * `localeCompare` daria outra ordem.
+ */
+export function compareBinary(a: string, b: string): number {
+  if (a === b) return 0
+  return a < b ? -1 : 1
+}

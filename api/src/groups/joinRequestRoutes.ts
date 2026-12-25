@@ -17,6 +17,7 @@ import {
 import { readRecentSignupFlag } from '../observability/inviteFunnel'
 import type { AppContext } from '../types'
 import { getGroupMembership, isPilotGroupBlocked, memberDisplaySql } from './membership'
+import { isUniqueViolation } from './inviteCodes'
 import { tryInsertGroupMember } from './joinMember'
 import {
   JOIN_REQUEST_ALREADY_MEMBER,
@@ -61,10 +62,6 @@ async function requireOwner(
     return { error: c.json({ error: JOIN_REQUEST_OWNER_ONLY }, 403) }
   }
   return { userId, db }
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  return error instanceof Error && /UNIQUE constraint failed/i.test(error.message)
 }
 
 /** Volta o pedido a pending (falha após claim atômico). */

@@ -2,6 +2,7 @@ import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import { buildApiUrl } from '../config'
 import type { GroupWithStats } from '../components/GroupCard'
 import { apiFetch } from './api'
+import { isRecord } from './responseShape'
 
 export type GroupsListResponse = {
   groups: GroupWithStats[]
@@ -16,10 +17,6 @@ export const groupsListQueryPrefix = ['groups', 'list'] as const
 
 export function groupsListQueryKey(userId: string | undefined, inviteCode?: string) {
   return ['groups', 'list', userId ?? null, inviteCode ?? 'default'] as const
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function isOptionalDate(value: unknown) {

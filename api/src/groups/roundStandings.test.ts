@@ -13,7 +13,6 @@ import {
   computeRoundStandings,
   computeStreaks,
   crossedForReference,
-  exactMilestonesCrossed,
   highestExactMilestone,
   newMilestoneInserts,
   pickReferenceRound,
@@ -239,7 +238,7 @@ describe('computeRoundStandings', () => {
   })
 })
 
-describe('highestExactMilestone, thresholdsReached e exactMilestonesCrossed', () => {
+describe('highestExactMilestone e thresholdsReached', () => {
   it('devolve null abaixo de 5 e o maior limiar atingido', () => {
     expect(highestExactMilestone(0)).toBeNull()
     expect(highestExactMilestone(4)).toBeNull()
@@ -257,17 +256,6 @@ describe('highestExactMilestone, thresholdsReached e exactMilestonesCrossed', ()
     expect(thresholdsReached(5)).toEqual([5])
     expect(thresholdsReached(15)).toEqual([5, 15])
     expect(thresholdsReached(30)).toEqual([5, 15, 30])
-  })
-
-  it('dispara em 4→5 e não redispara em 5→6; cobre 15 e 30', () => {
-    expect(exactMilestonesCrossed(4, 5)).toEqual([5])
-    expect(exactMilestonesCrossed(5, 6)).toEqual([])
-    expect(exactMilestonesCrossed(9, 10)).toEqual([])
-    expect(exactMilestonesCrossed(14, 15)).toEqual([15])
-    expect(exactMilestonesCrossed(15, 16)).toEqual([])
-    expect(exactMilestonesCrossed(29, 30)).toEqual([30])
-    expect(exactMilestonesCrossed(4, 16)).toEqual([5, 15])
-    expect(exactMilestonesCrossed(0, 0)).toEqual([])
   })
 
   it('destaca só linhas cuja round é a referência', () => {

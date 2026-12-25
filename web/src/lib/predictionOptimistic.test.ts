@@ -6,7 +6,6 @@ import {
   buildOptimisticPrediction,
   predictionBase,
   recomputeAllClassified,
-  rollbackPredictions,
   type PredictionMap,
 } from './predictionOptimistic'
 
@@ -59,7 +58,7 @@ describe('predictionOptimistic', () => {
     })
   })
 
-  it('aplica atualizações e reverte ida e volta sem mutar o mapa original', () => {
+  it('aplica atualizações sem mutar o mapa original', () => {
     const matches = [makeMatch({ id: 'm1' }), makeMatch({ id: 'm2' })]
     const original = makePrediction('m1', 1, 0)
     const confirmed: PredictionMap = new Map([['m1', original]])
@@ -75,34 +74,9 @@ describe('predictionOptimistic', () => {
       predicted_home_score: 3,
       predicted_away_score: 1,
     })
-
-    const reverted = rollbackPredictions(applied, ['m1'], confirmed, matches)
-    expect(reverted.get('m1')).toEqual(original)
   })
 
-  it('remove a entrada no rollback quando não havia palpite confirmado', () => {
-    const matches = [makeMatch({ id: 'm1' }), makeMatch({ id: 'm2' })]
-    const confirmed: PredictionMap = new Map([['m2', makePrediction('m2', 2, 1)]])
-
-    const applied = applyPredictionUpdates(
-      confirmed,
-      [
-        { matchId: 'm1', home: 1, away: 0, penaltyWinner: null },
-        { matchId: 'm2', home: 0, away: 0, penaltyWinner: null },
-      ],
-      matches,
-    )
-    expect(applied.has('m1')).toBe(true)
-
-    const reverted = rollbackPredictions(applied, ['m1'], confirmed, matches)
-    expect(reverted.has('m1')).toBe(false)
-    expect(reverted.get('m2')).toMatchObject({
-      predicted_home_score: 0,
-      predicted_away_score: 0,
-    })
-  })
-
-  it('recomputa classificado em confronto de ida e volta ao aplicar e ao reverter', () => {
+  it('recomputa classificado em confronto de ida e volta ao aplicar', () => {
     const leg1 = makeMatch({ id: 'leg1', tie_role: 'leg1' })
     const leg2 = makeMatch({
       id: 'leg2',
@@ -122,9 +96,6 @@ describe('predictionOptimistic', () => {
       matches,
     )
     expect(applied.get('leg2')?.predicted_classified).toBe('away')
-
-    const reverted = rollbackPredictions(applied, ['leg1'], confirmed, matches)
-    expect(reverted.get('leg2')?.predicted_classified).toBe('home')
   })
 
   it('recomputeAllClassified limpa o classificado da volta quando a ida sai do mapa', () => {

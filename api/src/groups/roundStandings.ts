@@ -1,7 +1,7 @@
 import type { D1Database } from '@cloudflare/workers-types'
 import { isKnockoutPhase } from '../matches/rounds'
 import { EXACT_HIT_SQL, PREDICTION_POINTS_SQL } from '../matches/scoring'
-import { notBannedSql } from './ranking'
+import { notBannedSql, compareBinary } from './ranking'
 import {
   loadUnlikelyExactStandings,
   UNLIKELY_EXACTS_FOR_ROUND_SQL,
@@ -61,12 +61,6 @@ export interface ExactMilestoneRow {
 
 type Score = (row: RoundMemberRow) => number
 
-/** Compara como o `ORDER BY` do SQLite. `localeCompare` daria outra ordem. */
-function compareBinary(a: string, b: string): number {
-  if (a === b) return 0
-  return a < b ? -1 : 1
-}
-
 /** Ordem oficial do ranking, a mesma de `rankingOrderSql`. */
 function ranked(rows: RoundMemberRow[], points: Score, exact: Score): RoundMemberRow[] {
   return [...rows].sort(
@@ -90,14 +84,6 @@ export function highestExactMilestone(exactHits: number): ExactMilestone | null 
 /** Limiares já alcançados pelo total de exatos. */
 export function thresholdsReached(exactHits: number): ExactMilestone[] {
   return EXACT_MILESTONES.filter((threshold) => exactHits >= threshold)
-}
-
-/**
- * Limiares cruzados ao passar de `before` para `after` exatos.
- * Mantida para testes unitários do intervalo; a API grava e destaca por estado.
- */
-export function exactMilestonesCrossed(before: number, after: number): ExactMilestone[] {
-  return EXACT_MILESTONES.filter((threshold) => before < threshold && after >= threshold)
 }
 
 /** Marcos do membro cuja linha tem `round` igual à rodada de referência. */
