@@ -245,3 +245,57 @@ test.describe(
     expect(Math.abs(loadedRegion - pendingRegion)).toBeLessThanOrEqual(TOLERANCE)
   })
 })
+
+for (const { width, rootSize } of [
+  { width: 320, rootSize: 16 },
+  { width: 390, rootSize: 20 },
+  { width: 1280, rootSize: 16 },
+]) {
+  for (const canCreateGroup of [true, false]) {
+    test.describe(`barra do Painel a ${width} px, raiz de ${rootSize}px`, () => {
+      test.use({ viewport: { width, height: 844 } })
+
+      test(`mesma altura ${canCreateGroup ? 'com' : 'sem'} Criar grupo`, async ({ page }) => {
+        await page.addInitScript((size) => {
+          document.addEventListener('DOMContentLoaded', () => {
+            const style = document.createElement('style')
+            style.textContent = `html { font-size: ${size}px !important; }`
+            document.head.append(style)
+          })
+        }, rootSize)
+        await mockApi(page)
+        await page.route('**/api/auth/me', (route) =>
+          route.fulfill({
+            json: {
+              user: {
+                id: 'user-demo',
+                email: 'demo@example.com',
+                feature_flags: { create_group: canCreateGroup },
+              },
+            },
+          }),
+        )
+        const menu = page.getByRole('button', { name: 'Menu de demo@example.com' })
+        await page.goto('/')
+        await expect(menu).toBeVisible()
+        await expect(page.getByRole('button', { name: 'Criar grupo' })).toHaveCount(
+          canCreateGroup ? 1 : 0,
+        )
+
+        const release = await gate(page, '**/api/auth/me')
+        await page.reload()
+        const placeholder = page.locator('header[aria-busy="true"]')
+        await expect(placeholder).toBeVisible()
+        await page.evaluate(() => document.fonts.ready)
+        const pending = await boxOf(placeholder)
+        logMeasure('barra do painel', 'pending', 'header', pending)
+
+        release()
+        await expect(menu).toBeVisible()
+        const loaded = await boxOf(page.getByRole('banner'))
+        logMeasure('barra do painel', 'loaded', 'header', loaded)
+        expect(Math.abs(loaded.height - pending.height)).toBeLessThanOrEqual(TOLERANCE)
+      })
+    })
+  }
+}

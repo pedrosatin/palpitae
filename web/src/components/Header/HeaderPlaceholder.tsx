@@ -1,5 +1,6 @@
 import Button from '../Button'
 import HomeLink from '../HomeLink'
+import { remembersCreateGroup } from './headerShape'
 import styles from './Header.module.css'
 
 export default function HeaderPlaceholder() {
@@ -13,9 +14,11 @@ export default function HeaderPlaceholder() {
           <Button variant="ghost" className={`${styles.actionButton} ${styles.joinButton}`}>
             Entrar com código
           </Button>
-          <Button variant="primary" className={styles.actionButton}>
-            Criar grupo
-          </Button>
+          {remembersCreateGroup() && (
+            <Button variant="primary" className={styles.actionButton}>
+              Criar grupo
+            </Button>
+          )}
           <span className={styles.userMenuTrigger}>
             <span className={styles.avatar} />
           </span>
