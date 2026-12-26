@@ -2,7 +2,7 @@ import { type Context, Hono } from 'hono'
 import * as v from 'valibot'
 import { requireAuth } from '../auth/middleware'
 import { preseasonPendingSql } from '../competitions/preseason'
-import { getGroupMembership, isPilotGroupBlocked } from '../groups/membership'
+import { getGroupMembership, isPilotBlocked, isPilotGroupBlocked } from '../groups/membership'
 import { validateJson } from '../http/validateJson'
 import { isMatchLocked, lockedSql, SQL_NOW } from '../matches/locking'
 import { hashUserId, logEvent } from '../observability'
@@ -40,10 +40,11 @@ async function requireMember(
   groupId: string,
 ): Promise<MemberAccess | Response> {
   const db = c.env.DB
-  if (await isPilotGroupBlocked(c, db, groupId)) {
-    return c.json({ error: 'Grupo não encontrado' }, 404)
-  }
   const membership = await getGroupMembership(db, groupId, c.get('userId'))
+  const blocked = membership
+    ? isPilotBlocked(c, membership.competition_visibility)
+    : await isPilotGroupBlocked(c, db, groupId)
+  if (blocked) return c.json({ error: 'Grupo não encontrado' }, 404)
   if (!membership) return c.json({ error: 'Acesso negado' }, 403)
   return { doubleMatchEnabled: membership.double_match_enabled === 1 }
 }
