@@ -139,8 +139,20 @@ function mockGroupFetch(
   } as Response)
 }
 
+function requestUrl(input: RequestInfo | URL): string {
+  if (typeof input === 'string') return input
+  return input instanceof URL ? input.href : input.url
+}
+
 function mockGroupFetchSequence(...responses: Array<{ ok?: boolean; body?: unknown }>) {
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const url = requestUrl(input)
+    if (url.includes('/predictions?')) {
+      return { ok: true, json: async () => ({ predictions: [] }) } as Response
+    }
+    if (/\/groups(\?|$)/.test(url)) {
+      return { ok: true, json: async () => ({ groups: [], matched_invite_group_id: null }) } as Response
+    }
     const next = responses.shift()
     if (!next) {
       throw new Error('Unexpected fetch call')
@@ -991,4 +1003,24 @@ it('mostra os membros e o ranking vazio até a primeira rodada abrir', async () 
   await userEvent.setup().click(screen.getByRole('link', { name: 'Palpitar' }))
   expect(await screen.findByTestId('predictions-tab')).toBeInTheDocument()
   expect(screen.queryByRole('heading', { name: 'Pré-temporada' })).not.toBeInTheDocument()
+})
+
+describe('GroupDetailPage, dados da aba', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('pede os palpites sem esperar o detalhe do grupo', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(() => new Promise<Response>(() => {}))
+
+    renderPage()
+
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.map(([url]) => requestUrl(url))).toEqual(
+        expect.arrayContaining([expect.stringContaining('/predictions?group_id=')]),
+      ),
+    )
+  })
 })

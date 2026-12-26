@@ -22,7 +22,6 @@ import { buildApiUrl } from '../../config'
 import { preseasonScheduleText } from '../../lib/preseason'
 import { groupsQueryKey } from '../../lib/groupsList'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
-import { useMediaQuery } from '../../hooks/useMediaQuery'
 import styles from './GroupDetailPage.module.css'
 import { type User, TAB_LABELS, isGroupId, parseGroupDetail } from './types'
 import GroupLoading from './GroupLoading'
@@ -38,6 +37,7 @@ import {
   useGroupTabs,
   useGroupActions,
 } from './hooks'
+import { useVisibleTab } from './useVisibleTab'
 import { continueGroupSeason } from '../../lib/seasonInvites'
 import { trackEvent } from '../../analytics/ga'
 
@@ -49,7 +49,6 @@ interface GroupDetailPageProps {
 const GroupInviteDialog = lazyWithReload(() => import('./GroupInviteDialog'))
 
 const JOINED_NOTICE_MS = 6000
-const RANKING_COLUMN_QUERY = '(min-width: 70em)'
 
 interface GroupPageFrameProps extends GroupDetailPageProps {
   renderHeader?: (account: GroupAccount) => ReactNode
@@ -180,8 +179,7 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
     requestedRound,
     clearRequestedRound,
   } = useGroupTabs(group)
-  const rankingColumn = useMediaQuery(RANKING_COLUMN_QUERY)
-  const activeTab = rankingColumn && requestedTab === 'leaderboard' ? 'predictions' : requestedTab
+  const { rankingColumn, activeTab } = useVisibleTab(groupId, user.id, requestedTab)
   const {
     leaveGroup,
     leaving,
