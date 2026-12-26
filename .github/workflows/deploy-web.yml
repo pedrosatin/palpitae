@@ -72,13 +72,11 @@ jobs:
 
       # No PR o checkout é o merge commit do PR com a base: HEAD^1 é a ponta da
       # base, e o diff dele é o que o PR traz. Roda só os testes que esse diff
-      # alcança (scripts/test-changed.sh). No push, ou se o checkout não for um
-      # merge commit, roda a suíte inteira.
+      # alcança (scripts/test-changed.sh).
       - name: Run tests
-        env:
-          EVENT_NAME: ${{ github.event_name }}
+        if: github.event_name == 'pull_request'
         run: |
-          if [ "$EVENT_NAME" = pull_request ] && git rev-parse -q --verify HEAD^2 >/dev/null; then
+          if git rev-parse -q --verify HEAD^2 >/dev/null; then
             bash scripts/test-changed.sh HEAD^1
           else
             npm test
@@ -118,11 +116,40 @@ jobs:
           retention-days: 7
           overwrite: true
 
+  unit:
+    name: Testes web
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        shard: [1, 2, 3]
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test -- --shard=${{ matrix.shard }}/3
+
   deploy:
     name: Deploy to Cloudflare Pages
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: test
+    needs: [test, unit]
     # Condicao explicita: so push na main publica. O download abaixo le apenas
     # artefatos deste mesmo run, entao nada vindo de PR chega aqui.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
