@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   useEffect,
   useLayoutEffect,
@@ -13,7 +13,6 @@ import { trackEvent } from '../../analytics/ga'
 import { useMatchRounds } from '../../hooks/useMatchRounds'
 import { useNow } from '../../hooks/useNow'
 import { apiFetch, CONNECTION_ERROR, readApiError } from '../../lib/api'
-import { isListOf, isRecord, UNEXPECTED_RESPONSE } from '../../lib/responseShape'
 import {
   applyDefaultRoundFromMatches,
   competitionMatchesQueryOptions,
@@ -25,7 +24,8 @@ import { isMatchLocked, UNLOADED_PREDICTIONS } from '../../lib/predictionDrafts'
 import type { PredictionMap } from '../../lib/predictionOptimistic'
 import { draftStorageKey } from '../../lib/predictionDraftStorage'
 import { acceptsFrom } from '../../lib/predictionCopy'
-import type { Match, Prediction } from '../MatchCard/types'
+import type { Match } from '../MatchCard/types'
+import { fetchOwnPredictions, takeOwnPredictions, type ImportSources } from './ownPredictions'
 import { usePredictionDrafts } from './usePredictionDrafts'
 import { saveBarState } from './saveBarState'
 import { usePredictionsSave } from './usePredictionsSave'
@@ -33,65 +33,11 @@ import { usePredictionsReplicate } from './usePredictionsReplicate'
 
 const TICK_MS = 30_000
 
-type ImportSources = Record<string, string[]> | null
-type PredictionsResponse = {
-  predictions: Prediction[]
-  import_completed?: boolean
-  import_sources?: Record<string, string[]>
-}
 type SiblingGroup = {
   id: string
   name: string
   competition_status?: string | null
   points_exact?: number
-}
-
-async function fetchOwnPredictions(groupId: string): Promise<{
-  predictions: PredictionMap
-  importCompleted: boolean
-  importSources: ImportSources
-}> {
-  const res = await apiFetch(
-    buildApiUrl('/predictions', new URLSearchParams({ group_id: groupId })),
-  )
-  if (!res.ok) throw new Error('Erro ao carregar palpites')
-  const data: unknown = await res.json()
-  if (!isRecord(data) || !isListOf(data.predictions, { match_id: 'string' }))
-    throw new Error(UNEXPECTED_RESPONSE)
-  const { predictions: list, import_completed, import_sources } = data as PredictionsResponse
-  const predictions: PredictionMap = new Map()
-  for (const p of list) predictions.set(p.match_id, p)
-  return {
-    predictions,
-    importCompleted: import_completed === true,
-    importSources: isRecord(import_sources) ? import_sources : null,
-  }
-}
-
-const PREFETCH_TTL_MS = 10_000
-
-type OwnPredictions = ReturnType<typeof fetchOwnPredictions>
-
-/** Por cliente e por conta, para um pedido nunca chegar a outra sessão. Cada um é usado uma vez. */
-const prefetched = new WeakMap<QueryClient, Map<string, { data: OwnPredictions; at: number }>>()
-
-export function prefetchOwnPredictions(queryClient: QueryClient, userId: string, groupId: string) {
-  const byKey = prefetched.get(queryClient) ?? new Map<string, { data: OwnPredictions; at: number }>()
-  prefetched.set(queryClient, byKey)
-  const data = fetchOwnPredictions(groupId)
-  data.catch(() => byKey.delete(`${userId}:${groupId}`))
-  byKey.set(`${userId}:${groupId}`, { data, at: Date.now() })
-}
-
-function takeOwnPredictions(
-  queryClient: QueryClient,
-  userId: string | undefined,
-  groupId: string,
-): OwnPredictions {
-  const byKey = prefetched.get(queryClient)
-  const hit = byKey?.get(`${userId}:${groupId}`)
-  byKey?.delete(`${userId}:${groupId}`)
-  return hit && Date.now() - hit.at < PREFETCH_TTL_MS ? hit.data : fetchOwnPredictions(groupId)
 }
 
 async function postPredictionsImport(
@@ -132,8 +78,7 @@ function pickImportSource(options: { id: string }[], id: string): string {
 function usePredictionsFetch(
   groupId: string,
   competitionId: string,
-  requestedRound: string | null | undefined,
-  onRequestedRoundApplied: (() => void) | undefined,
+  request: { round: string | null | undefined; onApplied: (() => void) | undefined },
   confirmedRef: MutableRefObject<PredictionMap>,
   userId: string | undefined,
 ) {
@@ -145,10 +90,10 @@ function usePredictionsFetch(
   const [predictionsLoading, setPredictionsLoading] = useState(true)
   const [predictionsError, setPredictionsError] = useState<string | null>(null)
   const [roundIndex, setRoundIndex] = useState(0)
-  const requested = useRef({ round: requestedRound, onApplied: onRequestedRoundApplied })
+  const requested = useRef(request)
   const appliedDefaultRoundKey = useRef<string | null>(null)
   useEffect(() => {
-    requested.current = { round: requestedRound, onApplied: onRequestedRoundApplied }
+    requested.current = request
   })
 
   useEffect(() => {
@@ -165,12 +110,13 @@ function usePredictionsFetch(
         setImportSources(predictionsData.importSources)
         confirmedRef.current = predictionsData.predictions
         setPredictions(predictionsData.predictions)
+        setPredictionsLoading(false)
       })
       .catch((e: Error) => {
-        if (active) setPredictionsError(e.message)
-      })
-      .finally(() => {
-        if (active) setPredictionsLoading(false)
+        if (active) {
+          setPredictionsError(e.message)
+          setPredictionsLoading(false)
+        }
       })
     return () => {
       active = false
@@ -436,8 +382,7 @@ export function usePredictionsTab(
   } = usePredictionsFetch(
     groupId,
     competitionId,
-    requestedRound,
-    onRequestedRoundApplied,
+    { round: requestedRound, onApplied: onRequestedRoundApplied },
     confirmedRef,
     userId,
   )

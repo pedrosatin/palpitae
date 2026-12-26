@@ -139,12 +139,18 @@ function mockGroupFetch(
   } as Response)
 }
 
+function requestUrl(input: RequestInfo | URL): string {
+  if (typeof input === 'string') return input
+  return input instanceof URL ? input.href : input.url
+}
+
 function mockGroupFetchSequence(...responses: Array<{ ok?: boolean; body?: unknown }>) {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-    if (String(input).includes('/predictions?')) {
+    const url = requestUrl(input)
+    if (url.includes('/predictions?')) {
       return { ok: true, json: async () => ({ predictions: [] }) } as Response
     }
-    if (/\/groups(\?|$)/.test(String(input))) {
+    if (/\/groups(\?|$)/.test(url)) {
       return { ok: true, json: async () => ({ groups: [], matched_invite_group_id: null }) } as Response
     }
     const next = responses.shift()
@@ -1012,7 +1018,7 @@ describe('GroupDetailPage, dados da aba', () => {
     renderPage()
 
     await waitFor(() =>
-      expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(
+      expect(fetchMock.mock.calls.map(([url]) => requestUrl(url))).toEqual(
         expect.arrayContaining([expect.stringContaining('/predictions?group_id=')]),
       ),
     )
