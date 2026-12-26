@@ -55,14 +55,6 @@ export interface RoundMatchRarityRow {
   status: 'computing' | 'ready' | null
 }
 
-/** Agregado por jogo compartilhado entre grupos. */
-export interface MatchScoreRarity {
-  match_id: string
-  tipster_count: number
-  exact_count: number
-  scored_at_snapshot: string
-}
-
 /**
  * Jogos da rodada de referência com o agregado `match_score_rarity` (LEFT JOIN).
  * A leitura do grupo usa só estas linhas (≤ jogos da rodada), sem varrer os
@@ -105,7 +97,8 @@ WHERE p.match_id = ?`
  */
 export const MATCH_SCORE_RARITY_RESERVE_SQL = `INSERT INTO match_score_rarity (
   match_id, tipster_count, exact_count, scored_at_snapshot, computed_at, status
-) VALUES (?, 0, 0, ?, datetime('now'), 'computing')
+) SELECT id, 0, 0, scored_at, datetime('now'), 'computing'
+FROM matches WHERE id = ? AND scored_at = ? AND status = 'finished'
 ON CONFLICT (match_id) DO UPDATE SET
   tipster_count = 0,
   exact_count = 0,
@@ -313,103 +306,43 @@ function insertStatements(
   )
 }
 
-/** Tenta obter a reserva de cálculo para o jogo/snapshot. */
-export async function tryReserveMatchScoreRarity(
-  db: D1Database,
-  matchId: string,
-  scoredAt: string,
-): Promise<boolean> {
-  const result = await db
-    .prepare(MATCH_SCORE_RARITY_RESERVE_SQL)
-    .bind(matchId, scoredAt)
-    .run()
-  return (result.meta?.changes ?? 0) > 0
+export async function refreshMatchRarities(db: D1Database, rows: RoundMatchRarityRow[]) {
+  const pending = rows.filter(needsRarityRecompute)
+  if (!pending.length) return
+
+  const reservations = await db.batch(
+    pending.map((row) =>
+      db.prepare(MATCH_SCORE_RARITY_RESERVE_SQL).bind(row.match_id, row.scored_at),
+    ),
+  )
+  const acquired = pending.filter((_, i) => reservations[i].meta.changes > 0)
+  if (!acquired.length) return
+
+  const counts = await db.batch<{ tipster_count: number; exact_count: number }>(
+    acquired.map((row) =>
+      db.prepare(MATCH_SCORE_RARITY_COMPUTE_SQL).bind(row.home_score, row.away_score, row.match_id),
+    ),
+  )
+  await db.batch(
+    acquired.map((row, i) => {
+      const { tipster_count, exact_count } = counts[i].results[0]
+      return db
+        .prepare(MATCH_SCORE_RARITY_COMMIT_SQL)
+        .bind(tipster_count, exact_count, row.match_id, row.scored_at)
+    }),
+  )
 }
 
-/**
- * Calcula e grava o agregado de um jogo quando falta ou o `scored_at` mudou.
- * Coordena por reserva: só quem obtém `meta.changes > 0` calcula; quem perde
- * a disputa deixa o reconhecimento deste jogo para a próxima leitura.
- */
-export async function ensureMatchScoreRarity(
-  db: D1Database,
-  row: RoundMatchRarityRow,
-): Promise<MatchScoreRarity | null> {
-  if (
-    !needsRarityRecompute(row) &&
-    row.status === 'ready' &&
-    row.tipster_count != null &&
-    row.exact_count != null &&
-    row.scored_at_snapshot != null
-  ) {
-    return {
-      match_id: row.match_id,
-      tipster_count: row.tipster_count,
-      exact_count: row.exact_count,
-      scored_at_snapshot: row.scored_at_snapshot,
-    }
-  }
-
-  const reserved = await tryReserveMatchScoreRarity(db, row.match_id, row.scored_at)
-  if (!reserved) return null
-
-  const computed = await db
-    .prepare(MATCH_SCORE_RARITY_COMPUTE_SQL)
-    .bind(row.home_score, row.away_score, row.match_id)
-    .first<{ tipster_count: number; exact_count: number }>()
-
-  const tipsterCount = Number(computed?.tipster_count ?? 0)
-  const exactCount = Number(computed?.exact_count ?? 0)
-
-  const committed = await db
-    .prepare(MATCH_SCORE_RARITY_COMMIT_SQL)
-    .bind(tipsterCount, exactCount, row.match_id, row.scored_at)
-    .run()
-
-  if ((committed.meta?.changes ?? 0) === 0) return null
-
-  return {
-    match_id: row.match_id,
-    tipster_count: tipsterCount,
-    exact_count: exactCount,
-    scored_at_snapshot: row.scored_at,
-  }
-}
-
-/**
- * Garante agregados frescos para todos os jogos da rodada de referência do
- * grupo. Preferimos cálculo preguiçoso na leitura a calcular no fim da
- * pontuação (`scoring.ts`): o tick do poller já opera no orçamento de
- * subrequests da ADR-027, e o agregado é compartilhado por todos os grupos
- * depois da primeira abertura. A lista de snapshots é relida a cada jogo do
- * laço, para não trabalhar com uma captura defasada por reservas concorrentes.
- */
 async function ensureRoundMatchRarities(
   db: D1Database,
   groupId: string,
   referenceRound: string,
-): Promise<RoundMatchRarityRow[]> {
-  const { results: seed } = await db
-    .prepare(ROUND_MATCH_RARITY_SQL)
-    .bind(groupId, referenceRound)
-    .all<RoundMatchRarityRow>()
-
-  const matchIds = seed.map((row) => row.match_id)
-  for (const matchId of matchIds) {
-    const { results: latest } = await db
-      .prepare(ROUND_MATCH_RARITY_SQL)
-      .bind(groupId, referenceRound)
-      .all<RoundMatchRarityRow>()
-    const row = latest.find((entry) => entry.match_id === matchId)
-    if (!row || !needsRarityRecompute(row)) continue
-    await ensureMatchScoreRarity(db, row)
-  }
-
+): Promise<void> {
   const { results } = await db
     .prepare(ROUND_MATCH_RARITY_SQL)
     .bind(groupId, referenceRound)
     .all<RoundMatchRarityRow>()
-  return results
+  await refreshMatchRarities(db, results)
 }
 
 async function fetchGroupExactHits(
