@@ -27,10 +27,17 @@ const APP_URL = 'https://palpitae.com.br'
 const DAY_MS = 24 * 60 * 60 * 1000
 const MAX_SEND_ATTEMPTS = 3
 
+const CANDIDATES_CLAIM_AND_RELEASE_CALLS = 3
+const UNSUB_CHECK_AND_FETCH_CALLS = 2
+
 /** Gap mínimo em dias entre jogos consecutivos para contar como pausa (janela FIFA). */
 export const PAUSE_GAP_DAYS = 21
 
 type FetchBudgetState = { used: number; max: number }
+
+function fitsAttempt(budget: FetchBudgetState): boolean {
+  return budget.used + UNSUB_CHECK_AND_FETCH_CALLS <= budget.max
+}
 
 const sleep = (ms: number) => new Promise((resolve) => {
   setTimeout(resolve, ms)
@@ -303,6 +310,22 @@ async function assertStillSubscribed(db: D1Database, userId: string): Promise<vo
   if (!row || row.unsub != null) throw new UnsubscribedError()
 }
 
+function reserveAttempt(budget: FetchBudgetState): void {
+  if (!fitsAttempt(budget)) throw new SubrequestBudgetError()
+  budget.used += UNSUB_CHECK_AND_FETCH_CALLS
+}
+
+function reserveRun(budget: FetchBudgetState, ae?: AnalyticsEngineDataset): boolean {
+  const used = budget.used + CANDIDATES_CLAIM_AND_RELEASE_CALLS
+  if (!fitsAttempt({ used, max: budget.max })) {
+    console.info('[pauseReturnReminder] Sem saldo de chamadas: aviso fica para a próxima execução.')
+    logEvent(ae, 'cron_pause_return_skipped', { blobs: ['subrequest_budget'] })
+    return false
+  }
+  budget.used = used
+  return true
+}
+
 async function sendWithRetry(
   apiKey: string,
   msg: Parameters<typeof sendEmail>[1],
@@ -311,17 +334,13 @@ async function sendWithRetry(
 ): Promise<void> {
   let everUncertain = false
   for (let attempt = 1; ; attempt++) {
-    if (budget.used >= budget.max) {
-      if (everUncertain) throw new UncertainResendError(new SubrequestBudgetError(), true)
-      throw new SubrequestBudgetError()
-    }
     try {
+      reserveAttempt(budget)
       await beforeAttempt()
     } catch (err) {
-      if (everUncertain) throw new UncertainResendError(err)
+      if (everUncertain) throw new UncertainResendError(err, err instanceof SubrequestBudgetError)
       throw err
     }
-    budget.used++
     try {
       await sendEmail(apiKey, msg)
       return
@@ -331,7 +350,7 @@ async function sendWithRetry(
         if (everUncertain) throw new UncertainResendError(err)
         throw err
       }
-      if (budget.used >= budget.max) {
+      if (!fitsAttempt(budget)) {
         if (everUncertain) throw new UncertainResendError(err, true)
         throw new SubrequestBudgetError()
       }
@@ -416,6 +435,8 @@ export async function sendPauseReturnReminders(
     return { fetchUsed: 0 }
   }
 
+  if (!reserveRun(budget, ae)) return { fetchUsed: 0 }
+
   const week = pauseReturnWeek(nowMs)
   const { results } = await db
     .prepare(PAUSE_RETURN_CANDIDATES_SQL)
@@ -499,9 +520,8 @@ export async function sendPauseReturnReminders(
             !isTransientEmailError(err) &&
             err.status !== 409
           if (mailjet && definitive) {
-            if (budget.used >= budget.max) throw new SubrequestBudgetError()
+            reserveAttempt(budget)
             await beforeAttempt()
-            budget.used++
             try {
               await sendMailjetEmail(mailjet, msg, correlationId)
             } catch (mailjetErr) {

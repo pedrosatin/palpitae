@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { AnalyticsEngineDataset, D1Database } from '@cloudflare/workers-types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { finalScore } from '../testing/matchFixtures'
+import { limitD1Calls } from '../testing/d1CallLimit'
 import { createSqliteD1 } from '../testing/sqliteD1'
 import {
   PAUSE_GAP_DAYS,
@@ -10,6 +11,7 @@ import {
   pauseReturnWeek,
   sendPauseReturnReminders,
 } from './pauseReturnReminder'
+import { sendRoundReminders } from './roundReminder'
 
 const WEDNESDAY = Date.UTC(2026, 10, 18, 10)
 const BEFORE_WEEK = Date.UTC(2026, 10, 9, 10)
@@ -238,7 +240,7 @@ describe('sendPauseReturnReminders', () => {
   it('divide o teto de fetch com o contador compartilhado', async () => {
     const { sqlite, db } = createFixture()
     addConfirmedPauseReturn(sqlite)
-    const fetchBudgetState = { used: 44, max: 45 }
+    const fetchBudgetState = { used: 40, max: 45 }
 
     await sendPauseReturnReminders(db, 'key', undefined, undefined, undefined, WEDNESDAY, {
       fetchBudgetState,
@@ -246,6 +248,75 @@ describe('sendPauseReturnReminders', () => {
 
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(fetchBudgetState.used).toBe(45)
+  })
+
+  it('sem saldo para um envio, não consulta o banco nem envia', async () => {
+    const { sqlite, db } = createFixture()
+    addConfirmedPauseReturn(sqlite)
+    const limited = limitD1Calls(db)
+
+    await sendPauseReturnReminders(limited.db, 'key', undefined, undefined, undefined, WEDNESDAY, {
+      fetchBudgetState: { used: 41, max: 45 },
+    })
+
+    expect(limited.calls()).toBe(0)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('com 50 no aviso e 10 no lembrete, os 10 lembretes saem e o aviso continua no dia seguinte', async () => {
+    const { sqlite, db } = createFixture()
+    sqlite.exec(`DELETE FROM group_members`)
+    addConfirmedPauseReturn(sqlite)
+    sqlite.exec(`
+      INSERT INTO competitions (id, name, slug, season, status, type, penalty_phases, visibility) VALUES
+        ('cdb', 'Copa do Brasil', 'cdb-2026', '2026', 'ongoing', 'cup', '[]', 'public');
+      INSERT INTO groups (id, name, competition_id, owner_user_id, invite_code) VALUES
+        ('g2', 'Copa', 'cdb', 'ana', 'BBBB-2222');
+      INSERT INTO matches (id, competition_id, external_id, provider, home_team_id, away_team_id,
+        start_time, status, round, postponed) VALUES
+        ('hoje', 'cdb', 'hoje', 'football-data', 'fla', 'pal', '2026-11-17T22:00:00Z', 'scheduled', '1', 0);
+    `)
+    const addUsers = (prefix: string, count: number, group: string) => {
+      for (let i = 0; i < count; i++) {
+        const id = `${prefix}${i}`
+        sqlite
+          .prepare(`INSERT INTO users (id, email, provider, provider_id, user_name) VALUES (?, ?, 'google', ?, ?)`)
+          .run(id, `${id}@example.com`, id, id)
+        sqlite
+          .prepare(`INSERT INTO group_members (id, group_id, user_id, role) VALUES (?, ?, ?, 'member')`)
+          .run(`gm-${id}`, group, id)
+      }
+    }
+    addUsers('aviso', 50, 'g1')
+    addUsers('dia', 10, 'g2')
+    const limited = limitD1Calls(db, 49)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        limited.chargeFetch()
+        return new Response(null, { status: 200 })
+      }),
+    )
+    const runCron = async (nowMs: number) => {
+      limited.startInvocation()
+      vi.mocked(fetch).mockClear()
+      const fetchBudgetState = { used: 0, max: 45 }
+      const args = [limited.db, 'key', undefined, undefined, undefined, nowMs, { fetchBudgetState }] as const
+      await sendRoundReminders(...args)
+      await sendPauseReturnReminders(...args)
+      return sentBodies().map((body) => body.to)
+    }
+
+    const first = await runCron(Date.UTC(2026, 10, 17, 10))
+    const reserved = sqlite.prepare('SELECT user_id FROM email_pause_return_sends').all()
+    const second = await runCron(Date.UTC(2026, 10, 19, 10))
+
+    expect(first.filter((to) => to.startsWith('dia'))).toHaveLength(10)
+    const firstNotices = first.filter((to) => to.startsWith('aviso'))
+    expect(firstNotices).toHaveLength(16)
+    expect(reserved).toHaveLength(16)
+    expect(second).toHaveLength(21)
+    expect(second.some((to) => firstNotices.includes(to))).toBe(false)
   })
 
   it('não aciona fallback Mailjet nem libera reserva após tentativa incerta no Resend seguida de 401', async () => {
