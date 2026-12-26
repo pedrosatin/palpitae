@@ -107,17 +107,8 @@ function pickLateTask(rows: ActiveRound[], now: number): SyncTask | undefined {
   return candidates.get(keys[(block + 11 * day) % keys.length])
 }
 
-/**
- * Jogos da janela ativa e do resgate (`late = 0`, consultados em todo tick) e
- * candidatos da varredura de atrasados (`late = 1`), numa consulta só ao D1.
- */
-async function loadPollerRows(db: D1Database, now: number): Promise<ActiveRound[]> {
-  const { earliestOver, stillRelevant, rescueFloor, lateFloor } = resultWindowBounds(now)
-  const today = new Date(now).toISOString().slice(0, 10)
-
-  const rows = await db
-    .prepare(
-      `SELECT DISTINCT comp_id, external_id, provider, season, round,
+/** `CROSS JOIN` fixa `matches` por fora, para ler só a janela de `start_time`, e não a temporada toda. */
+export const POLLER_ROWS_SQL = `SELECT DISTINCT comp_id, external_id, provider, season, round,
               CASE WHEN late = 1 AND postponed = 1 THEN ?5
                    ELSE substr(start_time, 1, 10) END AS utc_day,
               late
@@ -133,7 +124,7 @@ async function loadPollerRows(db: D1Database, now: number): Promise<ActiveRound[
                              AND (m.status = 'finished' OR m.postponed = 0 OR m.start_time >= ?3)
                        THEN 0 ELSE 1 END AS late
              FROM matches m
-             JOIN competitions c ON c.id = m.competition_id
+            CROSS JOIN competitions c ON c.id = m.competition_id
             WHERE m.start_time <= ?1
               AND m.start_time >= ?4
               AND c.provider IN ('football-data', 'espn')
@@ -142,8 +133,18 @@ async function loadPollerRows(db: D1Database, now: number): Promise<ActiveRound[
                 OR (m.start_time >= ?2 AND m.scored_at IS NULL
                     AND m.home_score IS NOT NULL AND m.away_score IS NOT NULL)
               )
-         )`,
-    )
+         )`
+
+/**
+ * Jogos da janela ativa e do resgate (`late = 0`, consultados em todo tick) e
+ * candidatos da varredura de atrasados (`late = 1`), numa consulta só ao D1.
+ */
+async function loadPollerRows(db: D1Database, now: number): Promise<ActiveRound[]> {
+  const { earliestOver, stillRelevant, rescueFloor, lateFloor } = resultWindowBounds(now)
+  const today = new Date(now).toISOString().slice(0, 10)
+
+  const rows = await db
+    .prepare(POLLER_ROWS_SQL)
     .bind(earliestOver, rescueFloor, stillRelevant, lateFloor, today)
     .all<ActiveRound>()
 
