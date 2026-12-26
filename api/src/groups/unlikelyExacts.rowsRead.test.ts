@@ -12,7 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createSqliteD1 } from '../testing/sqliteD1'
 import {
   GROUP_EXACT_ON_ROUND_SQL,
-  IN_GROUP_TIPSTERS_ON_MATCH_SQL,
+  IN_GROUP_TIPSTERS_ON_ROUND_SQL,
   MATCH_SCORE_RARITY_COMMIT_SQL,
   MATCH_SCORE_RARITY_COMPUTE_SQL,
   MATCH_SCORE_RARITY_RESERVE_SQL,
@@ -173,15 +173,14 @@ async function seedScenario() {
 }
 
 /**
- * Simula a 1ª leitura: reserva + cálculo + commit por jogo (com releitura da
- * lista a cada jogo) e lê candidatos do grupo.
+ * Simula a 1ª leitura: lista os jogos, reserva, calcula e confirma cada
+ * agregado e lê os candidatos do grupo.
  */
 async function measureFirstRead(): Promise<number> {
   let total = 0
   total += await rowsRead(ROUND_MATCH_RARITY_SQL, [GROUP_ID, ROUND])
 
   for (let m = 0; m < MATCHES; m++) {
-    total += await rowsRead(ROUND_MATCH_RARITY_SQL, [GROUP_ID, ROUND])
     const matchId = `m-${m}`
     const reserve = await db
       .prepare(MATCH_SCORE_RARITY_RESERVE_SQL)
@@ -202,10 +201,8 @@ async function measureFirstRead(): Promise<number> {
     total += Number(commit.meta.rows_read)
   }
 
-  total += await rowsRead(ROUND_MATCH_RARITY_SQL, [GROUP_ID, ROUND])
   total += await rowsRead(GROUP_EXACT_ON_ROUND_SQL, [GROUP_ID, GROUP_ID, ROUND])
-  const matchIds = JSON.stringify(Array.from({ length: MATCHES }, (_, i) => `m-${i}`))
-  total += await rowsRead(IN_GROUP_TIPSTERS_ON_MATCH_SQL, [GROUP_ID, matchIds])
+  total += await rowsRead(IN_GROUP_TIPSTERS_ON_ROUND_SQL, [GROUP_ID, GROUP_ID, ROUND])
   total += await rowsRead(UNLIKELY_EXACTS_FOR_ROUND_SQL, [GROUP_ID, ROUND])
   return total
 }
@@ -215,8 +212,7 @@ async function measureReuseRead(): Promise<number> {
   let total = 0
   total += await rowsRead(ROUND_MATCH_RARITY_SQL, [GROUP_ID, ROUND])
   total += await rowsRead(GROUP_EXACT_ON_ROUND_SQL, [GROUP_ID, GROUP_ID, ROUND])
-  const matchIds = JSON.stringify(Array.from({ length: MATCHES }, (_, i) => `m-${i}`))
-  total += await rowsRead(IN_GROUP_TIPSTERS_ON_MATCH_SQL, [GROUP_ID, matchIds])
+  total += await rowsRead(IN_GROUP_TIPSTERS_ON_ROUND_SQL, [GROUP_ID, GROUP_ID, ROUND])
   total += await rowsRead(UNLIKELY_EXACTS_FOR_ROUND_SQL, [GROUP_ID, ROUND])
   return total
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createSqliteD1 } from '../testing/sqliteD1'
 import {
   GROUP_EXACT_ON_ROUND_SQL,
-  IN_GROUP_TIPSTERS_ON_MATCH_SQL,
+  IN_GROUP_TIPSTERS_ON_ROUND_SQL,
   MATCH_SCORE_RARITY_COMPUTE_SQL,
   ROUND_MATCH_RARITY_SQL,
 } from './unlikelyExacts'
@@ -49,8 +49,8 @@ describe('plano de consulta do placar improvável', () => {
   })
 
   it('tipsters do grupo por jogo não fazem SCAN de predictions', () => {
-    const steps = planRows(IN_GROUP_TIPSTERS_ON_MATCH_SQL).map((row) => String(row.detail))
-    // Com json_each dos match_ids, o plano parte dos membros do grupo e busca
+    const steps = planRows(IN_GROUP_TIPSTERS_ON_ROUND_SQL).map((row) => String(row.detail))
+    // Restrito aos jogos da rodada, o plano busca
     // predictions pelo índice de user_id (covering), sem SCAN da tabela.
     expect(steps.some((s) => /SEARCH p USING .*INDEX/i.test(s))).toBe(true)
     expect(steps.filter((s) => /^SCAN predictions\b/i.test(s))).toEqual([])

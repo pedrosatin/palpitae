@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { createSqliteD1 } from '../testing/sqliteD1'
 import {
   buildUnlikelyCandidates,
-  ensureMatchScoreRarity,
+  refreshMatchRarities,
   isUnlikelyExact,
   MATCH_SCORE_RARITY_COMMIT_SQL,
   MATCH_SCORE_RARITY_COMPUTE_SQL,
@@ -12,7 +12,7 @@ import {
   pendingUnlikelyInserts,
   qualifiesUnlikelyExact,
   summarizeUnlikelyExacts,
-  tryReserveMatchScoreRarity,
+  MATCH_SCORE_RARITY_RESERVE_SQL,
   UNLIKELY_EXACT_MAX_PERCENT,
   UNLIKELY_EXACT_MIN_OUTSIDE_TIPSTERS,
   UNLIKELY_EXACT_MIN_TIPSTERS,
@@ -263,7 +263,8 @@ describe('reserva e commit de match_score_rarity', () => {
     const s2 = '2026-06-03T00:00:00Z'
     seedMatch(sqlite, s1)
 
-    expect(await tryReserveMatchScoreRarity(db, 'm1', s1)).toBe(true)
+    const reserve = () => db.prepare(MATCH_SCORE_RARITY_RESERVE_SQL).bind('m1', s1).run()
+    expect((await reserve()).meta.changes).toBe(1)
     const computedS1 = await db
       .prepare(MATCH_SCORE_RARITY_COMPUTE_SQL)
       .bind(1, 0, 'm1')
@@ -280,8 +281,8 @@ describe('reserva e commit de match_score_rarity', () => {
       scored_at_snapshot: s1,
       status: 'computing',
     }
-    const readyS2 = await ensureMatchScoreRarity(db, rowS2)
-    expect(readyS2?.scored_at_snapshot).toBe(s2)
+    await refreshMatchRarities(db, [rowS2])
+    expect((await reserve()).meta.changes).toBe(0)
 
     const staleCommit = await db
       .prepare(MATCH_SCORE_RARITY_COMMIT_SQL)
