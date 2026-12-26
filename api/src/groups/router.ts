@@ -7,7 +7,8 @@ import { requireAuth } from '../auth/middleware'
 import { hashUserId, logEvent, logRequestPerf } from '../observability'
 import { parseClientEntryMethod, readRecentSignupFlag } from '../observability/inviteFunnel'
 import type { AppContext } from '../types'
-import { getGroupMembership, isPilotGroupBlocked, memberDisplaySql } from './membership'
+import { isPilotGroupBlocked, memberDisplaySql } from './membership'
+import { requireGroupMembership } from './requireGroupMembership'
 import { parseGroupName } from './groupName'
 import {
   createGroupSchema,
@@ -100,41 +101,6 @@ async function writeWithUniqueInviteCode(
     return inviteCode
   }
   return null
-}
-
-/**
- * Resolves `userId` / `groupId` / `db` from the request and checks that the
- * user belongs to the `:id` group. Shared by the read handlers that gate on
- * plain membership (`GET /:id`, `GET /:id/members`) so the "must be a member"
- * rule and its 404 shape live in one place.
- *
- * On success returns the resolved context plus the membership row; on failure
- * returns `{ error: c.json(...) }` with the uniform 404 the callers already
- * used — the caller does `if ('error' in gate) return gate.error`.
- */
-async function requireGroupMembership(c: Context<AppContext, '/:id'>): Promise<
-  | { error: Response }
-  | {
-      userId: string
-      groupId: string
-      db: D1Database
-      membership: { role: string }
-    }
-> {
-  const userId = c.get('userId')
-  const groupId = c.req.param('id')
-  const db = c.env.DB
-
-  const membership = await getGroupMembership(db, groupId, userId)
-  if (!membership) {
-    return { error: c.json({ error: 'Grupo não encontrado' }, 404) }
-  }
-
-  if (await isPilotGroupBlocked(c, db, groupId)) {
-    return { error: c.json({ error: 'Grupo não encontrado' }, 404) }
-  }
-
-  return { userId, groupId, db, membership }
 }
 
 type VisibleGroupColumns = {
@@ -634,13 +600,10 @@ registerSeasonContinuationRoutes(router)
  * { group: { id, name, competition_id, competition_name, competition_status, is_admin, invite_code, created_at, member_count, user_position, user_points } }
  */
 router.get('/:id', requireAuth, async (c) => {
-  const gate = await requireGroupMembership(c)
-  if ('error' in gate) return gate.error
-  const { userId, groupId, db } = gate
-
-  const group = await db
-    .prepare(
-      `SELECT
+  const gate = await requireGroupMembership(c, (db, groupId, userId) =>
+    db
+      .prepare(
+        `SELECT
          g.id,
          g.name,
          g.competition_id,
@@ -676,10 +639,14 @@ router.get('/:id', requireAuth, async (c) => {
        LEFT JOIN leaderboard l ON g.id = l.group_id AND l.user_id = ?
        WHERE g.id = ? AND g.deleted_at IS NULL
        GROUP BY g.id`,
-    )
-    .bind(userId, userId, groupId)
-    .first<
-      GroupRow & {
+      )
+      .bind(userId, userId, groupId),
+  )
+  if ('error' in gate) return gate.error
+  const { userId, db } = gate
+
+  const group = gate.rows[0] as
+    | (GroupRow & {
         public_id: string | null
         join_requests_enabled: number
         competition_testing_notice: number | null
@@ -696,8 +663,8 @@ router.get('/:id', requireAuth, async (c) => {
         exact_hits: number
         user_position: number | null
         pending_join_request_count: number
-      }
-    >()
+      })
+    | undefined
 
   if (!group) {
     return c.json({ error: 'Grupo não encontrado' }, 404)
@@ -904,13 +871,10 @@ router.delete('/:id', requireAuth, async (c) => {
  * { members: [{ user_id, display_name, avatar_url, role, joined_at, total_points, exact_hits }] }
  */
 router.get('/:id/members', requireAuth, async (c) => {
-  const gate = await requireGroupMembership(c)
-  if ('error' in gate) return gate.error
-  const { groupId, db } = gate
-
-  const members = await db
-    .prepare(
-      `SELECT
+  const gate = await requireGroupMembership(c, (db, groupId) =>
+    db
+      .prepare(
+        `SELECT
          gm.user_id,
          gm.role,
          gm.joined_at,
@@ -924,19 +888,11 @@ router.get('/:id/members', requireAuth, async (c) => {
        LEFT JOIN leaderboard l ON gm.group_id = l.group_id AND gm.user_id = l.user_id
        WHERE gm.group_id = ? AND ${notBannedSql('gm')}
        ORDER BY ${rankingOrderSql()}`,
-    )
-    .bind(groupId)
-    .all<{
-      user_id: string
-      role: string
-      joined_at: string
-      display_name: string
-      avatar_url: string | null
-      total_points: number
-      exact_hits: number
-    }>()
-
-  return c.json({ members: members.results })
+      )
+      .bind(groupId),
+  )
+  if ('error' in gate) return gate.error
+  return c.json({ members: gate.rows })
 })
 
 /**
