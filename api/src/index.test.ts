@@ -165,11 +165,14 @@ describe('scheduled handler routing', () => {
     vi.clearAllMocks()
   })
 
-  it('routes the round-reminder cron to pause-return then daily reminders', async () => {
+  it('sends the daily reminder before the pause-return notice', async () => {
     await run('0 10 * * *')
 
     expect(sendPauseReturnReminders).toHaveBeenCalledTimes(1)
     expect(sendRoundReminders).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(sendRoundReminders).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(sendPauseReturnReminders).mock.invocationCallOrder[0]!,
+    )
     const pauseOpts = vi.mocked(sendPauseReturnReminders).mock.calls[0]![6]
     const roundOpts = vi.mocked(sendRoundReminders).mock.calls[0]![6]
     expect(pauseOpts?.fetchBudgetState).toEqual({ used: 0, max: 45 })

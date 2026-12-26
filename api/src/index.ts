@@ -182,24 +182,27 @@ export default {
             pilotAccess: env,
             mailjet,
           }
-          await sendPauseReturnReminders(
-            env.DB,
-            env.RESEND_API_KEY ?? '',
-            env.AE,
-            env.FRONTEND_URL,
-            unsub,
-            undefined,
-            common,
-          )
-          await sendRoundReminders(
-            env.DB,
-            env.RESEND_API_KEY ?? '',
-            env.AE,
-            env.FRONTEND_URL,
-            unsub,
-            undefined,
-            common,
-          )
+          try {
+            await sendRoundReminders(
+              env.DB,
+              env.RESEND_API_KEY ?? '',
+              env.AE,
+              env.FRONTEND_URL,
+              unsub,
+              undefined,
+              common,
+            )
+          } finally {
+            await sendPauseReturnReminders(
+              env.DB,
+              env.RESEND_API_KEY ?? '',
+              env.AE,
+              env.FRONTEND_URL,
+              unsub,
+              undefined,
+              common,
+            )
+          }
         })(),
       )
       return
