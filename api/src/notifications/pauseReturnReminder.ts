@@ -310,6 +310,22 @@ async function assertStillSubscribed(db: D1Database, userId: string): Promise<vo
   if (!row || row.unsub != null) throw new UnsubscribedError()
 }
 
+function reserveAttempt(budget: FetchBudgetState): void {
+  if (!fitsAttempt(budget)) throw new SubrequestBudgetError()
+  budget.used += UNSUB_CHECK_AND_FETCH_CALLS
+}
+
+function reserveRun(budget: FetchBudgetState, ae?: AnalyticsEngineDataset): boolean {
+  const used = budget.used + CANDIDATES_CLAIM_AND_RELEASE_CALLS
+  if (!fitsAttempt({ used, max: budget.max })) {
+    console.info('[pauseReturnReminder] Sem saldo de chamadas: aviso fica para a próxima execução.')
+    logEvent(ae, 'cron_pause_return_skipped', { blobs: ['subrequest_budget'] })
+    return false
+  }
+  budget.used = used
+  return true
+}
+
 async function sendWithRetry(
   apiKey: string,
   msg: Parameters<typeof sendEmail>[1],
@@ -318,15 +334,11 @@ async function sendWithRetry(
 ): Promise<void> {
   let everUncertain = false
   for (let attempt = 1; ; attempt++) {
-    if (!fitsAttempt(budget)) {
-      if (everUncertain) throw new UncertainResendError(new SubrequestBudgetError(), true)
-      throw new SubrequestBudgetError()
-    }
-    budget.used += UNSUB_CHECK_AND_FETCH_CALLS
     try {
+      reserveAttempt(budget)
       await beforeAttempt()
     } catch (err) {
-      if (everUncertain) throw new UncertainResendError(err)
+      if (everUncertain) throw new UncertainResendError(err, err instanceof SubrequestBudgetError)
       throw err
     }
     try {
@@ -423,12 +435,7 @@ export async function sendPauseReturnReminders(
     return { fetchUsed: 0 }
   }
 
-  if (budget.used + CANDIDATES_CLAIM_AND_RELEASE_CALLS + UNSUB_CHECK_AND_FETCH_CALLS > budget.max) {
-    console.info('[pauseReturnReminder] Sem saldo de chamadas: aviso fica para a próxima execução.')
-    logEvent(ae, 'cron_pause_return_skipped', { blobs: ['subrequest_budget'] })
-    return { fetchUsed: 0 }
-  }
-  budget.used += CANDIDATES_CLAIM_AND_RELEASE_CALLS
+  if (!reserveRun(budget, ae)) return { fetchUsed: 0 }
 
   const week = pauseReturnWeek(nowMs)
   const { results } = await db
@@ -513,8 +520,7 @@ export async function sendPauseReturnReminders(
             !isTransientEmailError(err) &&
             err.status !== 409
           if (mailjet && definitive) {
-            if (!fitsAttempt(budget)) throw new SubrequestBudgetError()
-            budget.used += UNSUB_CHECK_AND_FETCH_CALLS
+            reserveAttempt(budget)
             await beforeAttempt()
             try {
               await sendMailjetEmail(mailjet, msg, correlationId)
