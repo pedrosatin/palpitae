@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { CompleteOneTap } from '../components/PublicEntry/GoogleOneTap'
-import { trackLoginIfPending } from '../analytics/funnel'
+import { hasPendingLogin, trackLoginIfPending } from '../analytics/funnel'
 import { buildApiUrl } from '../config'
 import { clearSessionExpired } from '../lib/api'
-import { rejectedSession, setKnownSession } from '../lib/knownSession'
+import { hasKnownSession, rejectedSession, setKnownSession } from '../lib/knownSession'
 import { resetOneTapAutoSelect } from '../lib/oneTapPreference'
 import { maybeOfferPasskeyAfterGoogleLogin } from '../lib/passkeyPrompt'
 import { appQueryClient } from '../lib/queryClient'
@@ -55,6 +55,16 @@ function settleSession(
   trackLoginIfPending(false)
 }
 
+function shouldCheckSessionOnMount(): boolean {
+  if (!buildApiUrl('/auth/me').startsWith('/') || hasKnownSession() || hasPendingLogin()) return true
+  const marker = import.meta.env.VITE_HOMOLOG === '1' ? 'homolog_has_session=1' : 'has_session=1'
+  try {
+    return document.cookie.split(';').some((cookie) => cookie.trim() === marker)
+  } catch {
+    return true
+  }
+}
+
 export function useSessionCheck() {
   const [status, setStatus] = useState<AuthStatus>('loading')
   const [user, setUser] = useState<User | null>(null)
@@ -81,7 +91,12 @@ export function useSessionCheck() {
   }, [])
 
   useEffect(() => {
-    void checkSession()
+    if (shouldCheckSessionOnMount()) {
+      void checkSession()
+      return
+    }
+    appQueryClient.clear()
+    settleSession({ authenticated: false }, undefined, setUser, setStatus)
   }, [checkSession])
 
   const completeOneTap: CompleteOneTap = useCallback(

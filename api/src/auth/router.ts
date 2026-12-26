@@ -39,6 +39,7 @@ import { parseSignupOrigin, type SignupOrigin } from '../observability/signupOri
 import type { AppContext } from '../types'
 
 const SESSION_COOKIE = 'session'
+const SESSION_MARKER = 'has_session'
 const STATE_COOKIE = 'oauth_state'
 const NONCE_COOKIE = 'oauth_nonce'
 const VERIFIER_COOKIE = 'oauth_verifier'
@@ -154,7 +155,9 @@ async function createSession(
     c.env.JWT_SECRET,
     SESSION_TTL,
   )
-  setCookie(c, cookieName(c.env, SESSION_COOKIE), sessionToken, cookieOptions(c.env, SESSION_TTL))
+  const options = cookieOptions(c.env, SESSION_TTL)
+  setCookie(c, cookieName(c.env, SESSION_COOKIE), sessionToken, options)
+  setCookie(c, cookieName(c.env, SESSION_MARKER), '1', { ...options, httpOnly: false })
   tryLogEvent(c.env.AE, 'login_success', {
     blobs: [await hashUserId(user.id), inviteCorr, method],
   })
@@ -337,10 +340,16 @@ authRouter.get('/callback', async (c) => {
   }
 })
 
+function clearSessionCookies(c: Context<AppContext>) {
+  for (const name of [SESSION_COOKIE, SESSION_MARKER]) {
+    deleteCookie(c, cookieName(c.env, name), clearCookieOptions(c.env))
+  }
+}
+
 authRouter.post('/logout', async (c) => {
   const token = getCookie(c, cookieName(c.env, SESSION_COOKIE))
   // O cookie sai do navegador mesmo se a revogação no D1 falhar.
-  deleteCookie(c, cookieName(c.env, SESSION_COOKIE), clearCookieOptions(c.env))
+  clearSessionCookies(c)
   if (token) {
     try {
       await revokeSession(token, c.env.JWT_SECRET, c.env.DB)
@@ -370,7 +379,7 @@ authRouter.post('/logout-all', requireAuth, async (c) => {
     )
     return c.json({ error: 'Não foi possível encerrar as sessões no servidor' }, 503)
   }
-  deleteCookie(c, cookieName(c.env, SESSION_COOKIE), clearCookieOptions(c.env))
+  clearSessionCookies(c)
   logEvent(c.env.AE, 'logout_all', { blobs: [await hashUserId(userId)] })
   return c.json({ ok: true })
 })

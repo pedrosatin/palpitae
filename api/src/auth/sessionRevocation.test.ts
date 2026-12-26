@@ -157,7 +157,11 @@ describe('revogação de sessão pela API inteira', () => {
     const phone = await session()
     const laptop = await session()
 
-    expect((await call('/auth/logout-all', laptop, 'POST')).status).toBe(200)
+    const logout = await call('/auth/logout-all', laptop, 'POST')
+    expect(logout.status).toBe(200)
+    expect(logout.headers.getSetCookie()).toContainEqual(
+      expect.stringMatching(/^has_session=; Max-Age=0/),
+    )
 
     for (const token of [phone, laptop]) {
       expect(await me(token)).toEqual({ authenticated: false })

@@ -60,6 +60,14 @@ const LOGIN_PENDING_KEY = 'palpitae:login-pendente'
 
 export type LoginMethod = 'google' | 'google_onetap' | 'passkey'
 
+export function hasPendingLogin(): boolean {
+  try {
+    return sessionStorage.getItem(LOGIN_PENDING_KEY) !== null
+  } catch {
+    return true
+  }
+}
+
 export function markLoginStarted(method: LoginMethod = 'google'): void {
   try {
     sessionStorage.setItem(LOGIN_PENDING_KEY, method)
