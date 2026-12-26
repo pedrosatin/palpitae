@@ -288,8 +288,11 @@ test.describe('continuidade do esqueleto a 390 px', () => {
     const opacities = await page.getByRole('status').evaluate((region) => {
       const [appear] = region.getAnimations()
       appear.pause()
+      const elapsedBeforeMount = parseFloat(
+        getComputedStyle(region).getPropertyValue('--skeleton-elapsed'),
+      )
       return [0, 199, 450].map((time) => {
-        appear.currentTime = time
+        appear.currentTime = time - elapsedBeforeMount
         return getComputedStyle(region).opacity
       })
     })

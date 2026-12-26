@@ -420,15 +420,15 @@ describe('App', () => {
     )
 
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
-    expect(await screen.findByRole('banner')).toHaveAttribute('aria-busy', 'true')
-    expect(screen.getByRole('status')).toHaveTextContent('Carregando...')
+    expect(screen.getByRole('banner')).toHaveAttribute('aria-busy', 'true')
+    expect(await screen.findByRole('status')).toHaveTextContent('Carregando...')
     expect(screen.queryByRole('button', { name: 'Criar grupo' })).not.toBeInTheDocument()
     expect(loadDashboardPage).toHaveBeenCalled()
     expect(fetchMock).toHaveBeenCalledWith(`${config.apiUrl}/auth/me`, { credentials: 'include' })
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
-  it('com sessão conhecida em /grupos, mostra o esqueleto do grupo antes do /auth/me', () => {
+  it('com sessão conhecida em /grupos, mostra o esqueleto do grupo antes do /auth/me', async () => {
     localStorage.setItem('palpitae:sessao-conhecida', '1')
     fetchMock.mockImplementation(() => new Promise(() => {}))
 
@@ -438,7 +438,7 @@ describe('App', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByText('Carregando grupo...')).toBeInTheDocument()
+    expect(await screen.findByText('Carregando grupo...')).toBeInTheDocument()
     expect(loadGroupDetailPage).toHaveBeenCalled()
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
