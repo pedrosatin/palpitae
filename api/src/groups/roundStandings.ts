@@ -3,10 +3,14 @@ import { isKnockoutPhase } from '../matches/rounds'
 import { EXACT_HIT_SQL, PREDICTION_POINTS_SQL } from '../matches/scoring'
 import { notBannedSql, compareBinary } from './ranking'
 import {
+  groupExactOnRoundSql,
+  inGroupTipstersOnRoundSql,
   loadUnlikelyExactStandings,
-  UNLIKELY_EXACTS_FOR_ROUND_SQL,
+  roundMatchRaritySql,
+  unlikelyExactsForRoundSql,
   type UnlikelyExactRow,
   type UnlikelyExactStanding,
+  type UnlikelySnapshot,
 } from './unlikelyExacts'
 
 /** Membro com os totais do ranking e o que ele fez na rodada de referência. */
@@ -253,7 +257,23 @@ const ROUND_PHASES_SQL = `SELECT
        WHERE g.id = ?
        GROUP BY m.round, m.phase`
 
-const ROUND_MEMBERS_SQL = `SELECT
+/** Mesma escolha de `closedRounds(...)[0]`, para o lote não precisar de uma leitura antes. */
+const REFERENCE_ROUND_CTE = `WITH reference AS (
+         SELECT m.round
+         FROM groups g
+         JOIN matches m ON m.competition_id = g.competition_id
+         WHERE g.id = ? AND m.round GLOB '[0-9]*' AND m.round NOT GLOB '*[^0-9]*'
+         GROUP BY m.round
+         HAVING SUM(m.status = 'finished' AND m.scored_at IS NOT NULL) > 0
+            AND SUM((m.status <> 'finished' AND m.postponed = 0) OR (m.status = 'finished' AND m.scored_at IS NULL)) = 0
+         ORDER BY CAST(m.round AS INTEGER) DESC
+         LIMIT 1
+       )`
+
+const REFERENCE = '(SELECT round FROM reference)'
+
+const ROUND_MEMBERS_SQL = `${REFERENCE_ROUND_CTE}
+       SELECT
          gm.user_id,
          gm.joined_at,
          COALESCE(l.total_points, 0) AS total_points,
@@ -268,8 +288,8 @@ const ROUND_MEMBERS_SQL = `SELECT
        LEFT JOIN (
          SELECT
            p.user_id,
-           SUM(CASE WHEN m.round = ? THEN ${PREDICTION_POINTS_SQL} ELSE 0 END) AS round_points,
-           SUM(CASE WHEN m.round = ? THEN ${EXACT_HIT_SQL} ELSE 0 END) AS round_exact,
+           SUM(CASE WHEN m.round = ${REFERENCE} THEN ${PREDICTION_POINTS_SQL} ELSE 0 END) AS round_points,
+           SUM(CASE WHEN m.round = ${REFERENCE} THEN ${EXACT_HIT_SQL} ELSE 0 END) AS round_exact,
            SUM(${PREDICTION_POINTS_SQL}) AS since_points,
            SUM(${EXACT_HIT_SQL}) AS since_exact
          FROM predictions p
@@ -277,7 +297,7 @@ const ROUND_MEMBERS_SQL = `SELECT
          JOIN matches m ON m.id = p.match_id AND m.competition_id = g.competition_id
          WHERE p.group_id = ?
            AND m.round GLOB '[0-9]*' AND m.round NOT GLOB '*[^0-9]*'
-           AND CAST(m.round AS INTEGER) >= CAST(? AS INTEGER)
+           AND CAST(m.round AS INTEGER) >= CAST(${REFERENCE} AS INTEGER)
          GROUP BY p.user_id
        ) r ON gm.user_id = r.user_id
        WHERE gm.group_id = ? AND ${notBannedSql('gm')}`
@@ -303,86 +323,73 @@ async function fetchRoundPhases(db: D1Database, groupId: string): Promise<RoundP
   return results
 }
 
-/** Membros elegíveis com os totais e as somas da rodada e da rodada em diante. Sem palpite, 0. */
-async function fetchRoundMembers(
-  db: D1Database,
-  groupId: string,
-  round: string,
-): Promise<RoundMemberRow[]> {
-  const { results } = await db
-    .prepare(ROUND_MEMBERS_SQL)
-    .bind(round, round, groupId, round, groupId)
-    .all<RoundMemberRow>()
-  return results
-}
-
-/**
- * Lê fases, membros, palpites e linhas já gravadas de placar improvável no
- * mesmo `db.batch`, para as consultas verem o mesmo estado do D1. O agregado
- * por jogo (`match_score_rarity`) e os candidatos novos vêm depois, só para a
- * rodada de referência. O `round` do bind vem de uma leitura prévia; se a
- * referência no lote divergir, a chamada refetcha membros e as linhas gravadas
- * com a referência sincronizada.
- */
-async function fetchStandingsSnapshot(
-  db: D1Database,
-  groupId: string,
-  round: string,
-): Promise<{
+interface StandingsSnapshot {
+  round: string
   phases: RoundPhaseRow[]
   members: RoundMemberRow[]
   picks: MemberRoundPicks[]
   unlikelyExisting: UnlikelyExactRow[]
-  round: string | null
-}> {
-  const [phasesResult, membersResult, picksResult, awardsResult] = await db.batch([
+  unlikely: UnlikelySnapshot
+  milestones: ExactMilestoneState
+}
+
+/**
+ * Lê num só `db.batch` tudo que a resposta precisa, para as consultas verem o
+ * mesmo estado do D1 e a leitura sem novidade custar uma ida. `null` quando não
+ * há rodada de referência.
+ */
+async function fetchStandingsSnapshot(
+  db: D1Database,
+  groupId: string,
+): Promise<StandingsSnapshot | null> {
+  const scoped = (sql: string) => db.prepare(`${REFERENCE_ROUND_CTE} ${sql}`)
+  const results = await db.batch([
     db.prepare(ROUND_PHASES_SQL).bind(groupId),
-    db.prepare(ROUND_MEMBERS_SQL).bind(round, round, groupId, round, groupId),
+    db.prepare(ROUND_MEMBERS_SQL).bind(groupId, groupId, groupId),
     db.prepare(MEMBER_ROUND_PICKS_SQL).bind(groupId),
-    db.prepare(UNLIKELY_EXACTS_FOR_ROUND_SQL).bind(groupId, round),
+    scoped(unlikelyExactsForRoundSql(REFERENCE)).bind(groupId, groupId),
+    scoped(roundMatchRaritySql(REFERENCE)).bind(groupId, groupId),
+    scoped(groupExactOnRoundSql(REFERENCE)).bind(groupId, groupId, groupId),
+    scoped(inGroupTipstersOnRoundSql(REFERENCE)).bind(groupId, groupId, groupId),
+    db.prepare(EXACT_MILESTONES_INITIALIZED_SQL).bind(groupId),
+    db.prepare(EXACT_MILESTONES_SQL).bind(groupId),
   ])
-  const phases = (phasesResult.results ?? []) as RoundPhaseRow[]
-  const syncedRound = pickReferenceRound(phases)
-  if (syncedRound === null) {
-    return {
-      phases,
-      members: [],
-      picks: [],
-      unlikelyExisting: [],
-      round: null,
-    }
-  }
-  if (syncedRound !== round) {
-    const members = await fetchRoundMembers(db, groupId, syncedRound)
-    const picks = (picksResult.results ?? []) as MemberRoundPicks[]
-    const awardsResync = await db
-      .prepare(UNLIKELY_EXACTS_FOR_ROUND_SQL)
-      .bind(groupId, syncedRound)
-      .all<UnlikelyExactRow>()
-    return {
-      phases,
-      members,
-      picks,
-      unlikelyExisting: awardsResync.results ?? [],
-      round: syncedRound,
-    }
-  }
+  const rows = <T>(index: number) => (results[index].results ?? []) as T[]
+  const phases = rows<RoundPhaseRow>(0)
+  const round = pickReferenceRound(phases)
+  if (round === null) return null
+
   return {
+    round,
     phases,
-    members: (membersResult.results ?? []) as RoundMemberRow[],
-    picks: (picksResult.results ?? []) as MemberRoundPicks[],
-    unlikelyExisting: (awardsResult.results ?? []) as UnlikelyExactRow[],
-    round: syncedRound,
+    members: rows<RoundMemberRow>(1),
+    picks: rows<MemberRoundPicks>(2),
+    unlikelyExisting: rows<UnlikelyExactRow>(3),
+    unlikely: {
+      rarities: rows(4),
+      hits: rows(5),
+      inGroup: rows(6),
+    },
+    milestones: { initialized: rows(7).length > 0, rows: rows<ExactMilestoneRow>(8) },
   }
+}
+
+const EXACT_MILESTONES_INITIALIZED_SQL = `SELECT group_id
+       FROM exact_milestones_initialized
+       WHERE group_id = ?`
+
+const EXACT_MILESTONES_SQL = `SELECT user_id, threshold, round
+       FROM exact_milestones
+       WHERE group_id = ?`
+
+interface ExactMilestoneState {
+  initialized: boolean
+  rows: ExactMilestoneRow[]
 }
 
 async function fetchExactMilestones(db: D1Database, groupId: string): Promise<ExactMilestoneRow[]> {
   const { results } = await db
-    .prepare(
-      `SELECT user_id, threshold, round
-       FROM exact_milestones
-       WHERE group_id = ?`,
-    )
+    .prepare(EXACT_MILESTONES_SQL)
     .bind(groupId)
     .all<ExactMilestoneRow>()
   return results
@@ -502,9 +509,10 @@ export async function recordExactMilestones(
   groupId: string,
   referenceRound: string,
   members: RoundMemberRow[],
+  known?: ExactMilestoneState,
 ): Promise<Map<string, ExactMilestone[]>> {
   try {
-    return await writeExactMilestones(db, groupId, referenceRound, members)
+    return await writeExactMilestones(db, groupId, referenceRound, members, known)
   } catch (error) {
     console.error('[groups] Falha ao gravar exact_milestones do grupo %s:', groupId, error)
     try {
@@ -526,9 +534,10 @@ async function writeExactMilestones(
   groupId: string,
   referenceRound: string,
   members: RoundMemberRow[],
+  known?: ExactMilestoneState,
 ): Promise<Map<string, ExactMilestone[]>> {
-  const acquired = await tryAcquireExactMilestonesInit(db, groupId)
-  let existing = await fetchExactMilestones(db, groupId)
+  const acquired = known?.initialized ? false : await tryAcquireExactMilestonesInit(db, groupId)
+  let existing = known?.initialized ? known.rows : await fetchExactMilestones(db, groupId)
 
   if (acquired) {
     const statements = backfillStatements(db, groupId, members)
@@ -565,12 +574,8 @@ export async function getRoundStandings(
   db: D1Database,
   groupId: string,
 ): Promise<RoundStandingsResponse> {
-  const preliminary = await fetchRoundPhases(db, groupId)
-  const preliminaryRound = pickReferenceRound(preliminary)
-  if (preliminaryRound === null) return { round: null, standings: [] }
-
-  const snapshot = await fetchStandingsSnapshot(db, groupId, preliminaryRound)
-  if (snapshot.round === null) return { round: null, standings: [] }
+  const snapshot = await fetchStandingsSnapshot(db, groupId)
+  if (snapshot === null) return { round: null, standings: [] }
 
   const memberIds = snapshot.members.map((member) => member.user_id)
   const crossedByUser = await recordExactMilestones(
@@ -578,6 +583,7 @@ export async function getRoundStandings(
     groupId,
     snapshot.round,
     snapshot.members,
+    snapshot.milestones,
   )
   const unlikelyByUser = await loadUnlikelyExactStandings(
     db,
@@ -585,6 +591,7 @@ export async function getRoundStandings(
     snapshot.round,
     snapshot.unlikelyExisting,
     memberIds,
+    snapshot.unlikely,
   )
   return {
     round: snapshot.round,

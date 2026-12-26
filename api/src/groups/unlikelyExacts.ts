@@ -55,20 +55,12 @@ export interface RoundMatchRarityRow {
   status: 'computing' | 'ready' | null
 }
 
-/** Agregado por jogo compartilhado entre grupos. */
-export interface MatchScoreRarity {
-  match_id: string
-  tipster_count: number
-  exact_count: number
-  scored_at_snapshot: string
-}
-
 /**
  * Jogos da rodada de referência com o agregado `match_score_rarity` (LEFT JOIN).
  * A leitura do grupo usa só estas linhas (≤ jogos da rodada), sem varrer os
  * palpites da competição inteira.
  */
-export const ROUND_MATCH_RARITY_SQL = `SELECT
+export const roundMatchRaritySql = (round: string) => `SELECT
   m.id AS match_id,
   m.home_score AS home_score,
   m.away_score AS away_score,
@@ -80,11 +72,13 @@ export const ROUND_MATCH_RARITY_SQL = `SELECT
 FROM matches m
 LEFT JOIN match_score_rarity r ON r.match_id = m.id
 WHERE m.competition_id = (SELECT competition_id FROM groups WHERE id = ?)
-  AND m.round = ?
+  AND m.round = ${round}
   AND m.status = 'finished'
   AND m.scored_at IS NOT NULL
   AND m.home_score IS NOT NULL
   AND m.away_score IS NOT NULL`
+
+export const ROUND_MATCH_RARITY_SQL = roundMatchRaritySql('?')
 
 /** Conta palpiteiros distintos e exatos de um jogo (grupos ativos). */
 export const MATCH_SCORE_RARITY_COMPUTE_SQL = `SELECT
@@ -105,7 +99,8 @@ WHERE p.match_id = ?`
  */
 export const MATCH_SCORE_RARITY_RESERVE_SQL = `INSERT INTO match_score_rarity (
   match_id, tipster_count, exact_count, scored_at_snapshot, computed_at, status
-) VALUES (?, 0, 0, ?, datetime('now'), 'computing')
+) SELECT id, 0, 0, scored_at, datetime('now'), 'computing'
+FROM matches WHERE id = ? AND scored_at = ? AND status = 'finished'
 ON CONFLICT (match_id) DO UPDATE SET
   tipster_count = 0,
   exact_count = 0,
@@ -138,7 +133,7 @@ WHERE match_id = ?
  * com o agregado já fresco (`status = 'ready'`). O filtro de raridade e o
  * mínimo de tipsters fora do grupo entram em TypeScript (`buildUnlikelyCandidates`).
  */
-export const GROUP_EXACT_ON_ROUND_SQL = `SELECT
+export const groupExactOnRoundSql = (round: string) => `SELECT
   p.user_id AS user_id,
   m.id AS match_id,
   m.home_score AS home_score,
@@ -153,7 +148,7 @@ JOIN match_score_rarity r
 JOIN predictions p ON p.match_id = m.id AND p.group_id = ?
 JOIN groups g ON g.id = p.group_id
 WHERE m.competition_id = (SELECT competition_id FROM groups WHERE id = ?)
-  AND m.round = ?
+  AND m.round = ${round}
   AND m.status = 'finished'
   AND m.scored_at IS NOT NULL
   AND m.home_score IS NOT NULL
@@ -163,25 +158,36 @@ WHERE m.competition_id = (SELECT competition_id FROM groups WHERE id = ?)
   AND p.predicted_away_score = m.away_score
   AND p.points_awarded = g.points_exact`
 
+export const GROUP_EXACT_ON_ROUND_SQL = groupExactOnRoundSql('?')
+
 /**
  * Palpiteiros distintos do jogo que também são membros deste grupo.
  * `outside = tipster_count - in_group` (o denominador da raridade já exclui
  * grupos apagados).
  */
-export const IN_GROUP_TIPSTERS_ON_MATCH_SQL = `SELECT
+export const inGroupTipstersOnRoundSql = (round: string) => `SELECT
   p.match_id AS match_id,
   COUNT(DISTINCT p.user_id) AS in_group_tipsters
 FROM predictions p
 JOIN groups pg ON pg.id = p.group_id AND pg.deleted_at IS NULL
 JOIN group_members gm ON gm.group_id = ? AND gm.user_id = p.user_id
-WHERE p.match_id IN (SELECT value FROM json_each(?))
+WHERE p.match_id IN (
+  SELECT m.id FROM matches m
+  WHERE m.competition_id = (SELECT competition_id FROM groups WHERE id = ?)
+    AND m.round = ${round}
+    AND m.status = 'finished'
+)
 GROUP BY p.match_id`
 
-export const UNLIKELY_EXACTS_FOR_ROUND_SQL = `SELECT
+export const IN_GROUP_TIPSTERS_ON_ROUND_SQL = inGroupTipstersOnRoundSql('?')
+
+export const unlikelyExactsForRoundSql = (round: string) => `SELECT
   user_id, match_id, tipster_count, exact_tipster_count, outside_tipster_count,
   home_score, away_score
 FROM unlikely_exacts
-WHERE group_id = ? AND round = ?`
+WHERE group_id = ? AND round = ${round}`
+
+export const UNLIKELY_EXACTS_FOR_ROUND_SQL = unlikelyExactsForRoundSql('?')
 
 /** Verdadeiro quando há massa mínima e no máximo X% cravaram o placar. */
 export function isUnlikelyExact(tipsterCount: number, exactTipsterCount: number): boolean {
@@ -213,7 +219,7 @@ export function outsideTipsterCount(tipsterCount: number, inGroupTipsters: numbe
   return Math.max(0, tipsterCount - Math.max(0, inGroupTipsters))
 }
 
-interface GroupExactHit {
+export interface GroupExactHit {
   user_id: string
   match_id: string
   home_score: number
@@ -313,148 +319,61 @@ function insertStatements(
   )
 }
 
-/** Tenta obter a reserva de cálculo para o jogo/snapshot. */
-export async function tryReserveMatchScoreRarity(
-  db: D1Database,
-  matchId: string,
-  scoredAt: string,
-): Promise<boolean> {
-  const result = await db
-    .prepare(MATCH_SCORE_RARITY_RESERVE_SQL)
-    .bind(matchId, scoredAt)
-    .run()
-  return (result.meta?.changes ?? 0) > 0
+export async function refreshMatchRarities(db: D1Database, rows: RoundMatchRarityRow[]) {
+  const pending = rows.filter(needsRarityRecompute)
+  if (!pending.length) return
+
+  const reservations = await db.batch(
+    pending.map((row) =>
+      db.prepare(MATCH_SCORE_RARITY_RESERVE_SQL).bind(row.match_id, row.scored_at),
+    ),
+  )
+  const acquired = pending.filter((_, i) => reservations[i].meta.changes > 0)
+  if (!acquired.length) return
+
+  const counts = await db.batch<{ tipster_count: number; exact_count: number }>(
+    acquired.map((row) =>
+      db.prepare(MATCH_SCORE_RARITY_COMPUTE_SQL).bind(row.home_score, row.away_score, row.match_id),
+    ),
+  )
+  await db.batch(
+    acquired.map((row, i) => {
+      const { tipster_count, exact_count } = counts[i].results[0]
+      return db
+        .prepare(MATCH_SCORE_RARITY_COMMIT_SQL)
+        .bind(tipster_count, exact_count, row.match_id, row.scored_at)
+    }),
+  )
+}
+
+export interface UnlikelySnapshot {
+  rarities: RoundMatchRarityRow[]
+  hits: GroupExactHit[]
+  inGroup: { match_id: string; in_group_tipsters: number }[]
 }
 
 /**
- * Calcula e grava o agregado de um jogo quando falta ou o `scored_at` mudou.
- * Coordena por reserva: só quem obtém `meta.changes > 0` calcula; quem perde
- * a disputa deixa o reconhecimento deste jogo para a próxima leitura.
- */
-export async function ensureMatchScoreRarity(
-  db: D1Database,
-  row: RoundMatchRarityRow,
-): Promise<MatchScoreRarity | null> {
-  if (
-    !needsRarityRecompute(row) &&
-    row.status === 'ready' &&
-    row.tipster_count != null &&
-    row.exact_count != null &&
-    row.scored_at_snapshot != null
-  ) {
-    return {
-      match_id: row.match_id,
-      tipster_count: row.tipster_count,
-      exact_count: row.exact_count,
-      scored_at_snapshot: row.scored_at_snapshot,
-    }
-  }
-
-  const reserved = await tryReserveMatchScoreRarity(db, row.match_id, row.scored_at)
-  if (!reserved) return null
-
-  const computed = await db
-    .prepare(MATCH_SCORE_RARITY_COMPUTE_SQL)
-    .bind(row.home_score, row.away_score, row.match_id)
-    .first<{ tipster_count: number; exact_count: number }>()
-
-  const tipsterCount = Number(computed?.tipster_count ?? 0)
-  const exactCount = Number(computed?.exact_count ?? 0)
-
-  const committed = await db
-    .prepare(MATCH_SCORE_RARITY_COMMIT_SQL)
-    .bind(tipsterCount, exactCount, row.match_id, row.scored_at)
-    .run()
-
-  if ((committed.meta?.changes ?? 0) === 0) return null
-
-  return {
-    match_id: row.match_id,
-    tipster_count: tipsterCount,
-    exact_count: exactCount,
-    scored_at_snapshot: row.scored_at,
-  }
-}
-
-/**
- * Garante agregados frescos para todos os jogos da rodada de referência do
- * grupo. Preferimos cálculo preguiçoso na leitura a calcular no fim da
- * pontuação (`scoring.ts`): o tick do poller já opera no orçamento de
- * subrequests da ADR-027, e o agregado é compartilhado por todos os grupos
- * depois da primeira abertura. A lista de snapshots é relida a cada jogo do
- * laço, para não trabalhar com uma captura defasada por reservas concorrentes.
- */
-async function ensureRoundMatchRarities(
-  db: D1Database,
-  groupId: string,
-  referenceRound: string,
-): Promise<RoundMatchRarityRow[]> {
-  const { results: seed } = await db
-    .prepare(ROUND_MATCH_RARITY_SQL)
-    .bind(groupId, referenceRound)
-    .all<RoundMatchRarityRow>()
-
-  const matchIds = seed.map((row) => row.match_id)
-  for (const matchId of matchIds) {
-    const { results: latest } = await db
-      .prepare(ROUND_MATCH_RARITY_SQL)
-      .bind(groupId, referenceRound)
-      .all<RoundMatchRarityRow>()
-    const row = latest.find((entry) => entry.match_id === matchId)
-    if (!row || !needsRarityRecompute(row)) continue
-    await ensureMatchScoreRarity(db, row)
-  }
-
-  const { results } = await db
-    .prepare(ROUND_MATCH_RARITY_SQL)
-    .bind(groupId, referenceRound)
-    .all<RoundMatchRarityRow>()
-  return results
-}
-
-async function fetchGroupExactHits(
-  db: D1Database,
-  groupId: string,
-  referenceRound: string,
-): Promise<GroupExactHit[]> {
-  const { results } = await db
-    .prepare(GROUP_EXACT_ON_ROUND_SQL)
-    .bind(groupId, groupId, referenceRound)
-    .all<GroupExactHit>()
-  return results
-}
-
-async function fetchInGroupTipstersByMatch(
-  db: D1Database,
-  groupId: string,
-  matchIds: string[],
-): Promise<Map<string, number>> {
-  const map = new Map<string, number>()
-  if (matchIds.length === 0) return map
-  const { results } = await db
-    .prepare(IN_GROUP_TIPSTERS_ON_MATCH_SQL)
-    .bind(groupId, JSON.stringify(matchIds))
-    .all<{ match_id: string; in_group_tipsters: number }>()
-  for (const row of results) {
-    map.set(row.match_id, Number(row.in_group_tipsters))
-  }
-  return map
-}
-
-/**
- * Descobre candidatos da rodada lendo só agregados da rodada e palpites do
- * próprio grupo (mais a contagem in-group por jogo).
+ * Descobre candidatos a partir das leituras do lote da rodada. Só volta ao banco
+ * quando algum agregado precisa ser calculado.
  */
 async function findUnlikelyCandidates(
   db: D1Database,
   groupId: string,
   referenceRound: string,
+  snapshot: UnlikelySnapshot,
 ): Promise<UnlikelyExactCandidate[]> {
-  await ensureRoundMatchRarities(db, groupId, referenceRound)
-  const hits = await fetchGroupExactHits(db, groupId, referenceRound)
-  if (hits.length === 0) return []
-  const matchIds = [...new Set(hits.map((h) => h.match_id))]
-  const inGroup = await fetchInGroupTipstersByMatch(db, groupId, matchIds)
+  let { hits } = snapshot
+  if (snapshot.rarities.some(needsRarityRecompute)) {
+    await refreshMatchRarities(db, snapshot.rarities)
+    const { results } = await db
+      .prepare(GROUP_EXACT_ON_ROUND_SQL)
+      .bind(groupId, groupId, referenceRound)
+      .all<GroupExactHit>()
+    hits = results
+  }
+  const inGroup = new Map(
+    snapshot.inGroup.map((row) => [row.match_id, Number(row.in_group_tipsters)]),
+  )
   return buildUnlikelyCandidates(hits, inGroup)
 }
 
@@ -506,10 +425,11 @@ export async function loadUnlikelyExactStandings(
   referenceRound: string,
   existing: UnlikelyExactRow[],
   memberIds: Iterable<string>,
+  snapshot: UnlikelySnapshot,
 ): Promise<Map<string, UnlikelyExactStanding>> {
   let candidates: UnlikelyExactCandidate[] = []
   try {
-    candidates = await findUnlikelyCandidates(db, groupId, referenceRound)
+    candidates = await findUnlikelyCandidates(db, groupId, referenceRound, snapshot)
   } catch (error) {
     console.error(
       '[groups] Falha ao calcular raridade do placar improvável do grupo %s:',

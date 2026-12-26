@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import type { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { interceptD1 } from '../d1Intercept'
 import worker from '../index'
 import { signJwt } from '../auth/jwt'
 import { flakyD1 } from '../testing/flakyD1'
@@ -12,6 +13,7 @@ import {
   backfillMilestoneInserts,
   computeRoundStandings,
   computeStreaks,
+  getRoundStandings,
   crossedForReference,
   highestExactMilestone,
   newMilestoneInserts,
@@ -2281,48 +2283,14 @@ describe('GET /groups/:id/round-standings placar improvável', () => {
 
   it('50 leituras concorrentes calculam o agregado uma vez por jogo', async () => {
     let computes = 0
-    const { sqlite, standings, addMatch, addPick, setBoard } = await createFixture((raw) => {
-      return new Proxy(raw, {
-        get(target, prop, receiver) {
-          if (prop === 'prepare') {
-            return (sql: string) => {
-              const stmt = target.prepare(sql)
-              if (sql !== MATCH_SCORE_RARITY_COMPUTE_SQL) return stmt
-              return new Proxy(stmt, {
-                get(sTarget, sProp) {
-                  const value: unknown = Reflect.get(sTarget, sProp, sTarget)
-                  if (typeof value !== 'function') return value
-                  if (sProp === 'bind') {
-                    return (...args: unknown[]) => {
-                      const bound = (value as (...a: unknown[]) => D1PreparedStatement).apply(
-                        sTarget,
-                        args,
-                      )
-                      return new Proxy(bound, {
-                        get(bTarget, bProp) {
-                          const bVal: unknown = Reflect.get(bTarget, bProp, bTarget)
-                          if (typeof bVal !== 'function') return bVal
-                          if (bProp === 'first' || bProp === 'all') {
-                            return async (...a: unknown[]) => {
-                              computes += 1
-                              return (bVal as (...x: unknown[]) => unknown).apply(bTarget, a)
-                            }
-                          }
-                          return bVal.bind(bTarget)
-                        },
-                      })
-                    }
-                  }
-                  return value.bind(sTarget)
-                },
-              })
-            }
-          }
-          const value: unknown = Reflect.get(target, prop, receiver)
-          return typeof value === 'function' ? value.bind(target) : value
+    const { sqlite, standings, addMatch, addPick, setBoard } = await createFixture((raw) =>
+      flakyD1(raw, {
+        failBatch(sqls) {
+          computes += sqls.filter((sql) => sql === MATCH_SCORE_RARITY_COMPUTE_SQL).length
+          return false
         },
-      }) as D1Database
-    })
+      }),
+    )
     const match = addMatch({ round: '1' })
     seedCompetitionTipsters(sqlite, match, 10)
     addPick('alice', match, { awarded: 3 })
@@ -2365,7 +2333,8 @@ describe('GET /groups/:id/round-standings placar improvável', () => {
     const { sqlite, standings, addMatch, addPick, setBoard, setScoredAt } = await createFixture(
       (raw) =>
         flakyD1(raw, {
-          failStatement: (sql) => failCommit && sql.includes('UPDATE match_score_rarity SET'),
+          failBatch: (sqls) =>
+            failCommit && sqls.some((sql) => sql.includes('UPDATE match_score_rarity SET')),
         }),
     )
     const match = addMatch({ round: '1' })
@@ -2385,6 +2354,23 @@ describe('GET /groups/:id/round-standings placar improvável', () => {
     expect(body.standings.find((s) => s.user_id === 'alice')?.unlikely_exact).toBe(true)
     expect(error).toHaveBeenCalled()
     error.mockRestore()
+  })
+})
+
+describe('custo da classificação da rodada no D1', () => {
+  it('leitura sem novidade faz uma única ida', async () => {
+    let db!: D1Database
+    const { standings, addMatch, addPick } = await createFixture((raw) => (db = raw))
+    addPick('alice', addMatch({ round: '1' }), { awarded: 3 })
+    await standings()
+
+    let calls = 0
+    const counted = interceptD1(db, (_call, proceed) => {
+      calls += 1
+      return proceed()
+    })
+    expect((await getRoundStandings(counted, 'group-a')).round).toBe('1')
+    expect(calls).toBe(1)
   })
 })
 
