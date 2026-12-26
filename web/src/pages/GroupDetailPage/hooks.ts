@@ -1,5 +1,5 @@
 import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom'
 import { trackEvent } from '../../analytics/ga'
 import { useConfirm } from '../../components/ConfirmModal'
@@ -7,9 +7,11 @@ import { buildApiUrl } from '../../config'
 import { livePartialQueryKey } from '../../hooks/useLivePartial'
 import { roundStandingsQueryKey } from '../../hooks/useRoundStandings'
 import { apiFetch, CONNECTION_ERROR, readApiError } from '../../lib/api'
-import { groupMembersQueryKey } from '../../lib/groupMembers'
+import { prefetchOwnPredictions } from '../../components/PredictionsTab/usePredictionsTab'
+import { competitionMatchesQueryOptions } from '../../lib/competitionMatches'
+import { groupMembersQueryKey, groupMembersQueryOptions } from '../../lib/groupMembers'
 import { groupPredictionsQueryKey } from '../../lib/groupPredictions'
-import { invalidateGroupsList } from '../../lib/groupsList'
+import { groupsListQueryOptions, invalidateGroupsList } from '../../lib/groupsList'
 import { isStandingsTabEligible } from '../../lib/standings'
 import { UNEXPECTED_RESPONSE } from '../../lib/responseShape'
 import { withoutParam } from '../../lib/searchParams'
@@ -97,6 +99,33 @@ export function useGroupDetail(groupId: string | undefined) {
     retry: () => void query.refetch(),
     retrying: query.isFetching,
   }
+}
+
+export function usePrefetchTabData(
+  groupId: string,
+  userId: string,
+  tab: Tab,
+  rankingColumn: boolean,
+) {
+  const queryClient = useQueryClient()
+  const initial = useRef({ userId, tab, rankingColumn })
+
+  useEffect(() => {
+    const { userId, tab, rankingColumn } = initial.current
+    if (tab === 'predictions') {
+      prefetchOwnPredictions(queryClient, userId, groupId)
+      void queryClient.prefetchQuery(groupsListQueryOptions(userId))
+      const listed = queryClient
+        .getQueryData(groupsListQueryOptions(userId).queryKey)
+        ?.groups.find((group) => group.id === groupId)
+      if (listed) {
+        void queryClient.prefetchQuery(competitionMatchesQueryOptions(listed.competition_id))
+      }
+    }
+    if (rankingColumn || tab === 'leaderboard') {
+      void queryClient.prefetchQuery(groupMembersQueryOptions(groupId))
+    }
+  }, [groupId, queryClient])
 }
 
 export function useGroupTabs(group: GroupDetail | null) {
