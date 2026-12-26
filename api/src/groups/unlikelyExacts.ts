@@ -347,6 +347,7 @@ export async function refreshMatchRarities(db: D1Database, rows: RoundMatchRarit
 }
 
 export interface UnlikelySnapshot {
+  existing: UnlikelyExactRow[]
   rarities: RoundMatchRarityRow[]
   hits: GroupExactHit[]
   inGroup: { match_id: string; in_group_tipsters: number }[]
@@ -423,7 +424,6 @@ export async function loadUnlikelyExactStandings(
   db: D1Database,
   groupId: string,
   referenceRound: string,
-  existing: UnlikelyExactRow[],
   memberIds: Iterable<string>,
   snapshot: UnlikelySnapshot,
 ): Promise<Map<string, UnlikelyExactStanding>> {
@@ -437,5 +437,5 @@ export async function loadUnlikelyExactStandings(
       error,
     )
   }
-  return recordUnlikelyExacts(db, groupId, referenceRound, candidates, existing, memberIds)
+  return recordUnlikelyExacts(db, groupId, referenceRound, candidates, snapshot.existing, memberIds)
 }

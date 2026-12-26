@@ -245,6 +245,7 @@ export function computeStreaks(
   return streaks
 }
 
+// Encerrado sem `scored_at` conta em `pending` mesmo com `postponed = 1`: o fallback da ESPN já gravou as duas marcas juntas.
 const ROUND_PHASES_SQL = `SELECT
          m.round,
          m.phase,
@@ -311,24 +312,11 @@ const MEMBER_ROUND_PICKS_SQL = `SELECT p.user_id, m.round, COUNT(*) AS picks
          AND m.round GLOB '[0-9]*' AND m.round NOT GLOB '*[^0-9]*'
        GROUP BY p.user_id, m.round`
 
-/**
- * Agregados dos jogos da competição do grupo, por rodada e fase.
- *
- * `pending` conta jogo aberto e não adiado e jogo encerrado sem `scored_at`. O
- * segundo caso vale mesmo com `postponed = 1`: até o fallback da ESPN passar a
- * zerar a flag ao encerrar o jogo, ele gravava `finished` com `postponed = 1`.
- */
-async function fetchRoundPhases(db: D1Database, groupId: string): Promise<RoundPhaseRow[]> {
-  const { results } = await db.prepare(ROUND_PHASES_SQL).bind(groupId).all<RoundPhaseRow>()
-  return results
-}
-
 interface StandingsSnapshot {
   round: string
   phases: RoundPhaseRow[]
   members: RoundMemberRow[]
   picks: MemberRoundPicks[]
-  unlikelyExisting: UnlikelyExactRow[]
   unlikely: UnlikelySnapshot
   milestones: ExactMilestoneState
 }
@@ -364,8 +352,8 @@ async function fetchStandingsSnapshot(
     phases,
     members: rows<RoundMemberRow>(1),
     picks: rows<MemberRoundPicks>(2),
-    unlikelyExisting: rows<UnlikelyExactRow>(3),
     unlikely: {
+      existing: rows<UnlikelyExactRow>(3),
       rarities: rows(4),
       hits: rows(5),
       inGroup: rows(6),
@@ -589,7 +577,6 @@ export async function getRoundStandings(
     db,
     groupId,
     snapshot.round,
-    snapshot.unlikelyExisting,
     memberIds,
     snapshot.unlikely,
   )
