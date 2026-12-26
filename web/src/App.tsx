@@ -1,3 +1,4 @@
+import HeaderPlaceholder from './components/Header/HeaderPlaceholder'
 import { Suspense, useEffect, useRef } from 'react'
 import {
   matchPath,
@@ -264,16 +265,38 @@ function AppRoutes({ landingPrerenderizada }: { landingPrerenderizada: boolean }
   )
 }
 
-function AuthRouteSkeleton() {
+function AuthBarPreview() {
   const { pathname } = useLocation()
-  const preview = (
-    <main style={{ padding: '2rem', textAlign: 'center' }}>
-      <img src="/logo-text.svg" alt="Palpitae" width="128" />
-      <p role="status">{authRouteKind(pathname) === 'grupo' ? 'Carregando grupo...' : 'Carregando...'}</p>
-    </main>
-  )
+  if (authRouteKind(pathname) !== 'grupo') return <HeaderPlaceholder />
   return (
-    <Suspense fallback={preview}>
+    <header
+      aria-busy="true"
+      aria-label="Grupo"
+      style={{
+        background: 'var(--color-bar)',
+        padding:
+          'env(safe-area-inset-top, 0px) max(var(--space-2), env(safe-area-inset-right)) 0 max(var(--space-2), env(safe-area-inset-left))',
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          minHeight: 60,
+          maxWidth: 1152,
+          margin: '0 auto',
+          paddingLeft: 6,
+        }}
+      >
+        <img src="/Icon.svg" alt="Palpitaê" width="32" height="32" />
+      </div>
+    </header>
+  )
+}
+
+function AuthRouteSkeleton() {
+  return (
+    <Suspense fallback={<AuthBarPreview />}>
       <FullAuthRouteSkeleton />
     </Suspense>
   )
