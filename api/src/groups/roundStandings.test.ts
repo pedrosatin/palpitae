@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import type { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { interceptD1 } from '../d1Intercept'
 import worker from '../index'
 import { signJwt } from '../auth/jwt'
 import { flakyD1 } from '../testing/flakyD1'
@@ -12,6 +13,7 @@ import {
   backfillMilestoneInserts,
   computeRoundStandings,
   computeStreaks,
+  getRoundStandings,
   crossedForReference,
   highestExactMilestone,
   newMilestoneInserts,
@@ -2352,6 +2354,23 @@ describe('GET /groups/:id/round-standings placar improvável', () => {
     expect(body.standings.find((s) => s.user_id === 'alice')?.unlikely_exact).toBe(true)
     expect(error).toHaveBeenCalled()
     error.mockRestore()
+  })
+})
+
+describe('custo da classificação da rodada no D1', () => {
+  it('leitura sem novidade faz uma única ida', async () => {
+    let db!: D1Database
+    const { standings, addMatch, addPick } = await createFixture((raw) => (db = raw))
+    addPick('alice', addMatch({ round: '1' }), { awarded: 3 })
+    await standings()
+
+    let calls = 0
+    const counted = interceptD1(db, (_call, proceed) => {
+      calls += 1
+      return proceed()
+    })
+    expect((await getRoundStandings(counted, 'group-a')).round).toBe('1')
+    expect(calls).toBe(1)
   })
 })
 
