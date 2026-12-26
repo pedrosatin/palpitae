@@ -35,6 +35,7 @@ import {
   GROUP_LOAD_ERROR,
   GROUP_NOT_FOUND,
   useGroupDetail,
+  usePrefetchTabData,
   useGroupTabs,
   useGroupActions,
 } from './hooks'
@@ -182,6 +183,7 @@ function GroupDetailContent({ groupId, user, onLogout }: GroupDetailContentProps
   } = useGroupTabs(group)
   const rankingColumn = useMediaQuery(RANKING_COLUMN_QUERY)
   const activeTab = rankingColumn && requestedTab === 'leaderboard' ? 'predictions' : requestedTab
+  usePrefetchTabData(groupId, user.id, activeTab, rankingColumn)
   const {
     leaveGroup,
     leaving,

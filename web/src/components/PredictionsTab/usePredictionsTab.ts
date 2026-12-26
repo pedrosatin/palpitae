@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import {
   useEffect,
   useLayoutEffect,
@@ -68,6 +68,32 @@ async function fetchOwnPredictions(groupId: string): Promise<{
   }
 }
 
+const PREFETCH_TTL_MS = 10_000
+
+type OwnPredictions = ReturnType<typeof fetchOwnPredictions>
+
+/** Por cliente e por conta, para um pedido nunca chegar a outra sessão. Cada um é usado uma vez. */
+const prefetched = new WeakMap<QueryClient, Map<string, { data: OwnPredictions; at: number }>>()
+
+export function prefetchOwnPredictions(queryClient: QueryClient, userId: string, groupId: string) {
+  const byKey = prefetched.get(queryClient) ?? new Map<string, { data: OwnPredictions; at: number }>()
+  prefetched.set(queryClient, byKey)
+  const data = fetchOwnPredictions(groupId)
+  data.catch(() => byKey.delete(`${userId}:${groupId}`))
+  byKey.set(`${userId}:${groupId}`, { data, at: Date.now() })
+}
+
+function takeOwnPredictions(
+  queryClient: QueryClient,
+  userId: string | undefined,
+  groupId: string,
+): OwnPredictions {
+  const byKey = prefetched.get(queryClient)
+  const hit = byKey?.get(`${userId}:${groupId}`)
+  byKey?.delete(`${userId}:${groupId}`)
+  return hit && Date.now() - hit.at < PREFETCH_TTL_MS ? hit.data : fetchOwnPredictions(groupId)
+}
+
 async function postPredictionsImport(
   sourceId: string,
   groupId: string,
@@ -109,7 +135,9 @@ function usePredictionsFetch(
   requestedRound: string | null | undefined,
   onRequestedRoundApplied: (() => void) | undefined,
   confirmedRef: MutableRefObject<PredictionMap>,
+  userId: string | undefined,
 ) {
+  const queryClient = useQueryClient()
   const matchesQuery = useQuery(competitionMatchesQueryOptions(competitionId))
   const [predictions, setPredictions] = useState<PredictionMap>(UNLOADED_PREDICTIONS)
   const [importCompleted, setImportCompleted] = useState(false)
@@ -130,7 +158,7 @@ function usePredictionsFetch(
     setPredictionsLoading(true)
     setPredictionsError(null)
 
-    fetchOwnPredictions(groupId)
+    takeOwnPredictions(queryClient, userId, groupId)
       .then((predictionsData) => {
         if (!active) return
         setImportCompleted(predictionsData.importCompleted)
@@ -147,7 +175,7 @@ function usePredictionsFetch(
     return () => {
       active = false
     }
-  }, [groupId, confirmedRef])
+  }, [groupId, confirmedRef, queryClient, userId])
 
   useLayoutEffect(() => {
     if (!matchesQuery.data || matchesQuery.isFetching) return
@@ -411,6 +439,7 @@ export function usePredictionsTab(
     requestedRound,
     onRequestedRoundApplied,
     confirmedRef,
+    userId,
   )
   const groupsPending = useQuery(groupsListQueryOptions(userId)).isPending
 
