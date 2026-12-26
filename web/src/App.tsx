@@ -265,15 +265,8 @@ function AppRoutes({ landingPrerenderizada }: { landingPrerenderizada: boolean }
 }
 
 function AuthRouteSkeleton() {
-  const { pathname } = useLocation()
-  const preview = (
-    <main style={{ padding: '2rem', textAlign: 'center' }}>
-      <img src="/logo-text.svg" alt="Palpitae" width="128" />
-      <p role="status">{authRouteKind(pathname) === 'grupo' ? 'Carregando grupo...' : 'Carregando...'}</p>
-    </main>
-  )
   return (
-    <Suspense fallback={preview}>
+    <Suspense fallback={null}>
       <FullAuthRouteSkeleton />
     </Suspense>
   )

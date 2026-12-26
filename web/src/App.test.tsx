@@ -419,8 +419,9 @@ describe('App', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByRole('status')).toHaveTextContent('Carregando...')
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
     expect(await screen.findByRole('banner')).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByRole('status')).toHaveTextContent('Carregando...')
     expect(screen.queryByRole('button', { name: 'Criar grupo' })).not.toBeInTheDocument()
     expect(loadDashboardPage).toHaveBeenCalled()
     expect(fetchMock).toHaveBeenCalledWith(`${config.apiUrl}/auth/me`, { credentials: 'include' })
