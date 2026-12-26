@@ -20,8 +20,7 @@ import { enforceDailyWriteBudget } from '../security/limits'
 import type { AppContext } from '../types'
 import {
   getGroupMembershipTimed,
-  isPilotBlocked,
-  isPilotGroupBlocked,
+  isPilotBlockedForCaller,
   memberDisplaySql,
 } from '../groups/membership'
 import { notBannedSql } from '../groups/ranking'
@@ -61,10 +60,7 @@ async function requireGroupMember(
   groupId: string,
 ): Promise<GroupMember | Response> {
   const { membership, membershipMs } = await getGroupMembershipTimed(db, groupId, c.get('userId'))
-  const blocked = membership
-    ? isPilotBlocked(c, membership.competition_visibility)
-    : await isPilotGroupBlocked(c, db, groupId)
-  if (blocked) {
+  if (await isPilotBlockedForCaller(c, db, groupId, membership)) {
     return c.json({ error: 'Grupo não encontrado' }, 404)
   }
   if (!membership) {
@@ -433,7 +429,6 @@ router.get('/user', requireAuth, async (c) => {
   const { membershipMs } = member
 
   // Quem saiu ou foi removido do grupo deixa de ter palpites consultáveis, como no feed.
-
   if (!target.membership) {
     return c.json({ error: 'Membro não encontrado no grupo' }, 404)
   }

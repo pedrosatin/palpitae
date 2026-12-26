@@ -7,14 +7,8 @@ import { requireAuth } from '../auth/middleware'
 import { hashUserId, logEvent, logRequestPerf } from '../observability'
 import { parseClientEntryMethod, readRecentSignupFlag } from '../observability/inviteFunnel'
 import type { AppContext } from '../types'
-import {
-  getGroupMembership,
-  groupMembershipStatement,
-  isPilotBlocked,
-  isPilotGroupBlocked,
-  memberDisplaySql,
-  type GroupMembership,
-} from './membership'
+import { isPilotGroupBlocked, memberDisplaySql } from './membership'
+import { requireGroupMembership } from './requireGroupMembership'
 import { parseGroupName } from './groupName'
 import {
   createGroupSchema,
@@ -107,53 +101,6 @@ async function writeWithUniqueInviteCode(
     return inviteCode
   }
   return null
-}
-
-/**
- * Resolves `userId` / `groupId` / `db` from the request and checks that the
- * user belongs to the `:id` group. Shared by the read handlers that gate on
- * plain membership (`GET /:id`, `GET /:id/members`) so the "must be a member"
- * rule and its 404 shape live in one place.
- *
- * On success returns the resolved context plus the membership row; on failure
- * returns `{ error: c.json(...) }` with the uniform 404 the callers already
- * used — the caller does `if ('error' in gate) return gate.error`.
- */
-async function requireGroupMembership(
-  c: Context<AppContext, '/:id'>,
-  reads?: (db: D1Database, groupId: string, userId: string) => D1PreparedStatement,
-): Promise<
-  | { error: Response }
-  | {
-      userId: string
-      groupId: string
-      db: D1Database
-      membership: { role: string }
-      rows: unknown[]
-    }
-> {
-  const userId = c.get('userId')
-  const groupId = c.req.param('id')
-  const db = c.env.DB
-
-  let membership: GroupMembership | null
-  let rows: unknown[] = []
-  if (reads) {
-    const [member, read] = await db.batch([
-      groupMembershipStatement(db, groupId, userId),
-      reads(db, groupId, userId),
-    ])
-    membership = (member.results[0] as GroupMembership | undefined) ?? null
-    rows = read.results
-  } else {
-    membership = await getGroupMembership(db, groupId, userId)
-  }
-
-  if (!membership || isPilotBlocked(c, membership.competition_visibility)) {
-    return { error: c.json({ error: 'Grupo não encontrado' }, 404) }
-  }
-
-  return { userId, groupId, db, membership, rows }
 }
 
 type VisibleGroupColumns = {

@@ -74,6 +74,17 @@ export async function isPilotGroupBlocked(
   return isPilotBlocked(c, row?.visibility)
 }
 
+// Quem não é membro não tem linha de membresia com a visibilidade: só esse caso precisa da segunda consulta.
+export async function isPilotBlockedForCaller(
+  c: Context<AppContext>,
+  db: D1Database,
+  groupId: string,
+  membership: GroupMembership | null,
+): Promise<boolean> {
+  if (membership) return isPilotBlocked(c, membership.competition_visibility)
+  return isPilotGroupBlocked(c, db, groupId)
+}
+
 /**
  * Nome exibido do participante: apelido, nome da conta ou e-mail mascarado
  * (2 letras + `***@domínio`). `user` e `profile` são os aliases de `users` e
