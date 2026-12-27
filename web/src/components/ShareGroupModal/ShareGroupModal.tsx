@@ -31,11 +31,9 @@ function fileName(data: ShareCardData): string {
  * landing — o objetivo é divulgar e atrair gente nova, não convidar pro grupo
  * (que já encerrou).
  */
-export default function ShareGroupModal({ isOpen, onClose, group }: ShareGroupModalProps) {
+function useShareCardPreview(isOpen: boolean, group: RankedGroup) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [renderError, setRenderError] = useState(false)
-  const [copied, setCopied] = useState(false)
-  const [canShareFiles] = useState(canShareImageFiles)
   const blobRef = useRef<Blob | null>(null)
   const dataRef = useRef<ShareCardData | null>(null)
 
@@ -67,9 +65,21 @@ export default function ShareGroupModal({ isOpen, onClose, group }: ShareGroupMo
       if (objectUrl) URL.revokeObjectURL(objectUrl)
       setPreviewUrl(null)
       setRenderError(false)
-      setCopied(false)
     }
   }, [isOpen, group])
+
+  return { previewUrl, renderError, blobRef, dataRef }
+}
+
+export default function ShareGroupModal({ isOpen, onClose, group }: ShareGroupModalProps) {
+  const { previewUrl, renderError, blobRef, dataRef } = useShareCardPreview(isOpen, group)
+  const [copied, setCopied] = useState(false)
+  const [canShareFiles] = useState(canShareImageFiles)
+
+  useEffect(() => {
+    if (!isOpen) return
+    return () => setCopied(false)
+  }, [isOpen])
 
   async function handleShare() {
     const blob = blobRef.current
