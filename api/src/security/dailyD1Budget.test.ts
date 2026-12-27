@@ -393,10 +393,49 @@ describe('custo fixo de leituras baratas e orçamento diário anônimo', () => {
         },
       }),
       env,
-      { waitUntil: vi.fn(), passThroughOnException: vi.fn(), props: {} } as unknown as ExecutionContext,
+      {
+        waitUntil: vi.fn(),
+        passThroughOnException: vi.fn(),
+        props: {},
+      } as unknown as ExecutionContext,
     )
     expect(logoutAll.status).toBe(200)
     expect((await request('/groups', 'heavy')).status).toBe(401)
+  })
+
+  it('reserva o último saldo anônimo antes de liberar duas chamadas simultâneas', async () => {
+    const { env, sqlite } = await fixture({ D1_DAILY_ROWS_WRITTEN_PER_ANON: '4' })
+    const batch = env.DB.batch.bind(env.DB)
+    let release!: () => void
+    const barrier = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let arrivals = 0
+    env.DB.batch = async <T>(statements: D1PreparedStatement[]) => {
+      const result = await batch<T>(statements)
+      if (++arrivals === 2) release()
+      await barrier
+      return result
+    }
+    const pending: Promise<unknown>[] = []
+    const ctx = {
+      waitUntil: (task: Promise<unknown>) => pending.push(task),
+    } as unknown as ExecutionContext
+    const get = () =>
+      worker.fetch(
+        new Request('https://api.palpitae.com.br/public/competitions', {
+          headers: { 'CF-Connecting-IP': '198.51.100.1' },
+        }),
+        env,
+        ctx,
+      )
+    const responses = await Promise.all([get(), get()])
+    await Promise.all(pending)
+    expect(responses.map((r) => r.status).sort((a, b) => a - b)).toEqual([200, 429])
+    const key = await bucketKey(env.JWT_SECRET, 'd1_written:ip:198.51.100.1')
+    expect(sqlite.prepare('SELECT hits FROM request_limits WHERE bucket_key = ?').get(key)).toEqual(
+      { hits: 4 },
+    )
   })
 
   it('corta cliente anônimo direto no orçamento diário sem afetar outro IP e libera na virada', async () => {
@@ -439,9 +478,11 @@ describe('custo fixo de leituras baratas e orçamento diário anônimo', () => {
     const minuteKey = await bucketKey(env.JWT_SECRET, 'read:ip:198.51.100.1')
     const dailyKey = await bucketKey(env.JWT_SECRET, 'd1_written:ip:198.51.100.1')
     const readHits = (key: string) =>
-      (sqlite.prepare('SELECT hits FROM request_limits WHERE bucket_key = ?').get(key) as {
-        hits: number
-      }).hits
+      (
+        sqlite.prepare('SELECT hits FROM request_limits WHERE bucket_key = ?').get(key) as {
+          hits: number
+        }
+      ).hits
     const minuteBefore = readHits(minuteKey)
     const dailyBefore = readHits(dailyKey)
     expect((await anon('198.51.100.1')).status).toBe(429)

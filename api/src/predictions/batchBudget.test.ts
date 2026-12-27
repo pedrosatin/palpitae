@@ -189,7 +189,7 @@ describe('cobrança antecipada do orçamento diário em escritas em lote', () =>
     expect(over.headers.get('Retry-After')).toBe(String(12 * 3600))
     expect(((await over.json()) as { error: string }).error).toMatch(/limite diário/i)
     for (const t of targets) expect(f.countGroupPredictions(t)).toBe(0)
-    expect(await f.dailyHits('written')).toBeUndefined()
+    expect(await f.dailyHits('written')).toBe(0)
 
     const ok = await f.request('POST', '/predictions/replicate', {
       source_group_id: 'srcA',
@@ -251,7 +251,7 @@ describe('cobrança antecipada do orçamento diário em escritas em lote', () =>
     expect(over.headers.get('Retry-After')).toBe(String(12 * 3600))
     expect(((await over.json()) as { error: string }).error).toMatch(/limite diário/i)
     expect(f.countGroupPredictions('tgt')).toBe(0)
-    expect(await f.dailyHits('written')).toBeUndefined()
+    expect(await f.dailyHits('written')).toBe(0)
 
     const ok = await f.request('POST', '/predictions/import', {
       source_group_id: 'src400a',
@@ -308,7 +308,24 @@ describe('cobrança antecipada do orçamento diário em escritas em lote', () =>
     })
     expect(refused.status).toBe(429)
     expect(f.countGroupPredictions('tgt')).toBe(0)
-    expect(await f.dailyHits('written')).toBeUndefined()
+    expect(await f.dailyHits('written')).toBe(0)
+  })
+
+  it('reserva o saldo de um lote antes de admitir outro simultâneo', async () => {
+    const f = await setupBatchFixture({ matchCount: 80, groupIds: ['g1'], writtenLimit: 50 })
+    const send = (start: number) =>
+      f.request('PUT', '/predictions/bulk', {
+        group_id: 'g1',
+        predictions: f.matchIds.slice(start, start + 40).map((match_id) => ({
+          match_id,
+          predicted_home_score: 1,
+          predicted_away_score: 0,
+        })),
+      })
+    const responses = await Promise.all([send(0), send(40)])
+    expect(responses.map((r) => r.status).sort((a, b) => a - b)).toEqual([200, 429])
+    expect(f.countGroupPredictions('g1')).toBe(40)
+    expect(await f.dailyHits('written')).toBe(40 + 2 * DAILY_BUCKET_ROWS_WRITTEN_PER_ROW)
   })
 
   it('bulk cobra as instruções planejadas antes do batch sem gravar na recusa', async () => {
