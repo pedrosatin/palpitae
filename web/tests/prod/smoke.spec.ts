@@ -64,7 +64,10 @@ test('a página inicial inicia o app sem erro, sem violação de CSP e com os ca
   baseURL,
 }) => {
   const problems = watch(page, new URL(baseURL!).origin)
-  const session = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/auth/me')
+  const sessionRequests: string[] = []
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/auth/me') sessionRequests.push(request.url())
+  })
 
   const response = await page.goto('/')
   expect(response?.status()).toBe(200)
@@ -75,19 +78,22 @@ test('a página inicial inicia o app sem erro, sem violação de CSP e com os ca
     await expect(page.locator('meta[name="palpitae-version"]')).toHaveAttribute('content', EXPECTED_VERSION)
   }
 
-  const me = await session
-  expect(me.status()).toBe(200)
-  expect(await me.json()).toEqual({ authenticated: false })
   await expect(page.getByRole('dialog', { name: 'Aviso de cookies' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Entrar com Google' }).first()).toBeVisible()
 
+  expect(sessionRequests).toEqual([])
   expect(problems.console).toEqual([])
   expect(problems.responses).toEqual([])
   expect(await cspViolations(page)).toEqual([])
 })
 
-test('a tela de entrar mostra o login com Google', async ({ page }) => {
+test('marcador sem sessão mantém o login com Google disponível', async ({ page, baseURL }) => {
+  await page.context().addCookies([{ name: 'has_session', value: '1', url: baseURL! }])
+  const session = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/auth/me')
   await page.goto('/entrar')
+  const me = await session
+  expect(me.status()).toBe(200)
+  expect(await me.json()).toEqual({ authenticated: false })
   await expect(page.getByRole('heading', { name: 'Bem-vindo ao Palpitae' })).toBeVisible()
   await expect(page.getByRole('button', { name: /Entrar com Google/i })).toBeVisible()
 })

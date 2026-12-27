@@ -1,4 +1,9 @@
-import type { Env } from '../types'
+import type { Context } from 'hono'
+import { deleteCookie, setCookie } from 'hono/cookie'
+import type { AppContext, Env } from '../types'
+
+export const SESSION_COOKIE = 'session'
+const SESSION_MARKER = 'has_session'
 
 type CookieEnv = Pick<Env, 'BASE_URL' | 'COOKIE_PREFIX' | 'COOKIE_DOMAIN'>
 
@@ -35,4 +40,16 @@ export function cookieOptions(env: CookieEnv, maxAge?: number) {
 export function clearCookieOptions(env: CookieEnv) {
   const domain = cookieDomain(env)
   return { path: '/', ...(domain && { domain }) }
+}
+
+export function setSessionCookies(c: Context<AppContext>, sessionToken: string, maxAge: number) {
+  const options = cookieOptions(c.env, maxAge)
+  setCookie(c, cookieName(c.env, SESSION_COOKIE), sessionToken, options)
+  setCookie(c, cookieName(c.env, SESSION_MARKER), '1', { ...options, httpOnly: false })
+}
+
+export function clearSessionCookies(c: Context<AppContext>) {
+  const options = clearCookieOptions(c.env)
+  deleteCookie(c, cookieName(c.env, SESSION_COOKIE), options)
+  deleteCookie(c, cookieName(c.env, SESSION_MARKER), options)
 }

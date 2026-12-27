@@ -154,6 +154,15 @@ outro, então uma sessão de um ambiente não vale no outro. Ao desativar a
 homologação, apague o Worker, o projeto Pages e os dois registros DNS juntos,
 para não deixar CNAME órfão. Ver [docs/operations/homologacao.md](operations/homologacao.md).
 
+O login grava também `has_session=1` com o mesmo escopo e prazo da sessão.
+O JavaScript pode ler esse marcador. A API só aceita o cookie `session` como
+credencial e apaga os dois no logout local ou global. Com o proxy `/api`, o
+site dispensa a consulta inicial a `/auth/me` quando faltam os três sinais de
+sessão — marcador, sessão conhecida no dispositivo e tentativa de login na aba.
+Os dois últimos preservam o acesso durante a transição de sessões antigas.
+Com uma URL absoluta de API, o site consulta a sessão mesmo sem marcador,
+pois o cookie pode ficar restrito ao host da API.
+
 ### Login com Google One Tap
 
 `GET /auth/google/one-tap` devolve o client ID e um nonce aleatório com
@@ -422,6 +431,14 @@ rodada por vez, os jogos sem resultado e os adiados de até 7 dias, e só em exe
 sem jogo na janela ativa ou no resgate. Depois de 7 dias, um jogo sem resultado só
 volta a ser atualizado pela descoberta diária ou pelo sync manual. Competição nova
 sem jogos recebe os jogos no próximo cron de descoberta (06:15 UTC).
+
+O [Workers Cache](https://developers.cloudflare.com/workers/cache/) da Cloudflare
+(#65) responde antes de executar o Worker. Um acerto ainda conta como requisição.
+Mantemos o cache de jogos dentro do Worker para verificar a sessão e consultar
+a versão dos jogos antes de reutilizar uma resposta. Os GETs de `/public/*`
+já permitem cache compartilhado, mas um acerto antes do Worker pularia o
+limitador `requestLimits`. Antes de ativar esse recurso, medir o custo dessas
+leituras públicas e decidir onde aplicar o limite.
 
 A pontuação do poller cabe nas 50 chamadas por invocação do plano Free (ADR-024).
 Ela grava o progresso por jogo, uma competição por vez, e para quando acabam as

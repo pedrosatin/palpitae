@@ -734,6 +734,12 @@ describe('auth router', () => {
       expect(setCookies.some((c) => c.startsWith('session='))).toBe(false)
       const session = setCookies.find((c) => c.startsWith('homolog_session='))
       expect(session).toContain('Domain=.homolog.palpitae.com.br')
+      expect(session).toContain('HttpOnly')
+      expect(setCookies.find((c) => c.startsWith('homolog_has_session='))).toEqual(
+        session
+          ?.replace(/^homolog_session=[^;]+/, 'homolog_has_session=1')
+          .replace('; HttpOnly', ''),
+      )
     })
 
     it('COOKIE_DOMAIN fixa o domínio quando o host da API não é aninhado', async () => {
@@ -760,6 +766,9 @@ describe('auth router', () => {
     expect(res.status).toBe(200)
     const setCookies = res.headers.getSetCookie()
     const sessionCookie = setCookies.find((c) => c.startsWith('session='))
+    expect(setCookies).toContainEqual(
+      expect.stringMatching(/^has_session=; Max-Age=0; Domain=.palpitae.com.br/),
+    )
     expect(sessionCookie).toBeDefined()
     expect(sessionCookie).toContain('Domain=.palpitae.com.br')
   })

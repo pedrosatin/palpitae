@@ -13,7 +13,14 @@ import {
   verifyGoogleIdToken,
   type GoogleUserInfo,
 } from './google'
-import { clearCookieOptions, cookieName, cookieOptions } from './cookies'
+import {
+  clearCookieOptions,
+  clearSessionCookies,
+  cookieName,
+  cookieOptions,
+  SESSION_COOKIE,
+  setSessionCookies,
+} from './cookies'
 import { getFeatureFlags } from './permissions'
 import { signJwt } from './jwt'
 import { requireAuth, resolveSession } from './middleware'
@@ -38,7 +45,6 @@ import { INVITE_FUNNEL_COOKIE, readInviteCorrFromCookie } from '../observability
 import { parseSignupOrigin, type SignupOrigin } from '../observability/signupOrigin'
 import type { AppContext } from '../types'
 
-const SESSION_COOKIE = 'session'
 const STATE_COOKIE = 'oauth_state'
 const NONCE_COOKIE = 'oauth_nonce'
 const VERIFIER_COOKIE = 'oauth_verifier'
@@ -154,7 +160,7 @@ async function createSession(
     c.env.JWT_SECRET,
     SESSION_TTL,
   )
-  setCookie(c, cookieName(c.env, SESSION_COOKIE), sessionToken, cookieOptions(c.env, SESSION_TTL))
+  setSessionCookies(c, sessionToken, SESSION_TTL)
   tryLogEvent(c.env.AE, 'login_success', {
     blobs: [await hashUserId(user.id), inviteCorr, method],
   })
@@ -340,7 +346,7 @@ authRouter.get('/callback', async (c) => {
 authRouter.post('/logout', async (c) => {
   const token = getCookie(c, cookieName(c.env, SESSION_COOKIE))
   // O cookie sai do navegador mesmo se a revogação no D1 falhar.
-  deleteCookie(c, cookieName(c.env, SESSION_COOKIE), clearCookieOptions(c.env))
+  clearSessionCookies(c)
   if (token) {
     try {
       await revokeSession(token, c.env.JWT_SECRET, c.env.DB)
@@ -370,7 +376,7 @@ authRouter.post('/logout-all', requireAuth, async (c) => {
     )
     return c.json({ error: 'Não foi possível encerrar as sessões no servidor' }, 503)
   }
-  deleteCookie(c, cookieName(c.env, SESSION_COOKIE), clearCookieOptions(c.env))
+  clearSessionCookies(c)
   logEvent(c.env.AE, 'logout_all', { blobs: [await hashUserId(userId)] })
   return c.json({ ok: true })
 })
@@ -448,10 +454,7 @@ authRouter.post(
     )
     if (!result.ok) {
       if (result.reason === 'limit') {
-        return c.json(
-          { error: 'passkey_limit', max: MAX_PASSKEYS_PER_USER },
-          409,
-        )
+        return c.json({ error: 'passkey_limit', max: MAX_PASSKEYS_PER_USER }, 409)
       }
       return c.json({ error: 'passkey_invalid' }, 401)
     }
@@ -513,12 +516,16 @@ authRouter.post(
       return c.json({ error: 'passkey_invalid' }, 401)
     }
 
-    await createSession(c, { id: result.userId, email: result.email }, {
-      method: 'passkey',
-      isNew: false,
-      origem: parseSignupOrigin(undefined),
-      inviteCorr,
-    })
+    await createSession(
+      c,
+      { id: result.userId, email: result.email },
+      {
+        method: 'passkey',
+        isNew: false,
+        origem: parseSignupOrigin(undefined),
+        inviteCorr,
+      },
+    )
     return c.json({ ok: true })
   },
 )
