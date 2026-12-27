@@ -76,7 +76,7 @@ export async function chargeDailyBudget(
   await upsertDailyCharges(db, charges, now)
 }
 
-export async function upsertDailyCharges(
+async function upsertDailyCharges(
   db: D1Database,
   charges: [key: string, hits: number][],
   now = Math.floor(Date.now() / 1000),
