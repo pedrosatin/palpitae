@@ -13,7 +13,13 @@ interface LivePartialStanding {
 }
 
 export type LivePartial =
-  | { status: 'live'; round: string; updated_at: string; standings: LivePartialStanding[] }
+  | {
+      status: 'live'
+      round: string
+      updated_at: string
+      next_start?: string
+      standings: LivePartialStanding[]
+    }
   | { status: 'none' }
 
 const NONE: LivePartial = { status: 'none' }

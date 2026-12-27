@@ -27,7 +27,7 @@ interface LivePartialPayload {
 }
 
 export type LivePartialResponse =
-  | { status: 'live'; round: string; updated_at: string; standings: LivePartialStanding[] }
+  | { status: 'live'; round: string; updated_at: string; next_start?: string; standings: LivePartialStanding[] }
   | { status: 'none' }
 
 interface RoundTarget {
@@ -142,9 +142,14 @@ const UPSERT_SQL = `INSERT INTO live_round_snapshots (group_id, competition_id, 
     updated_at = excluded.updated_at,
     payload = excluded.payload`
 
-const READ_SQL = `SELECT round, updated_at, payload
-  FROM live_round_snapshots
-  WHERE group_id = ?`
+const READ_SQL = `SELECT s.round, s.updated_at, s.payload,
+    (SELECT MIN(m.start_time) FILTER (WHERE m.status = 'scheduled')
+       FROM matches m WHERE m.competition_id = s.competition_id AND m.round = s.round
+         AND m.postponed = 0
+       HAVING MAX(m.status = 'live' OR (m.status = 'finished' AND
+         (m.scored_at IS NULL OR julianday(m.scored_at) >= julianday(s.updated_at)))) = 0) AS next_start
+  FROM live_round_snapshots s
+  WHERE s.group_id = ?`
 
 function hasStarted(match: MatchScoreRow): boolean {
   return match.status === 'live' || match.status === 'finished'
@@ -370,8 +375,13 @@ export async function readLivePartial(
   const row = await db
     .prepare(READ_SQL)
     .bind(groupId)
-    .first<{ round: string; updated_at: string; payload: string }>()
-  if (!row || !(Date.parse(row.updated_at) > now - 15 * 60_000)) return { status: 'none' }
+    .first<{ round: string; updated_at: string; payload: string; next_start: string | null }>()
+  if (!row) return { status: 'none' }
+  const expires = Math.max(
+    Date.parse(row.updated_at) + 15 * 60_000,
+    row.next_start ? Date.parse(row.next_start) : 0,
+  )
+  if (!(expires > now)) return { status: 'none' }
 
   let payload: LivePartialPayload
   try {
@@ -387,6 +397,7 @@ export async function readLivePartial(
     status: 'live',
     round: row.round,
     updated_at: row.updated_at,
+    ...(row.next_start ? { next_start: row.next_start } : {}),
     standings: payload.standings,
   }
 }

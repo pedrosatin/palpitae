@@ -53,6 +53,7 @@ type LivePartialBody =
       status: 'live'
       round: string
       updated_at: string
+      next_start?: string
       standings: {
         user_id: string
         position: number
@@ -212,6 +213,18 @@ describe('LeaderboardTab rodada', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('mantém a parcial entre jogos quando o último resultado já foi computado', async () => {
+    mockFetch(round34, {
+      status: 'live',
+      round: '35',
+      updated_at: new Date(Date.now() - 30 * 60_000).toISOString(),
+      next_start: new Date(Date.now() + 30 * 60_000).toISOString(),
+      standings: [],
+    })
+    renderWithQuery(<LeaderboardTab groupId="g1" currentUserId="u1" />)
+    expect(await screen.findByText(/atualizada às/)).toBeInTheDocument()
   })
 
   it('mantém a ordem do grupo quando a parcial vem sem os totais da temporada', async () => {

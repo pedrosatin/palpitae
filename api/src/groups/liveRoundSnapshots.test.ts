@@ -304,6 +304,10 @@ describe('refreshLiveRoundSnapshots', () => {
     expect(closed).toEqual({ upserted: 1, deleted: 0, skipped: false })
 
     const after = await readLivePartial(db, 'g1', Date.parse('2026-03-01T17:00:00Z'))
+    expect(await readLivePartial(db, 'g1', Date.parse('2026-03-01T17:30:00Z'))).toMatchObject({
+      status: 'live',
+      next_start: '2026-03-01T18:00:00Z',
+    })
     if (after.status !== 'live') throw new Error('sem parcial')
     expect(after.updated_at).toBe('2026-03-01T17:00:00Z')
     expect(after.standings.map((s) => [s.user_id, s.round_points, s.season_points])).toEqual([
