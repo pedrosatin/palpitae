@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useId, useCallback, useEffect, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import Button from '../../components/Button'
 import Collapse from '../../components/Collapse'
 import CreateGroupModal from '../../components/CreateGroupModal'
@@ -231,6 +231,7 @@ function DashboardContent({
 export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
   useDocumentTitle('Meus grupos')
   const navigate = useNavigate()
+  const location = useLocation()
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
   const pendingInvite = searchParams.get('convite') ?? undefined
@@ -275,6 +276,17 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
     if (!competitionFromLink || !searchParams.has('competicao')) return
     setSearchParams((prev) => withoutParam(prev, 'competicao'), { replace: true })
   }, [competitionFromLink, searchParams, setSearchParams])
+
+  useEffect(() => {
+    const openModal = (location.state as { openModal?: 'create' | 'join' } | null)?.openModal
+    if (openModal !== 'create' && openModal !== 'join') return
+    if (openModal === 'create' && canCreateGroup) setCreateOpen(true)
+    if (openModal === 'join') setJoinOpen(true)
+    void navigate(
+      { pathname: location.pathname, search: location.search },
+      { replace: true, state: null },
+    )
+  }, [location.state, location.pathname, location.search, canCreateGroup, navigate, setJoinOpen])
 
   const [autoJoin, setAutoJoin] = useState(
     () => !!normalizedPendingInvite && consumeAcceptedInvite(normalizedPendingInvite),

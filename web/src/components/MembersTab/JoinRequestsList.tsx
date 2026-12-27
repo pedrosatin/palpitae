@@ -77,7 +77,7 @@ export function useJoinRequests(groupId: string, refetchOnMount = true, enabled 
 export default function JoinRequestsList({ groupId, onDecided, emptyFocusRef }: JoinRequestsListProps) {
   const queryClient = useQueryClient()
   const query = useJoinRequests(groupId, false)
-  const [busyId, setBusyId] = useState<string | null>(null)
+  const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set())
   const [exitingById, setExitingById] = useState<Map<string, ExitingEntry>>(() => new Map())
   const lastCountRef = useRef(0)
   const listRef = useRef<HTMLUListElement>(null)
@@ -122,14 +122,24 @@ export default function JoinRequestsList({ groupId, onDecided, emptyFocusRef }: 
     onError: (e: unknown) => {
       alert(e instanceof Error ? e.message : 'Não foi possível decidir o pedido')
     },
-    onSettled: () => {
-      setBusyId(null)
+    onSettled: (_data, _error, { requestId }) => {
+      setBusyIds((prev) => {
+        if (!prev.has(requestId)) return prev
+        const next = new Set(prev)
+        next.delete(requestId)
+        return next
+      })
     },
   })
 
   function decide(requestId: string, action: 'approve' | 'reject') {
+    if (busyIds.has(requestId)) return
     trackEvent(action === 'approve' ? 'click_members_aprovar_pedido' : 'click_members_recusar_pedido')
-    setBusyId(requestId)
+    setBusyIds((prev) => {
+      const next = new Set(prev)
+      next.add(requestId)
+      return next
+    })
     decideMutation.mutate({ requestId, action })
   }
 
@@ -202,7 +212,7 @@ export default function JoinRequestsList({ groupId, onDecided, emptyFocusRef }: 
                         <Button
                           variant="outline"
                           size="sm"
-                          disabled={busyId === request.id || exiting}
+                          disabled={busyIds.has(request.id) || exiting}
                           data-decision="reject"
                           onClick={() => decide(request.id, 'reject')}
                         >
@@ -210,7 +220,7 @@ export default function JoinRequestsList({ groupId, onDecided, emptyFocusRef }: 
                         </Button>
                         <Button
                           size="sm"
-                          disabled={busyId === request.id || exiting}
+                          disabled={busyIds.has(request.id) || exiting}
                           data-decision="approve"
                           onClick={() => decide(request.id, 'approve')}
                         >

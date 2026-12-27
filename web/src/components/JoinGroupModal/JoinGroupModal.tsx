@@ -42,8 +42,10 @@ export default function JoinGroupModal({
   const [error, setError] = useState<string | null>(null)
   const [joined, setJoined] = useState<JoinedGroup | null>(null)
   const autoSubmitted = useRef(false)
+  const submitGenRef = useRef(0)
 
   function reset() {
+    submitGenRef.current += 1
     setCode(initialCode)
     setError(null)
     setJoined(null)
@@ -56,6 +58,7 @@ export default function JoinGroupModal({
   }
 
   async function submitCode(rawCode: string) {
+    const gen = ++submitGenRef.current
     setError(null)
     setSubmitting(true)
 
@@ -69,12 +72,15 @@ export default function JoinGroupModal({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ invite_code, entry_method }),
       })
+      if (submitGenRef.current !== gen) return
 
       if (!res.ok) {
-        setError(await readApiError(res, 'Erro ao entrar no grupo'))
+        const msg = await readApiError(res, 'Erro ao entrar no grupo')
+        if (submitGenRef.current === gen) setError(msg)
         return
       }
       const data = (await res.json()) as { group?: JoinedGroup }
+      if (submitGenRef.current !== gen) return
 
       trackEvent('submit_entrar_grupo')
       trackJoinGroup(entry_method)
@@ -82,9 +88,9 @@ export default function JoinGroupModal({
       setJoined(data.group!)
       onJoined(data.group!)
     } catch {
-      setError(CONNECTION_ERROR)
+      if (submitGenRef.current === gen) setError(CONNECTION_ERROR)
     } finally {
-      setSubmitting(false)
+      if (submitGenRef.current === gen) setSubmitting(false)
     }
   }
 

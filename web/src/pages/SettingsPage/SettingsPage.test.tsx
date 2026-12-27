@@ -435,4 +435,34 @@ describe('SettingsPage', () => {
       ).toBeInTheDocument()
     })
   })
+
+  describe('ações de grupo no cabeçalho', () => {
+    it('navega para o painel com estado para abrir o modal de criar ou entrar em grupo', async () => {
+      mockListPasskeys.mockResolvedValue([])
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(mockResponse({ round_reminders: true }))
+      const { Route, Routes, useLocation } = await import('react-router-dom')
+      let capturedState: unknown
+      function CaptureHome() {
+        capturedState = useLocation().state
+        return <div>Painel</div>
+      }
+
+      const creatorUser = { ...user, feature_flags: { create_group: true } }
+      renderWithQuery(
+        <MemoryRouter initialEntries={['/configuracoes']}>
+          <Routes>
+            <Route path="/" element={<CaptureHome />} />
+            <Route
+              path="/configuracoes"
+              element={<SettingsPage user={creatorUser} onLogout={vi.fn()} onLogoutAll={vi.fn()} />}
+            />
+          </Routes>
+        </MemoryRouter>,
+      )
+
+      await userEvent.click(screen.getByRole('button', { name: /Criar grupo/i }))
+      expect(await screen.findByText('Painel')).toBeInTheDocument()
+      expect(capturedState).toEqual({ openModal: 'create' })
+    })
+  })
 })
