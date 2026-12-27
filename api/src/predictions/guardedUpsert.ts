@@ -102,3 +102,27 @@ export async function classifyRefusals(
     .all<{ id: string; result: WriteResult }>()
   return new Map(results.map((row) => [row.id, row.result]))
 }
+
+export async function bulkWriteResult(
+  db: D1Database,
+  userId: string,
+  groupId: string,
+  picks: PlannedPick[],
+  written: D1Result[],
+) {
+  const results = await classifyRefusals(
+    db,
+    userId,
+    groupId,
+    picks.filter((pick, i) => pick.expected && written[i].meta.changes === 0),
+  )
+  const saved: string[] = []
+  const conflicts: string[] = []
+  const locked: string[] = []
+  picks.forEach(({ id, expected }, i) => {
+    if (written[i].meta.changes !== 0 || results.get(id) === 'saved') saved.push(id)
+    else if (expected && results.get(id) !== 'locked') conflicts.push(id)
+    else locked.push(id)
+  })
+  return { saved, locked, conflicts: conflicts.length ? conflicts : undefined }
+}

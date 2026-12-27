@@ -1,10 +1,9 @@
-import { useNow } from '../../hooks/useNow'
 import { formatPoints } from '../../lib/formatPoints'
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { trackEvent } from '../../analytics/ga'
 import { useGroupMembers } from '../../hooks/useGroupMembers'
 import { usePeriodStandings } from '../../hooks/usePeriodStandings'
-import { useLivePartial } from '../../hooks/useLivePartial'
+import { useCurrentPartial } from '../../hooks/useLivePartial'
 import { useRoundStandings, type RoundStanding } from '../../hooks/useRoundStandings'
 import {
   defaultTurnoId,
@@ -280,7 +279,7 @@ export default function LeaderboardTab({
 }: LeaderboardTabProps) {
   const { members, loading, error } = useGroupMembers(groupId)
   const { round, standings, loading: roundLoading } = useRoundStandings(groupId)
-  const { partial, loading: partialLoading } = useLivePartial(groupId)
+  const { partial, loading: partialLoading } = useCurrentPartial(groupId)
   const [selectedMember, setSelectedMember] = useState<Member | null>(null)
   const [shown, setShown] = useState<{ member: Member; key: number } | null>(null)
   const [expanded, setExpanded] = useState(defaultExpanded)
@@ -307,11 +306,7 @@ export default function LeaderboardTab({
       ? (monthChoice && periods.months.includes(monthChoice) ? monthChoice : periods.months[0] ?? null)
       : null
 
-  const now = useNow(15_000)
-  const cutoff = now - 15 * 60_000
-  const live =
-    partial.status === 'live' &&
-    (Date.parse(partial.updated_at) > cutoff || Date.parse(partial.next_start ?? '') > cutoff)
+  const live = partial.status === 'live'
   const displayRound = live ? partial.round : round
   const standingByUser = useMemo(
     () => new Map(standings.map((standing) => [standing.user_id, standing])),

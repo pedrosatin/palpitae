@@ -207,7 +207,7 @@ describe('LeaderboardTab rodada', () => {
         expect.stringMatching(/^2.*Ana.*\+9.*193$/),
       ])
       expect(screen.queryByText(/As setas comparam/)).not.toBeInTheDocument()
-      act(() => vi.advanceTimersByTime(16 * 60_000))
+      await act(() => vi.advanceTimersByTime(16 * 60_000))
       expect(screen.getByRole('columnheader', { name: 'Pontos na rodada 34' })).toBeInTheDocument()
       await waitFor(() => expect(screen.queryAllByText(/Parcial provisória/)).toHaveLength(0))
     } finally {

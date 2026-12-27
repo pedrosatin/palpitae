@@ -1,3 +1,4 @@
+import { useNow } from './useNow'
 import { useQuery } from '@tanstack/react-query'
 import { buildApiUrl } from '../config'
 import { apiFetch } from '../lib/api'
@@ -57,4 +58,14 @@ export function useLivePartial(groupId: string) {
     partial,
     loading: query.isPending,
   }
+}
+
+export function useCurrentPartial(groupId: string) {
+  const { partial, loading } = useLivePartial(groupId)
+  const now = useNow(15_000)
+  const cutoff = now - 15 * 60_000
+  const live =
+    partial.status === 'live' &&
+    (Date.parse(partial.updated_at) > cutoff || Date.parse(partial.next_start ?? '') > cutoff)
+  return { partial: live ? partial : NONE, loading }
 }

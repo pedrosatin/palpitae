@@ -51,6 +51,7 @@ export default function MatchCard(props: MatchCardProps) {
   const [shownDoubled, setShownDoubled] = useState(props.doubleMatch !== undefined)
   const [markEnters, setMarkEnters] = useState(false)
 
+  const state = useMatchCard(props)
   const {
     locked,
     isPostponed,
@@ -72,7 +73,7 @@ export default function MatchCard(props: MatchCardProps) {
     updateHome,
     updateAway,
     handleScoreInput,
-  } = useMatchCard(props)
+  } = state
 
   const resultPending = isResultOverdue(match, props.now ?? Date.now())
 
@@ -181,13 +182,7 @@ export default function MatchCard(props: MatchCardProps) {
       {outcomeOnly && !locked && props.leg1Pending && (
         <p className={styles.note}>A ida e a volta são salvas juntas, pelo botão no fim da tela.</p>
       )}
-      {!locked && props.prediction?.needs_review === 1 && (
-        <ReviewNotice
-          confirm={status === 'saved' && props.onSave && !props.leg1Pending
-            ? () => props.onSave?.(match.id, Number(home), Number(away), penaltyWinner)
-            : undefined}
-        />
-      )}
+      <ReviewNotice card={props} state={state} />
       {error && (
         <p role={error.announce ? 'alert' : undefined} className={styles.errorMsg}>
           {error.message}
@@ -197,7 +192,12 @@ export default function MatchCard(props: MatchCardProps) {
   )
 }
 
-function ReviewNotice({ confirm }: { confirm?: () => void }) {
+function ReviewNotice({ card, state }: { card: MatchCardProps; state: ReturnType<typeof useMatchCard> }) {
+  const { locked, status, home, away, penaltyWinner } = state
+  if (locked || card.prediction?.needs_review !== 1) return null
+  const confirm = status === 'saved' && card.onSave && !card.leg1Pending
+    ? () => card.onSave?.(card.match.id, Number(home), Number(away), penaltyWinner)
+    : undefined
   return (
     <div className={styles.note}>
       Um time mudou. Seu palpite continua valendo. Confira antes do início do jogo.

@@ -23,10 +23,11 @@ import {
   isPilotBlockedForCaller,
   memberDisplaySql,
 } from '../groups/membership'
+import { LOCKED_ERROR, singleRefusalResponse } from './refusedWrites'
 import { notBannedSql } from '../groups/ranking'
 import {
   type PlannedPick,
-  classifyRefusals,
+  bulkWriteResult,
   guardedUpsertParams,
   prepareGuardedUpsert,
 } from './guardedUpsert'
@@ -47,8 +48,6 @@ import {
 } from './writeSchemas'
 
 export { MAX_SCORE }
-
-const LOCKED_ERROR = { error: 'Palpite bloqueado — o jogo já começou' }
 
 type GroupMember = {
   membership: { role: string; predictions_import_completed: number }
@@ -833,24 +832,15 @@ router.put(
         }),
       )
       .run()
-    if (written.meta.changes === 0 && expected) {
-      const result = await classifyRefusals(db, userId, group_id, [
-        {
-          id: match_id,
-          expected,
-          home: predicted_home_score,
-          away: predicted_away_score,
-          penalty: penaltyWinner,
-        },
-      ])
-      if (result.get(match_id) === 'saved') return c.json({ ok: true })
-      if (result.get(match_id) === 'locked') return c.json(LOCKED_ERROR, 422)
-      return c.json(
-        { error: 'O jogo ou o palpite mudou. Recarregue a página antes de salvar.' },
-        409,
-      )
+    if (written.meta.changes === 0) {
+      return singleRefusalResponse(c, userId, group_id, {
+        id: match_id,
+        expected,
+        home: predicted_home_score,
+        away: predicted_away_score,
+        penalty: penaltyWinner,
+      })
     }
-    if (written.meta.changes === 0) return c.json(LOCKED_ERROR, 422)
 
     logEvent(c.env.AE, 'prediction_saved', {
       blobs: [group_id, match.round, await hashUserId(userId), 'single', match.competition_id],
@@ -1082,24 +1072,16 @@ async function handleBulkPut(
     )
   }
 
-  const conflicts: string[] = []
+  let conflicts: string[] | undefined
   let saved = planned
   if (statements.length > 0) {
     const budgetError = await enforceDailyWriteBudget(c, statements.length)
     if (budgetError) return budgetError
     const written = await db.batch(statements)
-    const results = await classifyRefusals(
-      db,
-      userId,
-      group_id,
-      picks.filter((pick, i) => pick.expected && written[i].meta.changes === 0),
-    )
-    saved = planned.filter((id, i) => {
-      if (written[i].meta.changes !== 0 || results.get(id) === 'saved') return true
-      if (byMatch.get(id)?.expected && results.get(id) !== 'locked') conflicts.push(id)
-      else locked.push(id)
-      return false
-    })
+    const result = await bulkWriteResult(db, userId, group_id, picks, written)
+    saved = result.saved
+    locked.push(...result.locked)
+    conflicts = result.conflicts
     if (saved.length > 0) {
       logEvent(c.env.AE, 'prediction_saved', {
         blobs: [
@@ -1119,7 +1101,7 @@ async function handleBulkPut(
     saved,
     locked,
     not_found: notFound,
-    ...(conflicts.length ? { conflicts } : {}),
+    conflicts,
   })
 }
 
