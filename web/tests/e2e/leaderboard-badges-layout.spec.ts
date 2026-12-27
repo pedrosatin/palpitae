@@ -110,6 +110,7 @@ test('ranking em 320 px: nome longo, um selo em texto e o resto no modal', async
 
   const name = page.getByText(LONG_NAME, { exact: true })
   await expect(name).toBeVisible()
+  await expect(name).toHaveCSS('text-decoration-line', 'underline')
 
   const row = name.locator('xpath=ancestor::tr[1]')
   await expect(row.getByText('(você)')).toBeVisible()

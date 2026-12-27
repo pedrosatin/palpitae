@@ -258,6 +258,32 @@ describe('orçamento diário de linhas do D1 por usuário', () => {
     const write = await request('/predictions', 'heavy', 'PUT', PREDICTION)
     expect(write.status).toBe(503)
   })
+
+  it('conta todas as linhas da classificação ao mudar points_classified no grupo', async () => {
+    freezeAt('2026-11-13T12:00:00Z')
+    const blocked = await fixture({ D1_DAILY_ROWS_WRITTEN_PER_USER: '2' } as Partial<Env>)
+    blocked.sqlite.exec(`
+      INSERT INTO predictions (id,group_id,match_id,user_id,predicted_home_score,predicted_away_score)
+      VALUES ('p1','group','future','heavy',1,0),('p2','group','future','light',2,1);
+    `)
+    const refused = await blocked.request('/groups/group', 'heavy', 'PATCH', {
+      points_classified: 3,
+    })
+    expect(refused.status).toBe(429)
+    const unchanged = blocked.sqlite
+      .prepare('SELECT points_classified FROM groups WHERE id = ?')
+      .get('group') as { points_classified: number }
+    expect(unchanged.points_classified).not.toBe(3)
+
+    const allowed = await fixture({ D1_DAILY_ROWS_WRITTEN_PER_USER: '3' } as Partial<Env>)
+    allowed.sqlite.exec(`
+      INSERT INTO predictions (id,group_id,match_id,user_id,predicted_home_score,predicted_away_score)
+      VALUES ('p1','group','future','heavy',1,0),('p2','group','future','light',2,1);
+    `)
+    expect(
+      (await allowed.request('/groups/group', 'heavy', 'PATCH', { points_classified: 3 })).status,
+    ).toBe(200)
+  })
 })
 
 describe('linhas que o balde diário grava', () => {
