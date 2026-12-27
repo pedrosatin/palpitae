@@ -23,8 +23,14 @@ import {
   isPilotBlockedForCaller,
   memberDisplaySql,
 } from '../groups/membership'
+import { LOCKED_ERROR, singleRefusalResponse } from './refusedWrites'
 import { notBannedSql } from '../groups/ranking'
-import { guardedUpsertParams, prepareGuardedUpsert } from './guardedUpsert'
+import {
+  type PlannedPick,
+  bulkWriteResult,
+  guardedUpsertParams,
+  prepareGuardedUpsert,
+} from './guardedUpsert'
 import { handleImportPost, importJsonValidator } from './importHttp'
 import { doubleMatchRouter } from './doubleMatch'
 import { fetchImportSources } from './importPredictions'
@@ -34,6 +40,7 @@ import { handleReplicatePost, replicateJsonValidator } from './replicate'
 import { MAX_SCORE } from './scores'
 import {
   type BulkPredictionBody,
+  type ExpectedPrediction,
   bulkPredictionSchema,
   mapBulkPredictionError,
   mapPutPredictionError,
@@ -41,8 +48,6 @@ import {
 } from './writeSchemas'
 
 export { MAX_SCORE }
-
-const LOCKED_ERROR = { error: 'Palpite bloqueado — o jogo já começou' }
 
 type GroupMember = {
   membership: { role: string; predictions_import_completed: number }
@@ -83,7 +88,12 @@ type BulkMatchInfo = {
   penalty_phases: string
 }
 
-type BulkPick = { home: number; away: number; rawPenaltyWinner?: unknown }
+type BulkPick = {
+  expected?: ExpectedPrediction
+  home: number
+  away: number
+  rawPenaltyWinner?: unknown
+}
 
 type BulkTieContext = {
   roleByMatch: Map<string, TieRole>
@@ -331,7 +341,7 @@ router.get('/', requireAuth, async (c) => {
       p.classified_points,
       p.multiplier,
       p.created_at,
-      p.updated_at,
+      p.updated_at, p.revision, p.needs_review,
       ${TIE_ROW_COLUMNS},
       CASE WHEN ${lockedSql()} THEN 1 ELSE 0 END AS locked
     FROM predictions p
@@ -734,6 +744,7 @@ router.put(
   async (c) => {
     const userId = c.get('userId')
     const {
+      expected,
       group_id,
       match_id,
       predicted_home_score,
@@ -811,6 +822,7 @@ router.put(
       .bind(
         ...guardedUpsertParams({
           userId,
+          expected,
           groupId: group_id,
           matchId: match_id,
           home: predicted_home_score,
@@ -820,7 +832,15 @@ router.put(
         }),
       )
       .run()
-    if (written.meta.changes === 0) return c.json(LOCKED_ERROR, 422)
+    if (written.meta.changes === 0) {
+      return singleRefusalResponse(c, userId, group_id, {
+        id: match_id,
+        expected,
+        home: predicted_home_score,
+        away: predicted_away_score,
+        penalty: penaltyWinner,
+      })
+    }
 
     logEvent(c.env.AE, 'prediction_saved', {
       blobs: [group_id, match.round, await hashUserId(userId), 'single', match.competition_id],
@@ -902,6 +922,7 @@ function buildBulkPutStatements(
 
   const penaltyPhasesCache = new Map<string, string[]>()
 
+  const picks: PlannedPick[] = []
   const insertStmt = prepareGuardedUpsert(db)
 
   for (const [matchId, matchData] of byMatch.entries()) {
@@ -944,6 +965,7 @@ function buildBulkPutStatements(
       insertStmt.bind(
         ...guardedUpsertParams({
           userId,
+          expected: matchData.expected,
           groupId,
           matchId,
           home,
@@ -953,10 +975,11 @@ function buildBulkPutStatements(
         }),
       ),
     )
+    picks.push({ id: matchId, expected: matchData.expected, home, away, penalty: penaltyWinner })
     saved.push(matchId)
   }
 
-  return { saved, locked, notFound, invalidPenalty, statements }
+  return { saved, locked, notFound, invalidPenalty, statements, picks }
 }
 
 /**
@@ -1002,6 +1025,7 @@ async function handleBulkPut(
     byMatch.set(p.match_id, {
       home: p.predicted_home_score,
       away: p.predicted_away_score,
+      expected: p.expected,
       rawPenaltyWinner: p.predicted_penalty_winner,
     })
   }
@@ -1028,6 +1052,7 @@ async function handleBulkPut(
 
   const {
     saved: planned,
+    picks,
     locked,
     notFound,
     invalidPenalty,
@@ -1047,13 +1072,16 @@ async function handleBulkPut(
     )
   }
 
+  let conflicts: string[] | undefined
   let saved = planned
   if (statements.length > 0) {
     const budgetError = await enforceDailyWriteBudget(c, statements.length)
     if (budgetError) return budgetError
     const written = await db.batch(statements)
-    saved = planned.filter((_, i) => written[i].meta.changes !== 0)
-    locked.push(...planned.filter((_, i) => written[i].meta.changes === 0))
+    const result = await bulkWriteResult(db, userId, group_id, picks, written)
+    saved = result.saved
+    locked.push(...result.locked)
+    conflicts = result.conflicts
     if (saved.length > 0) {
       logEvent(c.env.AE, 'prediction_saved', {
         blobs: [
@@ -1068,7 +1096,13 @@ async function handleBulkPut(
     }
   }
 
-  return c.json({ ok: true, saved, locked, not_found: notFound })
+  return c.json({
+    ok: true,
+    saved,
+    locked,
+    not_found: notFound,
+    conflicts,
+  })
 }
 
 router.put(

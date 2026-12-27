@@ -1,3 +1,4 @@
+import { useNow } from './useNow'
 import { useQuery } from '@tanstack/react-query'
 import { buildApiUrl } from '../config'
 import { apiFetch } from '../lib/api'
@@ -13,8 +14,14 @@ interface LivePartialStanding {
 }
 
 export type LivePartial =
-  | { status: 'live'; round: string; updated_at: string; standings: LivePartialStanding[] }
-  | { status: 'none' }
+  | {
+      status: 'live'
+      round: string
+      updated_at: string
+      next_start?: string
+      standings: LivePartialStanding[]
+    }
+  | { status: 'none'; stale?: true }
 
 const NONE: LivePartial = { status: 'none' }
 
@@ -30,6 +37,7 @@ function fetchLivePartial(groupId: string, signal?: AbortSignal): Promise<LivePa
   }).then(async (response) => {
     if (!response.ok) throw new Error('Erro ao carregar a parcial')
     const body = (await response.json()) as LivePartial
+    if (body?.status === 'none' && body.stale === true) return body
     if (!body || body.status !== 'live') return NONE
     if (typeof body.round !== 'string' || !Array.isArray(body.standings)) return NONE
     return body
@@ -42,7 +50,7 @@ export function useLivePartial(groupId: string) {
     queryFn: ({ signal }) => fetchLivePartial(groupId, signal),
     retry: false,
     refetchInterval: (query) =>
-      query.state.data?.status === 'live' ? LIVE_PARTIAL_POLL_MS : false,
+      query.state.data?.status === 'live' || query.state.data?.stale ? LIVE_PARTIAL_POLL_MS : false,
   })
 
   const partial = query.isError || !query.data ? NONE : query.data
@@ -50,4 +58,14 @@ export function useLivePartial(groupId: string) {
     partial,
     loading: query.isPending,
   }
+}
+
+export function useCurrentPartial(groupId: string) {
+  const { partial, loading } = useLivePartial(groupId)
+  const now = useNow(15_000)
+  const cutoff = now - 15 * 60_000
+  const live =
+    partial.status === 'live' &&
+    (Date.parse(partial.updated_at) > cutoff || Date.parse(partial.next_start ?? '') > cutoff)
+  return { partial: live ? partial : NONE, loading }
 }

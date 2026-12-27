@@ -1,4 +1,4 @@
-import { waitFor } from '@testing-library/react'
+import { act, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { apiFetch } from '../lib/api'
 import { renderHookWithQuery } from '../test-utils'
@@ -70,4 +70,23 @@ describe('useLivePartial', () => {
       typeof interval === 'function' ? interval(query as never) : interval
     expect(resolved).toBe(LIVE_PARTIAL_POLL_MS)
   })
+})
+
+it('retoma a parcial sem remontar depois de um atraso do cron', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  try {
+    const live = { status: 'live', round: '5', standings: [], updated_at: new Date().toISOString() }
+    mockApiFetch.mockReset()
+      .mockResolvedValueOnce(mockResponse({ ...live, next_start: new Date().toISOString() }))
+      .mockResolvedValueOnce(mockResponse({ status: 'none', stale: true }))
+      .mockResolvedValueOnce(mockResponse(live))
+    const { result } = renderHookWithQuery(() => useLivePartial('g1'))
+    await vi.waitFor(() => expect(result.current.partial.status).toBe('live'))
+    await act(() => vi.advanceTimersByTimeAsync(LIVE_PARTIAL_POLL_MS))
+    await vi.waitFor(() => expect(result.current.partial.status).toBe('none'))
+    await act(() => vi.advanceTimersByTimeAsync(LIVE_PARTIAL_POLL_MS))
+    await vi.waitFor(() => expect(result.current.partial.status).toBe('live'))
+  } finally {
+    vi.useRealTimers()
+  }
 })

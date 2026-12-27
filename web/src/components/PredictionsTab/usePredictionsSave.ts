@@ -26,19 +26,19 @@ import {
   type PredictionMap,
   type PredictionUpdate,
 } from '../../lib/predictionOptimistic'
-import { plural } from '../../lib/replicateToGroups'
-import { isRecord, UNEXPECTED_RESPONSE } from '../../lib/responseShape'
+import {
+  expected,
+  splitSaveResults,
+  isBulkResponse,
+  bulkRejectionMessage,
+  UNSAVED_PICK,
+} from './savePayload'
+import { UNEXPECTED_RESPONSE } from '../../lib/responseShape'
 import type { Match, SaveError } from '../MatchCard/types'
 
 const SAVE_TIMEOUT_MS = 10_000
 const SAVED_FLASH_MS = 2500
 const RETRYABLE_STATUS = new Set([401, 408, 429])
-
-const LOCKED_PICK = 'Jogo já bloqueado. Palpite não salvo.'
-const MISSING_PICK = 'Jogo não encontrado neste campeonato. Palpite não salvo.'
-const UNSAVED_PICK = 'Palpite não salvo. Tente novamente.'
-
-type BulkSaveResponse = { saved: string[]; locked?: string[]; not_found?: string[] }
 
 type PutResult = { kind: 'ok'; body: unknown } | { kind: 'refused' | 'failed'; message: string }
 
@@ -78,35 +78,6 @@ async function putPredictions(
   } finally {
     clearTimeout(timeout)
   }
-}
-
-function isBulkResponse(body: unknown): body is BulkSaveResponse {
-  return isRecord(body) && Array.isArray(body.saved)
-}
-
-function bulkRejectionMessage(sent: string[], data: BulkSaveResponse): string | null {
-  const saved = new Set(data.saved)
-  const rejected = sent.filter((id) => !saved.has(id))
-  if (rejected.length === 0) return null
-  const locked = rejected.filter((id) => data.locked?.includes(id)).length
-  const notFound = rejected.filter((id) => data.not_found?.includes(id)).length
-  const other = rejected.length - locked - notFound
-  const accepted = sent.length - rejected.length
-  return [
-    accepted > 0 && plural(accepted, 'palpite salvo.', 'palpites salvos.'),
-    locked > 0 &&
-      plural(locked, 'jogo já bloqueado ficou de fora.', 'jogos já bloqueados ficaram de fora.'),
-    notFound > 0 &&
-      plural(
-        notFound,
-        'jogo não foi encontrado neste campeonato.',
-        'jogos não foram encontrados neste campeonato.',
-      ),
-    other > 0 && plural(other, 'palpite não foi salvo.', 'palpites não foram salvos.'),
-    locked + notFound > 0 ? 'Recarregue a página para atualizar os jogos.' : 'Tente novamente.',
-  ]
-    .filter(Boolean)
-    .join(' ')
 }
 
 function toUpdate(pick: RoundDraftPayload): PredictionUpdate {
@@ -349,6 +320,7 @@ export function usePredictionsSave({
       '/predictions',
       {
         group_id: groupId,
+        expected: expected(roundMatches, predictions, matchId),
         match_id: matchId,
         predicted_home_score: home,
         predicted_away_score: away,
@@ -372,7 +344,10 @@ export function usePredictionsSave({
   }
 
   async function saveAll() {
-    const payload = sendable
+    const payload = sendable.map((pick) => ({
+      ...pick,
+      expected: expected(roundMatches, predictions, pick.match_id),
+    }))
     if (payload.length === 0 || bulkControllerRef.current) return
     trackEvent('click_predictions_salvar_todos', {
       count: payload.length,
@@ -408,23 +383,10 @@ export function usePredictionsSave({
     }
 
     const data = result.body
-    const saved = new Set(data.saved)
-    const locked = new Set(data.locked)
-    const missing = new Set(data.not_found)
-    const accepted = items.filter((item) => saved.has(item.matchId))
-    const left = items.filter((item) => !saved.has(item.matchId))
-    const gone = left.filter((item) => locked.has(item.matchId) || missing.has(item.matchId))
+    const { accepted, gone, failed, errorFor } = splitSaveResults(items, data)
     confirm(accepted, tokens)
-    reject(gone, tokens, 'refused', (id) => ({
-      message: locked.has(id) ? LOCKED_PICK : MISSING_PICK,
-      announce: false,
-    }))
-    reject(
-      left.filter((item) => !gone.includes(item)),
-      tokens,
-      'failed',
-      () => ({ message: UNSAVED_PICK, announce: false }),
-    )
+    reject(gone, tokens, 'refused', errorFor)
+    reject(failed, tokens, 'failed', () => ({ message: UNSAVED_PICK, announce: false }))
     invalidate()
     if (accepted.length > 0) onSaved(accepted.map((item) => item.matchId))
     if (!sameRound) return

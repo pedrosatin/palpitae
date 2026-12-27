@@ -517,3 +517,15 @@
     grid-template-columns: 44px 1.75rem 44px;
   }
 }
+
+.confirmReview {
+  border: 0;
+  background: transparent;
+  padding: 0 var(--space-2);
+  font-weight: var(--font-weight-semibold);
+  display: block;
+  margin: var(--space-1) auto 0;
+  min-height: 44px;
+  color: var(--color-accent);
+  text-decoration: underline;
+}

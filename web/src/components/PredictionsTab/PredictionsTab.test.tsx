@@ -406,6 +406,7 @@ describe('PredictionsTab – Initialisation', () => {
     expect(bulkBody!.predictions).toEqual([
       {
         match_id: 'm1',
+        expected: { home_team_id: 'ht-1', away_team_id: 'at-1', revision: 0 },
         predicted_home_score: 0,
         predicted_away_score: 0,
         predicted_penalty_winner: 'home',

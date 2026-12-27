@@ -44,6 +44,11 @@ it('reserva o envio alternativo uma única vez mesmo com dois cron simultâneos'
     await sendScheduleReleaseEmails(env, now + 3600000)
     expect(hosts).toEqual(['api.resend.com', 'api.mailjet.com'])
     expect(
+      sqlite
+        .prepare('SELECT schedule_notice_completed_at AS done FROM competitions WHERE id = ?')
+        .get('cup')?.done,
+    ).toBeTruthy()
+    expect(
       sqlite.prepare('SELECT sent_at FROM email_schedule_release_sends').get()?.sent_at,
     ).toBeTruthy()
   } finally {
@@ -72,8 +77,20 @@ it('não repete um envio incerto da Mailjet na execução seguinte', async () =>
       .mockRejectedValueOnce(new Error('timeout'))
     const now = Date.now()
     await sendScheduleReleaseEmails(env, now)
-    await sendScheduleReleaseEmails(env, now + 3600000)
+    const writeDataPoint = vi.fn()
+    await sendScheduleReleaseEmails({ ...env, AE: { writeDataPoint } }, now + 3600000)
+    expect(writeDataPoint).toHaveBeenCalledWith(
+      expect.objectContaining({
+        blobs: expect.arrayContaining(['schedule_release_abandoned_alert']),
+        doubles: [1],
+      }),
+    )
     expect(send).toHaveBeenCalledTimes(2)
+    expect(
+      sqlite
+        .prepare('SELECT schedule_notice_completed_at AS done FROM competitions WHERE id = ?')
+        .get('cup')?.done,
+    ).toBeNull()
     expect(
       sqlite.prepare('SELECT sent_at FROM email_schedule_release_sends').get()?.sent_at,
     ).toBeNull()

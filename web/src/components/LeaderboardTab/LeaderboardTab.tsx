@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { trackEvent } from '../../analytics/ga'
 import { useGroupMembers } from '../../hooks/useGroupMembers'
 import { usePeriodStandings } from '../../hooks/usePeriodStandings'
-import { useLivePartial } from '../../hooks/useLivePartial'
+import { useCurrentPartial } from '../../hooks/useLivePartial'
 import { useRoundStandings, type RoundStanding } from '../../hooks/useRoundStandings'
 import {
   defaultTurnoId,
@@ -279,7 +279,7 @@ export default function LeaderboardTab({
 }: LeaderboardTabProps) {
   const { members, loading, error } = useGroupMembers(groupId)
   const { round, standings, loading: roundLoading } = useRoundStandings(groupId)
-  const { partial, loading: partialLoading } = useLivePartial(groupId)
+  const { partial, loading: partialLoading } = useCurrentPartial(groupId)
   const [selectedMember, setSelectedMember] = useState<Member | null>(null)
   const [shown, setShown] = useState<{ member: Member; key: number } | null>(null)
   const [expanded, setExpanded] = useState(defaultExpanded)

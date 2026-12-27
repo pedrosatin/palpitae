@@ -72,6 +72,7 @@ export type EventType =
   | 'email_unsubscribed'
   | 'email_resubscribed'
   | 'cron_schedule_release'
+  | 'schedule_release_abandoned_alert'
   | 'email_schedule_release_sent'
   | 'email_schedule_release_failed'
   | 'email_season_continuation_sent'

@@ -108,7 +108,7 @@ function setup() {
          FROM predictions WHERE user_id = 'a' AND group_id = 'g' AND match_id = ?`,
       )
       .get(match) as { h: number; a: number } | undefined
-  return { put, bulk, stored, sqlite, hooks }
+  return { send, put, bulk, stored, sqlite, hooks }
 }
 
 type Sqlite = ReturnType<typeof setup>['sqlite']
@@ -189,4 +189,71 @@ describe('trava conferida no comando que grava', () => {
       expect(stored('m1')).toBeUndefined()
     })
   })
+})
+
+const pick = {
+  match_id: 'm1',
+  predicted_home_score: 2,
+  predicted_away_score: 0,
+  expected: { home_team_id: 'h', away_team_id: 'v', revision: 0 },
+}
+
+it('recusa a ordem antiga mesmo se o mando inverter entre leitura e escrita', async () => {
+  const { send, sqlite, hooks, stored } = setup()
+  hooks.beforeWrite = () =>
+    sqlite.exec("UPDATE matches SET home_team_id='v',away_team_id='h' WHERE id='m1'")
+  expect((await send('', { group_id: 'g', ...pick })).status).toBe(409)
+  expect(stored('m1')).toBeUndefined()
+})
+
+it('envio atrasado não sobrescreve outra aba, inclusive em lote parcial', async () => {
+  const { send, stored } = setup()
+  const save = (revision: number, home: number) =>
+    send('', {
+      group_id: 'g',
+      ...pick,
+      predicted_home_score: home,
+      expected: { ...pick.expected, revision },
+    })
+  expect((await save(0, 1)).status).toBe(200)
+  expect((await save(0, 3)).status).toBe(409)
+  expect((await save(1, 4)).status).toBe(200)
+  const result = await send('/bulk', {
+    group_id: 'g',
+    predictions: [
+      { ...pick, expected: { ...pick.expected, revision: 1 } },
+      { ...pick, match_id: 'm2', expected: undefined },
+    ],
+  })
+  expect(await result.json()).toMatchObject({ saved: ['m2'], conflicts: ['m1'] })
+  expect(stored('m1')).toEqual({ h: 4, a: 0 })
+})
+
+it('troca mantém placar e pede revisão até confirmar', async () => {
+  const { put, sqlite, stored } = setup()
+  await put('m1', 2, 0)
+  sqlite.exec(
+    "INSERT INTO teams(id,name,slug) VALUES('x','X','x'); UPDATE matches SET home_team_id='x' WHERE id='m1'",
+  )
+  expect(stored('m1')).toEqual({ h: 2, a: 0 })
+  const row = () => sqlite.prepare('SELECT needs_review FROM predictions').get()
+  expect(row()).toEqual({ needs_review: 1 })
+  await put('m1', 2, 0)
+  expect(row()).toEqual({ needs_review: 0 })
+})
+
+it('reconhece o mesmo envio após perder a resposta sem avançar a versão de novo', async () => {
+  const { send, sqlite } = setup()
+  const save = () => send('', { group_id: 'g', ...pick })
+  expect((await save()).status).toBe(200)
+  expect((await save()).status).toBe(200)
+  const bulk = await send('/bulk', { group_id: 'g', predictions: [pick] })
+  expect(await bulk.json()).toMatchObject({ saved: ['m1'] })
+  expect(sqlite.prepare('SELECT revision FROM predictions').get()?.revision).toBe(1)
+})
+
+it('trava durante a gravação ainda é bloqueio com versão', async () => {
+  const { send, sqlite, hooks } = setup()
+  hooks.beforeWrite = () => sqlite.exec("UPDATE matches SET status='live' WHERE id='m1'")
+  expect((await send('', { group_id: 'g', ...pick })).status).toBe(422)
 })

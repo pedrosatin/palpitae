@@ -27,6 +27,7 @@ export function buildOptimisticPrediction(
   leg1Prediction: Prediction | undefined,
 ): Prediction {
   return {
+    revision: (existing?.revision ?? 0) + 1,
     id: existing?.id ?? '',
     match_id: match?.id ?? existing?.match_id ?? '',
     predicted_home_score: home,
