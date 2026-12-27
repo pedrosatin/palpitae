@@ -28,7 +28,7 @@ interface LivePartialPayload {
 
 export type LivePartialResponse =
   | { status: 'live'; round: string; updated_at: string; next_start?: string; standings: LivePartialStanding[] }
-  | { status: 'none' }
+  | { status: 'none'; stale?: true }
 
 interface RoundTarget {
   competition_id: string
@@ -379,9 +379,9 @@ export async function readLivePartial(
   if (!row) return { status: 'none' }
   const expires = Math.max(
     Date.parse(row.updated_at) + 15 * 60_000,
-    row.next_start ? Date.parse(row.next_start) : 0,
+    row.next_start ? Date.parse(row.next_start) + 15 * 60_000 : 0,
   )
-  if (!(expires > now)) return { status: 'none' }
+  if (!(expires > now)) return { status: 'none', stale: true }
 
   let payload: LivePartialPayload
   try {

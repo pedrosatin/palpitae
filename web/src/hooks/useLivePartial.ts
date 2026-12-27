@@ -20,7 +20,7 @@ export type LivePartial =
       next_start?: string
       standings: LivePartialStanding[]
     }
-  | { status: 'none' }
+  | { status: 'none'; stale?: true }
 
 const NONE: LivePartial = { status: 'none' }
 
@@ -36,6 +36,7 @@ function fetchLivePartial(groupId: string, signal?: AbortSignal): Promise<LivePa
   }).then(async (response) => {
     if (!response.ok) throw new Error('Erro ao carregar a parcial')
     const body = (await response.json()) as LivePartial
+    if (body?.status === 'none' && body.stale === true) return body
     if (!body || body.status !== 'live') return NONE
     if (typeof body.round !== 'string' || !Array.isArray(body.standings)) return NONE
     return body
@@ -48,7 +49,7 @@ export function useLivePartial(groupId: string) {
     queryFn: ({ signal }) => fetchLivePartial(groupId, signal),
     retry: false,
     refetchInterval: (query) =>
-      query.state.data?.status === 'live' ? LIVE_PARTIAL_POLL_MS : false,
+      query.state.data?.status === 'live' || query.state.data?.stale ? LIVE_PARTIAL_POLL_MS : false,
   })
 
   const partial = query.isError || !query.data ? NONE : query.data

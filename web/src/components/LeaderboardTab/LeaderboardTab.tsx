@@ -308,8 +308,10 @@ export default function LeaderboardTab({
       : null
 
   const now = useNow(15_000)
-  const live = partial.status === 'live' &&
-    (Date.parse(partial.updated_at) > now - 15 * 60_000 || Date.parse(partial.next_start ?? '') > now)
+  const cutoff = now - 15 * 60_000
+  const live =
+    partial.status === 'live' &&
+    (Date.parse(partial.updated_at) > cutoff || Date.parse(partial.next_start ?? '') > cutoff)
   const displayRound = live ? partial.round : round
   const standingByUser = useMemo(
     () => new Map(standings.map((standing) => [standing.user_id, standing])),

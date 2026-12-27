@@ -304,6 +304,11 @@ describe('refreshLiveRoundSnapshots', () => {
     expect(closed).toEqual({ upserted: 1, deleted: 0, skipped: false })
 
     const after = await readLivePartial(db, 'g1', Date.parse('2026-03-01T17:00:00Z'))
+    expect((await readLivePartial(db, 'g1', Date.parse('2026-03-01T18:05:00Z'))).status).toBe('live')
+    expect(await readLivePartial(db, 'g1', Date.parse('2026-03-01T18:15:00Z'))).toEqual({
+      status: 'none',
+      stale: true,
+    })
     expect(await readLivePartial(db, 'g1', Date.parse('2026-03-01T17:30:00Z'))).toMatchObject({
       status: 'live',
       next_start: '2026-03-01T18:00:00Z',
@@ -551,5 +556,5 @@ it('expira a parcial anterior mesmo quando o cron pula a atualização', async (
   expect(
     (await refreshLiveRoundSnapshots(db, new Date().toISOString(), { limit: 1, used: 1 })).skipped,
   ).toBe(true)
-  expect(await readLivePartial(db, 'g1')).toEqual({ status: 'none' })
+  expect(await readLivePartial(db, 'g1')).toEqual({ status: 'none', stale: true })
 })
