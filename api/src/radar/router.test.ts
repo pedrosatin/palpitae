@@ -52,9 +52,15 @@ function makeD1(rows: {
   groups?: { slug: string; groups: number }[]
   lastSync?: string | null
 }): D1Database {
-  function resultFor(sql: string) {
+  function resultFor(sql: string, bindings: unknown[]) {
     if (sql.includes('FROM revoked_sessions')) return null
-    if (sql.includes('FROM competition_radar_daily')) return { results: rows.daily ?? [] }
+    if (sql.includes('FROM competition_radar_daily')) {
+      const all = rows.daily ?? []
+      if (sql.includes('d.day >= ?') && typeof bindings[0] === 'string') {
+        return { results: all.filter((d) => d.day >= (bindings[0] as string)) }
+      }
+      return { results: all }
+    }
     if (sql.includes('MAX(last_seen_at)')) return { last_sync: rows.lastSync ?? null }
     if (sql.includes('FROM competition_radar')) return { results: rows.competitions ?? [] }
     if (sql.includes('FROM competitions c')) return { results: rows.groups ?? [] }
@@ -63,10 +69,14 @@ function makeD1(rows: {
 
   return {
     prepare: (sql: string) => {
+      let bindings: unknown[] = []
       const stmt = {
-        bind: () => stmt,
-        first: async () => resultFor(sql),
-        all: async () => resultFor(sql),
+        bind: (...args: unknown[]) => {
+          bindings = args
+          return stmt
+        },
+        first: async () => resultFor(sql, bindings),
+        all: async () => resultFor(sql, bindings),
       }
       return stmt
     },
@@ -363,5 +373,31 @@ describe('GET /metrics/radar', () => {
     const body = (await res.json()) as { items: { status: string }[] }
 
     expect(body.items[0].status).toBe('finished')
+  })
+
+  it('mantém status ongoing no filtro de 7 dias quando houve jogo há 10 dias', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(`${TODAY}T12:00:00Z`))
+
+    const db = makeD1({
+      competitions: [competition({ ends_on: '2026-08-10' })],
+      daily: [
+        { radar_id: 'api-football:13:2026', day: '2026-08-10', matches_today: 2, pageviews: 500 },
+        { radar_id: 'api-football:13:2026', day: TODAY, matches_today: 0, pageviews: 1000 },
+      ],
+    })
+
+    const res = await makeApp().request(
+      '/metrics/radar?days=7',
+      { headers: await authHeaders(ADMIN) },
+      makeEnv(db),
+    )
+    const body = (await res.json()) as {
+      items: { status: string; matchesInPeriod: number; pageviewsSeries: { day: string }[] }[]
+    }
+
+    expect(body.items[0].status).toBe('ongoing')
+    expect(body.items[0].matchesInPeriod).toBe(0)
+    expect(body.items[0].pageviewsSeries.map((p) => p.day)).toEqual([TODAY])
   })
 })

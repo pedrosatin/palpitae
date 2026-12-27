@@ -296,6 +296,7 @@ export async function fetchEspnScoreboard(
       if (gate) await gate.reserve()
 
       const startedAt = Date.now()
+      lastEspnRequestStartedAt = startedAt
       let res: Response
       try {
         res = await fetch(espnScoreboardUrl(slug, yyyymmdd), {

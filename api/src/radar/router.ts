@@ -84,6 +84,10 @@ radarRouter.get('/', async (c) => {
   const db = c.env.DB
   const today = new Date().toISOString().slice(0, 10)
   const since = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10)
+  const querySince =
+    days < RECENT_MATCH_DAYS
+      ? new Date(Date.now() - RECENT_MATCH_DAYS * 86_400_000).toISOString().slice(0, 10)
+      : since
 
   const [competitions, daily, internalGroups, lastSync] = await Promise.all([
     db
@@ -102,7 +106,7 @@ radarRouter.get('/', async (c) => {
           WHERE r.is_current = 1 AND d.day >= ?
           ORDER BY d.day ASC`,
       )
-      .bind(since)
+      .bind(querySince)
       .all<DailyRow>(),
     db
       .prepare(
@@ -129,7 +133,8 @@ radarRouter.get('/', async (c) => {
   const groupsBySlug = internalGroups.results
 
   const items = competitions.results.map((comp) => {
-    const series = seriesByRadar.get(comp.id) ?? []
+    const allSeries = seriesByRadar.get(comp.id) ?? []
+    const series = days < RECENT_MATCH_DAYS ? allSeries.filter((p) => p.day >= since) : allSeries
     const pageviews = series.filter((p) => p.pageviews !== null).map((p) => p.pageviews as number)
 
     const entry = findEntry(comp.country ?? '', comp.name)
@@ -146,7 +151,7 @@ radarRouter.get('/', async (c) => {
       season: comp.season,
       startsOn: comp.starts_on,
       endsOn: comp.ends_on,
-      status: seasonStatus(comp.starts_on, comp.ends_on, today, series),
+      status: seasonStatus(comp.starts_on, comp.ends_on, today, allSeries),
       wikiArticle: comp.wiki_article,
       matchesInPeriod: series.reduce((sum, p) => sum + (p.matches_today ?? 0), 0),
       matchesToday: series.find((p) => p.day === today)?.matches_today ?? 0,
