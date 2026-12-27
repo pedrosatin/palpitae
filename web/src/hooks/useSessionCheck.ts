@@ -56,13 +56,45 @@ function settleSession(
 }
 
 function shouldCheckSessionOnMount(): boolean {
-  if (!buildApiUrl('/auth/me').startsWith('/') || hasKnownSession() || hasPendingLogin()) return true
+  if (!buildApiUrl('/auth/me').startsWith('/') || hasKnownSession() || hasPendingLogin())
+    return true
   const marker = import.meta.env.VITE_HOMOLOG === '1' ? 'homolog_has_session=1' : 'has_session=1'
   try {
     return document.cookie.split(';').some((cookie) => cookie.trim() === marker)
   } catch {
     return true
   }
+}
+
+function runSessionCheck(
+  isCurrent: () => boolean,
+  afterSignIn: (() => void) | undefined,
+  setUser: (user: User | null) => void,
+  setStatus: (status: AuthStatus) => void,
+  setRetrying: (retrying: boolean) => void,
+) {
+  appQueryClient.clear()
+  return fetch(buildApiUrl('/auth/me'), { credentials: 'include' })
+    .then(parseSessionResponse)
+    .then((data) => {
+      if (isCurrent()) settleSession(data, afterSignIn, setUser, setStatus)
+    })
+    .catch(() => {
+      if (!isCurrent()) return
+      setStatus('unknown')
+      trackLoginIfPending(false)
+    })
+    .finally(() => {
+      if (isCurrent()) setRetrying(false)
+    })
+}
+
+function navigateToTarget(navigate: ReturnType<typeof useNavigate>, target: string) {
+  const next = new URL(target || '/', window.location.origin)
+  void navigate(
+    { pathname: next.pathname, search: next.search, hash: next.hash },
+    { replace: true },
+  )
 }
 
 export function useSessionCheck() {
@@ -74,20 +106,13 @@ export function useSessionCheck() {
 
   const checkSession = useCallback((afterSignIn?: () => void) => {
     const check = ++sessionCheck.current
-    appQueryClient.clear()
-    return fetch(buildApiUrl('/auth/me'), { credentials: 'include' })
-      .then(parseSessionResponse)
-      .then((data) => {
-        if (check === sessionCheck.current) settleSession(data, afterSignIn, setUser, setStatus)
-      })
-      .catch(() => {
-        if (check !== sessionCheck.current) return
-        setStatus('unknown')
-        trackLoginIfPending(false)
-      })
-      .finally(() => {
-        if (check === sessionCheck.current) setRetrying(false)
-      })
+    return runSessionCheck(
+      () => check === sessionCheck.current,
+      afterSignIn,
+      setUser,
+      setStatus,
+      setRetrying,
+    )
   }, [])
 
   useEffect(() => {
@@ -102,12 +127,7 @@ export function useSessionCheck() {
   const completeOneTap: CompleteOneTap = useCallback(
     (target, isCurrent) =>
       checkSession(() => {
-        if (!isCurrent()) return
-        const next = new URL(target || '/', window.location.origin)
-        void navigate(
-          { pathname: next.pathname, search: next.search, hash: next.hash },
-          { replace: true },
-        )
+        if (isCurrent()) navigateToTarget(navigate, target)
       }),
     [checkSession, navigate],
   )
