@@ -238,7 +238,8 @@ sentido com ela. Ao adicionar/alterar um evento, atualize aqui.
 | `cron_round_reminder_misconfig` | `reason` (`no_api_key`) | — | — | — |
 | `email_schedule_release_sent` | `user_hash` | `competition_id` | — | — |
 | `email_schedule_release_failed` | `user_hash` | `competition_id` | `status` (HTTP da Resend como string; `0` quando não é `EmailError`) | — |
-| `cron_schedule_release` | — | — | — | `double1`=selecionados no lote (0 no tick de conclusão), `double2`=sent, `double3`=failed, `double4`=fila vencida pela janela de 23 h (avisos que nunca sairão) |
+| `cron_schedule_release` | — | — | — | `double1`=selecionados no lote (0 no tick de conclusão), `double2`=sent, `double3`=failed, `double4`=avisos sem confirmação após 23 h ou reserva Mailjet há pelo menos 30 min |
+| `schedule_release_abandoned_alert` | quantidade | — | — | `double1`=avisos nessa condição. O cron registra o alerta também no log de erros e mantém aberta a fila da competição afetada, sem repetir o envio incerto |
 | `email_unsubscribed` | `user_hash` | `source` (`link`=via e-mail / `settings`=no app / `mailjet`=Event API unsub ou spam) | — | — |
 | `email_resubscribed` | `user_hash` | `source` (`settings`) | — | — |
 

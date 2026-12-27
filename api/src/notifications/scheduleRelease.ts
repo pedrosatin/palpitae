@@ -1,6 +1,6 @@
 import { notBannedSql } from '../groups/ranking'
 import type { Env } from '../types'
-import { hashUserId, logEvent } from '../observability/events'
+import { hashUserId, logEvent, tryLogError } from '../observability/events'
 import { EmailError } from './email'
 import { MailjetError } from './mailjet'
 import { ScheduleDelivery } from './scheduleDelivery'
@@ -188,11 +188,19 @@ export async function sendScheduleReleaseEmails(env: ScheduleReleaseEnv, instant
      LEFT JOIN email_schedule_release_sends s ON s.competition_id = c.id AND s.user_id = u.id
      WHERE ${activeReleaseSql} AND ${eligibleMembershipSql}
        AND u.email_unsubscribed_at IS NULL AND s.sent_at IS NULL
-       AND (s.mailjet_attempt_at IS NOT NULL OR s.first_attempt_at <= ?1)`,
+       AND ((s.mailjet_attempt_at IS NOT NULL AND s.mailjet_attempt_at <= ?2) OR s.first_attempt_at <= ?1)`,
     )
-    .bind(retryCutoff)
+    .bind(retryCutoff, leaseCutoff)
     .first<{ n: number }>()
   const abandoned = abandonedRow?.n ?? 0
+  if (abandoned > 0)
+    tryLogError(
+      ae,
+      'schedule_release_abandoned_alert',
+      '[scheduleRelease] Avisos sem confirmação',
+      abandoned,
+      { doubles: [abandoned] },
+    )
   const { results } = await db
     .prepare(
       `SELECT DISTINCT u.id AS user_id, c.id AS competition_id, c.name AS competition_name, c.season
@@ -211,16 +219,17 @@ export async function sendScheduleReleaseEmails(env: ScheduleReleaseEnv, instant
   if (!results.length) {
     await db
       .prepare(
-        `UPDATE competitions AS c SET schedule_notice_completed_at = datetime(?2, 'unixepoch')
+        `UPDATE competitions AS c SET schedule_notice_completed_at = datetime(?, 'unixepoch')
        WHERE ${activeReleaseSql} AND NOT EXISTS (
          SELECT 1 FROM groups g
          JOIN group_members gm ON gm.group_id = g.id
          JOIN users u ON u.id = gm.user_id
          LEFT JOIN email_schedule_release_sends s ON s.competition_id = c.id AND s.user_id = u.id
-         WHERE g.competition_id = c.id AND ${pendingRecipientSql}
+         WHERE g.competition_id = c.id AND ${eligibleMembershipSql}
+           AND u.email_unsubscribed_at IS NULL AND s.sent_at IS NULL
        )`,
       )
-      .bind(retryCutoff, now)
+      .bind(now)
       .run()
     logEvent(ae, 'cron_schedule_release', { doubles: [0, 0, 0, abandoned] })
     return
