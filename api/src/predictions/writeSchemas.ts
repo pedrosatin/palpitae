@@ -27,8 +27,18 @@ const scoreSchema = v.pipe(
 
 const nonEmptyString = v.pipe(v.string(), v.minLength(1))
 
+const expected = v.optional(
+  v.object({
+    home_team_id: nonEmptyString,
+    away_team_id: nonEmptyString,
+    revision: v.pipe(v.number(), v.integer(), v.minValue(0)),
+  }),
+)
+export type ExpectedPrediction = v.InferOutput<typeof expected>
+
 /** Body de `PUT /predictions`. */
 export const putPredictionSchema = v.object({
+  expected,
   group_id: nonEmptyString,
   match_id: nonEmptyString,
   predicted_home_score: scoreSchema,
@@ -61,6 +71,7 @@ export function mapPutPredictionError(
 }
 
 const bulkItemSchema = v.object({
+  expected,
   match_id: v.string(),
   predicted_home_score: scoreSchema,
   predicted_away_score: scoreSchema,

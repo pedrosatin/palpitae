@@ -181,10 +181,30 @@ export default function MatchCard(props: MatchCardProps) {
       {outcomeOnly && !locked && props.leg1Pending && (
         <p className={styles.note}>A ida e a volta são salvas juntas, pelo botão no fim da tela.</p>
       )}
+      {!locked && props.prediction?.needs_review === 1 && (
+        <ReviewNotice
+          confirm={status === 'saved' && props.onSave && !props.leg1Pending
+            ? () => props.onSave?.(match.id, Number(home), Number(away), penaltyWinner)
+            : undefined}
+        />
+      )}
       {error && (
         <p role={error.announce ? 'alert' : undefined} className={styles.errorMsg}>
           {error.message}
         </p>
+      )}
+    </div>
+  )
+}
+
+function ReviewNotice({ confirm }: { confirm?: () => void }) {
+  return (
+    <div className={styles.note}>
+      Um time mudou. Seu palpite continua valendo. Confira antes do início do jogo.
+      {confirm && (
+        <button type="button" className={styles.confirmReview} onClick={confirm}>
+          Confirmar palpite
+        </button>
       )}
     </div>
   )

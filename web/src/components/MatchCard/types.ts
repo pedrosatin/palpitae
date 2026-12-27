@@ -28,6 +28,8 @@ export interface Match {
 }
 
 export interface Prediction {
+  revision?: number
+  needs_review?: number
   id: string
   match_id: string
   predicted_home_score: number

@@ -959,3 +959,15 @@ describe('MatchCard – marca do jogo em dobro', () => {
     expect(screen.getByText('×2')).toHaveClass('doubleMarkEnter')
   })
 })
+
+it('permite confirmar o placar após substituição só antes da trava', () => {
+  const onSave = vi.fn()
+  const prediction = makePrediction({ needs_review: 1 })
+  const view = renderCard(makeMatch(), prediction, { onSave })
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar palpite' }))
+  expect(onSave).toHaveBeenCalledWith('match-1', 1, 2, null)
+  view.rerender(
+    <MatchCard match={makeMatch({ status: 'live' })} prediction={prediction} onSave={onSave} />,
+  )
+  expect(screen.queryByText(/Um time mudou/)).toBeNull()
+})

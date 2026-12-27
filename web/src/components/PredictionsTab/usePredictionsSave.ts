@@ -38,7 +38,12 @@ const LOCKED_PICK = 'Jogo já bloqueado. Palpite não salvo.'
 const MISSING_PICK = 'Jogo não encontrado neste campeonato. Palpite não salvo.'
 const UNSAVED_PICK = 'Palpite não salvo. Tente novamente.'
 
-type BulkSaveResponse = { saved: string[]; locked?: string[]; not_found?: string[] }
+type BulkSaveResponse = {
+  conflicts?: string[]
+  saved: string[]
+  locked?: string[]
+  not_found?: string[]
+}
 
 type PutResult = { kind: 'ok'; body: unknown } | { kind: 'refused' | 'failed'; message: string }
 
@@ -88,6 +93,8 @@ function bulkRejectionMessage(sent: string[], data: BulkSaveResponse): string | 
   const saved = new Set(data.saved)
   const rejected = sent.filter((id) => !saved.has(id))
   if (rejected.length === 0) return null
+  if (data.conflicts?.length)
+    return 'O jogo ou o palpite mudou. Recarregue a página para conferir os palpites não salvos.'
   const locked = rejected.filter((id) => data.locked?.includes(id)).length
   const notFound = rejected.filter((id) => data.not_found?.includes(id)).length
   const other = rejected.length - locked - notFound
@@ -333,6 +340,16 @@ export function usePredictionsSave({
     void invalidateGroupPredictions(queryClient)
   }
 
+  function expected(matchId: string) {
+    const match = roundMatches.find((m) => m.id === matchId)
+    if (!match) throw new Error('Jogo fora da rodada')
+    return {
+      home_team_id: match.home_team_id,
+      away_team_id: match.away_team_id,
+      revision: predictions.get(matchId)?.revision ?? 0,
+    }
+  }
+
   async function saveOne(
     matchId: string,
     home: number,
@@ -349,6 +366,7 @@ export function usePredictionsSave({
       '/predictions',
       {
         group_id: groupId,
+        expected: expected(matchId),
         match_id: matchId,
         predicted_home_score: home,
         predicted_away_score: away,
@@ -372,7 +390,7 @@ export function usePredictionsSave({
   }
 
   async function saveAll() {
-    const payload = sendable
+    const payload = sendable.map((pick) => ({ ...pick, expected: expected(pick.match_id) }))
     if (payload.length === 0 || bulkControllerRef.current) return
     trackEvent('click_predictions_salvar_todos', {
       count: payload.length,
@@ -410,13 +428,20 @@ export function usePredictionsSave({
     const data = result.body
     const saved = new Set(data.saved)
     const locked = new Set(data.locked)
+    const conflicts = new Set(data.conflicts)
     const missing = new Set(data.not_found)
     const accepted = items.filter((item) => saved.has(item.matchId))
     const left = items.filter((item) => !saved.has(item.matchId))
-    const gone = left.filter((item) => locked.has(item.matchId) || missing.has(item.matchId))
+    const gone = left.filter(
+      ({ matchId }) => locked.has(matchId) || missing.has(matchId) || conflicts.has(matchId),
+    )
     confirm(accepted, tokens)
     reject(gone, tokens, 'refused', (id) => ({
-      message: locked.has(id) ? LOCKED_PICK : MISSING_PICK,
+      message: conflicts.has(id)
+        ? 'Recarregue a página para conferir o jogo e o palpite.'
+        : locked.has(id)
+          ? LOCKED_PICK
+          : MISSING_PICK,
       announce: false,
     }))
     reject(

@@ -1,4 +1,5 @@
 import { lockedSql, SQL_NOW } from '../matches/locking'
+import type { ExpectedPrediction } from './writeSchemas'
 
 type PenaltyWinner = 'home' | 'away'
 
@@ -19,6 +20,9 @@ export function prepareGuardedUpsert(
      SELECT ?, ?, ?, m.id, ?, ?, ?, ?, ?
      FROM matches m
      WHERE m.id = ? AND NOT ${lockedSql('m', SQL_NOW)}
+       AND (? IS NULL OR (m.home_team_id = ? AND m.away_team_id = ?
+         AND COALESCE((SELECT p.revision FROM predictions p
+           WHERE p.user_id = ? AND p.group_id = ? AND p.match_id = m.id), 0) = ?))
      ON CONFLICT (user_id, group_id, match_id) DO ${
        onlyMissing
          ? 'NOTHING'
@@ -26,6 +30,7 @@ export function prepareGuardedUpsert(
        predicted_home_score     = excluded.predicted_home_score,
        predicted_away_score     = excluded.predicted_away_score,
        predicted_penalty_winner = excluded.predicted_penalty_winner,
+       revision = predictions.revision + 1, needs_review = 0,
        updated_at               = excluded.updated_at`
      }`,
   )
@@ -39,8 +44,9 @@ export function guardedUpsertParams(row: {
   home: number
   away: number
   penaltyWinner: PenaltyWinner | null
+  expected?: ExpectedPrediction
   now: string
-}): [string, string, string, number, number, PenaltyWinner | null, string, string, string] {
+}) {
   return [
     crypto.randomUUID(),
     row.userId,
@@ -51,5 +57,11 @@ export function guardedUpsertParams(row: {
     row.now,
     row.now,
     row.matchId,
+    row.expected?.revision ?? null,
+    row.expected?.home_team_id ?? null,
+    row.expected?.away_team_id ?? null,
+    row.userId,
+    row.groupId,
+    row.expected?.revision ?? null,
   ]
 }

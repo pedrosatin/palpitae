@@ -34,6 +34,7 @@ import { handleReplicatePost, replicateJsonValidator } from './replicate'
 import { MAX_SCORE } from './scores'
 import {
   type BulkPredictionBody,
+  type ExpectedPrediction,
   bulkPredictionSchema,
   mapBulkPredictionError,
   mapPutPredictionError,
@@ -83,7 +84,12 @@ type BulkMatchInfo = {
   penalty_phases: string
 }
 
-type BulkPick = { home: number; away: number; rawPenaltyWinner?: unknown }
+type BulkPick = {
+  expected?: ExpectedPrediction
+  home: number
+  away: number
+  rawPenaltyWinner?: unknown
+}
 
 type BulkTieContext = {
   roleByMatch: Map<string, TieRole>
@@ -331,7 +337,7 @@ router.get('/', requireAuth, async (c) => {
       p.classified_points,
       p.multiplier,
       p.created_at,
-      p.updated_at,
+      p.updated_at, p.revision, p.needs_review,
       ${TIE_ROW_COLUMNS},
       CASE WHEN ${lockedSql()} THEN 1 ELSE 0 END AS locked
     FROM predictions p
@@ -734,6 +740,7 @@ router.put(
   async (c) => {
     const userId = c.get('userId')
     const {
+      expected,
       group_id,
       match_id,
       predicted_home_score,
@@ -811,6 +818,7 @@ router.put(
       .bind(
         ...guardedUpsertParams({
           userId,
+          expected,
           groupId: group_id,
           matchId: match_id,
           home: predicted_home_score,
@@ -820,6 +828,12 @@ router.put(
         }),
       )
       .run()
+    if (written.meta.changes === 0 && expected) {
+      return c.json(
+        { error: 'O jogo ou o palpite mudou. Recarregue a página antes de salvar.' },
+        409,
+      )
+    }
     if (written.meta.changes === 0) return c.json(LOCKED_ERROR, 422)
 
     logEvent(c.env.AE, 'prediction_saved', {
@@ -944,6 +958,7 @@ function buildBulkPutStatements(
       insertStmt.bind(
         ...guardedUpsertParams({
           userId,
+          expected: matchData.expected,
           groupId,
           matchId,
           home,
@@ -1002,6 +1017,7 @@ async function handleBulkPut(
     byMatch.set(p.match_id, {
       home: p.predicted_home_score,
       away: p.predicted_away_score,
+      expected: p.expected,
       rawPenaltyWinner: p.predicted_penalty_winner,
     })
   }
@@ -1047,13 +1063,19 @@ async function handleBulkPut(
     )
   }
 
+  const conflicts: string[] = []
   let saved = planned
   if (statements.length > 0) {
     const budgetError = await enforceDailyWriteBudget(c, statements.length)
     if (budgetError) return budgetError
     const written = await db.batch(statements)
     saved = planned.filter((_, i) => written[i].meta.changes !== 0)
-    locked.push(...planned.filter((_, i) => written[i].meta.changes === 0))
+    planned.forEach((id, i) => {
+      if (written[i].meta.changes === 0) {
+        if (byMatch.get(id)?.expected) conflicts.push(id)
+        else locked.push(id)
+      }
+    })
     if (saved.length > 0) {
       logEvent(c.env.AE, 'prediction_saved', {
         blobs: [
@@ -1068,7 +1090,13 @@ async function handleBulkPut(
     }
   }
 
-  return c.json({ ok: true, saved, locked, not_found: notFound })
+  return c.json({
+    ok: true,
+    saved,
+    locked,
+    not_found: notFound,
+    ...(conflicts.length ? { conflicts } : {}),
+  })
 }
 
 router.put(

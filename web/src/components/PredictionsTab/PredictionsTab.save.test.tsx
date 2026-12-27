@@ -148,6 +148,9 @@ describe('PredictionsTab – botão único de salvar', () => {
     expect(api.puts).toHaveLength(1)
     expect(api.puts[0].path).toMatch(/\/predictions\/bulk$/)
     expect(api.puts[0].body.predictions?.map((p) => p.match_id)).toEqual(['m1', 'm2'])
+    expect(api.puts[0].body.predictions?.[0]).toMatchObject({
+      expected: { revision: 0, home_team_id: m1.home_team_id, away_team_id: m1.away_team_id },
+    })
     expect(button('Salvando...')).toBeDisabled()
     expect(screen.getByText('Salvando palpites...')).toHaveAttribute('aria-live', 'polite')
     expect(screen.queryByText('salvo')).not.toBeInTheDocument()
@@ -259,6 +262,22 @@ describe('PredictionsTab – botão único de salvar', () => {
     await user.dblClick(button('Salvar 2 palpites'))
 
     expect(api.puts).toHaveLength(1)
+  })
+
+  it('confirma a revisão e usa a nova versão na edição seguinte', async () => {
+    const api = setupApi([m1], [{ ...savedPick('m1'), revision: 3, needs_review: 1 }])
+    renderTab()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Confirmar palpite' }))
+    expect(api.puts[0].body).toMatchObject({
+      expected: { revision: 3, home_team_id: m1.home_team_id, away_team_id: m1.away_team_id },
+    })
+    await api.puts[0].respond(json({ ok: true }))
+    expect(screen.queryByText(/Um time mudou/)).toBeNull()
+    await user.click(button('Aumentar placar Flamengo'))
+    await user.click(button('Salvar 1 palpite'))
+    expect(api.puts[1].body.predictions?.[0]).toMatchObject({ expected: { revision: 4 } })
+    await api.puts[1].respond(bulkOk(['m1']))
   })
 
   it('sucesso parcial: o recusado volta ao salvo com o motivo junto ao jogo', async () => {
