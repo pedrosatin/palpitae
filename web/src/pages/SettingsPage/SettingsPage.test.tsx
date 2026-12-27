@@ -441,10 +441,14 @@ describe('SettingsPage', () => {
       mockListPasskeys.mockResolvedValue([])
       vi.spyOn(globalThis, 'fetch').mockResolvedValue(mockResponse({ round_reminders: true }))
       const { Route, Routes, useLocation } = await import('react-router-dom')
-      let capturedState: unknown
       function CaptureHome() {
-        capturedState = useLocation().state
-        return <div>Painel</div>
+        const { state } = useLocation()
+        return (
+          <div>
+            Painel
+            <span data-testid="captured-state">{JSON.stringify(state)}</span>
+          </div>
+        )
       }
 
       const creatorUser = { ...user, feature_flags: { create_group: true } }
@@ -462,7 +466,7 @@ describe('SettingsPage', () => {
 
       await userEvent.click(screen.getByRole('button', { name: /Criar grupo/i }))
       expect(await screen.findByText('Painel')).toBeInTheDocument()
-      expect(capturedState).toEqual({ openModal: 'create' })
+      expect(screen.getByTestId('captured-state')).toHaveTextContent('{"openModal":"create"}')
     })
   })
 })

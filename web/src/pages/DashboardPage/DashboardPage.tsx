@@ -228,6 +228,32 @@ function DashboardContent({
   )
 }
 
+function readOpenModalState(state: unknown): 'create' | 'join' | null {
+  const modal = (state as { openModal?: unknown } | null)?.openModal
+  return modal === 'create' || modal === 'join' ? modal : null
+}
+
+function shouldOpenCreateModal(
+  competitionFromLink: string | undefined,
+  canCreateGroup: boolean,
+  navModal: 'create' | 'join' | null,
+): boolean {
+  return competitionFromLink !== undefined || (canCreateGroup && navModal === 'create')
+}
+
+function useClearNavModal(
+  navModal: 'create' | 'join' | null,
+  pathname: string,
+  search: string,
+  navigate: ReturnType<typeof useNavigate>,
+) {
+  useEffect(() => {
+    if (navModal) {
+      void navigate({ pathname, search }, { replace: true, state: null })
+    }
+  }, [navModal, pathname, search, navigate])
+}
+
 export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
   useDocumentTitle('Meus grupos')
   const navigate = useNavigate()
@@ -257,7 +283,10 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
   const [competitionFromLink] = useState(() =>
     canCreateGroup && !pendingInvite ? competitionSlugFromLink(searchParams) : undefined,
   )
-  const [createOpen, setCreateOpen] = useState(competitionFromLink !== undefined)
+  const navModal = readOpenModalState(location.state)
+  const [createOpen, setCreateOpen] = useState(() =>
+    shouldOpenCreateModal(competitionFromLink, canCreateGroup, navModal),
+  )
   const [createCompetitionSlug, setCreateCompetitionSlug] = useState(competitionFromLink)
   const pendingCreatedGroupIdRef = useRef<string | null>(null)
 
@@ -277,16 +306,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
     setSearchParams((prev) => withoutParam(prev, 'competicao'), { replace: true })
   }, [competitionFromLink, searchParams, setSearchParams])
 
-  useEffect(() => {
-    const openModal = (location.state as { openModal?: 'create' | 'join' } | null)?.openModal
-    if (openModal !== 'create' && openModal !== 'join') return
-    if (openModal === 'create' && canCreateGroup) setCreateOpen(true)
-    if (openModal === 'join') setJoinOpen(true)
-    void navigate(
-      { pathname: location.pathname, search: location.search },
-      { replace: true, state: null },
-    )
-  }, [location.state, location.pathname, location.search, canCreateGroup, navigate, setJoinOpen])
+  useClearNavModal(navModal, location.pathname, location.search, navigate)
 
   const [autoJoin, setAutoJoin] = useState(
     () => !!normalizedPendingInvite && consumeAcceptedInvite(normalizedPendingInvite),

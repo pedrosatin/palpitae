@@ -81,20 +81,22 @@ it('não reaplica o fragmento restaurado após navegar para outra competição s
   })
   vi.stubGlobal('fetch', requests)
 
-  const { useNavigate } = await import('react-router-dom')
-  const { MemoryRouter, Route, Routes } = await import('react-router-dom')
+  const { MemoryRouter, Route, Routes, useNavigate } = await import('react-router-dom')
   const { default: SharedSimulationPage } = await import('./SharedSimulationPage')
-  let goTo!: (to: string) => void
-  function NavCapture() {
-    goTo = useNavigate()
-    return null
+  function NavButton() {
+    const navigate = useNavigate()
+    return (
+      <button type="button" onClick={() => { void navigate('/simulacao/outro-campeonato') }}>
+        Outra simulação
+      </button>
+    )
   }
 
-  const { act } = await import('@testing-library/react')
+  const { default: userEvent } = await import('@testing-library/user-event')
   const { renderWithQuery } = await import('../test-utils')
   renderWithQuery(
     <MemoryRouter initialEntries={[pathname]}>
-      <NavCapture />
+      <NavButton />
       <Routes>
         <Route path="/simulacao/:competitionId" element={<SharedSimulationPage signedIn />} />
       </Routes>
@@ -102,9 +104,7 @@ it('não reaplica o fragmento restaurado após navegar para outra competição s
   )
 
   expect(await screen.findByRole('region', { name: 'Rodada 19' })).toBeVisible()
-  await act(async () => {
-    goTo('/simulacao/outro-campeonato')
-  })
+  await userEvent.click(screen.getByRole('button', { name: 'Outra simulação' }))
 
   expect(await screen.findByRole('region', { name: 'Rodada 20' })).toBeVisible()
 })

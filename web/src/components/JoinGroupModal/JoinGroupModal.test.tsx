@@ -405,7 +405,9 @@ describe('JoinGroupModal', () => {
           headers: { 'Content-Type': 'application/json' },
         }),
       )
-      await new Promise((r) => setTimeout(r, 20))
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 20)
+      })
 
       expect(onJoined).not.toHaveBeenCalled()
     })

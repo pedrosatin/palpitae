@@ -30,6 +30,31 @@ function joinEntryMethod(fromLink: boolean, inviteCode: string): JoinGroupEntryM
   return wasInviteDocumentOpened(inviteCode) ? 'convite_link' : 'convite_antigo'
 }
 
+type JoinOutcome =
+  | { ok: true; group: JoinedGroup; entryMethod: ReturnType<typeof joinEntryMethod> }
+  | { ok: false; error: string }
+
+async function postJoinGroup(rawCode: string, initialCode: string): Promise<JoinOutcome> {
+  const invite_code = parseInviteCode(rawCode)
+  const fromLink = initialCode !== '' && parseInviteCode(initialCode) === invite_code
+  const entryMethod = joinEntryMethod(fromLink, invite_code)
+  try {
+    const res = await apiFetch(buildApiUrl('/groups/join'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ invite_code, entry_method: entryMethod }),
+    })
+    if (!res.ok) {
+      return { ok: false, error: await readApiError(res, 'Erro ao entrar no grupo') }
+    }
+    const data = (await res.json()) as { group?: JoinedGroup }
+    if (!data.group) return { ok: false, error: 'Erro ao entrar no grupo' }
+    return { ok: true, group: data.group, entryMethod }
+  } catch {
+    return { ok: false, error: CONNECTION_ERROR }
+  }
+}
+
 export default function JoinGroupModal({
   isOpen,
   onClose,
@@ -62,36 +87,19 @@ export default function JoinGroupModal({
     setError(null)
     setSubmitting(true)
 
-    const invite_code = parseInviteCode(rawCode)
-    const fromLink = initialCode !== '' && parseInviteCode(initialCode) === invite_code
-    const entry_method = joinEntryMethod(fromLink, invite_code)
+    const outcome = await postJoinGroup(rawCode, initialCode)
+    if (submitGenRef.current !== gen) return
 
-    try {
-      const res = await apiFetch(buildApiUrl('/groups/join'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ invite_code, entry_method }),
-      })
-      if (submitGenRef.current !== gen) return
-
-      if (!res.ok) {
-        const msg = await readApiError(res, 'Erro ao entrar no grupo')
-        if (submitGenRef.current === gen) setError(msg)
-        return
-      }
-      const data = (await res.json()) as { group?: JoinedGroup }
-      if (submitGenRef.current !== gen) return
-
-      trackEvent('submit_entrar_grupo')
-      trackJoinGroup(entry_method)
-      if (entry_method === 'convite_link') forgetInviteDocument()
-      setJoined(data.group!)
-      onJoined(data.group!)
-    } catch {
-      if (submitGenRef.current === gen) setError(CONNECTION_ERROR)
-    } finally {
-      if (submitGenRef.current === gen) setSubmitting(false)
+    setSubmitting(false)
+    if (!outcome.ok) {
+      setError(outcome.error)
+      return
     }
+    trackEvent('submit_entrar_grupo')
+    trackJoinGroup(outcome.entryMethod)
+    if (outcome.entryMethod === 'convite_link') forgetInviteDocument()
+    setJoined(outcome.group)
+    onJoined(outcome.group)
   }
 
   function handleSubmit(e: React.FormEvent) {

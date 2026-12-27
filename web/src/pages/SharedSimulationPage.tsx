@@ -87,16 +87,16 @@ export default function SharedSimulationPage({
   const { competitionId } = useParams()
   const { pathname, hash, key } = useLocation()
   const navigate = useNavigate()
-  const [restored, setRestored] = useState<{ pathname: string; hash: string } | null>(() => {
+  const [restored] = useState<{ pathname: string; key: string; hash: string } | null>(() => {
     const pending = pendingLink(pathname, hash, signedIn)
-    return pending ? { pathname, hash: pending } : null
+    return pending ? { pathname, key, hash: pending } : null
   })
-  const restoredHash = restored?.pathname === pathname ? restored.hash : ''
+  const restoredHash =
+    restored && restored.pathname === pathname && restored.key === key ? restored.hash : ''
   useDocumentTitle('Simulação')
 
   useEffect(() => {
     if (signedIn && !hash && restoredHash) {
-      setRestored(null)
       rememberLink(pathname, '')
       void navigate({ pathname, hash: restoredHash }, { replace: true })
     }
