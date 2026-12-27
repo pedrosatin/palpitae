@@ -44,7 +44,9 @@ it('reserva o envio alternativo uma única vez mesmo com dois cron simultâneos'
     await sendScheduleReleaseEmails(env, now + 3600000)
     expect(hosts).toEqual(['api.resend.com', 'api.mailjet.com'])
     expect(
-      sqlite.prepare('SELECT schedule_notice_completed_at AS done FROM competitions').get()?.done,
+      sqlite
+        .prepare('SELECT schedule_notice_completed_at AS done FROM competitions WHERE id = ?')
+        .get('cup')?.done,
     ).toBeTruthy()
     expect(
       sqlite.prepare('SELECT sent_at FROM email_schedule_release_sends').get()?.sent_at,
@@ -85,7 +87,9 @@ it('não repete um envio incerto da Mailjet na execução seguinte', async () =>
     )
     expect(send).toHaveBeenCalledTimes(2)
     expect(
-      sqlite.prepare('SELECT schedule_notice_completed_at AS done FROM competitions').get()?.done,
+      sqlite
+        .prepare('SELECT schedule_notice_completed_at AS done FROM competitions WHERE id = ?')
+        .get('cup')?.done,
     ).toBeNull()
     expect(
       sqlite.prepare('SELECT sent_at FROM email_schedule_release_sends').get()?.sent_at,
