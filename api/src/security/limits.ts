@@ -10,16 +10,24 @@ import { nonAdminUserId } from '../auth/permissions'
 import { sessionHash } from '../auth/session'
 import { logError } from '../observability/events'
 import { meterD1Rows, type D1RowUsage } from './d1Usage'
+import {
+  chargeDailyBudget,
+  DAILY_BUCKET_ROWS_WRITTEN_PER_ROW,
+  dailyBudgetExceededResponse,
+  enforceDailyWriteBudget,
+  settleAnonymousDailyBudget,
+  settleDailyBudget,
+} from './dailyBudget'
 import { dailyAnonWriteLimit, dailyD1Limits } from './dailyLimits'
 import {
   consumeWithinBudget,
-  DAY_SECONDS,
-  dayStart,
   WINDOW_SECONDS,
   type DailyBudget,
   type DailyKeys,
   type Reservation,
 } from './requestBuckets'
+
+export { chargeDailyBudget, DAILY_BUCKET_ROWS_WRITTEN_PER_ROW, enforceDailyWriteBudget }
 
 type AnonymousCategory = 'read' | 'write' | 'oauth'
 type Category = AnonymousCategory | 'revocation'
@@ -53,34 +61,9 @@ const IP_PATTERN = /^[0-9a-fA-F:.]{2,45}$/
 
 const DAILY_READ_COST_PER_REQUEST = 200
 
-// Linhas que a gravação do balde diário escreve para cada linha do balde, com a linha
-// e a entrada dela no índice de expiração. A própria gravação não tem como se medir.
-// O valor só entra na linha de escrita, quando a requisição escreveu algo.
-export const DAILY_BUCKET_ROWS_WRITTEN_PER_ROW = 2
 const ANON_LIMITER_ROWS_WRITTEN = 2 * DAILY_BUCKET_ROWS_WRITTEN_PER_ROW
 
 const DAILY_BUDGET_EXEMPT = new Set(['/auth/logout', '/auth/logout-all'])
-
-const DAILY_BUDGET_ERROR =
-  'Você atingiu o limite diário de uso. Tente de novo depois das 21h, horário de Brasília.'
-
-function dailyBudgetRetryAfter(now = Math.floor(Date.now() / 1000)): number {
-  return dayStart(now) + DAY_SECONDS - now
-}
-
-// O lote recusado ainda pode ter saldo para um lote menor, então a mensagem não diz que
-// o limite acabou.
-const DAILY_BATCH_BUDGET_ERROR =
-  'Este lote passa do seu limite diário de escrita. Envie menos palpites ou tente depois das 21h, horário de Brasília.'
-
-function dailyBudgetExceededResponse(
-  c: Context<AppContext>,
-  now = Math.floor(Date.now() / 1000),
-  message = DAILY_BUDGET_ERROR,
-): Response {
-  c.header('Retry-After', String(dailyBudgetRetryAfter(now)))
-  return c.json({ error: message }, 429)
-}
 
 async function dailyBucketKeys(secret: string, userId: string): Promise<DailyKeys> {
   const [read, written] = await Promise.all([
@@ -88,80 +71,6 @@ async function dailyBucketKeys(secret: string, userId: string): Promise<DailyKey
     bucketKey(secret, `d1_written:user:${userId}`),
   ])
   return { read, written }
-}
-
-export async function enforceDailyWriteBudget(
-  c: Context<AppContext>,
-  plannedStatements: number,
-): Promise<Response | null> {
-  if (plannedStatements <= 0) return null
-  const writtenKey = c.get('dailyKeys')?.written
-  const reservation = c.get('dailyReservation')
-  if (!writtenKey || !reservation) return null
-  const db = c.get('limiterDb') ?? c.env.DB
-  const { now } = reservation
-  const extra = plannedStatements - reservation.written
-  if (extra <= 0) return null
-  try {
-    const row = await db
-      .prepare(`UPDATE request_limits SET hits = hits + ?
-      WHERE bucket_key = ? AND window_start = ? AND hits <= ? RETURNING hits`)
-      .bind(extra, writtenKey, dayStart(now), dailyD1Limits(c.env).written - extra)
-      .first()
-    if (!row) {
-      return dailyBudgetExceededResponse(c, now, DAILY_BATCH_BUDGET_ERROR)
-    }
-    reservation.written += extra
-    return null
-  } catch (error) {
-    logError(
-      c.env.AE,
-      'security_storage_error',
-      '[limits] Orçamento diário do D1 indisponível:',
-      error,
-      { blobs: ['request_limits', 'daily_d1'] },
-    )
-    return c.json({ error: 'Controle de requisições indisponível' }, 503)
-  }
-}
-
-export async function chargeDailyBudget(
-  db: D1Database,
-  keys: DailyKeys,
-  usage: D1RowUsage,
-  now = Math.floor(Date.now() / 1000),
-  reservedWritten = 0,
-): Promise<void> {
-  const charges: [key: string, hits: number][] = []
-  if (usage.rowsRead > 0) charges.push([keys.read, usage.rowsRead])
-  const cost =
-    usage.rowsWritten > 0 ? (usage.rowsRead > 0 ? 2 : 1) * DAILY_BUCKET_ROWS_WRITTEN_PER_ROW : 0
-  const written = usage.rowsWritten + cost - reservedWritten
-  if (written) charges.push([keys.written, written])
-  if (charges.length === 0) return
-  await upsertDailyCharges(db, charges, now)
-}
-
-async function upsertDailyCharges(
-  db: D1Database,
-  charges: [key: string, hits: number][],
-  now = Math.floor(Date.now() / 1000),
-): Promise<void> {
-  const start = dayStart(now)
-  const end = start + DAY_SECONDS
-  await db
-    .prepare(
-      `INSERT INTO request_limits (bucket_key, window_start, hits, expires_at)
-      VALUES ${charges.map(() => '(?, ?, ?, ?)').join(', ')}
-      ON CONFLICT (bucket_key) DO UPDATE SET
-        hits = CASE WHEN request_limits.window_start >= excluded.window_start
-          THEN request_limits.hits + excluded.hits ELSE excluded.hits END,
-        window_start = MAX(request_limits.window_start, excluded.window_start),
-        expires_at = MAX(request_limits.expires_at, excluded.expires_at)
-      WHERE request_limits.window_start <= excluded.window_start`,
-    )
-    .bind(...charges.flatMap(([key, hits]) => [key, start, hits, end]))
-    .run()
 }
 
 /**
@@ -434,63 +343,6 @@ export const requestLimits = createMiddleware<AppContext>(async (c, next) => {
     await charge?.settle()
   }
 })
-
-async function settleDailyBudget(
-  c: Context<AppContext>,
-  daily: DailyKeys,
-  usage: D1RowUsage,
-): Promise<void> {
-  const reserved = c.get('dailyReservation')
-  const charge = chargeDailyBudget(
-    c.get('limiterDb') ?? c.env.DB,
-    daily,
-    usage,
-    reserved?.now,
-    reserved?.written,
-  ).catch((error) =>
-    logError(
-      c.env.AE,
-      'security_storage_error',
-      '[limits] Orçamento diário do D1 indisponível:',
-      error,
-      { blobs: ['request_limits', 'daily_d1'] },
-    ),
-  )
-  // A gravação espera a cobrança para que a próxima já encontre o saldo descontado.
-  await deferOrAwait(c, charge)
-}
-
-async function settleAnonymousDailyBudget(
-  c: Context<AppContext>,
-  key: string,
-  written: number,
-  now: number,
-): Promise<void> {
-  if (!written) return
-  const charge = upsertDailyCharges(c.get('limiterDb') ?? c.env.DB, [[key, written]], now).catch(
-    (error) =>
-      logError(
-        c.env.AE,
-        'security_storage_error',
-        '[limits] Orçamento diário do D1 indisponível:',
-        error,
-        { blobs: ['request_limits', 'daily_d1'] },
-      ),
-  )
-  await deferOrAwait(c, charge)
-}
-
-function deferOrAwait(c: Context<AppContext>, task: Promise<unknown>): Promise<void> {
-  if (c.req.method === 'GET' || c.req.method === 'HEAD') {
-    try {
-      c.executionCtx.waitUntil(task)
-      return Promise.resolve()
-    } catch {
-      return task.then(() => undefined)
-    }
-  }
-  return task.then(() => undefined)
-}
 
 function safeOrigin(url: string | undefined): string | null {
   if (!url) return null
