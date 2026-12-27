@@ -130,14 +130,13 @@ export async function chargeDailyBudget(
   keys: DailyKeys,
   usage: D1RowUsage,
   now = Math.floor(Date.now() / 1000),
-  reserved = { read: 0, written: 0 },
+  reservedWritten = 0,
 ): Promise<void> {
   const charges: [key: string, hits: number][] = []
-  const read = usage.rowsRead - reserved.read
-  if (read) charges.push([keys.read, read])
+  if (usage.rowsRead > 0) charges.push([keys.read, usage.rowsRead])
   const cost =
     usage.rowsWritten > 0 ? (usage.rowsRead > 0 ? 2 : 1) * DAILY_BUCKET_ROWS_WRITTEN_PER_ROW : 0
-  const written = usage.rowsWritten + cost - reserved.written
+  const written = usage.rowsWritten + cost - reservedWritten
   if (written) charges.push([keys.written, written])
   if (charges.length === 0) return
   await upsertDailyCharges(db, charges, now)
@@ -337,7 +336,7 @@ async function requestBucket(
 }
 
 type DailyCharge = {
-  budget: (DailyBudget & { reservation: Reservation }) | null
+  budget: (DailyBudget & { reservation?: Reservation }) | null
   settle: () => Promise<void>
 }
 
@@ -354,15 +353,8 @@ async function dailyChargeFor(
     const limits = dailyD1Limits(c.env)
     const exempt = DAILY_BUDGET_EXEMPT.has(c.req.path)
     const isRead = c.req.method === 'GET' || c.req.method === 'HEAD'
-    const reservation = isRead
-      ? { key: keys.read, amount: Math.min(DAILY_READ_COST_PER_REQUEST, limits.read) }
-      : { key: keys.written, amount: 1 }
-    if (!exempt)
-      c.set('dailyReservation', {
-        now,
-        read: isRead ? reservation.amount : 0,
-        written: isRead ? 0 : reservation.amount,
-      })
+    const reservation = exempt || isRead ? undefined : { key: keys.written, amount: 1 }
+    if (reservation) c.set('dailyReservation', { now, written: reservation.amount })
     return {
       budget: exempt ? null : { keys, limits, reservation },
       settle: () => settleDailyBudget(c, keys, withRequestReadCost(usage)),
@@ -454,7 +446,7 @@ async function settleDailyBudget(
     daily,
     usage,
     reserved?.now,
-    reserved,
+    reserved?.written,
   ).catch((error) =>
     logError(
       c.env.AE,

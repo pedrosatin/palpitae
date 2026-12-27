@@ -84,8 +84,10 @@ function reserveAfterMinute(db: D1Database, { key, amount }: Reservation, now: n
 function admissionBudget(budget: DailyBudget, reservation: Reservation): DailyBudget {
   const offset = reservation.amount - 1
   if (!('keys' in budget)) return { ...budget, limit: budget.limit - offset }
-  const kind = reservation.key === budget.keys.read ? 'read' : 'written'
-  return { keys: budget.keys, limits: { ...budget.limits, [kind]: budget.limits[kind] - offset } }
+  return {
+    keys: budget.keys,
+    limits: { ...budget.limits, written: budget.limits.written - offset },
+  }
 }
 
 // Com o orçamento esgotado o balde por minuto não é gravado: a recusa por orçamento só lê.

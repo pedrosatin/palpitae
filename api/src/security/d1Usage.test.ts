@@ -105,7 +105,7 @@ describe('balde diário do D1', () => {
     expect(await consume(day)).toBe('rate')
     expect(hits(sqlite, keys.written)).toEqual({ hits: 1 })
     expect(await consume(day + 86_400)).toBe('ok')
-    await chargeDailyBudget(db, keys, { rowsRead: 0, rowsWritten: 0 }, day, { read: 0, written: 1 })
+    await chargeDailyBudget(db, keys, { rowsRead: 0, rowsWritten: 0 }, day, 1)
     expect(hits(sqlite, keys.written)).toEqual({ hits: 1 })
   })
 

@@ -287,6 +287,35 @@ describe('orçamento diário de linhas do D1 por usuário', () => {
 })
 
 describe('linhas que o balde diário grava', () => {
+  it.each(['GET', 'HEAD'])(
+    '%s autenticado grava só o minuto e o dia, inclusive com saldo existente',
+    async (method) => {
+      freezeAt('2026-11-13T12:00:00Z')
+      const { sqlite, request, waitUntil } = await fixture()
+      sqlite.exec(`
+      CREATE TABLE writes (key TEXT);
+      CREATE TRIGGER count_insert AFTER INSERT ON request_limits BEGIN
+        INSERT INTO writes VALUES (NEW.bucket_key);
+      END;
+      CREATE TRIGGER count_update AFTER UPDATE ON request_limits BEGIN
+        INSERT INTO writes VALUES (NEW.bucket_key);
+      END;
+    `)
+      const counts = []
+      for (let i = 0; i < 2; i++) {
+        expect((await request('/auth/me', 'heavy', method)).status).toBe(200)
+        await Promise.all(waitUntil.mock.calls.map(([task]) => task))
+        counts.push(
+          sqlite.prepare('SELECT count(*) AS n, count(DISTINCT key) AS keys FROM writes').get(),
+        )
+      }
+      expect(counts).toEqual([
+        { n: 2, keys: 2 },
+        { n: 4, keys: 2 },
+      ])
+    },
+  )
+
   it('GET só de leitura não grava a linha de escrita nem gasta o orçamento de escrita', async () => {
     freezeAt('2026-11-13T12:00:00Z')
     const { rows, request, dailyHits } = await fixture({
