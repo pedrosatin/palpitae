@@ -472,7 +472,9 @@ describe('fetchEspnScoreboard com o gate do orçamento compartilhado', () => {
         reserve: vi.fn(async () => {
           reserveCalls += 1
           if (reserveCalls === 1) {
-            await new Promise((resolve) => setTimeout(resolve, ESPN_MIN_INTERVAL_MS + 200))
+            await new Promise<void>((resolve) => {
+              setTimeout(resolve, ESPN_MIN_INTERVAL_MS + 200)
+            })
           }
         }),
         note: vi.fn(async () => null),
