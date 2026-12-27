@@ -13,6 +13,7 @@ const defaultProps = {
   isOpen: true,
   onClose: vi.fn(),
   onJoined: vi.fn(),
+  onJoinedAfterClose: vi.fn(),
 }
 
 describe('JoinGroupModal', () => {
@@ -384,15 +385,16 @@ describe('JoinGroupModal', () => {
       expect(fetchSpy).not.toHaveBeenCalled()
     })
 
-    it('ignora resposta de POST que resolve depois de fechar o modal', async () => {
+    it('avisa que a entrada terminou depois de fechar o modal, sem reabrir o sucesso', async () => {
       let resolvePost!: (res: Response) => void
       vi.spyOn(globalThis, 'fetch').mockImplementationOnce(
         () => new Promise<Response>((r) => { resolvePost = r }),
       )
       const onClose = vi.fn()
       const onJoined = vi.fn()
+      const onJoinedAfterClose = vi.fn()
 
-      render(<JoinGroupModal isOpen onClose={onClose} onJoined={onJoined} />)
+      render(<JoinGroupModal isOpen {...{ onClose, onJoined, onJoinedAfterClose }} />)
       await userEvent.type(screen.getByRole('textbox'), 'ABCD-EF23')
       await userEvent.click(screen.getByRole('button', { name: 'Entrar' }))
       await userEvent.click(screen.getByRole('button', { name: /Fechar/i }))
@@ -410,6 +412,8 @@ describe('JoinGroupModal', () => {
       })
 
       expect(onJoined).not.toHaveBeenCalled()
+      expect(onJoinedAfterClose).toHaveBeenCalledTimes(1)
+      expect(screen.queryByText('Você entrou no grupo!')).not.toBeInTheDocument()
     })
   })
 })

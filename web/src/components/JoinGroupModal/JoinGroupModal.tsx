@@ -21,6 +21,7 @@ interface JoinGroupModalProps {
   isOpen: boolean
   onClose: () => void
   onJoined: (group: JoinedGroup) => void
+  onJoinedAfterClose: () => void
   initialCode?: string
   autoSubmit?: boolean
 }
@@ -31,7 +32,7 @@ function joinEntryMethod(fromLink: boolean, inviteCode: string): JoinGroupEntryM
 }
 
 type JoinOutcome =
-  | { ok: true; group: JoinedGroup; entryMethod: ReturnType<typeof joinEntryMethod> }
+  | { ok: true; group: JoinedGroup }
   | { ok: false; error: string }
 
 async function postJoinGroup(rawCode: string, initialCode: string): Promise<JoinOutcome> {
@@ -49,7 +50,10 @@ async function postJoinGroup(rawCode: string, initialCode: string): Promise<Join
     }
     const data = (await res.json()) as { group?: JoinedGroup }
     if (!data.group) return { ok: false, error: 'Erro ao entrar no grupo' }
-    return { ok: true, group: data.group, entryMethod }
+    trackEvent('submit_entrar_grupo')
+    trackJoinGroup(entryMethod)
+    if (entryMethod === 'convite_link') forgetInviteDocument()
+    return { ok: true, group: data.group }
   } catch {
     return { ok: false, error: CONNECTION_ERROR }
   }
@@ -59,6 +63,7 @@ export default function JoinGroupModal({
   isOpen,
   onClose,
   onJoined,
+  onJoinedAfterClose,
   initialCode = '',
   autoSubmit = false,
 }: JoinGroupModalProps) {
@@ -88,16 +93,16 @@ export default function JoinGroupModal({
     setSubmitting(true)
 
     const outcome = await postJoinGroup(rawCode, initialCode)
-    if (submitGenRef.current !== gen) return
-
-    setSubmitting(false)
+    const dismissed = submitGenRef.current !== gen
+    if (!dismissed) setSubmitting(false)
     if (!outcome.ok) {
-      setError(outcome.error)
+      if (!dismissed) setError(outcome.error)
       return
     }
-    trackEvent('submit_entrar_grupo')
-    trackJoinGroup(outcome.entryMethod)
-    if (outcome.entryMethod === 'convite_link') forgetInviteDocument()
+    if (dismissed) {
+      onJoinedAfterClose()
+      return
+    }
     setJoined(outcome.group)
     onJoined(outcome.group)
   }

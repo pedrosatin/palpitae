@@ -403,6 +403,7 @@ export default function DashboardPage({ user, onLogout }: DashboardPageProps) {
         isOpen={joinOpen}
         onClose={closeJoinGroup}
         onJoined={handleGroupJoined}
+        onJoinedAfterClose={() => void queryClient.invalidateQueries({ queryKey: groupsQueryKey })}
         initialCode={pendingInvite}
         autoSubmit={autoJoin && !!pendingInvite}
       />

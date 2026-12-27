@@ -91,7 +91,12 @@ function GroupPageFrame({ user, onLogout, renderHeader, modals, children }: Grou
         onClose={() => setCreateOpen(false)}
         onCreated={openGroup}
       />
-      <JoinGroupModal isOpen={joinOpen} onClose={() => setJoinOpen(false)} onJoined={openGroup} />
+      <JoinGroupModal
+        isOpen={joinOpen}
+        onClose={() => setJoinOpen(false)}
+        onJoined={openGroup}
+        onJoinedAfterClose={() => void queryClient.invalidateQueries({ queryKey: groupsQueryKey })}
+      />
       {modals}
     </>
   )
