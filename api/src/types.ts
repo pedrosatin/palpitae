@@ -74,6 +74,7 @@ type Variables = {
   session?: SessionState
   limiterDb?: D1Database
   dailyKeys?: DailyKeys
+  dailyReservation?: { now: number; written: number }
 }
 
 export type AppContext = {

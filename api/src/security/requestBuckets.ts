@@ -3,9 +3,7 @@ export const DAY_SECONDS = 86_400
 
 export type DailyKeys = { read: string; written: string }
 export type DailyLimits = { read: number; written: number }
-export type DailyBudget =
-  | { keys: DailyKeys; limits: DailyLimits }
-  | { key: string; limit: number }
+export type DailyBudget = { keys: DailyKeys; limits: DailyLimits } | { key: string; limit: number }
 
 export function dayStart(now: number): number {
   return Math.floor(now / DAY_SECONDS) * DAY_SECONDS
@@ -67,15 +65,43 @@ function consumeStatement(
     .bind(key, windowStart, windowStart + WINDOW_SECONDS, ...budgetBinds, limit)
 }
 
+export type Reservation = { key: string; amount: number }
+
+function reserveAfterMinute(db: D1Database, { key, amount }: Reservation, now: number) {
+  const start = dayStart(now)
+  return db
+    .prepare(`INSERT INTO request_limits (bucket_key, window_start, hits, expires_at)
+    SELECT ?, ?, ?, ? WHERE changes() = 1
+    ON CONFLICT (bucket_key) DO UPDATE SET
+      hits = CASE WHEN request_limits.window_start >= excluded.window_start
+        THEN request_limits.hits + excluded.hits ELSE excluded.hits END,
+      window_start = MAX(request_limits.window_start, excluded.window_start),
+      expires_at = MAX(request_limits.expires_at, excluded.expires_at)
+    RETURNING hits`)
+    .bind(key, start, amount, start + DAY_SECONDS)
+}
+
+function admissionBudget(budget: DailyBudget, reservation: Reservation): DailyBudget {
+  const offset = reservation.amount - 1
+  if (!('keys' in budget)) return { ...budget, limit: budget.limit - offset }
+  return {
+    keys: budget.keys,
+    limits: { ...budget.limits, written: budget.limits.written - offset },
+  }
+}
+
 // Com o orçamento esgotado o balde por minuto não é gravado: a recusa por orçamento só lê.
 export async function consumeWithinBudget(
   db: D1Database,
-  budget: DailyBudget | null,
+  daily: (DailyBudget & { reservation?: Reservation }) | null,
   key: string,
   limit: number,
   now: number,
 ): Promise<'ok' | 'budget' | 'rate'> {
-  if (!budget) return (await consumeLimit(db, key, limit, now)) ? 'ok' : 'rate'
+  if (!daily) return (await consumeLimit(db, key, limit, now)) ? 'ok' : 'rate'
+  const { reservation } = daily
+  const budget = reservation ? admissionBudget(daily, reservation) : daily
+  if ('key' in budget && budget.limit <= 0) return 'budget'
   const readBudget =
     'keys' in budget
       ? db
@@ -90,9 +116,10 @@ export async function consumeWithinBudget(
       WHERE bucket_key = ? AND window_start >= ?`,
           )
           .bind(budget.key, dayStart(now))
-  const [spent, consumed] = await db.batch<{ bucket_key: string; hits: number }>([
+  const [spent, consumed, reserved] = await db.batch<{ bucket_key: string; hits: number }>([
     readBudget,
     consumeStatement(db, key, limit, now, budget),
+    ...(reservation ? [reserveAfterMinute(db, reservation, now)] : []),
   ])
   const exhausted =
     'keys' in budget
@@ -103,5 +130,7 @@ export async function consumeWithinBudget(
         )
       : spent.results.some((row) => row.hits >= budget.limit)
   if (exhausted) return 'budget'
-  return withinLimit(consumed.results[0], limit) ? 'ok' : 'rate'
+  if (!withinLimit(consumed.results[0], limit)) return 'rate'
+  if (reservation && !reserved?.results.length) throw new Error('D1 reservation failed')
+  return 'ok'
 }

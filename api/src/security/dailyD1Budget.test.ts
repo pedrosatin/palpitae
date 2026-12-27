@@ -287,6 +287,35 @@ describe('orçamento diário de linhas do D1 por usuário', () => {
 })
 
 describe('linhas que o balde diário grava', () => {
+  it.each(['GET', 'HEAD'])(
+    '%s autenticado grava só o minuto e o dia, inclusive com saldo existente',
+    async (method) => {
+      freezeAt('2026-11-13T12:00:00Z')
+      const { sqlite, request, waitUntil } = await fixture()
+      sqlite.exec(`
+      CREATE TABLE writes (key TEXT);
+      CREATE TRIGGER count_insert AFTER INSERT ON request_limits BEGIN
+        INSERT INTO writes VALUES (NEW.bucket_key);
+      END;
+      CREATE TRIGGER count_update AFTER UPDATE ON request_limits BEGIN
+        INSERT INTO writes VALUES (NEW.bucket_key);
+      END;
+    `)
+      const counts = []
+      for (let i = 0; i < 2; i++) {
+        expect((await request('/auth/me', 'heavy', method)).status).toBe(200)
+        await Promise.all(waitUntil.mock.calls.map(([task]) => task))
+        counts.push(
+          sqlite.prepare('SELECT count(*) AS n, count(DISTINCT key) AS keys FROM writes').get(),
+        )
+      }
+      expect(counts).toEqual([
+        { n: 2, keys: 2 },
+        { n: 4, keys: 2 },
+      ])
+    },
+  )
+
   it('GET só de leitura não grava a linha de escrita nem gasta o orçamento de escrita', async () => {
     freezeAt('2026-11-13T12:00:00Z')
     const { rows, request, dailyHits } = await fixture({
@@ -393,10 +422,52 @@ describe('custo fixo de leituras baratas e orçamento diário anônimo', () => {
         },
       }),
       env,
-      { waitUntil: vi.fn(), passThroughOnException: vi.fn(), props: {} } as unknown as ExecutionContext,
+      {
+        waitUntil: vi.fn(),
+        passThroughOnException: vi.fn(),
+        props: {},
+      } as unknown as ExecutionContext,
     )
     expect(logoutAll.status).toBe(200)
     expect((await request('/groups', 'heavy')).status).toBe(401)
+  })
+
+  it('reserva o último saldo anônimo antes de liberar duas chamadas simultâneas', async () => {
+    const { env, sqlite } = await fixture({ D1_DAILY_ROWS_WRITTEN_PER_ANON: '4' })
+    const batch = env.DB.batch.bind(env.DB)
+    let release!: () => void
+    const barrier = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let arrivals = 0
+    const synchronizedBatch = async <T>(statements: D1PreparedStatement[]) => {
+      const result = await batch<T>(statements)
+      if (++arrivals === 2) release()
+      await barrier
+      return result
+    }
+    env.DB = new Proxy(env.DB, {
+      get: (target, prop) => (prop === 'batch' ? synchronizedBatch : Reflect.get(target, prop)),
+    })
+    const pending: Promise<unknown>[] = []
+    const ctx = {
+      waitUntil: (task: Promise<unknown>) => pending.push(task),
+    } as unknown as ExecutionContext
+    const get = () =>
+      worker.fetch(
+        new Request('https://api.palpitae.com.br/public/competitions', {
+          headers: { 'CF-Connecting-IP': '198.51.100.1' },
+        }),
+        env,
+        ctx,
+      )
+    const responses = await Promise.all([get(), get()])
+    await Promise.all(pending)
+    expect(responses.map((r) => r.status).sort((a, b) => a - b)).toEqual([200, 429])
+    const key = await bucketKey(env.JWT_SECRET, 'd1_written:ip:198.51.100.1')
+    expect(sqlite.prepare('SELECT hits FROM request_limits WHERE bucket_key = ?').get(key)).toEqual(
+      { hits: 4 },
+    )
   })
 
   it('corta cliente anônimo direto no orçamento diário sem afetar outro IP e libera na virada', async () => {
@@ -439,9 +510,11 @@ describe('custo fixo de leituras baratas e orçamento diário anônimo', () => {
     const minuteKey = await bucketKey(env.JWT_SECRET, 'read:ip:198.51.100.1')
     const dailyKey = await bucketKey(env.JWT_SECRET, 'd1_written:ip:198.51.100.1')
     const readHits = (key: string) =>
-      (sqlite.prepare('SELECT hits FROM request_limits WHERE bucket_key = ?').get(key) as {
-        hits: number
-      }).hits
+      (
+        sqlite.prepare('SELECT hits FROM request_limits WHERE bucket_key = ?').get(key) as {
+          hits: number
+        }
+      ).hits
     const minuteBefore = readHits(minuteKey)
     const dailyBefore = readHits(dailyKey)
     expect((await anon('198.51.100.1')).status).toBe(429)
