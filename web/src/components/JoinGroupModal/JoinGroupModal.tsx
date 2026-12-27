@@ -21,6 +21,7 @@ interface JoinGroupModalProps {
   isOpen: boolean
   onClose: () => void
   onJoined: (group: JoinedGroup) => void
+  onJoinedAfterClose: () => void
   initialCode?: string
   autoSubmit?: boolean
 }
@@ -30,10 +31,39 @@ function joinEntryMethod(fromLink: boolean, inviteCode: string): JoinGroupEntryM
   return wasInviteDocumentOpened(inviteCode) ? 'convite_link' : 'convite_antigo'
 }
 
+type JoinOutcome =
+  | { ok: true; group: JoinedGroup }
+  | { ok: false; error: string }
+
+async function postJoinGroup(rawCode: string, initialCode: string): Promise<JoinOutcome> {
+  const invite_code = parseInviteCode(rawCode)
+  const fromLink = initialCode !== '' && parseInviteCode(initialCode) === invite_code
+  const entryMethod = joinEntryMethod(fromLink, invite_code)
+  try {
+    const res = await apiFetch(buildApiUrl('/groups/join'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ invite_code, entry_method: entryMethod }),
+    })
+    if (!res.ok) {
+      return { ok: false, error: await readApiError(res, 'Erro ao entrar no grupo') }
+    }
+    const data = (await res.json()) as { group?: JoinedGroup }
+    if (!data.group) return { ok: false, error: 'Erro ao entrar no grupo' }
+    trackEvent('submit_entrar_grupo')
+    trackJoinGroup(entryMethod)
+    if (entryMethod === 'convite_link') forgetInviteDocument()
+    return { ok: true, group: data.group }
+  } catch {
+    return { ok: false, error: CONNECTION_ERROR }
+  }
+}
+
 export default function JoinGroupModal({
   isOpen,
   onClose,
   onJoined,
+  onJoinedAfterClose,
   initialCode = '',
   autoSubmit = false,
 }: JoinGroupModalProps) {
@@ -42,8 +72,10 @@ export default function JoinGroupModal({
   const [error, setError] = useState<string | null>(null)
   const [joined, setJoined] = useState<JoinedGroup | null>(null)
   const autoSubmitted = useRef(false)
+  const submitGenRef = useRef(0)
 
   function reset() {
+    submitGenRef.current += 1
     setCode(initialCode)
     setError(null)
     setJoined(null)
@@ -56,36 +88,23 @@ export default function JoinGroupModal({
   }
 
   async function submitCode(rawCode: string) {
+    const gen = ++submitGenRef.current
     setError(null)
     setSubmitting(true)
 
-    const invite_code = parseInviteCode(rawCode)
-    const fromLink = initialCode !== '' && parseInviteCode(initialCode) === invite_code
-    const entry_method = joinEntryMethod(fromLink, invite_code)
-
-    try {
-      const res = await apiFetch(buildApiUrl('/groups/join'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ invite_code, entry_method }),
-      })
-
-      if (!res.ok) {
-        setError(await readApiError(res, 'Erro ao entrar no grupo'))
-        return
-      }
-      const data = (await res.json()) as { group?: JoinedGroup }
-
-      trackEvent('submit_entrar_grupo')
-      trackJoinGroup(entry_method)
-      if (entry_method === 'convite_link') forgetInviteDocument()
-      setJoined(data.group!)
-      onJoined(data.group!)
-    } catch {
-      setError(CONNECTION_ERROR)
-    } finally {
-      setSubmitting(false)
+    const outcome = await postJoinGroup(rawCode, initialCode)
+    const dismissed = submitGenRef.current !== gen
+    if (!dismissed) setSubmitting(false)
+    if (!outcome.ok) {
+      if (!dismissed) setError(outcome.error)
+      return
     }
+    if (dismissed) {
+      onJoinedAfterClose()
+      return
+    }
+    setJoined(outcome.group)
+    onJoined(outcome.group)
   }
 
   function handleSubmit(e: React.FormEvent) {

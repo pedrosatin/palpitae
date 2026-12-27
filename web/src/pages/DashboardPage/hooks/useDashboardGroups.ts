@@ -17,7 +17,9 @@ interface UseDashboardGroupsParams {
 export function useDashboardGroups({ userId, normalizedPendingInvite }: UseDashboardGroupsParams) {
   const location = useLocation()
   const queryClient = useQueryClient()
-  const [joinOpen, setJoinOpen] = useState(false)
+  const [joinOpen, setJoinOpen] = useState(
+    () => (location.state as { openModal?: string } | null)?.openModal === 'join',
+  )
   const [matchedInviteGroupId, setMatchedInviteGroupId] = useState<string | null>(null)
   const [queryInvite, setQueryInvite] = useState(normalizedPendingInvite)
   const prevUserIdRef = useRef(userId)

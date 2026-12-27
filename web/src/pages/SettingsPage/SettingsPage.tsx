@@ -191,8 +191,8 @@ export default function SettingsPage({ user, onLogout, onLogoutAll }: SettingsPa
       <SkipLink />
       <Header
         user={user}
-        onCreateGroup={() => navigate('/')}
-        onJoinGroup={() => navigate('/')}
+        onCreateGroup={() => { void navigate('/', { state: { openModal: 'create' } }) }}
+        onJoinGroup={() => { void navigate('/', { state: { openModal: 'join' } }) }}
         onLogout={onLogout}
       />
 

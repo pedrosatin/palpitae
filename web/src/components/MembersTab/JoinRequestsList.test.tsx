@@ -80,4 +80,38 @@ describe('JoinRequestsList', () => {
     await waitFor(() => expect(document.activeElement).toBe(emptyFocusRef.current))
     emptyFocusRef.current.remove()
   })
+
+  it('mantém ambos os pedidos desabilitados enquanto duas decisões estão em voo', async () => {
+    const request = (id: string, name: string) => ({
+      id,
+      user_id: `u-${id}`,
+      display_name: name,
+      avatar_url: null,
+      created_at: '2026-11-18T12:00:00Z',
+    })
+    let resolveFirst!: (res: Response) => void
+    let resolveSecond!: (res: Response) => void
+    vi.mocked(apiFetch)
+      .mockResolvedValueOnce(Response.json({ requests: [request('req1', 'Carla'), request('req2', 'Davi')] }))
+      .mockImplementationOnce(() => new Promise<Response>((r) => { resolveFirst = r }))
+      .mockImplementationOnce(() => new Promise<Response>((r) => { resolveSecond = r }))
+
+    renderWithQuery(<JoinRequestsList groupId="g1" />)
+    expect(await screen.findByText('Carla')).toBeInTheDocument()
+
+    const approveButtons = screen.getAllByRole('button', { name: 'Aprovar' })
+    await userEvent.click(approveButtons[0])
+    expect(approveButtons[0]).toBeDisabled()
+
+    await userEvent.click(approveButtons[1])
+    expect(approveButtons[0]).toBeDisabled()
+    expect(approveButtons[1]).toBeDisabled()
+
+    resolveFirst(Response.json({ group: { id: 'g1', name: 'Firma' } }))
+    await waitFor(() => expect(screen.queryByText('Carla')).not.toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'Aprovar' })).toBeDisabled()
+
+    resolveSecond(Response.json({ group: { id: 'g1', name: 'Firma' } }))
+    await waitFor(() => expect(screen.queryByText('Davi')).not.toBeInTheDocument())
+  })
 })

@@ -74,10 +74,83 @@ export function useJoinRequests(groupId: string, refetchOnMount = true, enabled 
   })
 }
 
+function removeExitingEntry(
+  prev: Map<string, ExitingEntry>,
+  requestId: string,
+): Map<string, ExitingEntry> {
+  if (!prev.has(requestId)) return prev
+  const next = new Map(prev)
+  next.delete(requestId)
+  return next
+}
+
+function updateIdSet(prev: ReadonlySet<string>, id: string, add: boolean): ReadonlySet<string> {
+  if (add ? prev.has(id) : !prev.has(id)) return prev
+  const next = new Set(prev)
+  if (add) next.add(id)
+  else next.delete(id)
+  return next
+}
+
+function JoinRequestRowItem({
+  request,
+  exiting,
+  collapseRow,
+  busy,
+  onDecide,
+  onFinishExit,
+}: {
+  request: JoinRequestItem
+  exiting: boolean
+  collapseRow: boolean
+  busy: boolean
+  onDecide: (requestId: string, action: 'approve' | 'reject') => void
+  onFinishExit: (requestId: string) => void
+}) {
+  return (
+    <li
+      className={styles.requestRow}
+      data-request-row={exiting ? undefined : ''}
+    >
+      <Collapse open={!collapseRow} onExited={() => onFinishExit(request.id)}>
+        <RequestRow
+          avatar={<Avatar name={request.display_name} src={request.avatar_url} />}
+          info={
+            <span className={styles.name} title={request.display_name}>
+              {request.display_name}
+            </span>
+          }
+          actions={
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busy || exiting}
+                data-decision="reject"
+                onClick={() => onDecide(request.id, 'reject')}
+              >
+                Recusar
+              </Button>
+              <Button
+                size="sm"
+                disabled={busy || exiting}
+                data-decision="approve"
+                onClick={() => onDecide(request.id, 'approve')}
+              >
+                Aprovar
+              </Button>
+            </>
+          }
+        />
+      </Collapse>
+    </li>
+  )
+}
+
 export default function JoinRequestsList({ groupId, onDecided, emptyFocusRef }: JoinRequestsListProps) {
   const queryClient = useQueryClient()
   const query = useJoinRequests(groupId, false)
-  const [busyId, setBusyId] = useState<string | null>(null)
+  const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set())
   const [exitingById, setExitingById] = useState<Map<string, ExitingEntry>>(() => new Map())
   const lastCountRef = useRef(0)
   const listRef = useRef<HTMLUListElement>(null)
@@ -122,24 +195,20 @@ export default function JoinRequestsList({ groupId, onDecided, emptyFocusRef }: 
     onError: (e: unknown) => {
       alert(e instanceof Error ? e.message : 'Não foi possível decidir o pedido')
     },
-    onSettled: () => {
-      setBusyId(null)
+    onSettled: (_data, _error, { requestId }) => {
+      setBusyIds((prev) => updateIdSet(prev, requestId, false))
     },
   })
 
   function decide(requestId: string, action: 'approve' | 'reject') {
+    if (busyIds.has(requestId)) return
     trackEvent(action === 'approve' ? 'click_members_aprovar_pedido' : 'click_members_recusar_pedido')
-    setBusyId(requestId)
+    setBusyIds((prev) => updateIdSet(prev, requestId, true))
     decideMutation.mutate({ requestId, action })
   }
 
   function finishRowExit(requestId: string) {
-    setExitingById((prev) => {
-      if (!prev.has(requestId)) return prev
-      const next = new Map(prev)
-      next.delete(requestId)
-      return next
-    })
+    setExitingById((prev) => removeExitingEntry(prev, requestId))
   }
 
   function finishSectionExit() {
@@ -182,45 +251,16 @@ export default function JoinRequestsList({ groupId, onDecided, emptyFocusRef }: 
         <ul ref={listRef} className={styles.requestsList}>
           {rendered.map((request) => {
             const exiting = exitingById.has(request.id)
-            const collapseRow = hasActive && exiting
             return (
-              <li
+              <JoinRequestRowItem
                 key={request.id}
-                className={styles.requestRow}
-                data-request-row={exiting ? undefined : ''}
-              >
-                <Collapse open={!collapseRow} onExited={() => finishRowExit(request.id)}>
-                  <RequestRow
-                    avatar={<Avatar name={request.display_name} src={request.avatar_url} />}
-                    info={
-                      <span className={styles.name} title={request.display_name}>
-                        {request.display_name}
-                      </span>
-                    }
-                    actions={
-                      <>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={busyId === request.id || exiting}
-                          data-decision="reject"
-                          onClick={() => decide(request.id, 'reject')}
-                        >
-                          Recusar
-                        </Button>
-                        <Button
-                          size="sm"
-                          disabled={busyId === request.id || exiting}
-                          data-decision="approve"
-                          onClick={() => decide(request.id, 'approve')}
-                        >
-                          Aprovar
-                        </Button>
-                      </>
-                    }
-                  />
-                </Collapse>
-              </li>
+                request={request}
+                exiting={exiting}
+                collapseRow={hasActive && exiting}
+                busy={busyIds.has(request.id)}
+                onDecide={decide}
+                onFinishExit={finishRowExit}
+              />
             )
           })}
         </ul>
