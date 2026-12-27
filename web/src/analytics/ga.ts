@@ -176,6 +176,7 @@ export const EVENT_ALLOWED_PARAMS: Record<string, readonly string[]> = {
   click_modal_fechar: ['modal'],
   entrar_origem: ['origem'],
   login: ['method', 'origem'],
+  passkey_quick_signin: ['result'],
   share_invite: ['method', 'context'],
   join_group: ['entry_method'],
   join_request: [],

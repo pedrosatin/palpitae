@@ -92,7 +92,7 @@ export function captureEntryOrigin(
 /** Abrir um convite vale mais que a chegada da aba, mesmo depois de outra origem. */
 export function captureInviteEntry(pathname: string, search: string): void {
   const code = pathname.startsWith(INVITE_PATH_PREFIX)
-    ? pathname.slice(INVITE_PATH_PREFIX.length)
+    ? pathname.slice(INVITE_PATH_PREFIX.length).replace(/\/+$/, '')
     : new URLSearchParams(search).get('convite')
   if (normalizeInviteCode(code)) writeEntry('convite')
 }

@@ -333,5 +333,17 @@ describe('ga', () => {
         ['event', 'page_view', { ...page, page_referrer: 'https://x.test/' }],
       ])
     })
+
+    it('preserves result on passkey_quick_signin events', async () => {
+      const { initGa, trackEvent } = await import('./ga')
+      initGa()
+      window.dataLayer = []
+      trackEvent('passkey_quick_signin', { result: 'success' })
+      trackEvent('passkey_quick_signin', { result: 'fallback' })
+      expect(calls()).toEqual([
+        ['event', 'passkey_quick_signin', { result: 'success' }],
+        ['event', 'passkey_quick_signin', { result: 'fallback' }],
+      ])
+    })
   })
 })
