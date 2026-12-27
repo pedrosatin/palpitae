@@ -23,12 +23,12 @@ export function setKnownSession(known: boolean) {
 }
 
 export function rejectedSession(status: number) {
-  if (status === 401) clearVisitShapes()
+  if (status === 401) setKnownSession(false)
   return new Error('unauthenticated')
 }
 
 export function forgetVisitShapesOnExpiry() {
   if (typeof window === 'undefined') return
-  window.addEventListener(SESSION_EXPIRED_EVENT, clearVisitShapes)
+  window.addEventListener(SESSION_EXPIRED_EVENT, () => setKnownSession(false))
   stopVisitShapesEndedElsewhere()
 }

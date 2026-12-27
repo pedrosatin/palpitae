@@ -76,14 +76,17 @@ async function applyClassifiedRescore(
     .bind(...values, group.id)
 
   for (let attempt = 0; attempt < 3; attempt++) {
-    const { statements, updatedPredictions } = await planClassifiedRuleChange(
+    const { statements, updatedPredictions, leaderboardRows } = await planClassifiedRuleChange(
       db,
       group.id,
       group.competition_id,
       pointsClassified,
     )
     const [snapshotGuard, ...scoringUpdates] = statements
-    const budgetError = await enforceDailyWriteBudget(c, updatedPredictions + 2)
+    const budgetError = await enforceDailyWriteBudget(
+      c,
+      updatedPredictions + leaderboardRows + 1,
+    )
     if (budgetError) return budgetError
     try {
       const batch = snapshotGuard
