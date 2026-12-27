@@ -343,10 +343,12 @@ export function usePredictionsSave({
   function expected(matchId: string) {
     const match = roundMatches.find((m) => m.id === matchId)
     if (!match) throw new Error('Jogo fora da rodada')
+    const pick = predictions.get(matchId)
+    if (pick && pick.revision === undefined) return undefined
     return {
       home_team_id: match.home_team_id,
       away_team_id: match.away_team_id,
-      revision: predictions.get(matchId)?.revision ?? 0,
+      revision: pick?.revision ?? 0,
     }
   }
 

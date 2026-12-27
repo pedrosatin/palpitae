@@ -65,3 +65,40 @@ export function guardedUpsertParams(row: {
     row.expected?.revision ?? null,
   ]
 }
+
+export type PlannedPick = {
+  id: string
+  expected: ExpectedPrediction
+  home: number
+  away: number
+  penalty: PenaltyWinner | null
+}
+
+type WriteResult = 'locked' | 'saved' | 'conflict'
+
+export async function classifyRefusals(
+  db: D1Database,
+  userId: string,
+  groupId: string,
+  picks: PlannedPick[],
+) {
+  if (!picks.length) return new Map<string, WriteResult>()
+  const { results } = await db
+    .prepare(
+      `SELECT m.id, CASE
+       WHEN ${lockedSql('m', SQL_NOW)} THEN 'locked'
+       WHEN m.home_team_id = json_extract(j.value, '$.expected.home_team_id')
+        AND m.away_team_id = json_extract(j.value, '$.expected.away_team_id')
+        AND p.revision = json_extract(j.value, '$.expected.revision') + 1
+        AND p.needs_review = 0
+        AND p.predicted_home_score = json_extract(j.value, '$.home')
+        AND p.predicted_away_score = json_extract(j.value, '$.away')
+        AND p.predicted_penalty_winner IS json_extract(j.value, '$.penalty') THEN 'saved'
+       ELSE 'conflict' END AS result
+     FROM json_each(?) j JOIN matches m ON m.id = json_extract(j.value, '$.id')
+     LEFT JOIN predictions p ON p.match_id = m.id AND p.user_id = ? AND p.group_id = ?`,
+    )
+    .bind(JSON.stringify(picks), userId, groupId)
+    .all<{ id: string; result: WriteResult }>()
+  return new Map(results.map((row) => [row.id, row.result]))
+}

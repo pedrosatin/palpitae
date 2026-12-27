@@ -24,7 +24,12 @@ import {
   memberDisplaySql,
 } from '../groups/membership'
 import { notBannedSql } from '../groups/ranking'
-import { guardedUpsertParams, prepareGuardedUpsert } from './guardedUpsert'
+import {
+  type PlannedPick,
+  classifyRefusals,
+  guardedUpsertParams,
+  prepareGuardedUpsert,
+} from './guardedUpsert'
 import { handleImportPost, importJsonValidator } from './importHttp'
 import { doubleMatchRouter } from './doubleMatch'
 import { fetchImportSources } from './importPredictions'
@@ -829,6 +834,17 @@ router.put(
       )
       .run()
     if (written.meta.changes === 0 && expected) {
+      const result = await classifyRefusals(db, userId, group_id, [
+        {
+          id: match_id,
+          expected,
+          home: predicted_home_score,
+          away: predicted_away_score,
+          penalty: penaltyWinner,
+        },
+      ])
+      if (result.get(match_id) === 'saved') return c.json({ ok: true })
+      if (result.get(match_id) === 'locked') return c.json(LOCKED_ERROR, 422)
       return c.json(
         { error: 'O jogo ou o palpite mudou. Recarregue a página antes de salvar.' },
         409,
@@ -916,6 +932,7 @@ function buildBulkPutStatements(
 
   const penaltyPhasesCache = new Map<string, string[]>()
 
+  const picks: PlannedPick[] = []
   const insertStmt = prepareGuardedUpsert(db)
 
   for (const [matchId, matchData] of byMatch.entries()) {
@@ -968,10 +985,11 @@ function buildBulkPutStatements(
         }),
       ),
     )
+    picks.push({ id: matchId, expected: matchData.expected, home, away, penalty: penaltyWinner })
     saved.push(matchId)
   }
 
-  return { saved, locked, notFound, invalidPenalty, statements }
+  return { saved, locked, notFound, invalidPenalty, statements, picks }
 }
 
 /**
@@ -1044,6 +1062,7 @@ async function handleBulkPut(
 
   const {
     saved: planned,
+    picks,
     locked,
     notFound,
     invalidPenalty,
@@ -1069,12 +1088,17 @@ async function handleBulkPut(
     const budgetError = await enforceDailyWriteBudget(c, statements.length)
     if (budgetError) return budgetError
     const written = await db.batch(statements)
-    saved = planned.filter((_, i) => written[i].meta.changes !== 0)
-    planned.forEach((id, i) => {
-      if (written[i].meta.changes === 0) {
-        if (byMatch.get(id)?.expected) conflicts.push(id)
-        else locked.push(id)
-      }
+    const results = await classifyRefusals(
+      db,
+      userId,
+      group_id,
+      picks.filter((pick, i) => pick.expected && written[i].meta.changes === 0),
+    )
+    saved = planned.filter((id, i) => {
+      if (written[i].meta.changes !== 0 || results.get(id) === 'saved') return true
+      if (byMatch.get(id)?.expected && results.get(id) !== 'locked') conflicts.push(id)
+      else locked.push(id)
+      return false
     })
     if (saved.length > 0) {
       logEvent(c.env.AE, 'prediction_saved', {

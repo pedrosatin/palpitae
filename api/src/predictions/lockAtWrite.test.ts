@@ -241,3 +241,19 @@ it('troca mantém placar e pede revisão até confirmar', async () => {
   await put('m1', 2, 0)
   expect(row()).toEqual({ needs_review: 0 })
 })
+
+it('reconhece o mesmo envio após perder a resposta sem avançar a versão de novo', async () => {
+  const { send, sqlite } = setup()
+  const save = () => send('', { group_id: 'g', ...pick })
+  expect((await save()).status).toBe(200)
+  expect((await save()).status).toBe(200)
+  const bulk = await send('/bulk', { group_id: 'g', predictions: [pick] })
+  expect(await bulk.json()).toMatchObject({ saved: ['m1'] })
+  expect(sqlite.prepare('SELECT revision FROM predictions').get()?.revision).toBe(1)
+})
+
+it('trava durante a gravação ainda é bloqueio com versão', async () => {
+  const { send, sqlite, hooks } = setup()
+  hooks.beforeWrite = () => sqlite.exec("UPDATE matches SET status='live' WHERE id='m1'")
+  expect((await send('', { group_id: 'g', ...pick })).status).toBe(422)
+})
