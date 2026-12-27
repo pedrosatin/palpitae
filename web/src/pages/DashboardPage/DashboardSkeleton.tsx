@@ -103,7 +103,7 @@ function EmptySkeleton({ canCreateGroup }: { canCreateGroup: boolean }) {
         <SkeletonText
           text={
             canCreateGroup
-              ? 'Crie o seu para ver os jogos e chamar a galera. Se já tem um convite, entre com ele.'
+              ? 'Crie o seu para ver os jogos e chamar a galera.'
               : 'Peça o link ou o código do convite a quem organiza o grupo.'
           }
         />

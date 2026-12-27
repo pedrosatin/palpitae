@@ -38,6 +38,13 @@
   flex-wrap: wrap;
 }
 
+@media (max-width: 30em) {
+  .ctaButtons {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .ctaButtons button {
   min-height: 44px;
 }
