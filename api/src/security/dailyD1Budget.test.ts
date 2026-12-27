@@ -411,12 +411,15 @@ describe('custo fixo de leituras baratas e orçamento diário anônimo', () => {
       release = resolve
     })
     let arrivals = 0
-    env.DB.batch = async <T>(statements: D1PreparedStatement[]) => {
+    const synchronizedBatch = async <T>(statements: D1PreparedStatement[]) => {
       const result = await batch<T>(statements)
       if (++arrivals === 2) release()
       await barrier
       return result
     }
+    env.DB = new Proxy(env.DB, {
+      get: (target, prop) => (prop === 'batch' ? synchronizedBatch : Reflect.get(target, prop)),
+    })
     const pending: Promise<unknown>[] = []
     const ctx = {
       waitUntil: (task: Promise<unknown>) => pending.push(task),

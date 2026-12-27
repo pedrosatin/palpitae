@@ -96,6 +96,19 @@ describe('balde diário do D1', () => {
   const hits = (sqlite: DatabaseSync, key: string) =>
     sqlite.prepare('SELECT hits FROM request_limits WHERE bucket_key = ?').get(key)
 
+  it('não reserva na recusa por minuto nem desconta um estorno no dia seguinte', async () => {
+    const { sqlite, db } = setup()
+    const reservation = { key: keys.written, amount: 1 }
+    const consume = (now: number) =>
+      consumeWithinBudget(db, { keys, limits, reservation }, 'minute-key', 1, now)
+    expect(await consume(day)).toBe('ok')
+    expect(await consume(day)).toBe('rate')
+    expect(hits(sqlite, keys.written)).toEqual({ hits: 1 })
+    expect(await consume(day + 86_400)).toBe('ok')
+    await chargeDailyBudget(db, keys, { rowsRead: 0, rowsWritten: 0 }, day, { read: 0, written: 1 })
+    expect(hits(sqlite, keys.written)).toEqual({ hits: 1 })
+  })
+
   it('não grava nada quando a requisição não leu nem escreveu', async () => {
     const { sqlite, db } = setup()
 
