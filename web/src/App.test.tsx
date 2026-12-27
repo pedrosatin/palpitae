@@ -851,6 +851,7 @@ describe('App', () => {
       await screen.findByTestId(reason === 'logout-all' ? 'login-page' : 'landing-page')
       expect(appQueryClient.getQueryData(groupsListQueryKey('1'))).toBeUndefined()
       expect(appQueryClient.getQueryCache().getAll()).toHaveLength(0)
+      expect(localStorage.getItem('palpitae:sessao-conhecida')).toBeNull()
     },
   )
 

@@ -5,6 +5,7 @@ import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { competitionMatchesQueryOptions } from '../../lib/competitionMatches'
 import { groupMembersQueryOptions } from '../../lib/groupMembers'
 import { groupsListQueryOptions } from '../../lib/groupsList'
+import { groupDetailQueryKey } from './hooks'
 import type { Tab } from './types'
 
 const RANKING_COLUMN_QUERY = '(min-width: 70em)'
@@ -16,12 +17,17 @@ function usePrefetchTabData(
   rankingColumn: boolean,
 ) {
   const queryClient = useQueryClient()
-  const initial = useRef({ userId, tab, rankingColumn })
+  const latest = useRef({ userId, tab, rankingColumn })
 
   useEffect(() => {
-    const { userId, tab, rankingColumn } = initial.current
+    latest.current = { userId, tab, rankingColumn }
+  })
+
+  useEffect(() => {
+    const { userId, tab, rankingColumn } = latest.current
     if (tab === 'predictions') {
-      prefetchOwnPredictions(queryClient, userId, groupId)
+      if (!queryClient.getQueryData(groupDetailQueryKey(groupId)))
+        prefetchOwnPredictions(queryClient, userId, groupId)
       void queryClient.prefetchQuery(groupsListQueryOptions(userId))
       const listed = queryClient
         .getQueryData(groupsListQueryOptions(userId).queryKey)
