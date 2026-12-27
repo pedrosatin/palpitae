@@ -581,7 +581,11 @@ export async function planClassifiedRuleChange(
   groupId: string,
   competitionId: string,
   pointsClassified: number,
-): Promise<{ statements: D1PreparedStatement[]; updatedPredictions: number }> {
+): Promise<{
+  statements: D1PreparedStatement[]
+  updatedPredictions: number
+  leaderboardRows: number
+}> {
   const { results: matches } = await db
     .prepare(
       `SELECT id, competition_id, home_team_id, away_team_id, start_time, home_score, away_score,
@@ -658,6 +662,7 @@ export async function planClassifiedRuleChange(
     .bind(competitionId, matchSnapshot, groupId, pickSnapshot)
   return {
     updatedPredictions: updates.length,
+    leaderboardRows: new Set(predictions.map((p) => p.user_id)).size,
     statements: [
       guard,
       db

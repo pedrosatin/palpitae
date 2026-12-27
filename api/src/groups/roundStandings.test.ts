@@ -2419,4 +2419,33 @@ describe('GET /groups/:id/members', () => {
 
     expect(body.members.map((m) => m.user_id)).toEqual(['aaron', 'alice', 'bob', 'carol'])
   })
+
+  it.each(['/groups/group-a', '/groups/group-a/members'])(
+    '%s não lê dados do grupo para quem não participa',
+    async (path) => {
+      const batches: D1Result[][] = []
+      const { get } = await createFixture(
+        (db) =>
+          new Proxy(db, {
+            get(target, prop) {
+              if (prop === 'batch') {
+                return async <T,>(statements: D1PreparedStatement[]) => {
+                  const results = await target.batch<T>(statements)
+                  batches.push(results as D1Result[])
+                  return results
+                }
+              }
+              const value = Reflect.get(target, prop, target)
+              return typeof value === 'function' ? value.bind(target) : value
+            },
+          }),
+      )
+
+      expect((await get(path, 'fora')).status).toBe(404)
+      expect(batches.at(-1)?.map((result) => result.results)).toEqual([[], []])
+
+      expect((await get(path, 'alice')).status).toBe(200)
+      expect(batches.at(-1)?.[1].results).not.toHaveLength(0)
+    },
+  )
 })

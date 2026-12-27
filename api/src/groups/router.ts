@@ -634,13 +634,14 @@ router.get('/:id', requireAuth, async (c) => {
          (SELECT COUNT(*) FROM group_join_requests r
            WHERE r.group_id = g.id AND r.status = 'pending') AS pending_join_request_count
        FROM groups g
+       CROSS JOIN group_members me ON me.group_id = g.id AND me.user_id = ? AND ${notBannedSql('me')}
        INNER JOIN group_members gm ON g.id = gm.group_id AND ${notBannedSql('gm')}
        LEFT JOIN competitions c ON g.competition_id = c.id
        LEFT JOIN leaderboard l ON g.id = l.group_id AND l.user_id = ?
        WHERE g.id = ? AND g.deleted_at IS NULL
        GROUP BY g.id`,
       )
-      .bind(userId, userId, groupId),
+      .bind(userId, userId, userId, groupId),
   )
   if ('error' in gate) return gate.error
   const { userId, db } = gate
@@ -871,7 +872,7 @@ router.delete('/:id', requireAuth, async (c) => {
  * { members: [{ user_id, display_name, avatar_url, role, joined_at, total_points, exact_hits }] }
  */
 router.get('/:id/members', requireAuth, async (c) => {
-  const gate = await requireGroupMembership(c, (db, groupId) =>
+  const gate = await requireGroupMembership(c, (db, groupId, userId) =>
     db
       .prepare(
         `SELECT
@@ -882,14 +883,15 @@ router.get('/:id/members', requireAuth, async (c) => {
          p.avatar_url,
          COALESCE(l.total_points, 0) AS total_points,
          COALESCE(l.exact_hits, 0) AS exact_hits
-       FROM group_members gm
+       FROM group_members me
+       CROSS JOIN group_members gm ON gm.group_id = me.group_id
        INNER JOIN users u ON gm.user_id = u.id
        LEFT JOIN profiles p ON gm.user_id = p.user_id
        LEFT JOIN leaderboard l ON gm.group_id = l.group_id AND gm.user_id = l.user_id
-       WHERE gm.group_id = ? AND ${notBannedSql('gm')}
+       WHERE me.group_id = ? AND me.user_id = ? AND ${notBannedSql('me')} AND ${notBannedSql('gm')}
        ORDER BY ${rankingOrderSql()}`,
       )
-      .bind(groupId),
+      .bind(groupId, userId),
   )
   if ('error' in gate) return gate.error
   return c.json({ members: gate.rows })
