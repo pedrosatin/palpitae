@@ -461,6 +461,40 @@ describe('fetchEspnScoreboard com o gate do orçamento compartilhado', () => {
 
     await expect(fetchEspnScoreboard('bra.1')).rejects.toMatchObject({ status: 403 })
   })
+
+  it('conta o intervalo mínimo a partir do início do fetch, não antes de gate.reserve()', async () => {
+    vi.useFakeTimers()
+    try {
+      setEspnMinIntervalForTests(ESPN_MIN_INTERVAL_MS)
+      const fetchTimes: number[] = []
+      let reserveCalls = 0
+      const gate = {
+        reserve: vi.fn(async () => {
+          reserveCalls += 1
+          if (reserveCalls === 1) {
+            await new Promise<void>((resolve) => {
+              setTimeout(resolve, ESPN_MIN_INTERVAL_MS + 200)
+            })
+          }
+        }),
+        note: vi.fn(async () => null),
+      }
+      vi.mocked(fetch).mockImplementation(async () => {
+        fetchTimes.push(Date.now())
+        return new Response(JSON.stringify({ events: [] }), { status: 200 })
+      })
+
+      const first = fetchEspnScoreboard('bra.1', undefined, undefined, gate)
+      const second = fetchEspnScoreboard('bra.2', undefined, undefined, gate)
+      await vi.advanceTimersByTimeAsync(ESPN_MIN_INTERVAL_MS * 3)
+      await Promise.all([first, second])
+
+      expect(fetchTimes).toHaveLength(2)
+      expect(fetchTimes[1] - fetchTimes[0]).toBeGreaterThanOrEqual(ESPN_MIN_INTERVAL_MS)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 describe('requireScoreboardEvents', () => {
