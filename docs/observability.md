@@ -294,6 +294,10 @@ chegava com a mensagem em blob2; agora blob2 fica vazio e a mensagem vai para bl
 formato das outras falhas. Linhas antigas com a mensagem em blob2 aparecem no painel como
 execução sem liga e não entram no recorte por competição.
 
+### Aviso de tabela sem confirmação
+
+O alerta se repete enquanto houver destinatários elegíveis sem confirmação. Confira a entrega no provedor pela referência `tabela-publicada/<competition_id>/<user_id>`. Se houver prova da entrega, registre a data de envio em `email_schedule_release_sends.sent_at` pelo procedimento autorizado de manutenção. O cron encerra a fila quando não há pendências. Sem prova, preserve a reserva e encaminhe o caso para decisão da operação. Limpar a reserva pode duplicar o aviso.
+
 ### Tentativas HTTP aos provedores (`provider_http_attempt`)
 
 Cada `fetch` ao football-data.org ou à ESPN gera no máximo um evento, inclusive o segundo
