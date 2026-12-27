@@ -1,5 +1,5 @@
 import { focusManager, QueryClient } from '@tanstack/react-query'
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import * as ga from '../../analytics/ga'
@@ -164,53 +164,61 @@ describe('LeaderboardTab rodada', () => {
   }
 
   it('mostra a parcial provisória e ordena pela temporada já com os pontos ao vivo', async () => {
-    mockFetch(round34, {
-      status: 'live',
-      round: '35',
-      updated_at: '2026-03-01T15:30:00.000Z',
-      standings: [
-        {
-          user_id: 'u2',
-          position: 1,
-          round_points: 9,
-          round_exact: 2,
-          season_position: 2,
-          season_points: 19,
-          season_exact: 3,
-        },
-        {
-          user_id: 'u1',
-          position: 2,
-          round_points: 1,
-          round_exact: 0,
-          season_position: 1,
-          season_points: 21,
-          season_exact: 3,
-        },
-      ],
-    })
-    renderWithQuery(<LeaderboardTab groupId="g1" currentUserId="u1" />)
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    try {
+      mockFetch(round34, {
+        status: 'live',
+        round: '35',
+        updated_at: new Date().toISOString(),
+        standings: [
+          {
+            user_id: 'u2',
+            position: 1,
+            round_points: 9,
+            round_exact: 2,
+            season_position: 2,
+            season_points: 19,
+            season_exact: 3,
+          },
+          {
+            user_id: 'u1',
+            position: 2,
+            round_points: 1,
+            round_exact: 0,
+            season_position: 1,
+            season_points: 21,
+            season_exact: 3,
+          },
+        ],
+      })
+      renderWithQuery(<LeaderboardTab groupId="g1" currentUserId="u1" />)
 
-    await waitFor(() => {
-      expect(screen.getAllByText(/Parcial provisória/).length).toBeGreaterThan(0)
-    })
-    expect(screen.getByText(/atualizada às/)).toBeInTheDocument()
-    expect(
-      screen.getByRole('columnheader', { name: 'Pontos provisórios na rodada 35' }),
-    ).toBeInTheDocument()
-    const rows = screen.getAllByRole('row').slice(1)
-    expect(rows.map((row) => row.textContent)).toEqual([
-      expect.stringMatching(/^1.*Pedro.*\+1.*213$/),
-      expect.stringMatching(/^2.*Ana.*\+9.*193$/),
-    ])
-    expect(screen.queryByText(/As setas comparam/)).not.toBeInTheDocument()
+      await waitFor(() => {
+        expect(screen.getAllByText(/Parcial provisória/).length).toBeGreaterThan(0)
+      })
+      expect(screen.getByText(/atualizada às/)).toBeInTheDocument()
+      expect(
+        screen.getByRole('columnheader', { name: 'Pontos provisórios na rodada 35' }),
+      ).toBeInTheDocument()
+      const rows = screen.getAllByRole('row').slice(1)
+      expect(rows.map((row) => row.textContent)).toEqual([
+        expect.stringMatching(/^1.*Pedro.*\+1.*213$/),
+        expect.stringMatching(/^2.*Ana.*\+9.*193$/),
+      ])
+      expect(screen.queryByText(/As setas comparam/)).not.toBeInTheDocument()
+      act(() => vi.advanceTimersByTime(16 * 60_000))
+      expect(screen.getByRole('columnheader', { name: 'Pontos na rodada 34' })).toBeInTheDocument()
+      await waitFor(() => expect(screen.queryAllByText(/Parcial provisória/)).toHaveLength(0))
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('mantém a ordem do grupo quando a parcial vem sem os totais da temporada', async () => {
     mockFetch(round34, {
       status: 'live',
       round: '35',
-      updated_at: '2026-03-01T15:30:00.000Z',
+      updated_at: new Date().toISOString(),
       standings: [{ user_id: 'u2', position: 1, round_points: 9, round_exact: 2 }],
     })
     renderWithQuery(<LeaderboardTab groupId="g1" currentUserId="u1" />)
@@ -863,7 +871,9 @@ describe('LeaderboardTab recortes de turno e mês', () => {
         ? new Promise<Response>(() => {})
         : (loaded as typeof fetch)(url, init),
     )
-    renderWithQuery(<LeaderboardTab groupId="g1" currentUserId="u1" competitionType="league" />)
+    renderWithQuery(
+      <LeaderboardTab groupId="g1" currentUserId="u1" competitionType="league" />,
+    )
     await waitFor(() => screen.getByText('Ana'))
 
     await userEvent.click(screen.getByRole('button', { name: 'Mês' }))
@@ -873,9 +883,7 @@ describe('LeaderboardTab recortes de turno e mês', () => {
 
   it('troca para o turno com ponto, mostra as rodadas do recorte e esconde a coluna da rodada', async () => {
     mockFetch(noRound, periodBody)
-    renderWithQuery(
-      <LeaderboardTab groupId="g1" currentUserId="u1" competitionType="league" />,
-    )
+    renderWithQuery(<LeaderboardTab groupId="g1" currentUserId="u1" competitionType="league" />)
     await waitFor(() => screen.getByText('Ana'))
 
     await userEvent.click(screen.getByRole('button', { name: 'Turno' }))

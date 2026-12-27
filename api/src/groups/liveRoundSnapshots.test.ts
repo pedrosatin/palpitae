@@ -293,7 +293,7 @@ describe('refreshLiveRoundSnapshots', () => {
     sqlite.exec(`INSERT INTO leaderboard (group_id,user_id,total_points,exact_hits) VALUES
       ('g1','ana',3,1), ('g1','bia',0,0), ('g1','cia',1,0)`)
     await refreshLiveRoundSnapshots(db, '2026-03-01T15:30:00Z')
-    const before = await readLivePartial(db, 'g1')
+    const before = await readLivePartial(db, 'g1', Date.parse('2026-03-01T15:30:00Z'))
     if (before.status !== 'live') throw new Error('sem parcial')
     expect(before.standings.find((s) => s.user_id === 'ana')?.season_points).toBe(6)
 
@@ -303,7 +303,7 @@ describe('refreshLiveRoundSnapshots', () => {
     const closed = await refreshLiveRoundSnapshots(db, '2026-03-01T17:00:00Z')
     expect(closed).toEqual({ upserted: 1, deleted: 0, skipped: false })
 
-    const after = await readLivePartial(db, 'g1')
+    const after = await readLivePartial(db, 'g1', Date.parse('2026-03-01T17:00:00Z'))
     if (after.status !== 'live') throw new Error('sem parcial')
     expect(after.updated_at).toBe('2026-03-01T17:00:00Z')
     expect(after.standings.map((s) => [s.user_id, s.round_points, s.season_points])).toEqual([
@@ -352,7 +352,9 @@ describe('refreshLiveRoundSnapshots', () => {
     expect((await refreshLiveRoundSnapshots(db, '2026-03-01T17:00:00Z')).upserted).toBeGreaterThan(0)
     expect((await refreshLiveRoundSnapshots(db, '2026-03-01T17:30:00Z')).upserted).toBe(0)
     expect((await refreshLiveRoundSnapshots(db, '2026-03-01T18:00:00Z')).upserted).toBe(0)
-    expect(await readLivePartial(db, 'g1')).toMatchObject({ updated_at: '2026-03-01T17:00:00Z' })
+    expect(await readLivePartial(db, 'g1', Date.parse('2026-03-01T17:00:00Z'))).toMatchObject({
+      updated_at: '2026-03-01T17:00:00Z',
+    })
   })
 
   it('não refaz nada quando só um grupo excluído tem parcial', async () => {
@@ -375,7 +377,10 @@ describe('refreshLiveRoundSnapshots', () => {
       VALUES ('m-next','c','m-next','test','h','v','2026-03-02T12:00:00Z','live','10',0,0);
     `)
     expect((await refreshLiveRoundSnapshots(db, '2026-03-02T12:30:00Z')).upserted).toBe(1)
-    expect(await readLivePartial(db, 'g1')).toMatchObject({ status: 'live', round: '10' })
+    expect(await readLivePartial(db, 'g1', Date.parse('2026-03-02T12:30:00Z'))).toMatchObject({
+      status: 'live',
+      round: '10',
+    })
   })
 
   it('atualiza vários grupos ao vivo num tick com chamadas independentes de grupos', async () => {
@@ -490,7 +495,8 @@ describe('GET /groups/:id/live-partial', () => {
     expect(await empty.json()).toEqual({ status: 'none' })
     expect(spy).not.toHaveBeenCalled()
 
-    await refreshLiveRoundSnapshots(db, '2026-03-01T15:30:00Z')
+    const timestamp = new Date().toISOString()
+    await refreshLiveRoundSnapshots(db, timestamp)
     spy.mockClear()
 
     const live = await getLivePartial(db, 'ana')
@@ -503,7 +509,7 @@ describe('GET /groups/:id/live-partial', () => {
     }
     expect(body.status).toBe('live')
     expect(body.round).toBe('5')
-    expect(body.updated_at).toBe('2026-03-01T15:30:00Z')
+    expect(body.updated_at).toBe(timestamp)
     expect(body.standings[0]).toMatchObject({ user_id: 'ana', position: 1, round_points: 6 })
     expect(spy).not.toHaveBeenCalled()
 
@@ -517,7 +523,9 @@ describe('GET /groups/:id/live-partial', () => {
       INSERT INTO live_round_snapshots (group_id, competition_id, round, updated_at, payload)
       VALUES ('g1', 'c', '5', '2026-03-01T15:30:00Z', 'not-json')
     `)
-    expect(await readLivePartial(db, 'g1')).toEqual({ status: 'none' })
+    expect(await readLivePartial(db, 'g1', Date.parse('2026-03-01T15:30:00Z'))).toEqual({
+      status: 'none',
+    })
   })
 
   it('lê o ranking do grupo e devolve a posição na temporada', async () => {
@@ -525,10 +533,19 @@ describe('GET /groups/:id/live-partial', () => {
     sqlite.exec(`INSERT INTO leaderboard (group_id,user_id,total_points,exact_hits) VALUES
       ('g1','ana',3,1), ('g1','bia',20,4), ('g1','cia',1,0)`)
     await refreshLiveRoundSnapshots(db, '2026-03-01T15:30:00.000Z')
-    const partial = await readLivePartial(db, 'g1')
+    const partial = await readLivePartial(db, 'g1', Date.parse('2026-03-01T15:30:00Z'))
     if (partial.status !== 'live') throw new Error('sem parcial')
     const bia = partial.standings.find((row) => row.user_id === 'bia')
     expect(partial.standings[0].user_id).toBe('ana')
     expect(bia).toMatchObject({ season_position: 1, season_points: 21, season_exact: 4 })
   })
+})
+
+it('expira a parcial anterior mesmo quando o cron pula a atualização', async () => {
+  const { db } = setup()
+  await refreshLiveRoundSnapshots(db, new Date(Date.now() - 16 * 60_000).toISOString())
+  expect(
+    (await refreshLiveRoundSnapshots(db, new Date().toISOString(), { limit: 1, used: 1 })).skipped,
+  ).toBe(true)
+  expect(await readLivePartial(db, 'g1')).toEqual({ status: 'none' })
 })

@@ -365,12 +365,13 @@ export async function refreshLiveRoundSnapshots(
 export async function readLivePartial(
   db: D1Database,
   groupId: string,
+  now = Date.now(),
 ): Promise<LivePartialResponse> {
   const row = await db
     .prepare(READ_SQL)
     .bind(groupId)
     .first<{ round: string; updated_at: string; payload: string }>()
-  if (!row) return { status: 'none' }
+  if (!row || !(Date.parse(row.updated_at) > now - 15 * 60_000)) return { status: 'none' }
 
   let payload: LivePartialPayload
   try {

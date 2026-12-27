@@ -1,3 +1,4 @@
+import { useNow } from '../../hooks/useNow'
 import { formatPoints } from '../../lib/formatPoints'
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { trackEvent } from '../../analytics/ga'
@@ -306,7 +307,8 @@ export default function LeaderboardTab({
       ? (monthChoice && periods.months.includes(monthChoice) ? monthChoice : periods.months[0] ?? null)
       : null
 
-  const live = partial.status === 'live'
+  const now = useNow(15_000)
+  const live = partial.status === 'live' && Date.parse(partial.updated_at) > now - 15 * 60_000
   const displayRound = live ? partial.round : round
   const standingByUser = useMemo(
     () => new Map(standings.map((standing) => [standing.user_id, standing])),
