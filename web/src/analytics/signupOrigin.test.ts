@@ -162,6 +162,11 @@ describe('getSignupOrigin', () => {
   it('não tem valor sem nenhuma chegada registrada', () => {
     expect(getSignupOrigin()).toBeUndefined()
   })
+
+  it('registra convite mesmo quando o caminho traz barra final', () => {
+    captureInviteEntry('/convite/ABCD-EF23/', '')
+    expect(getSignupOrigin()).toBe('convite')
+  })
 })
 
 describe('clearSignupAttribution', () => {

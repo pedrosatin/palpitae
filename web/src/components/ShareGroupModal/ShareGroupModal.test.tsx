@@ -72,4 +72,13 @@ describe('ShareGroupModal', () => {
     expect(mockTrackEvent).toHaveBeenCalledWith('click_share_copiar_link')
     expect(screen.getByRole('button', { name: /Link copiado/i })).toBeInTheDocument()
   })
+
+  it('shows an error message instead of staying stuck when image rendering returns null', async () => {
+    const shareCard = await import('../../lib/shareCard')
+    vi.spyOn(shareCard, 'renderShareCardBlob').mockResolvedValueOnce(null)
+
+    render(<ShareGroupModal isOpen onClose={vi.fn()} group={group} />)
+
+    expect(await screen.findByText(/Não foi possível gerar a imagem/i)).toBeInTheDocument()
+  })
 })

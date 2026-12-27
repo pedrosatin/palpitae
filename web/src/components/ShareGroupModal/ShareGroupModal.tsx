@@ -33,6 +33,7 @@ function fileName(data: ShareCardData): string {
  */
 export default function ShareGroupModal({ isOpen, onClose, group }: ShareGroupModalProps) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [renderError, setRenderError] = useState(false)
   const [copied, setCopied] = useState(false)
   const [canShareFiles] = useState(canShareImageFiles)
   const blobRef = useRef<Blob | null>(null)
@@ -46,19 +47,26 @@ export default function ShareGroupModal({ isOpen, onClose, group }: ShareGroupMo
     const data = buildShareCardData(group, window.location.origin)
     dataRef.current = data
 
-    renderShareCardBlob(data).then((blob) => {
-      if (cancelled) return
-      blobRef.current = blob
-      if (blob) {
-        objectUrl = URL.createObjectURL(blob)
-        setPreviewUrl(objectUrl)
-      }
-    })
+    renderShareCardBlob(data)
+      .then((blob) => {
+        if (cancelled) return
+        blobRef.current = blob
+        if (blob) {
+          objectUrl = URL.createObjectURL(blob)
+          setPreviewUrl(objectUrl)
+        } else {
+          setRenderError(true)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setRenderError(true)
+      })
 
     return () => {
       cancelled = true
       if (objectUrl) URL.revokeObjectURL(objectUrl)
       setPreviewUrl(null)
+      setRenderError(false)
       setCopied(false)
     }
   }, [isOpen, group])
@@ -107,7 +115,9 @@ export default function ShareGroupModal({ isOpen, onClose, group }: ShareGroupMo
           />
         ) : (
           <div className={styles.placeholder} role="status">
-            Gerando imagem…
+            {renderError
+              ? 'Não foi possível gerar a imagem. Você ainda pode copiar o link.'
+              : 'Gerando imagem…'}
           </div>
         )}
       </div>
