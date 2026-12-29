@@ -273,7 +273,15 @@ const REFERENCE_ROUND_CTE = `WITH reference AS (
 
 const REFERENCE = '(SELECT round FROM reference)'
 
-const ROUND_MEMBERS_SQL = `${REFERENCE_ROUND_CTE}
+const ROUND_MEMBERS_SQL = `${REFERENCE_ROUND_CTE},
+       since_matches AS (
+         SELECT m.id
+         FROM groups g
+         JOIN matches m ON m.competition_id = g.competition_id
+         WHERE g.id = ?1
+           AND m.round GLOB '[0-9]*' AND m.round NOT GLOB '*[^0-9]*'
+           AND CAST(m.round AS INTEGER) >= CAST(${REFERENCE} AS INTEGER)
+       )
        SELECT
          gm.user_id,
          gm.joined_at,
@@ -293,15 +301,15 @@ const ROUND_MEMBERS_SQL = `${REFERENCE_ROUND_CTE}
            SUM(CASE WHEN m.round = ${REFERENCE} THEN ${EXACT_HIT_SQL} ELSE 0 END) AS round_exact,
            SUM(${PREDICTION_POINTS_SQL}) AS since_points,
            SUM(${EXACT_HIT_SQL}) AS since_exact
-         FROM predictions p
-         JOIN groups g ON g.id = p.group_id
-         JOIN matches m ON m.id = p.match_id AND m.competition_id = g.competition_id
-         WHERE p.group_id = ?
-           AND m.round GLOB '[0-9]*' AND m.round NOT GLOB '*[^0-9]*'
-           AND CAST(m.round AS INTEGER) >= CAST(${REFERENCE} AS INTEGER)
+         FROM groups g
+         CROSS JOIN predictions p
+         CROSS JOIN matches m
+         WHERE p.group_id = g.id AND m.id = p.match_id AND g.id = ?1
+           AND (${PREDICTION_POINTS_SQL} <> 0 OR ${EXACT_HIT_SQL} <> 0)
+           AND p.match_id IN (SELECT id FROM since_matches)
          GROUP BY p.user_id
        ) r ON gm.user_id = r.user_id
-       WHERE gm.group_id = ? AND ${notBannedSql('gm')}`
+       WHERE gm.group_id = ?1 AND ${notBannedSql('gm')}`
 
 const MEMBER_ROUND_PICKS_SQL = `SELECT p.user_id, m.round, COUNT(*) AS picks
        FROM predictions p
@@ -333,7 +341,7 @@ async function fetchStandingsSnapshot(
   const scoped = (sql: string) => db.prepare(`${REFERENCE_ROUND_CTE} ${sql}`)
   const results = await db.batch([
     db.prepare(ROUND_PHASES_SQL).bind(groupId),
-    db.prepare(ROUND_MEMBERS_SQL).bind(groupId, groupId, groupId),
+    db.prepare(ROUND_MEMBERS_SQL).bind(groupId),
     db.prepare(MEMBER_ROUND_PICKS_SQL).bind(groupId),
     scoped(unlikelyExactsForRoundSql(REFERENCE)).bind(groupId, groupId),
     scoped(roundMatchRaritySql(REFERENCE)).bind(groupId, groupId),
