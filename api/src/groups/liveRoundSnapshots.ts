@@ -119,12 +119,11 @@ const ROUND_PREDICTIONS_SQL = `SELECT
     (${MULTIPLIER_SQL}) AS live_multiplier,
     g.points_exact,
     g.points_winner
-  FROM predictions p
-  JOIN groups g ON g.id = p.group_id
-  JOIN matches m ON m.id = p.match_id AND m.competition_id = g.competition_id
-  WHERE p.group_id = ?
-    AND m.round = ?
-    AND m.postponed = 0`
+  FROM groups g
+  CROSS JOIN matches m ON m.competition_id = g.competition_id AND m.round = ? AND m.postponed = 0
+  CROSS JOIN group_members gm ON gm.group_id = g.id
+  CROSS JOIN predictions p ON p.user_id = gm.user_id AND p.group_id = g.id AND p.match_id = m.id
+  WHERE g.id = ?`
 
 const MEMBERS_SQL = `SELECT gm.user_id, gm.joined_at,
     COALESCE(l.total_points, 0) AS total_points,
@@ -336,16 +335,28 @@ export async function refreshLiveRoundSnapshots(
     let upserted = 0
     if (targets.length > 0) {
       gate(budget, 2)
-      const reads: D1PreparedStatement[] = targets.flatMap((group) => [
-        db.prepare(MEMBERS_SQL).bind(group.group_id),
-        db.prepare(ROUND_MATCHES_SQL).bind(group.competition_id, group.round),
-        db.prepare(ROUND_PREDICTIONS_SQL).bind(group.group_id, group.round),
-      ])
+      const roundKey = (competitionId: string, round: string) => `${competitionId}\0${round}`
+      const roundMatchIndex = new Map<string, number>()
+      const reads: D1PreparedStatement[] = []
+      for (const group of targets) {
+        const key = roundKey(group.competition_id, group.round)
+        if (!roundMatchIndex.has(key)) {
+          roundMatchIndex.set(key, reads.length)
+          reads.push(db.prepare(ROUND_MATCHES_SQL).bind(group.competition_id, group.round))
+        }
+      }
+      const groupReadOffset = reads.length
+      for (const group of targets) {
+        reads.push(
+          db.prepare(MEMBERS_SQL).bind(group.group_id),
+          db.prepare(ROUND_PREDICTIONS_SQL).bind(group.round, group.group_id),
+        )
+      }
       const readResults = await db.batch(reads)
       const upserts = targets.map((group, index) => {
-        const members = (readResults[index * 3]?.results ?? []) as MemberRow[]
-        const matches = (readResults[index * 3 + 1]?.results ?? []) as MatchScoreRow[]
-        const predictions = (readResults[index * 3 + 2]?.results ?? []) as PredictionRow[]
+        const members = (readResults[groupReadOffset + index * 2]?.results ?? []) as MemberRow[]
+        const matches = (readResults[roundMatchIndex.get(roundKey(group.competition_id, group.round))!]?.results ?? []) as MatchScoreRow[]
+        const predictions = (readResults[groupReadOffset + index * 2 + 1]?.results ?? []) as PredictionRow[]
         const payload: LivePartialPayload = {
           round: group.round,
           standings: computeLivePartialStandings(members, matches, predictions),
