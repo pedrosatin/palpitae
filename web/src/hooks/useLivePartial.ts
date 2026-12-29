@@ -1,4 +1,4 @@
-import { useNow } from './useNow'
+import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { buildApiUrl } from '../config'
 import { apiFetch } from '../lib/api'
@@ -60,12 +60,36 @@ export function useLivePartial(groupId: string) {
   }
 }
 
+const LIVE_PARTIAL_TTL_MS = 15 * 60_000
+const MAX_TIMEOUT_MS = 2 ** 31 - 1
+
+function partialExpiresAt(partial: LivePartial): number | null {
+  if (partial.status !== 'live') return null
+  const updatedAt = Date.parse(partial.updated_at)
+  const nextStart = Date.parse(partial.next_start ?? '')
+  const latest = Math.max(
+    Number.isFinite(updatedAt) ? updatedAt : -Infinity,
+    Number.isFinite(nextStart) ? nextStart : -Infinity,
+  )
+  return Number.isFinite(latest) ? latest + LIVE_PARTIAL_TTL_MS : null
+}
+
 export function useCurrentPartial(groupId: string) {
   const { partial, loading } = useLivePartial(groupId)
-  const now = useNow(15_000)
-  const cutoff = now - 15 * 60_000
-  const live =
-    partial.status === 'live' &&
-    (Date.parse(partial.updated_at) > cutoff || Date.parse(partial.next_start ?? '') > cutoff)
+  const [now, setNow] = useState(() => Date.now())
+  const expiresAt = partialExpiresAt(partial)
+  const live = expiresAt !== null && expiresAt > now
+
+  useEffect(() => {
+    if (!live || expiresAt === null) return
+    const delay = expiresAt - Date.now()
+    if (delay <= 0) {
+      setNow(Date.now())
+      return
+    }
+    const id = setTimeout(() => setNow(Date.now()), Math.min(delay, MAX_TIMEOUT_MS))
+    return () => clearTimeout(id)
+  }, [live, expiresAt, now])
+
   return { partial: live ? partial : NONE, loading }
 }
