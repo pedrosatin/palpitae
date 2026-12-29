@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useSyncExternalStore } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { buildApiUrl } from '../config'
 import { apiFetch } from '../lib/api'
@@ -74,22 +74,38 @@ function partialExpiresAt(partial: LivePartial): number | null {
   return Number.isFinite(latest) ? latest + LIVE_PARTIAL_TTL_MS : null
 }
 
+function subscribeToExpiry(expiresAt: number | null, onStoreChange: () => void) {
+  if (expiresAt === null) return () => {}
+  let id: ReturnType<typeof setTimeout> | undefined
+  const schedule = () => {
+    const delay = expiresAt - Date.now()
+    if (delay <= 0) return
+    id = setTimeout(() => {
+      if (expiresAt - Date.now() > 0) {
+        schedule()
+        return
+      }
+      onStoreChange()
+    }, Math.min(delay, MAX_TIMEOUT_MS))
+  }
+  schedule()
+  return () => {
+    if (id !== undefined) clearTimeout(id)
+  }
+}
+
 export function useCurrentPartial(groupId: string) {
   const { partial, loading } = useLivePartial(groupId)
-  const [tick, setTick] = useState(0)
   const expiresAt = partialExpiresAt(partial)
-  const live = expiresAt !== null && expiresAt > Date.now()
-
-  useEffect(() => {
-    if (!live || expiresAt === null) return
-    const delay = expiresAt - Date.now()
-    if (delay <= 0) {
-      setTick((t) => t + 1)
-      return
-    }
-    const id = setTimeout(() => setTick((t) => t + 1), Math.min(delay, MAX_TIMEOUT_MS))
-    return () => clearTimeout(id)
-  }, [live, expiresAt, tick])
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => subscribeToExpiry(expiresAt, onStoreChange),
+    [expiresAt],
+  )
+  const getSnapshot = useCallback(
+    () => expiresAt !== null && expiresAt > Date.now(),
+    [expiresAt],
+  )
+  const live = useSyncExternalStore(subscribe, getSnapshot, () => false)
 
   return { partial: live ? partial : NONE, loading }
 }
