@@ -317,6 +317,45 @@ async function pruneSnapshots(db: D1Database, budget?: CallBudget): Promise<numb
   return stale.length
 }
 
+const roundKey = (group: GroupTarget) => `${group.competition_id}\0${group.round}`
+
+async function refreshTargets(
+  db: D1Database,
+  targets: GroupTarget[],
+  nowIso: string,
+): Promise<number> {
+  const uniqueRounds = new Map(targets.map((group) => [roundKey(group), group]))
+  const roundKeys = [...uniqueRounds.keys()]
+  const reads: D1PreparedStatement[] = [
+    ...[...uniqueRounds.values()].map((group) =>
+      db.prepare(ROUND_MATCHES_SQL).bind(group.competition_id, group.round),
+    ),
+    ...targets.flatMap((group) => [
+      db.prepare(MEMBERS_SQL).bind(group.group_id),
+      db.prepare(ROUND_PREDICTIONS_SQL).bind(group.round, group.group_id),
+    ]),
+  ]
+  const readResults = await db.batch(reads)
+  const matchesByRound = new Map(
+    roundKeys.map((key, index) => [key, (readResults[index]?.results ?? []) as MatchScoreRow[]]),
+  )
+  const offset = roundKeys.length
+  const upserts = targets.map((group, index) => {
+    const members = (readResults[offset + index * 2]?.results ?? []) as MemberRow[]
+    const matches = matchesByRound.get(roundKey(group)) ?? []
+    const predictions = (readResults[offset + index * 2 + 1]?.results ?? []) as PredictionRow[]
+    const payload: LivePartialPayload = {
+      round: group.round,
+      standings: computeLivePartialStandings(members, matches, predictions),
+    }
+    return db
+      .prepare(UPSERT_SQL)
+      .bind(group.group_id, group.competition_id, group.round, nowIso, JSON.stringify(payload))
+  })
+  await db.batch(upserts)
+  return targets.length
+}
+
 export async function refreshLiveRoundSnapshots(
   db: D1Database,
   nowIso = new Date().toISOString(),
@@ -335,38 +374,7 @@ export async function refreshLiveRoundSnapshots(
     let upserted = 0
     if (targets.length > 0) {
       gate(budget, 2)
-      const roundKey = (competitionId: string, round: string) => `${competitionId}\0${round}`
-      const roundMatchIndex = new Map<string, number>()
-      const reads: D1PreparedStatement[] = []
-      for (const group of targets) {
-        const key = roundKey(group.competition_id, group.round)
-        if (!roundMatchIndex.has(key)) {
-          roundMatchIndex.set(key, reads.length)
-          reads.push(db.prepare(ROUND_MATCHES_SQL).bind(group.competition_id, group.round))
-        }
-      }
-      const groupReadOffset = reads.length
-      for (const group of targets) {
-        reads.push(
-          db.prepare(MEMBERS_SQL).bind(group.group_id),
-          db.prepare(ROUND_PREDICTIONS_SQL).bind(group.round, group.group_id),
-        )
-      }
-      const readResults = await db.batch(reads)
-      const upserts = targets.map((group, index) => {
-        const members = (readResults[groupReadOffset + index * 2]?.results ?? []) as MemberRow[]
-        const matches = (readResults[roundMatchIndex.get(roundKey(group.competition_id, group.round))!]?.results ?? []) as MatchScoreRow[]
-        const predictions = (readResults[groupReadOffset + index * 2 + 1]?.results ?? []) as PredictionRow[]
-        const payload: LivePartialPayload = {
-          round: group.round,
-          standings: computeLivePartialStandings(members, matches, predictions),
-        }
-        return db
-          .prepare(UPSERT_SQL)
-          .bind(group.group_id, group.competition_id, group.round, nowIso, JSON.stringify(payload))
-      })
-      await db.batch(upserts)
-      upserted = targets.length
+      upserted = await refreshTargets(db, targets, nowIso)
     }
     const deleted = await pruneSnapshots(db, budget)
     return { upserted, deleted, skipped: false }
