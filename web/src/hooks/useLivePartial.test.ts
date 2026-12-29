@@ -96,22 +96,24 @@ describe('useCurrentPartial', () => {
     mockApiFetch.mockReset()
   })
 
-  it('não agenda timer quando não há parcial ao vivo', async () => {
+  it('não agenda interval de 15s desde o mount quando não há parcial ao vivo', async () => {
     vi.useFakeTimers()
     try {
-      const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout')
       const setIntervalSpy = vi.spyOn(globalThis, 'setInterval')
       mockApiFetch.mockResolvedValueOnce(mockResponse({ status: 'none' }))
 
-      const { result } = renderHookWithQuery(() => useCurrentPartial('g1'))
+      let renders = 0
+      const { result } = renderHookWithQuery(() => {
+        renders += 1
+        return useCurrentPartial('g1')
+      })
       await vi.waitFor(() => expect(result.current.loading).toBe(false))
       expect(result.current.partial).toEqual({ status: 'none' })
+      expect(setIntervalSpy.mock.calls.some((call) => call[1] === 15_000)).toBe(false)
 
-      setTimeoutSpy.mockClear()
-      setIntervalSpy.mockClear()
+      const rendersAfterMount = renders
       await act(() => vi.advanceTimersByTimeAsync(60_000))
-      expect(setIntervalSpy).not.toHaveBeenCalled()
-      expect(setTimeoutSpy).not.toHaveBeenCalled()
+      expect(renders).toBe(rendersAfterMount)
     } finally {
       vi.useRealTimers()
     }
@@ -190,6 +192,42 @@ describe('useCurrentPartial', () => {
       const { result } = renderHookWithQuery(() => useCurrentPartial('g1'))
       await vi.waitFor(() => expect(result.current.loading).toBe(false))
       expect(result.current.partial).toEqual({ status: 'none' })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('nunca expõe status live nem por um render para parcial expirada após longo idle', async () => {
+    vi.useFakeTimers()
+    try {
+      const start = new Date('2026-03-01T15:00:00Z').getTime()
+      vi.setSystemTime(start)
+      mockApiFetch
+        .mockResolvedValueOnce(mockResponse({ status: 'none' }))
+        .mockResolvedValueOnce(
+          mockResponse({
+            status: 'live',
+            round: '5',
+            updated_at: new Date(start + 10 * 60_000).toISOString(),
+            standings: [],
+          }),
+        )
+
+      const seenStatuses: string[] = []
+      const { result, queryClient } = renderHookWithQuery(() => {
+        const value = useCurrentPartial('g1')
+        seenStatuses.push(value.partial.status)
+        return value
+      })
+      await vi.waitFor(() => expect(result.current.loading).toBe(false))
+
+      vi.setSystemTime(start + 30 * 60_000)
+      await act(async () => {
+        await queryClient.refetchQueries({ queryKey: ['groups', 'live-partial', 'g1'] })
+      })
+
+      expect(result.current.partial).toEqual({ status: 'none' })
+      expect(seenStatuses).not.toContain('live')
     } finally {
       vi.useRealTimers()
     }

@@ -76,20 +76,20 @@ function partialExpiresAt(partial: LivePartial): number | null {
 
 export function useCurrentPartial(groupId: string) {
   const { partial, loading } = useLivePartial(groupId)
-  const [now, setNow] = useState(() => Date.now())
+  const [tick, setTick] = useState(0)
   const expiresAt = partialExpiresAt(partial)
-  const live = expiresAt !== null && expiresAt > now
+  const live = expiresAt !== null && expiresAt > Date.now()
 
   useEffect(() => {
     if (!live || expiresAt === null) return
     const delay = expiresAt - Date.now()
     if (delay <= 0) {
-      setNow(Date.now())
+      setTick((t) => t + 1)
       return
     }
-    const id = setTimeout(() => setNow(Date.now()), Math.min(delay, MAX_TIMEOUT_MS))
+    const id = setTimeout(() => setTick((t) => t + 1), Math.min(delay, MAX_TIMEOUT_MS))
     return () => clearTimeout(id)
-  }, [live, expiresAt, now])
+  }, [live, expiresAt, tick])
 
   return { partial: live ? partial : NONE, loading }
 }
