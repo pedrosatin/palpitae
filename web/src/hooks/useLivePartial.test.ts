@@ -221,11 +221,14 @@ describe('useCurrentPartial', () => {
       })
       await vi.waitFor(() => expect(result.current.loading).toBe(false))
 
+      const rendersBeforeRefetch = seenStatuses.length
       vi.setSystemTime(start + 30 * 60_000)
       await act(async () => {
         await queryClient.refetchQueries({ queryKey: ['groups', 'live-partial', 'g1'] })
+        await vi.advanceTimersByTimeAsync(1)
       })
 
+      expect(seenStatuses.length).toBeGreaterThan(rendersBeforeRefetch)
       expect(result.current.partial).toEqual({ status: 'none' })
       expect(seenStatuses).not.toContain('live')
     } finally {

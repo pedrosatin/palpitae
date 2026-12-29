@@ -165,7 +165,7 @@ describe('LeaderboardTab rodada', () => {
   }
 
   it('mostra a parcial provisória e ordena pela temporada já com os pontos ao vivo', async () => {
-    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    vi.useFakeTimers()
     try {
       mockFetch(round34, {
         status: 'live',
@@ -194,7 +194,7 @@ describe('LeaderboardTab rodada', () => {
       })
       renderWithQuery(<LeaderboardTab groupId="g1" currentUserId="u1" />)
 
-      await waitFor(() => {
+      await vi.waitFor(() => {
         expect(screen.getAllByText(/Parcial provisória/).length).toBeGreaterThan(0)
       })
       expect(screen.getByText(/atualizada às/)).toBeInTheDocument()
@@ -207,9 +207,9 @@ describe('LeaderboardTab rodada', () => {
         expect.stringMatching(/^2.*Ana.*\+9.*193$/),
       ])
       expect(screen.queryByText(/As setas comparam/)).not.toBeInTheDocument()
-      await act(() => vi.advanceTimersByTime(16 * 60_000))
+      await act(() => vi.advanceTimersByTimeAsync(16 * 60_000))
       expect(screen.getByRole('columnheader', { name: 'Pontos na rodada 34' })).toBeInTheDocument()
-      await waitFor(() => expect(screen.queryAllByText(/Parcial provisória/)).toHaveLength(0))
+      await vi.waitFor(() => expect(screen.queryAllByText(/Parcial provisória/)).toHaveLength(0))
     } finally {
       vi.useRealTimers()
     }
