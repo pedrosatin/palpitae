@@ -4,6 +4,7 @@ import { roundReminder, type GroupMember } from '../../lib/groupReminder'
 import { groupConsecutiveBy } from '../../lib/groupConsecutiveBy'
 import { formatDayHeading, formatMatchTime, matchDayKey } from '../../lib/matchTime'
 import { pickPoints } from '../../lib/roundSummary'
+import Button from '../Button'
 import ErrorState from '../ErrorState'
 import { isResultOverdue } from '../../lib/resultOverdue'
 import { teamShortName, type Match } from '../MatchCard/types'
@@ -201,7 +202,11 @@ export default function GroupPicksTab({
   const {
     picks,
     loading,
+    roundLoading,
     error,
+    matchesError,
+    retry,
+    retrying,
     matches,
     now,
     roundKeys,
@@ -219,12 +224,60 @@ export default function GroupPicksTab({
     return <GroupPicksSkeleton groupId={groupId} />
   }
 
-  if (error) {
-    return <ErrorState message={error} />
+  if (matchesError || (error && matches.length === 0)) {
+    return (
+      <ErrorState className={styles.errorNotice}>
+        <p className={styles.errorText}>{error}</p>
+        <Button variant="secondary" size="sm" onClick={retry} disabled={retrying}>
+          Tentar novamente
+        </Button>
+      </ErrorState>
+    )
   }
 
-  if (matches.length === 0 || !picks) {
+  if (matches.length === 0) {
     return <p className={styles.empty}>Nenhum jogo encontrado para esta competição.</p>
+  }
+
+  const roundHeader = (
+    <RoundHeader
+      id="picks-round-select"
+      className={shared.compactNav}
+      safeIndex={safeIndex}
+      selectedRound={selectedRound}
+      roundKeys={roundKeys}
+      labelFor={labelFor}
+      knockoutRounds={knockoutRounds}
+      onPrev={prev}
+      onNext={next}
+      onSelect={(round) => {
+        trackEvent('change_group_picks_rodada', { round })
+        setRoundIndex(roundKeys.indexOf(round))
+      }}
+    />
+  )
+
+  if (roundLoading) {
+    return (
+      <div className={styles.root}>
+        {roundHeader}
+        <GroupPicksSkeleton groupId={groupId} showRoundNav={false} />
+      </div>
+    )
+  }
+
+  if (error || !picks) {
+    return (
+      <div className={styles.root}>
+        {roundHeader}
+        <ErrorState className={styles.errorNotice}>
+          <p className={styles.errorText}>{error ?? 'Erro ao carregar palpites do grupo'}</p>
+          <Button variant="secondary" size="sm" onClick={retry} disabled={retrying}>
+            Tentar novamente
+          </Button>
+        </ErrorState>
+      </div>
+    )
   }
 
   const picksByMatch = groupPredictionsByMatch(picks.predictions)
@@ -246,21 +299,7 @@ export default function GroupPicksTab({
         selfUserId={picks.self_user_id}
         notice={showHiddenNotice}
       />
-      <RoundHeader
-        id="picks-round-select"
-        className={shared.compactNav}
-        safeIndex={safeIndex}
-        selectedRound={selectedRound}
-        roundKeys={roundKeys}
-        labelFor={labelFor}
-        knockoutRounds={knockoutRounds}
-        onPrev={prev}
-        onNext={next}
-        onSelect={(round) => {
-          trackEvent('change_group_picks_rodada', { round })
-          setRoundIndex(roundKeys.indexOf(round))
-        }}
-      />
+      {roundHeader}
 
       {(reminder || showHiddenNotice) && (
         <section className={styles.roundSummary} aria-label="Palpites da rodada">

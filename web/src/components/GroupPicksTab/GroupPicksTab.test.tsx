@@ -968,3 +968,228 @@ describe('GroupPicksTab resultado pendente', () => {
     expect(await screen.findByText(/resultado pendente/i)).toBeInTheDocument()
   })
 })
+
+describe('GroupPicksTab – busca por rodada, compatibilidade e retry', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  const twoRoundsMatches = [
+    makeMatch({
+      id: 'm-r1',
+      round: '1',
+      round_label: 'Rodada 1',
+      status: 'finished',
+      start_time: '2024-05-01T18:00:00Z',
+      home_score: 2,
+      away_score: 1,
+    }),
+    makeMatch({
+      id: 'm-r2',
+      round: '2',
+      round_label: 'Rodada 2',
+      status: 'scheduled',
+      start_time: '2099-05-08T18:00:00Z',
+    }),
+  ]
+
+  const roster = [
+    { user_id: 'user-1', display: 'Pedro' },
+    { user_id: 'user-2', display: 'Ana' },
+  ]
+
+  const round1Pick = {
+    match_id: 'm-r1',
+    user_id: 'user-1',
+    user_display: 'Pedro',
+    predicted_home_score: 5,
+    predicted_away_score: 0,
+    points_awarded: 1,
+    locked: 1,
+  }
+
+  const round2Pick = {
+    match_id: 'm-r2',
+    user_id: 'user-1',
+    user_display: 'Pedro',
+    predicted_home_score: 4,
+    predicted_away_score: 3,
+    points_awarded: 0,
+    locked: 0,
+  }
+
+  it('busca round=default em paralelo no carregamento frio e reaproveita cache ao voltar', async () => {
+    const requestedRounds: Array<string | null> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+      const parsed = new URL(url.toString(), 'http://localhost')
+      if (parsed.pathname.endsWith('/matches')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ matches: twoRoundsMatches, default_round: '2' }),
+        } as Response)
+      }
+      if (parsed.pathname.endsWith('/predictions/group')) {
+        const round = parsed.searchParams.get('round')
+        requestedRounds.push(round)
+        const resolved = round === 'default' ? '2' : round
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            self_user_id: 'user-1',
+            round: resolved,
+            members: roster,
+            predictions: resolved === '1' ? [round1Pick] : [round2Pick],
+            open_pickers: resolved === '2' ? { 'm-r2': ['user-1'] } : {},
+          }),
+        } as Response)
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${parsed}`))
+    })
+
+    render(<GroupPicksTab groupId="g1" competitionId="c1" predictionsVisibility="public" />)
+    expect(await screen.findByText(/4\s*×\s*3/)).toBeInTheDocument()
+    expect(requestedRounds).toEqual(['default'])
+
+    await userEvent.selectOptions(screen.getByRole('combobox'), 'Rodada 1')
+    expect(await screen.findByText(/5\s*×\s*0/)).toBeInTheDocument()
+    expect(requestedRounds).toEqual(['default', '1'])
+
+    await userEvent.selectOptions(screen.getByRole('combobox'), 'Rodada 2')
+    expect(await screen.findByText(/4\s*×\s*3/)).toBeInTheDocument()
+    expect(requestedRounds).toEqual(['default', '1'])
+  })
+
+  it('corrige divergência se round=default voltar rodada diferente de default_round', async () => {
+    const requestedRounds: Array<string | null> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+      const parsed = new URL(url.toString(), 'http://localhost')
+      if (parsed.pathname.endsWith('/matches')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ matches: twoRoundsMatches, default_round: '2' }),
+        } as Response)
+      }
+      if (parsed.pathname.endsWith('/predictions/group')) {
+        const round = parsed.searchParams.get('round')
+        requestedRounds.push(round)
+        if (round === 'default') {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              self_user_id: 'user-1',
+              round: '1',
+              members: roster,
+              predictions: [round1Pick],
+              open_pickers: {},
+            }),
+          } as Response)
+        }
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            self_user_id: 'user-1',
+            round: '2',
+            members: roster,
+            predictions: [round2Pick],
+            open_pickers: {},
+          }),
+        } as Response)
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${parsed}`))
+    })
+
+    render(<GroupPicksTab groupId="g1" competitionId="c1" predictionsVisibility="public" />)
+    expect(await screen.findByText(/4\s*×\s*3/)).toBeInTheDocument()
+    expect(requestedRounds).toEqual(['default', '2'])
+  })
+
+  it('funciona em mixed-deploy contra API antiga que ignora ?round e omite campo round', async () => {
+    const requestedRounds: Array<string | null> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+      const parsed = new URL(url.toString(), 'http://localhost')
+      if (parsed.pathname.endsWith('/matches')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ matches: twoRoundsMatches, default_round: '2' }),
+        } as Response)
+      }
+      if (parsed.pathname.endsWith('/predictions/group')) {
+        requestedRounds.push(parsed.searchParams.get('round'))
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            self_user_id: 'user-1',
+            members: roster,
+            predictions: [round1Pick, round2Pick],
+            open_pickers: { 'm-r2': ['user-1'] },
+          }),
+        } as Response)
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${parsed}`))
+    })
+
+    render(<GroupPicksTab groupId="g1" competitionId="c1" predictionsVisibility="public" />)
+    expect(await screen.findByText(/4\s*×\s*3/)).toBeInTheDocument()
+    expect(requestedRounds).toEqual(['default'])
+
+    await userEvent.selectOptions(screen.getByRole('combobox'), 'Rodada 1')
+    expect(await screen.findByText(/5\s*×\s*0/)).toBeInTheDocument()
+    expect(requestedRounds).toEqual(['default', '1'])
+  })
+
+  it('mantém seletor de rodada e oferece retry explícito quando a troca de rodada cai', async () => {
+    let round1Attempts = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+      const parsed = new URL(url.toString(), 'http://localhost')
+      if (parsed.pathname.endsWith('/matches')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ matches: twoRoundsMatches, default_round: '2' }),
+        } as Response)
+      }
+      if (parsed.pathname.endsWith('/predictions/group')) {
+        const round = parsed.searchParams.get('round')
+        if (round === '1') {
+          round1Attempts += 1
+          if (round1Attempts === 1) {
+            return Promise.reject(new Error('Failed to fetch'))
+          }
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              self_user_id: 'user-1',
+              round: '1',
+              members: roster,
+              predictions: [round1Pick],
+              open_pickers: {},
+            }),
+          } as Response)
+        }
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            self_user_id: 'user-1',
+            round: '2',
+            members: roster,
+            predictions: [round2Pick],
+            open_pickers: {},
+          }),
+        } as Response)
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${parsed}`))
+    })
+
+    render(<GroupPicksTab groupId="g1" competitionId="c1" predictionsVisibility="public" />)
+    expect(await screen.findByText(/4\s*×\s*3/)).toBeInTheDocument()
+
+    await userEvent.selectOptions(screen.getByRole('combobox'), 'Rodada 1')
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('combobox')).toHaveValue('1')
+    expect(screen.queryByText(/4\s*×\s*3/)).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+    expect(await screen.findByText(/5\s*×\s*0/)).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(round1Attempts).toBe(2)
+  })
+})

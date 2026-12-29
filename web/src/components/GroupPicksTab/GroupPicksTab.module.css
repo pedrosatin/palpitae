@@ -301,6 +301,17 @@
   text-align: center;
 }
 
+.errorNotice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.errorText {
+  margin: 0;
+}
+
 @media (min-width: 70em) {
   .root {
     width: 100%;

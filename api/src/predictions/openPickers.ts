@@ -31,6 +31,15 @@ export const OPEN_PICKERS_SQL = `SELECT pr.match_id, pr.user_id
   WHERE m.competition_id = ? AND NOT ${lockedSql()}
     AND NOT EXISTS (SELECT 1 FROM group_bans b WHERE b.group_id = gm.group_id AND b.user_id = gm.user_id)`
 
+export const OPEN_PICKERS_ROUND_SQL = `SELECT pr.match_id, pr.user_id
+  FROM matches m
+  CROSS JOIN predictions pr
+    ON pr.group_id = ? AND pr.match_id = m.id
+  CROSS JOIN group_members gm
+    ON gm.group_id = pr.group_id AND gm.user_id = pr.user_id
+  WHERE m.competition_id = ? AND m.round = ? AND NOT ${lockedSql()}
+    AND NOT EXISTS (SELECT 1 FROM group_bans b WHERE b.group_id = gm.group_id AND b.user_id = gm.user_id)`
+
 /** Agrupa as linhas por jogo, no formato do campo `open_pickers` da resposta. */
 export function indexOpenPickers(rows: PickerRow[]): OpenPickers {
   const byMatch: OpenPickers = {}
@@ -43,10 +52,12 @@ export async function fetchOpenPickers(
   groupId: string,
   competitionId: string,
   now: string,
+  round?: string,
 ): Promise<OpenPickers> {
-  const { results } = await db
-    .prepare(OPEN_PICKERS_SQL)
-    .bind(groupId, competitionId, now)
-    .all<PickerRow>()
+  const stmt =
+    round !== undefined
+      ? db.prepare(OPEN_PICKERS_ROUND_SQL).bind(groupId, competitionId, round, now)
+      : db.prepare(OPEN_PICKERS_SQL).bind(groupId, competitionId, now)
+  const { results } = await stmt.all<PickerRow>()
   return indexOpenPickers(results)
 }
