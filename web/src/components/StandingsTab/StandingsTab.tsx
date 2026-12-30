@@ -5,7 +5,6 @@ import {
   competitionMatchesQueryOptions,
   matchesQueryErrorMessage,
 } from '../../lib/competitionMatches'
-import { groupPredictionsQueryOptions } from '../../lib/groupPredictions'
 import {
   type CompetitionType,
   type TeamStanding,
@@ -16,7 +15,6 @@ import {
   standingsBucket,
 } from '../../lib/standings'
 import {
-  type PickScore,
   type SimulatedMatches,
   applyPicksToMatches,
   positionDeltas,
@@ -26,7 +24,6 @@ import { draftRowKey } from '../../lib/standingsDraftMoves'
 import type { readStandingsDraftShare } from '../../lib/standingsDraftShare'
 import { standingsDraftKey } from '../../lib/standingsDraftStorage'
 import ErrorState from '../ErrorState'
-import type { GroupPicksResponse } from '../GroupPicksTab/useGroupPicksTab'
 import { type Match } from '../MatchCard/types'
 import Modal from '../Modal'
 import TeamCrest from '../TeamCrest'
@@ -35,6 +32,7 @@ import SharedDraftSkeleton from './SharedDraftSkeleton'
 import StandingsSkeleton, { RememberStandingsShape } from './StandingsSkeleton'
 import { StandingsShell } from './StandingsShell'
 import { SimulationToggle, type TableMode } from './SimulationToggle'
+import { useStandingsPicks } from './useStandingsPicks'
 import styles from './StandingsTab.module.css'
 
 export {
@@ -290,16 +288,6 @@ function GroupTitle({ group, onSelect }: { group: string; onSelect: (group: stri
   )
 }
 
-function selfPicks(data: GroupPicksResponse | undefined): Map<string, PickScore> {
-  const picks = new Map<string, PickScore>()
-  if (!data || !data.self_user_id) return picks
-  for (const p of data.predictions) {
-    if (p.user_id !== data.self_user_id) continue
-    picks.set(p.match_id, { home: p.predicted_home_score, away: p.predicted_away_score })
-  }
-  return picks
-}
-
 function simulationNote(
   simulated: number,
   keptLive: number,
@@ -354,7 +342,7 @@ function SimulationUI({
   onChange: (mode: TableMode) => void
   showEmptySimulation: boolean
   pending: boolean
-  error: boolean
+  error: string | null
   simulation: SimulatedMatches | null
   predictionsHref?: string
   onOpenPredictions?: (event: MouseEvent<HTMLAnchorElement>) => void
@@ -400,7 +388,7 @@ function SimulationUI({
 
       {simulate && error ? (
         <div className={styles.simEmpty} role="alert">
-          <p className={styles.simEmptyText}>Não deu para carregar seus palpites.</p>
+          <p className={styles.simEmptyText}>{error}</p>
           <button type="button" className={styles.simAction} onClick={onRetry}>
             Tentar novamente
           </button>
@@ -498,17 +486,13 @@ function GroupStandings({
   renderGroups: RenderGroups
 }) {
   const [mode, setMode] = useState<TableMode>('atual')
-  const picksQuery = useQuery({
-    ...groupPredictionsQueryOptions<GroupPicksResponse>(groupId ?? ''),
-    enabled: mode !== 'atual' && groupId !== undefined,
-  })
   const canSimulate = groupId !== undefined && tableMatches.some((m) => m.status !== 'finished')
   const storageKey = groupId && userId ? standingsDraftKey(userId, groupId, competitionId) : null
   const activeMode = canSimulate ? mode : 'atual'
-  const picks = selfPicks(activeMode === 'atual' ? undefined : picksQuery.data)
+  const picksState = useStandingsPicks(activeMode, groupId, userId)
   const simulation =
-    activeMode === 'meus_palpites' && picksQuery.data
-      ? applyPicksToMatches(tableMatches, picks)
+    activeMode === 'meus_palpites' && picksState.hasOwnData
+      ? applyPicksToMatches(tableMatches, picksState.picks)
       : null
   const hasSimulationData =
     simulation !== null &&
@@ -517,19 +501,16 @@ function GroupStandings({
   const simulatedStandings = hasSimulationData
     ? computeStandings(simulation.matches, competitionCode)
     : null
-  const picksReady = !picksQuery.isPending && !picksQuery.isError
   const showDraft =
-    !showEmptySimulation && activeMode === 'simular' && storageKey !== null && !picksQuery.isError
+    activeMode === 'simular' &&
+    storageKey !== null &&
+    (!picksState.isError || picksState.hasOwnData)
   const showProjected =
-    !showEmptySimulation &&
-    activeMode === 'meus_palpites' &&
-    picksReady &&
-    simulatedStandings !== null
+    activeMode === 'meus_palpites' && !picksState.isPending && !picksState.isError && simulatedStandings !== null
   const showCurrentTable =
     !showEmptySimulation &&
-    !picksQuery.isError &&
-    (activeMode === 'atual' ||
-      (activeMode === 'meus_palpites' && (picksQuery.isPending || !hasSimulationData)))
+    !picksState.isError &&
+    (activeMode === 'atual' || (activeMode === 'meus_palpites' && !hasSimulationData))
 
   return (
     <>
@@ -539,12 +520,12 @@ function GroupStandings({
         mode={activeMode}
         onChange={setMode}
         showEmptySimulation={showEmptySimulation}
-        pending={picksQuery.isPending}
-        error={picksQuery.isError}
+        pending={picksState.isPending}
+        error={picksState.errorMessage}
         simulation={simulation}
         predictionsHref={predictionsHref}
         onOpenPredictions={onOpenPredictions}
-        onRetry={() => void picksQuery.refetch()}
+        onRetry={picksState.refetch}
       />
       {showDraft ? (
         <StandingsDraft
@@ -552,8 +533,8 @@ function GroupStandings({
           storageKey={storageKey}
           matches={tableMatches}
           competitionMatches={matches}
-          picks={picks}
-          groupPredictions={picksQuery.data?.predictions ?? []}
+          picks={picksState.picks}
+          groupPredictions={picksState.groupPredictions}
           defaultRound={defaultRound}
           competitionType={competitionType}
           competitionCode={competitionCode}

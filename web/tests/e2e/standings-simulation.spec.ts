@@ -922,7 +922,7 @@ test('primeira troca de modo mantém a área da tabela com palpites atrasados', 
   await expect(page.getByRole('table').first()).toBeVisible()
   const tableTop = async () => Math.round((await page.getByRole('table').first().boundingBox())!.y)
 
-  await page.route('**/api/predictions/group**', async (route) => {
+  await page.route('**/api/predictions?*', async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 900))
     await route.fallback()
   })
