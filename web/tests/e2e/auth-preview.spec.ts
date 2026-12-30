@@ -25,7 +25,12 @@ for (const width of [390, 1280]) {
           await mockApi(page)
           await page.addInitScript(() => localStorage.setItem('palpitae:sessao-conhecida', '1'))
           const session = await hold(page, /\/api\/auth\/me(?:\?|$)/)
-          const skeleton = await hold(page, /\/components\/AuthRouteSkeleton\.tsx/)
+          const skeleton = await hold(
+            page,
+            group
+              ? /\/components\/GroupRouteSkeleton\.tsx/
+              : /\/components\/DashboardRouteSkeleton\.tsx/,
+          )
           const code = await hold(
             page,
             group ? /\/pages\/GroupDetailPage\/index\.ts/ : /\/pages\/DashboardPage\/index\.ts/,

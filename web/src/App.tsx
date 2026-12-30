@@ -26,7 +26,8 @@ import { useSessionEnd } from './hooks/useSessionEnd'
 import LandingPage from './pages/LandingPage'
 import type { User } from './types'
 
-const FullAuthRouteSkeleton = lazyWithReload(() => import('./components/AuthRouteSkeleton'))
+const DashboardRouteSkeleton = lazyWithReload(() => import('./components/DashboardRouteSkeleton'))
+const GroupRouteSkeleton = lazyWithReload(() => import('./components/GroupRouteSkeleton'))
 const LoginPage = lazyWithReload(() => import('./pages/LoginPage'))
 const InvitePage = lazyWithReload(() => import('./pages/InvitePage'))
 const GroupJoinPage = lazyWithReload(() => import('./pages/GroupJoinPage/GroupJoinPage'))
@@ -295,9 +296,11 @@ function AuthBarPreview() {
 }
 
 function AuthRouteSkeleton() {
+  const { pathname } = useLocation()
+  const Skeleton = authRouteKind(pathname) === 'grupo' ? GroupRouteSkeleton : DashboardRouteSkeleton
   return (
     <Suspense fallback={<AuthBarPreview />}>
-      <FullAuthRouteSkeleton />
+      <Skeleton />
     </Suspense>
   )
 }
