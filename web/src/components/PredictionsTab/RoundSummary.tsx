@@ -45,6 +45,7 @@ interface RoundSummaryProps {
   groupName?: string
   roundLabel: string
   selectedRound?: string | null
+  groupDataEnabled?: boolean
   roundMatches: Match[]
   predictions: Map<string, Prediction>
   pointsExact: number
@@ -147,6 +148,7 @@ export default function RoundSummary({
   groupName,
   roundLabel,
   selectedRound,
+  groupDataEnabled = true,
   roundMatches,
   predictions,
   pointsExact,
@@ -159,7 +161,7 @@ export default function RoundSummary({
   const finishedKey = scope ? scope.finished.map((m) => m.id).join(',') : ''
   const matchesRound = roundMatches[0]?.round ?? ''
   const { data: groupData, pending: groupPending } = useGroupRoundData(
-    groupId, scope !== null, finishedKey, resolveScopedRound(roundMatches),
+    groupId, scope !== null && groupDataEnabled, finishedKey, resolveScopedRound(roundMatches),
   )
   const {
     round: referenceRound,
