@@ -886,6 +886,12 @@ describe('RoundSummary', () => {
   })
 
   describe('escopo por rodada', () => {
+    const requestUrl = (input: unknown): string => {
+      if (typeof input === 'string') return input
+      if (input instanceof URL) return input.href
+      return (input as Request).url
+    }
+
     it('busca /predictions/group com round igual ao match.round carregado', async () => {
       const fetchSpy = mockGroupApi([groupPick('me', 'a', 2, 1, 3)])
       renderSummary(
@@ -898,7 +904,7 @@ describe('RoundSummary', () => {
       await screen.findByRole('button', { name: 'Compartilhar rodada' })
 
       const groupUrls = fetchSpy.mock.calls
-        .map((call) => String(call[0]))
+        .map((call) => requestUrl(call[0]))
         .filter((url) => url.includes('/predictions/group'))
       expect(groupUrls).toHaveLength(1)
       const parsed = new URL(groupUrls[0], 'http://localhost')
@@ -918,7 +924,7 @@ describe('RoundSummary', () => {
       await screen.findByRole('button', { name: 'Compartilhar rodada' })
 
       const groupUrls = fetchSpy.mock.calls
-        .map((call) => String(call[0]))
+        .map((call) => requestUrl(call[0]))
         .filter((url) => url.includes('/predictions/group'))
       expect(groupUrls).toHaveLength(1)
       expect(new URL(groupUrls[0], 'http://localhost').searchParams.get('round')).toBe('35')
@@ -936,7 +942,7 @@ describe('RoundSummary', () => {
       await screen.findByRole('button', { name: 'Compartilhar rodada' })
 
       const groupUrls = fetchSpy.mock.calls
-        .map((call) => String(call[0]))
+        .map((call) => requestUrl(call[0]))
         .filter((url) => url.includes('/predictions/group'))
       expect(groupUrls).toHaveLength(1)
       expect(new URL(groupUrls[0], 'http://localhost').searchParams.has('round')).toBe(false)
@@ -944,7 +950,7 @@ describe('RoundSummary', () => {
 
     it('ao trocar entre rodadas encerradas diferentes busca cada uma e reaproveita cache', async () => {
       const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-        const url = new URL(String(input), 'http://localhost')
+        const url = new URL(requestUrl(input), 'http://localhost')
         if (url.pathname.includes('/round-standings')) {
           return new Response(JSON.stringify({ round: '35', standings: [] }), { status: 200 })
         }
@@ -1003,7 +1009,7 @@ describe('RoundSummary', () => {
       expect(await screen.findByText(/1º de 3/)).toBeInTheDocument()
 
       const groupRounds = fetchSpy.mock.calls
-        .map((call) => String(call[0]))
+        .map((call) => requestUrl(call[0]))
         .filter((url) => url.includes('/predictions/group'))
         .map((url) => new URL(url, 'http://localhost').searchParams.get('round'))
       expect(groupRounds).toEqual(['34', '35'])

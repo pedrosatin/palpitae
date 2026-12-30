@@ -60,6 +60,12 @@ function asExactMilestones(values: number[] | undefined): ExactMilestone[] {
   return values.filter((v): v is ExactMilestone => allowed.has(v))
 }
 
+function resolveScopedRound(roundMatches: Match[]): string | undefined {
+  const first = roundMatches[0]?.round
+  if (!first) return undefined
+  return roundMatches.every((m) => m.round === first) ? first : undefined
+}
+
 function useGroupRoundData(
   groupId: string,
   enabled: boolean,
@@ -152,17 +158,8 @@ export default function RoundSummary({
   const scope = roundScope(roundMatches)
   const finishedKey = scope ? scope.finished.map((m) => m.id).join(',') : ''
   const matchesRound = roundMatches[0]?.round ?? ''
-  const scopedRound =
-    roundMatches.length > 0 &&
-    matchesRound !== '' &&
-    roundMatches.every((m) => m.round === matchesRound)
-      ? matchesRound
-      : undefined
   const { data: groupData, pending: groupPending } = useGroupRoundData(
-    groupId,
-    scope !== null,
-    finishedKey,
-    scopedRound,
+    groupId, scope !== null, finishedKey, resolveScopedRound(roundMatches),
   )
   const {
     round: referenceRound,
