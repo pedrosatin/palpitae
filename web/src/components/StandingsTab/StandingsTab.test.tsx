@@ -1658,22 +1658,50 @@ describe('StandingsTab — tabela com meus palpites', () => {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
 
-    it('refaz as duas buscas quando ambas falham', async () => {
-      const user = userEvent.setup()
-      const { requests } = openStandings('g-both-failed')
-      await simulate(user)
-      await settle(requests.group[0], failure)
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-      await settle(requests.own[0], failure)
-      expect(screen.getByRole('alert')).toBeInTheDocument()
-      expect(editor()).not.toBeInTheDocument()
+    describe.each([
+      { cache: 'vazio', oldGroupData: false },
+      { cache: 'invalidado', oldGroupData: true },
+    ])('repetição com cache do grupo $cache', ({ cache, oldGroupData }) => {
+      async function openWithGroupFailure(own: Response) {
+        const user = userEvent.setup()
+        const groupId = `g-retry-${cache}-${own.ok}`
+        const { requests, queryClient } = openStandings(groupId)
+        if (oldGroupData) {
+          queryClient.setQueryData(groupPredictionsQueryKey(groupId), {
+            self_user_id: 'u1',
+            members: [],
+            predictions: [pick(1)],
+          })
+          await invalidateGroupPredictions(queryClient)
+        }
+        await simulate(user)
+        await settle(requests.group[0], failure)
+        await settle(requests.own[0], own)
+        expect(screen.getByRole('alert')).toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+        return requests
+      }
 
-      await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
-      await settle(requests.own[1], ownResponse(3))
-      expect(editor()).toHaveTextContent('seu palpite 3x2')
-      await settle(requests.group[1], groupResponse(3))
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Galera' })).toBeEnabled()
+      it('refaz as duas buscas e não repete o alerta enquanto o grupo está em voo', async () => {
+        const requests = await openWithGroupFailure(failure)
+        expect(editor()).not.toBeInTheDocument()
+        await settle(requests.own[1], ownResponse(3))
+        expect(editor()).toHaveTextContent('seu palpite 3x2')
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+        await settle(requests.group[1], groupResponse(3))
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Galera' })).toBeEnabled()
+      })
+
+      it('refaz só a busca do grupo e volta a alertar se ela falhar de novo', async () => {
+        const requests = await openWithGroupFailure(ownResponse(3))
+        expect(editor()).toHaveTextContent('seu palpite 3x2')
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+        await settle(requests.group[1], failure)
+        expect(screen.getByRole('alert')).toBeInTheDocument()
+        expect(editor()).toHaveTextContent('seu palpite 3x2')
+        expect([requests.own.length, requests.group.length]).toEqual([1, 2])
+      })
     })
 
     it('não busca os palpites próprios quando o grupo já está em cache', async () => {

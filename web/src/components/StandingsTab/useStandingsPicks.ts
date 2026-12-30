@@ -39,7 +39,7 @@ function simulationPicks(
     !useOwnPicks &&
     !groupIsCurrent &&
     (ownQuery.isFetching || groupQuery.isFetching)
-  const isError = !isPending && groupQuery.isError
+  const isError = !isPending && !groupQuery.isFetching && groupQuery.isError
   return {
     picks: useOwnPicks ? ownPicks(ownQuery.data.predictions) : selfPicks(groupQuery.data),
     groupPredictions: groupQuery.isError ? undefined : groupQuery.data?.predictions,
