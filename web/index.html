@@ -26,14 +26,14 @@
       /* O build embute a landing dentro do #root (ver scripts/prerender.mjs).
          Ela é o conteúdo certo só em "/" e só para quem nunca logou neste
          dispositivo. Nos demais casos o script logo abaixo marca o <html> com
-         esta classe, e o #root fica invisível até o script no fim do body
+         esta classe, e o #root fica sem caixa até o script no fim do body
          esvaziá-lo. É um cinto de segurança: mesmo que o navegador resolva
          pintar no meio do parse do HTML (acontece em conexões lentas, quando o
          documento chega em pedaços), a landing nunca aparece numa rota
          privada. As duas coisas são síncronas e acontecem antes de qualquer
          paint, então não há piscada em nenhuma direção. */
       .descartar-prerender #root {
-        visibility: hidden;
+        display: none;
       }
     </style>
     <script>

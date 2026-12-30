@@ -39,6 +39,12 @@ describe('index.html JSON-LD', () => {
   })
 })
 
+describe('index.html root descartado', () => {
+  it('tira a caixa do #root para as imagens lazy não serem baixadas', () => {
+    expect(indexHtml).toMatch(/\.descartar-prerender #root \{\s*display: none;/)
+  })
+})
+
 describe('index.html viewport', () => {
   it('cobre a tela do app instalado sem travar o zoom', () => {
     const content = indexHtml.match(/<meta name="viewport" content="([^"]+)"/)?.[1] ?? ''
