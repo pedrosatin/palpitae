@@ -22,11 +22,11 @@ export function groupPredictionsLegacyKey(groupId: string) {
 export function readFreshLegacyGroupPredictions<T>(
   queryClient: QueryClient,
   groupId: string,
-): T | undefined {
+): { data: T; updatedAt: number } | undefined {
   const state = queryClient.getQueryState<T>(groupPredictionsLegacyKey(groupId))
   if (state?.status !== 'success' || state.isInvalidated || !state.data) return undefined
   if (Date.now() - state.dataUpdatedAt >= GROUP_PREDICTIONS_STALE_TIME_MS) return undefined
-  return state.data
+  return { data: state.data, updatedAt: state.dataUpdatedAt }
 }
 
 export function fetchGroupPredictions<T>(

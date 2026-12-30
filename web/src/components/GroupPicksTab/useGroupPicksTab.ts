@@ -156,16 +156,14 @@ async function loadGroupPicksRound(
   requestedRound: string,
   signal?: AbortSignal,
 ): Promise<GroupPicksResponse> {
-  const ownState = queryClient.getQueryState(groupPredictionsQueryKey(groupId, requestedRound))
-  if (!ownState?.data && !ownState?.isInvalidated) {
-    const cachedLegacy = readFreshLegacyGroupPredictions<GroupPicksResponse>(queryClient, groupId)
-    if (cachedLegacy && cachedLegacy.round === undefined) return cachedLegacy
-  }
   const data = await fetchGroupPredictions<GroupPicksResponse>(groupId, requestedRound, signal)
-  if (requestedRound === DEFAULT_GROUP_PICKS_ROUND && typeof data.round === 'string') {
-    queryClient.setQueryData(groupPredictionsQueryKey(groupId, data.round), data)
-  } else if (data.round === undefined) {
+  if (data.round === undefined) {
     queryClient.setQueryData(groupPredictionsLegacyKey(groupId), data)
+  } else {
+    queryClient.removeQueries({ queryKey: groupPredictionsLegacyKey(groupId), exact: true })
+    if (requestedRound === DEFAULT_GROUP_PICKS_ROUND && typeof data.round === 'string') {
+      queryClient.setQueryData(groupPredictionsQueryKey(groupId, data.round), data)
+    }
   }
   return data
 }
@@ -190,8 +188,14 @@ export function useGroupPicksTab(
   })
 
   const requestedRound = resolveRequestedRound(state, effectiveRoundKey)
+  const readLegacy = () => {
+    const entry = readFreshLegacyGroupPredictions<GroupPicksResponse>(queryClient, groupId)
+    return entry && entry.data.round === undefined ? entry : undefined
+  }
   const picksQuery = useQuery({
     ...groupPredictionsQueryOptions<GroupPicksResponse>(groupId, requestedRound),
+    initialData: () => readLegacy()?.data,
+    initialDataUpdatedAt: () => readLegacy()?.updatedAt,
     queryFn: ({ signal }) => loadGroupPicksRound(queryClient, groupId, requestedRound, signal),
   })
 
