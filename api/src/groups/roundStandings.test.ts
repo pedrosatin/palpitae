@@ -916,8 +916,8 @@ describe('GET /groups/:id/round-standings', () => {
     const first = addMatch({ round: '2' })
     const second = addMatch({ round: '2' })
     addPick('alice', earlier, { awarded: 3 })
-    addPick('alice', first, { awarded: 3, penalty: 2 })
-    addPick('alice', second, { awarded: 1, classified: 5 })
+    addPick('alice', first, { awarded: 0, penalty: 2 })
+    addPick('alice', second, { awarded: 3, classified: 6 })
     setBoard('alice', 14, 2)
 
     const body = await standings()
