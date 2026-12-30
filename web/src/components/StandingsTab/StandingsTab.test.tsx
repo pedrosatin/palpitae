@@ -14,6 +14,7 @@ import StandingsTab, {
 } from './StandingsTab'
 import { type Match } from '../MatchCard/types'
 import { readStandingsDraftShare } from '../../lib/standingsDraftShare'
+import { readStandingsDraft, standingsDraftKey } from '../../lib/standingsDraftStorage'
 import { invalidateGroupPredictions } from '../../lib/groupPredictions'
 import { renderWithQuery as render } from '../../test-utils'
 
@@ -1455,6 +1456,66 @@ describe('StandingsTab — tabela com meus palpites', () => {
     )
     await screen.findByText('Grupo A')
     expect(screen.queryByRole('button', { name: 'Meus palpites' })).not.toBeInTheDocument()
+  })
+
+  it('edita a partir dos meus palpites enquanto os palpites do grupo carregam ou falham', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    const matches = [leagueMatch('m1', ['pal', 'Palmeiras'], ['fla', 'Flamengo'], null)]
+    const prediction = {
+      user_id: 'u1',
+      match_id: 'm1',
+      predicted_home_score: 3,
+      predicted_away_score: 2,
+    }
+    let respondWithGroup = (_response: Response) => {}
+    const groupResponse = new Promise<Response>((resolve) => {
+      respondWithGroup = resolve
+    })
+    const groupFetch = vi.fn<() => Promise<Response>>()
+      .mockReturnValueOnce(groupResponse)
+      .mockResolvedValue({
+        ok: true,
+        json: async () => ({ self_user_id: 'u1', members: [], predictions: [prediction] }),
+      } as Response)
+    vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+      const path = requestUrl(url)
+      if (path.includes('/predictions/group')) return groupFetch()
+      const data = path.includes('/predictions?') ? { predictions: [prediction] } : { matches }
+      return Promise.resolve({ ok: true, json: async () => data } as Response)
+    })
+
+    render(
+      <StandingsTab
+        competitionId="bra"
+        groupId="g-draft-recovery"
+        userId="u1"
+        competitionType="league"
+        competitionCode="BSA"
+      />,
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'Meus palpites' }))
+    await screen.findByText('Simulação')
+    await user.click(screen.getByRole('button', { name: 'Simular' }))
+    const panel = within(screen.getByRole('region', { name: 'Placares da rodada' }))
+    const crowd = panel.getByRole('button', { name: 'Galera' })
+    expect(crowd).toBeDisabled()
+    await user.click(panel.getByRole('button', { name: 'Mais um gol do Palmeiras' }))
+    expect(readStandingsDraft(standingsDraftKey('u1', 'g-draft-recovery', 'bra')).get('m1')).toEqual({
+      home: 4,
+      away: 2,
+    })
+
+    respondWithGroup({ ok: false, status: 500 } as Response)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não deu para carregar os palpites do grupo.',
+    )
+    expect(crowd).toBeDisabled()
+    expect(panel.getByRole('button', { name: 'Mais um gol do Palmeiras' })).toBeEnabled()
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+    await waitFor(() => expect(crowd).toBeEnabled())
+    expect(groupFetch).toHaveBeenCalledTimes(2)
   })
 
   it('isola cache por usuário, invalida após salvar e refaz busca em erro/troca de grupo', async () => {

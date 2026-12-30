@@ -315,6 +315,7 @@ function RoundPanel({
   next,
   onDraftChange,
   onRoundAction,
+  crowdAvailable,
   message,
   moves,
   onJump,
@@ -329,6 +330,7 @@ function RoundPanel({
   next?: () => void
   onDraftChange: (game: DraftMatch, score: PickScore, keyboard: boolean) => void
   onRoundAction: (action: RoundAction) => void
+  crowdAvailable: boolean
   message: string
   moves: DraftMove[] | null
   onJump: (row: string, keyboard: boolean) => void
@@ -369,7 +371,12 @@ function RoundPanel({
           {ROUND_ACTIONS.filter(
             ({ action }) => !shared || action === 'random' || action === 'clear',
           ).map(({ action, label }) => (
-            <button key={action} type="button" onClick={() => onRoundAction(action)}>
+            <button
+              key={action}
+              type="button"
+              disabled={action === 'crowd' && !crowdAvailable}
+              onClick={() => onRoundAction(action)}
+            >
               {label}
             </button>
           ))}
@@ -412,7 +419,7 @@ export default function StandingsDraft({
   matches: Match[]
   competitionMatches: Match[]
   picks: ReadonlyMap<string, PickScore>
-  groupPredictions: MemberPrediction[]
+  groupPredictions: MemberPrediction[] | undefined
   defaultRound: string | null
   storageKey: string | null
   competitionType?: CompetitionType | null
@@ -464,7 +471,7 @@ export default function StandingsDraft({
     }
     const result =
       action === 'crowd'
-        ? applyCrowdPreset(overrides, roundGames, groupPredictions)
+        ? applyCrowdPreset(overrides, roundGames, groupPredictions ?? [])
         : applyRandomPreset(overrides, roundGames, competitionMatches)
     setMessage(result.message)
     updateDraft(result.scores)
@@ -505,6 +512,7 @@ export default function StandingsDraft({
           next={next !== round ? () => selectRound(next) : undefined}
           onDraftChange={updateScore}
           onRoundAction={updateRound}
+          crowdAvailable={groupPredictions !== undefined}
           message={message}
           announceMoves={announceMoves}
           shared={sharedDraft !== undefined}

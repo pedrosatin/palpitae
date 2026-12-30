@@ -342,7 +342,7 @@ function SimulationUI({
   onChange: (mode: TableMode) => void
   showEmptySimulation: boolean
   pending: boolean
-  error: boolean
+  error: string | null
   simulation: SimulatedMatches | null
   predictionsHref?: string
   onOpenPredictions?: (event: MouseEvent<HTMLAnchorElement>) => void
@@ -388,7 +388,7 @@ function SimulationUI({
 
       {simulate && error ? (
         <div className={styles.simEmpty} role="alert">
-          <p className={styles.simEmptyText}>Não deu para carregar seus palpites.</p>
+          <p className={styles.simEmptyText}>{error}</p>
           <button type="button" className={styles.simAction} onClick={onRetry}>
             Tentar novamente
           </button>
@@ -490,7 +490,10 @@ function GroupStandings({
   const storageKey = groupId && userId ? standingsDraftKey(userId, groupId, competitionId) : null
   const activeMode = canSimulate ? mode : 'atual'
   const picksState = useStandingsPicks(activeMode, groupId, userId)
-  const simulation = picksState.hasOwnData ? applyPicksToMatches(tableMatches, picksState.picks) : null
+  const simulation =
+    activeMode === 'meus_palpites' && picksState.hasOwnData
+      ? applyPicksToMatches(tableMatches, picksState.picks)
+      : null
   const hasSimulationData =
     simulation !== null &&
     simulation.simulated + simulation.keptLive + simulation.unverifiedLive > 0
@@ -498,7 +501,10 @@ function GroupStandings({
   const simulatedStandings = hasSimulationData
     ? computeStandings(simulation.matches, competitionCode)
     : null
-  const showDraft = activeMode === 'simular' && storageKey !== null && !picksState.isError
+  const showDraft =
+    activeMode === 'simular' &&
+    storageKey !== null &&
+    (!picksState.isError || picksState.hasOwnData || picksState.groupPredictions !== undefined)
   const showProjected =
     activeMode === 'meus_palpites' && !picksState.isPending && !picksState.isError && simulatedStandings !== null
   const showCurrentTable =
@@ -515,7 +521,7 @@ function GroupStandings({
         onChange={setMode}
         showEmptySimulation={showEmptySimulation}
         pending={picksState.isPending}
-        error={picksState.isError}
+        error={picksState.errorMessage}
         simulation={simulation}
         predictionsHref={predictionsHref}
         onOpenPredictions={onOpenPredictions}

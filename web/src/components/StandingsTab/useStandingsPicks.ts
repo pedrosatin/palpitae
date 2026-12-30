@@ -42,31 +42,34 @@ export function useStandingsPicks(
   if (activeMode === 'meus_palpites') {
     return {
       picks: ownPicks(ownQuery.data?.predictions),
-      groupPredictions: [] as GroupPicksResponse['predictions'],
+      groupPredictions: undefined,
       hasOwnData: ownQuery.data !== undefined,
       isPending: ownQuery.isPending,
       isError: ownQuery.isError,
+      errorMessage: ownQuery.isError ? 'Não deu para carregar seus palpites.' : null,
       refetch: () => void ownQuery.refetch(),
     }
   }
 
   if (activeMode === 'simular') {
     return {
-      picks: selfPicks(groupQuery.data),
-      groupPredictions: groupQuery.data?.predictions ?? [],
-      hasOwnData: false,
+      picks: groupQuery.data ? selfPicks(groupQuery.data) : ownPicks(ownQuery.data?.predictions),
+      groupPredictions: groupQuery.data?.predictions,
+      hasOwnData: ownQuery.data !== undefined,
       isPending: groupQuery.isPending,
       isError: groupQuery.isError,
+      errorMessage: groupQuery.isError ? 'Não deu para carregar os palpites do grupo.' : null,
       refetch: () => void groupQuery.refetch(),
     }
   }
 
   return {
     picks: new Map<string, PickScore>(),
-    groupPredictions: [] as GroupPicksResponse['predictions'],
+    groupPredictions: undefined,
     hasOwnData: false,
     isPending: false,
     isError: false,
+    errorMessage: null,
     refetch: () => {},
   }
 }
