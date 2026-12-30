@@ -41,7 +41,7 @@ function GameSkeleton() {
   )
 }
 
-export default function SharedDraftSkeleton() {
+export default function SharedDraftSkeleton({ own = false }: { own?: boolean }) {
   return (
     <div className={styles.root}>
       <div className={`${draft.share} ${styles.sharePending}`} aria-hidden="true">
@@ -51,9 +51,12 @@ export default function SharedDraftSkeleton() {
       </div>
       <div>
         <p className="sr-only" role="status">
-          Carregando classificação...
+          {own ? 'Carregando seus palpites...' : 'Carregando classificação...'}
         </p>
-        <SkeletonRegion scope="simulacao-compartilhada" className={draft.shell}>
+        <SkeletonRegion
+          scope={own ? 'simulacao-propria' : 'simulacao-compartilhada'}
+          className={draft.shell}
+        >
           <p className={draft.summary}>
             <SkeletonText text="Rascunho não altera seus palpites 0 de 10 jogos com placar 0 ajustados" />
           </p>
@@ -78,6 +81,12 @@ export default function SharedDraftSkeleton() {
             <div className={draft.moveSummary} />
             <div className={draft.panelBody}>
               <div className={draft.roundActions}>
+                {own && (
+                  <>
+                    <RoundActionSkeleton text="Meus palpites" />
+                    <RoundActionSkeleton text="Galera" />
+                  </>
+                )}
                 <RoundActionSkeleton text="Sortear" />
                 <RoundActionSkeleton text="Limpar" />
               </div>

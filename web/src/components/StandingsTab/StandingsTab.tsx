@@ -501,9 +501,11 @@ function GroupStandings({
   const simulatedStandings = hasSimulationData
     ? computeStandings(simulation.matches, competitionCode)
     : null
+  const showDraftSkeleton = activeMode === 'simular' && picksState.isPending
   const showDraft =
     activeMode === 'simular' &&
     storageKey !== null &&
+    !picksState.isPending &&
     (!picksState.isError || picksState.hasOwnData)
   const showProjected =
     activeMode === 'meus_palpites' && !picksState.isPending && !picksState.isError && simulatedStandings !== null
@@ -527,7 +529,9 @@ function GroupStandings({
         onOpenPredictions={onOpenPredictions}
         onRetry={picksState.refetch}
       />
-      {showDraft ? (
+      {showDraftSkeleton ? (
+        <SharedDraftSkeleton own />
+      ) : showDraft ? (
         <StandingsDraft
           key={storageKey}
           storageKey={storageKey}
