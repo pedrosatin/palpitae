@@ -884,4 +884,129 @@ describe('RoundSummary', () => {
       })
     })
   })
+
+  describe('escopo por rodada', () => {
+    it('busca /predictions/group com round igual ao match.round carregado', async () => {
+      const fetchSpy = mockGroupApi([groupPick('me', 'a', 2, 1, 3)])
+      renderSummary(
+        [
+          makeMatch({ id: 'a', round: '34', status: 'finished', home_score: 2, away_score: 1 }),
+          makeMatch({ id: 'b', round: '34', status: 'finished', home_score: 0, away_score: 0 }),
+        ],
+        [own('a', 2, 1, 3)],
+      )
+      await screen.findByRole('button', { name: 'Compartilhar rodada' })
+
+      const groupUrls = fetchSpy.mock.calls
+        .map((call) => String(call[0]))
+        .filter((url) => url.includes('/predictions/group'))
+      expect(groupUrls).toHaveLength(1)
+      const parsed = new URL(groupUrls[0], 'http://localhost')
+      expect(parsed.searchParams.get('group_id')).toBe('g1')
+      expect(parsed.searchParams.get('round')).toBe('34')
+    })
+
+    it('inclui round no resumo parcial com jogo adiado', async () => {
+      const fetchSpy = mockGroupApi([groupPick('me', 'a', 2, 1, 3)])
+      renderSummary(
+        [
+          makeMatch({ id: 'a', round: '35', status: 'finished', home_score: 2, away_score: 1 }),
+          makeMatch({ id: 'p', round: '35', status: 'scheduled', postponed: 1 }),
+        ],
+        [own('a', 2, 1, 3)],
+      )
+      await screen.findByRole('button', { name: 'Compartilhar rodada' })
+
+      const groupUrls = fetchSpy.mock.calls
+        .map((call) => String(call[0]))
+        .filter((url) => url.includes('/predictions/group'))
+      expect(groupUrls).toHaveLength(1)
+      expect(new URL(groupUrls[0], 'http://localhost').searchParams.get('round')).toBe('35')
+    })
+
+    it('omite round quando os jogos misturam rodadas diferentes', async () => {
+      const fetchSpy = mockGroupApi([groupPick('me', 'a', 2, 1, 3)])
+      renderSummary(
+        [
+          makeMatch({ id: 'a', round: '34', status: 'finished', home_score: 2, away_score: 1 }),
+          makeMatch({ id: 'b', round: '35', status: 'finished', home_score: 0, away_score: 0 }),
+        ],
+        [own('a', 2, 1, 3)],
+      )
+      await screen.findByRole('button', { name: 'Compartilhar rodada' })
+
+      const groupUrls = fetchSpy.mock.calls
+        .map((call) => String(call[0]))
+        .filter((url) => url.includes('/predictions/group'))
+      expect(groupUrls).toHaveLength(1)
+      expect(new URL(groupUrls[0], 'http://localhost').searchParams.has('round')).toBe(false)
+    })
+
+    it('ao trocar entre rodadas encerradas diferentes busca cada uma e reaproveita cache', async () => {
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = new URL(String(input), 'http://localhost')
+        if (url.pathname.includes('/round-standings')) {
+          return new Response(JSON.stringify({ round: '35', standings: [] }), { status: 200 })
+        }
+        const round = url.searchParams.get('round')
+        const predictions =
+          round === '34'
+            ? [groupPick('me', 'r34-a', 2, 1, 3), groupPick('u2', 'r34-a', 0, 0, 0)]
+            : [groupPick('me', 'r35-a', 0, 0, 0), groupPick('u2', 'r35-a', 1, 0, 3)]
+        return new Response(
+          JSON.stringify({ self_user_id: 'me', members, predictions, open_pickers: {} }),
+          { status: 200 },
+        )
+      })
+      const baseProps = {
+        groupId: 'g1',
+        pointsExact: 3,
+      }
+      const r34 = [
+        makeMatch({ id: 'r34-a', round: '34', status: 'finished', home_score: 2, away_score: 1 }),
+      ]
+      const r35 = [
+        makeMatch({ id: 'r35-a', round: '35', status: 'finished', home_score: 1, away_score: 0 }),
+      ]
+
+      const { rerender } = render(
+        <RoundSummary
+          {...baseProps}
+          roundLabel="Rodada 34"
+          selectedRound="34"
+          roundMatches={r34}
+          predictions={new Map([['r34-a', own('r34-a', 2, 1, 3)]])}
+        />,
+      )
+      expect(await screen.findByText(/1º de 3/)).toBeInTheDocument()
+
+      rerender(
+        <RoundSummary
+          {...baseProps}
+          roundLabel="Rodada 35"
+          selectedRound="35"
+          roundMatches={r35}
+          predictions={new Map([['r35-a', own('r35-a', 0, 0, 0)]])}
+        />,
+      )
+      expect(await screen.findByText(/2º de 3/)).toBeInTheDocument()
+
+      rerender(
+        <RoundSummary
+          {...baseProps}
+          roundLabel="Rodada 34"
+          selectedRound="34"
+          roundMatches={r34}
+          predictions={new Map([['r34-a', own('r34-a', 2, 1, 3)]])}
+        />,
+      )
+      expect(await screen.findByText(/1º de 3/)).toBeInTheDocument()
+
+      const groupRounds = fetchSpy.mock.calls
+        .map((call) => String(call[0]))
+        .filter((url) => url.includes('/predictions/group'))
+        .map((url) => new URL(url, 'http://localhost').searchParams.get('round'))
+      expect(groupRounds).toEqual(['34', '35'])
+    })
+  })
 })
