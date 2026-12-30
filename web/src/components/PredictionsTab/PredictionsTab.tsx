@@ -82,7 +82,6 @@ export default function PredictionsTab({
     roundKeys,
     safeIndex,
     selectedRound,
-    roundReady,
     roundMatches,
     labelFor,
     knockoutRounds,
@@ -213,7 +212,7 @@ export default function PredictionsTab({
         groupName={groupName}
         roundLabel={labelFor(selectedRound)}
         selectedRound={selectedRound}
-        groupDataEnabled={roundReady}
+        groupDataEnabled={tab.roundReady}
         roundMatches={roundMatches}
         predictions={predictions}
         pointsExact={pointsExact}

@@ -69,10 +69,13 @@ function resolveScopedRound(roundMatches: Match[]): string | undefined {
 
 function useGroupRoundData(
   groupId: string,
-  enabled: boolean,
-  finishedKey: string,
-  round?: string,
+  scope: ReturnType<typeof roundScope>,
+  groupDataEnabled: boolean,
+  roundMatches: Match[],
 ) {
+  const enabled = scope !== null && groupDataEnabled
+  const finishedKey = scope ? scope.finished.map((m) => m.id).join(',') : ''
+  const round = resolveScopedRound(roundMatches)
   const query = useQuery({
     ...groupPredictionsQueryOptions<{
       self_user_id?: string
@@ -158,10 +161,9 @@ export default function RoundSummary({
   doubleMatchEnabled = true,
 }: RoundSummaryProps) {
   const scope = roundScope(roundMatches)
-  const finishedKey = scope ? scope.finished.map((m) => m.id).join(',') : ''
   const matchesRound = roundMatches[0]?.round ?? ''
   const { data: groupData, pending: groupPending } = useGroupRoundData(
-    groupId, scope !== null && groupDataEnabled, finishedKey, resolveScopedRound(roundMatches),
+    groupId, scope, groupDataEnabled, roundMatches,
   )
   const {
     round: referenceRound,
