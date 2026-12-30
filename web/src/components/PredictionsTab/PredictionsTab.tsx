@@ -49,6 +49,17 @@ function matchesByDay(ms: Match[]): [string, Match[]][] {
   return groupConsecutiveBy(ms, (m) => (m.postponed ? POSTPONED_DAY : matchDayKey(m.start_time)))
 }
 
+function useSaveBarHeight() {
+  const rootRef = useRef<HTMLDivElement>(null)
+  const handleSaveBarHeight = useCallback((height: number) => {
+    const root = rootRef.current
+    if (!root) return
+    if (height > 0) root.style.setProperty('--save-bar-height', `${Math.ceil(height)}px`)
+    else root.style.removeProperty('--save-bar-height')
+  }, [])
+  return { rootRef, handleSaveBarHeight }
+}
+
 export default function PredictionsTab({
   groupId,
   groupName,
@@ -131,13 +142,7 @@ export default function PredictionsTab({
       }
     : undefined
 
-  const rootRef = useRef<HTMLDivElement>(null)
-  const handleSaveBarHeight = useCallback((height: number) => {
-    const root = rootRef.current
-    if (!root) return
-    if (height > 0) root.style.setProperty('--save-bar-height', `${Math.ceil(height)}px`)
-    else root.style.removeProperty('--save-bar-height')
-  }, [])
+  const { rootRef, handleSaveBarHeight } = useSaveBarHeight()
 
   if (loading) {
     return <PredictionsSkeleton groupId={groupId} userId={userId} />

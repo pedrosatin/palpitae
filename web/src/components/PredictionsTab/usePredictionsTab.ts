@@ -350,6 +350,15 @@ function usePredictionsImport({
   }
 }
 
+function useConfirmedPredictions(groupId: string) {
+  const confirmedRef = useRef<PredictionMap>(new Map())
+
+  useEffect(() => {
+    confirmedRef.current = new Map()
+  }, [groupId])
+  return confirmedRef
+}
+
 /**
  * `userId` liga a guarda dos rascunhos no navegador; sem ele, ficam só na memória.
  * `requestedRound` vem do `?rodada=` do painel e abre a aba nessa rodada em vez da
@@ -363,11 +372,7 @@ export function usePredictionsTab(
   onRequestedRoundApplied?: () => void,
   pointsExact = 3,
 ) {
-  const confirmedRef = useRef<PredictionMap>(new Map())
-
-  useEffect(() => {
-    confirmedRef.current = new Map()
-  }, [groupId])
+  const confirmedRef = useConfirmedPredictions(groupId)
 
   const {
     matches,
