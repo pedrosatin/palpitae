@@ -467,7 +467,7 @@ type RenderGroups = (
 function GroupDraft({
   picksState,
   ...draft
-}: Omit<ComponentProps<typeof StandingsDraft>, 'picks' | 'groupPredictions'> & {
+}: Omit<ComponentProps<typeof StandingsDraft>, 'picks' | 'groupPredictions' | 'groupRefreshing'> & {
   picksState: ReturnType<typeof useStandingsPicks>
 }) {
   if (picksState.isPending) return <SharedDraftSkeleton own />
@@ -478,6 +478,7 @@ function GroupDraft({
       key={draft.storageKey}
       picks={picksState.picks}
       groupPredictions={picksState.groupPredictions}
+      groupRefreshing={picksState.groupRefreshing}
     />
   )
 }

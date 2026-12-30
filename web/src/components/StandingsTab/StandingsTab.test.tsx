@@ -1588,13 +1588,13 @@ describe('StandingsTab — tabela com meus palpites', () => {
         json: async () => ({ self_user_id: 'u1', members: [], predictions: [pick(home)] }),
       }) as Response
 
-    function openStandings(groupId: string) {
+    function openStandings(groupId: string, games = matches) {
       vi.stubGlobal('matchMedia', () => ({ matches: true }))
       const requests = { own: [] as ((r: Response) => void)[], group: [] as ((r: Response) => void)[] }
       vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
         const path = requestUrl(url)
         if (!path.includes('/predictions'))
-          return Promise.resolve({ ok: true, json: async () => ({ matches }) } as Response)
+          return Promise.resolve({ ok: true, json: async () => ({ matches: games }) } as Response)
         const pending = path.includes('/predictions/group') ? requests.group : requests.own
         return new Promise<Response>((resolve) => {
           pending.push(resolve)
@@ -1702,6 +1702,34 @@ describe('StandingsTab — tabela com meus palpites', () => {
         expect(editor()).toHaveTextContent('seu palpite 3x2')
         expect([requests.own.length, requests.group.length]).toEqual([1, 2])
       })
+    })
+
+    it.each([
+      { cache: 'anterior ao início do jogo', locked: 0, available: false },
+      { cache: 'com palpites travados', locked: 1, available: true },
+    ])('Galera durante a atualização de um cache $cache', async ({ locked, available }) => {
+      const user = userEvent.setup()
+      const groupId = `g-crowd-${locked}`
+      const live = leagueMatch('m1', ['pal', 'Palmeiras'], ['fla', 'Flamengo'], [1, 0], 'live')
+      const { requests, queryClient } = openStandings(groupId, [live])
+      const group = (value: number) => ({
+        self_user_id: 'u1',
+        members: [],
+        predictions: [{ ...pick(3), locked: value }],
+      })
+      queryClient.setQueryData(groupPredictionsQueryKey(groupId), group(locked), {
+        updatedAt: Date.now() - 31_000,
+      })
+      await simulate(user)
+      const crowd = screen.getByRole('button', { name: 'Galera' })
+      expect(crowd).toHaveProperty('disabled', !available)
+
+      await settle(requests.group[0], { ok: true, json: async () => group(1) } as Response)
+      expect(crowd).toBeEnabled()
+      await user.click(crowd)
+      expect(screen.getByRole('region', { name: 'Placares da rodada' })).toHaveTextContent(
+        '1 jogo com o placar mais palpitado do grupo.',
+      )
     })
 
     it('ignora o cache do grupo que pertence a outra conta', async () => {

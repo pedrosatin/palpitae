@@ -46,6 +46,7 @@ function simulationPicks(
   return {
     picks: useOwnPicks ? ownPicks(ownQuery.data.predictions) : selfPicks(groupData),
     groupPredictions: groupQuery.isError ? undefined : groupData?.predictions,
+    groupRefreshing: groupQuery.isFetching,
     hasOwnData: useOwnPicks,
     isPending,
     isError,
@@ -85,6 +86,7 @@ export function useStandingsPicks(
     return {
       picks: ownPicks(ownQuery.data?.predictions),
       groupPredictions: undefined,
+      groupRefreshing: false,
       hasOwnData: ownQuery.data !== undefined,
       isPending: ownQuery.isPending,
       isError: ownQuery.isError,
@@ -106,6 +108,7 @@ export function useStandingsPicks(
   return {
     picks: new Map<string, PickScore>(),
     groupPredictions: undefined,
+    groupRefreshing: false,
     hasOwnData: false,
     isPending: false,
     isError: false,
