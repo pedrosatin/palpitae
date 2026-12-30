@@ -27,16 +27,20 @@ function ownPicks(predictions: PredictionMap | undefined): Map<string, PickScore
 
 type CacheFreshness = {
   data: GroupPicksResponse | undefined
-  isStale: boolean
   isError: boolean
   isInvalidated: boolean
   dataUpdatedAt: number
+  staleTime: number
 }
 
 type OwnCacheState = {
   hasData: boolean
   isInvalidated: boolean
   dataUpdatedAt: number
+}
+
+function isFreshByTime(dataUpdatedAt: number, staleTime: number): boolean {
+  return dataUpdatedAt > 0 && Date.now() - dataUpdatedAt < staleTime
 }
 
 function canReuseFreshGroupCache(
@@ -48,7 +52,9 @@ function canReuseFreshGroupCache(
 ): boolean {
   if (activeMode !== 'meus_palpites' || !groupId || !userId) return false
   if (!group.data || group.data.self_user_id !== userId) return false
-  if (group.isStale || group.isError || group.isInvalidated) return false
+  if (group.isError || group.isInvalidated || !isFreshByTime(group.dataUpdatedAt, group.staleTime)) {
+    return false
+  }
   return !own.hasData || own.isInvalidated || group.dataUpdatedAt >= own.dataUpdatedAt
 }
 
@@ -124,16 +130,17 @@ export function useStandingsPicks(
   })
   const groupState = queryClient.getQueryState(groupOptions.queryKey)
   const ownState = queryClient.getQueryState(ownOptions.queryKey)
+  const groupStaleTime = typeof groupOptions.staleTime === 'number' ? groupOptions.staleTime : 0
   const reuseGroupCache = canReuseFreshGroupCache(
     activeMode,
     groupId,
     userId,
     {
       data: groupQuery.data,
-      isStale: groupQuery.isStale,
       isError: groupQuery.isError,
       isInvalidated: groupState?.isInvalidated ?? false,
       dataUpdatedAt: groupQuery.dataUpdatedAt,
+      staleTime: groupStaleTime,
     },
     {
       hasData: ownState?.data !== undefined,

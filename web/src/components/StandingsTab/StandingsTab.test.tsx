@@ -1834,6 +1834,58 @@ describe('StandingsTab — tabela com meus palpites', () => {
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
     expect(crowd).toBeEnabled()
   })
+
+  it('não reaproveita cache do grupo com mais de 30 s e busca palpites frescos em /predictions', async () => {
+    const user = userEvent.setup()
+    const matches = [
+      leagueMatch('m1', ['pal', 'Palmeiras'], ['fla', 'Flamengo'], [1, 0]),
+      leagueMatch('m2', ['pal', 'Palmeiras'], ['fla', 'Flamengo'], null),
+    ]
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+      const path = requestUrl(url)
+      if (path.includes('/predictions?')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            predictions: [{ match_id: 'm2', predicted_home_score: 0, predicted_away_score: 3 }],
+          }),
+        } as Response)
+      }
+      return Promise.resolve({ ok: true, json: async () => ({ matches }) } as Response)
+    })
+
+    const { queryClient } = render(
+      <StandingsTab
+        competitionId="bra"
+        groupId="g-aged-cache"
+        userId="eu"
+        competitionType="league"
+        competitionCode="BSA"
+      />,
+    )
+    queryClient.setQueryData(
+      groupPredictionsQueryKey('g-aged-cache'),
+      {
+        self_user_id: 'eu',
+        members: [],
+        predictions: [
+          { match_id: 'm2', user_id: 'eu', predicted_home_score: 2, predicted_away_score: 0 },
+        ],
+      },
+      { updatedAt: Date.now() - 31_000 },
+    )
+
+    await screen.findByText('Palmeiras')
+    await user.click(screen.getByRole('button', { name: 'Meus palpites' }))
+    expect(await screen.findByText('Simulação')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.getAllByRole('row').slice(1)[0]).toHaveTextContent('Flamengo')
+    })
+    expect(fetchSpy.mock.calls.some(([u]) => requestUrl(u).includes('/predictions?'))).toBe(true)
+    expect(fetchSpy.mock.calls.some(([u]) => requestUrl(u).includes('/predictions/group'))).toBe(
+      false,
+    )
+  })
 })
 
 describe('simulação recebida', () => {
