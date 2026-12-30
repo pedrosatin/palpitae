@@ -99,6 +99,7 @@ function renderSummary(
   matches: Match[],
   mine: Prediction[],
   extras: {
+    groupDataEnabled?: boolean
     inviteCode?: string
     publicId?: string
     isOwner?: boolean
@@ -112,6 +113,7 @@ function renderSummary(
       groupName="Realidade do BR"
       roundLabel="Rodada 34"
       selectedRound="34"
+      groupDataEnabled={extras.groupDataEnabled}
       roundMatches={matches}
       predictions={new Map(mine.map((p) => [p.match_id, p]))}
       pointsExact={extras.pointsExact ?? 3}
@@ -206,6 +208,15 @@ describe('RoundSummary', () => {
     renderSummary([done('a', 2, 1)], [own('a', 2, 1, 1)], { pointsExact: 0 })
     expect(await screen.findByText(/1º de 3/)).toBeInTheDocument()
     expect(screen.queryByText(/cravou/i)).not.toBeInTheDocument()
+  })
+
+  it('indica carregamento do grupo enquanto a rodada inicial está pendente', () => {
+    mockGroupApi([groupPick('me', 'a', 2, 1, 3)])
+    renderSummary(matches, [own('a', 2, 1, 3)], { groupDataEnabled: false })
+    expect(screen.getByRole('region', { name: 'Resumo da rodada' })).toHaveAttribute('aria-busy', 'true')
+    const calls = vi.mocked(fetch).mock.calls
+    const urls = calls.map(([request]) => (request instanceof Request ? request.url : request.toString()))
+    expect(urls.some((url) => url.includes('/predictions/group'))).toBe(false)
   })
 
   it('reserva o lugar da colocação e do compartilhar enquanto o grupo carrega', async () => {

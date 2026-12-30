@@ -144,6 +144,24 @@ describe('PredictionsTab – defaultRoundIndex', () => {
     })
   })
 
+  it('busca os palpites do grupo apenas para a rodada inicial aplicada', async () => {
+    const matches = [
+      makeMatch({ id: 'm1', round: '1', status: 'finished' }),
+      makeMatch({ id: 'm2', round: '2', status: 'finished' }),
+    ]
+    mockFetch(matches, '2')
+    render(<PredictionsTab groupId="g1" competitionId="c1" />)
+
+    await waitFor(() => {
+      const rounds = vi.mocked(fetch).mock.calls.flatMap(([request]) => {
+        const input = request instanceof Request ? request.url : request
+        const url = new URL(input, 'http://localhost')
+        return url.pathname.endsWith('/predictions/group') ? [url.searchParams.get('round')] : []
+      })
+      expect(rounds).toEqual(['2'])
+    })
+  })
+
   it('falls back to the last round when all matches are finished', async () => {
     const matches = [
       makeMatch({ id: 'm1', round: '1', status: 'finished' }),

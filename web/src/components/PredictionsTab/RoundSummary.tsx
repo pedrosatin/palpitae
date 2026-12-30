@@ -85,7 +85,7 @@ function useGroupRoundData(
     enabled,
   })
   const body = query.data
-  const pending = enabled && query.isPending
+  const pending = scope !== null && (!groupDataEnabled || query.isPending)
   if (
     !enabled ||
     !body?.self_user_id ||
