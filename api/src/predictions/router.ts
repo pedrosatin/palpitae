@@ -21,10 +21,8 @@ import type { AppContext } from '../types'
 import {
   getGroupMembershipTimed,
   isPilotBlockedForCaller,
-  memberDisplaySql,
 } from '../groups/membership'
 import { LOCKED_ERROR, singleRefusalResponse } from './refusedWrites'
-import { notBannedSql } from '../groups/ranking'
 import {
   type PlannedPick,
   bulkWriteResult,
@@ -33,8 +31,8 @@ import {
 } from './guardedUpsert'
 import { handleImportPost, importJsonValidator } from './importHttp'
 import { doubleMatchRouter } from './doubleMatch'
+import { respondGroupPredictions } from './groupPicks'
 import { fetchImportSources } from './importPredictions'
-import { fetchOpenPickers, indexOpenPickers } from './openPickers'
 import { type Leg1ScorePair, resolvePenaltyPick } from './penaltyPick'
 import { handleReplicatePost, replicateJsonValidator } from './replicate'
 import { MAX_SCORE } from './scores'
@@ -578,136 +576,24 @@ router.get('/user', requireAuth, async (c) => {
  * }
  */
 router.get('/group', requireAuth, async (c) => {
-  const startedAt = Date.now()
-  const userId = c.get('userId')
   const groupId = c.req.query('group_id')
-
   if (!groupId) {
     return c.json({ error: 'group_id é obrigatório' }, 400)
   }
 
-  const db = c.env.DB
-
-  const member = await requireGroupMember(c, db, groupId)
+  const member = await requireGroupMember(c, c.env.DB, groupId)
   if (member instanceof Response) return member
-  const { membershipMs } = member
 
-  // Visibility mode is set at group creation and immutable (migration 0008).
-  // 'public' shows everyone's picks in real time; 'hidden' applies the anti-copy rule.
-  const groupConfig = await db
-    .prepare(
-      `SELECT predictions_visibility, competition_id FROM groups WHERE id = ? AND deleted_at IS NULL`,
-    )
-    .bind(groupId)
-    .first<{ predictions_visibility: string; competition_id: string }>()
-
-  if (!groupConfig) {
-    return c.json({ error: 'Grupo não encontrado' }, 404)
-  }
-
-  const isPublic = groupConfig.predictions_visibility === 'public'
-
-  const now = new Date().toISOString()
-
-  const membersStartedAt = Date.now()
-  const membersResult = await db
-    .prepare(
-      `SELECT u.id AS user_id, ${memberDisplaySql()} AS display
-       FROM group_members gm
-       JOIN users u ON u.id = gm.user_id
-       LEFT JOIN profiles p ON p.user_id = u.id
-       WHERE gm.group_id = ?
-         AND ${notBannedSql('gm')}
-       ORDER BY display ASC`,
-    )
-    .bind(groupId)
-    .all<{ user_id: string; display: string }>()
-  const membersMs = Date.now() - membersStartedAt
-
-  const predictionsStartedAt = Date.now()
-  // Grupo público mostra todos os palpites em tempo real, sem filtro anti-cópia. No
-  // oculto, o palpite de outro membro só aparece com o jogo travado; o próprio, sempre.
-  const visibilityFilter = isPublic
-    ? ''
-    : `
-             AND (
-               ${lockedSql()}
-               OR pr.user_id = ?
-             )`
-  const predictionsQuery = db
-    .prepare(
-      `SELECT
-         pr.match_id,
-         pr.user_id,
-         ${memberDisplaySql()} AS user_display,
-         pr.predicted_home_score,
-         pr.predicted_away_score,
-         pr.predicted_penalty_winner,
-         pr.points_awarded,
-         pr.penalty_points,
-         pr.classified_points,
-         pr.multiplier,
-         ${TIE_ROW_COLUMNS},
-         CASE WHEN ${lockedSql()} THEN 1 ELSE 0 END AS locked
-       FROM predictions pr
-       JOIN group_members gm ON gm.group_id = pr.group_id AND gm.user_id = pr.user_id
-       JOIN users u ON u.id = pr.user_id
-       LEFT JOIN profiles p ON p.user_id = pr.user_id
-       JOIN matches m ON m.id = pr.match_id
-       WHERE pr.group_id = ?
-         AND ${notBannedSql('pr')}${visibilityFilter}
-       ORDER BY m.start_time ASC, user_display ASC`,
-    )
-    .bind(now, groupId, ...(isPublic ? [] : [now, userId]))
-    .all<PredictionRow>()
-  const [predictionsResult, hiddenGroupPickers] = await Promise.all([
-    predictionsQuery,
-    isPublic ? null : fetchOpenPickers(db, groupId, groupConfig.competition_id, now),
-  ])
-  const openPickers =
-    hiddenGroupPickers ??
-    indexOpenPickers(
-      predictionsResult.results.filter((r) => r.locked === 0) as {
-        match_id: string
-        user_id: string
-      }[],
-    )
-  const ties = await fetchRowTies(db, predictionsResult.results)
-  const predictionsMs = Date.now() - predictionsStartedAt
-
-  // O palpite da ida vem das próprias linhas, que já passaram pelo filtro de
-  // visibilidade acima: a volta não revela uma ida que o grupo ainda não pode ver.
-  const leg1ByUserMatch = new Map<string, Leg1ScorePair>()
-  for (const r of predictionsResult.results) {
-    if (!hasPrediction(r)) continue
-    leg1ByUserMatch.set(`${r.user_id}:${r.match_id}`, {
-      homeScore: r.predicted_home_score as number,
-      awayScore: r.predicted_away_score as number,
-    })
-  }
-  const predictionsOut = attachPredictedClassifiedToRows(
-    predictionsResult.results,
-    ties,
-    (row, leg1MatchId) => leg1ByUserMatch.get(`${row.user_id}:${leg1MatchId}`) ?? null,
-  )
-
-  logRequestPerf(c.env.AE, 'GET /predictions/group', {
-    status: 200,
-    totalMs: Date.now() - startedAt,
-    dbMs: membershipMs + membersMs + predictionsMs,
-    rows: predictionsOut.length,
-    extra: {
-      group_id: groupId,
-      members: membersResult.results.length,
-      visibility: groupConfig.predictions_visibility,
+  return respondGroupPredictions({
+    c,
+    groupId,
+    membershipMs: member.membershipMs,
+    helpers: {
+      tieRowColumns: TIE_ROW_COLUMNS,
+      hasPrediction,
+      fetchRowTies,
+      attachPredictedClassifiedToRows,
     },
-  })
-
-  return c.json({
-    self_user_id: userId,
-    members: membersResult.results,
-    predictions: predictionsOut,
-    open_pickers: openPickers,
   })
 })
 

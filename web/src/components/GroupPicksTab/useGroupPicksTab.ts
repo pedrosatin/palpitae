@@ -1,16 +1,28 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { useMatchRounds } from '../../hooks/useMatchRounds'
 import { useNow } from '../../hooks/useNow'
 import {
-  applyDefaultRoundFromMatches,
   competitionMatchesQueryOptions,
   matchesQueryErrorMessage,
 } from '../../lib/competitionMatches'
-import { groupPredictionsQueryKey, groupPredictionsQueryOptions } from '../../lib/groupPredictions'
+import {
+  DEFAULT_GROUP_PICKS_ROUND,
+  fetchGroupPredictions,
+  groupPredictionsLegacyKey,
+  groupPredictionsQueryKey,
+  groupPredictionsQueryOptions,
+  readFreshLegacyGroupPredictions,
+} from '../../lib/groupPredictions'
 import type { GroupMember, OpenPickers } from '../../lib/groupReminder'
 import { isMatchLocked } from '../../lib/predictionDrafts'
 import type { Match } from '../MatchCard/types'
+import {
+  deriveTabStatus,
+  hasRoundMismatch,
+  resolveRequestedRound,
+  useScopedRoundState,
+} from './groupPicksRoundState'
 
 const TICK_MS = 30_000
 
@@ -33,6 +45,7 @@ export interface MemberPrediction {
 
 export interface GroupPicksResponse {
   self_user_id: string
+  round?: string | null
   members: GroupMember[]
   predictions: MemberPrediction[]
   open_pickers?: OpenPickers
@@ -109,13 +122,15 @@ export function pickersOfMatch(
   return members.filter((m) => picked.has(m.user_id))
 }
 
-function useRevealRetry(
-  groupId: string,
-  predictionsVisibility: string,
-  roundMatches: Match[],
-  picks: GroupPicksResponse | null,
-  now: number,
-) {
+function useRevealRetry(opts: {
+  groupId: string
+  requestedRound: string
+  predictionsVisibility: string
+  roundMatches: Match[]
+  picks: GroupPicksResponse | null
+  now: number
+}) {
+  const { groupId, requestedRound, predictionsVisibility, roundMatches, picks, now } = opts
   const queryClient = useQueryClient()
   const firstRevealFetch = useRef(new Map<string, number>())
   const unrevealed =
@@ -129,8 +144,28 @@ function useRevealRetry(
       .filter((key) => now - (firstFetch.get(key) ?? now) < REVEAL_RETRY_MS)
     if (due.length === 0) return
     for (const key of due) if (!firstFetch.has(key)) firstFetch.set(key, now)
-    queryClient.invalidateQueries({ queryKey: groupPredictionsQueryKey(groupId) })
-  }, [unrevealed, now, groupId, queryClient])
+    void queryClient.invalidateQueries({
+      queryKey: groupPredictionsQueryKey(groupId, requestedRound),
+    })
+  }, [unrevealed, now, groupId, requestedRound, queryClient])
+}
+
+async function loadGroupPicksRound(
+  queryClient: ReturnType<typeof useQueryClient>,
+  groupId: string,
+  requestedRound: string,
+  signal?: AbortSignal,
+): Promise<GroupPicksResponse> {
+  const data = await fetchGroupPredictions<GroupPicksResponse>(groupId, requestedRound, signal)
+  if (data.round === undefined) {
+    queryClient.setQueryData(groupPredictionsLegacyKey(groupId), data)
+  } else {
+    queryClient.removeQueries({ queryKey: groupPredictionsLegacyKey(groupId), exact: true })
+    if (requestedRound === DEFAULT_GROUP_PICKS_ROUND && typeof data.round === 'string') {
+      queryClient.setQueryData(groupPredictionsQueryKey(groupId, data.round), data)
+    }
+  }
+  return data
 }
 
 export function useGroupPicksTab(
@@ -138,65 +173,81 @@ export function useGroupPicksTab(
   competitionId: string,
   predictionsVisibility: string,
 ) {
+  const queryClient = useQueryClient()
+  const scope = `${groupId}:${competitionId}`
   const matchesQuery = useQuery(competitionMatchesQueryOptions(competitionId))
-  const picksQuery = useQuery(groupPredictionsQueryOptions<GroupPicksResponse>(groupId))
-  const [roundIndex, setRoundIndex] = useState(0)
-  const appliedDefaultRoundKey = useRef<string | null>(null)
-
-  useLayoutEffect(() => {
-    if (!matchesQuery.data || matchesQuery.isFetching) return
-    const key = `${groupId}:${competitionId}`
-    if (appliedDefaultRoundKey.current === key) return
-    appliedDefaultRoundKey.current = key
-    applyDefaultRoundFromMatches(
-      matchesQuery.data.matches,
-      matchesQuery.data.default_round,
-      setRoundIndex,
-    )
-  }, [groupId, competitionId, matchesQuery.data, matchesQuery.isFetching])
-
-  const picks = picksQuery.data ?? null
   const matches = matchesQuery.data?.matches ?? []
-  const matchesError = matchesQueryErrorMessage(matchesQuery.error, matchesQuery.isError)
-  const picksError = !picks && picksQuery.isError ? picksQuery.error.message : null
-  const loading = matchesQuery.isPending || picksQuery.isPending
-  const error = matchesError ?? picksError
+  const matchesSettled = Boolean(matchesQuery.data && !matchesQuery.isFetching)
 
-  const {
-    roundKeys,
-    safeIndex,
-    selectedRound,
-    roundMatches,
-    labelFor,
-    knockoutRounds,
-    prev,
-    next,
-  } = useMatchRounds(matches, roundIndex, setRoundIndex, {
+  const { state, roundIndex, effectiveRoundKey, setRoundIndex, recordPicksResponse } =
+    useScopedRoundState(scope, matchesQuery.data, matchesSettled)
+
+  const rounds = useMatchRounds(matches, roundIndex, setRoundIndex, {
     prev: 'click_group_picks_rodada_anterior',
     next: 'click_group_picks_proxima_rodada',
   })
 
+  const requestedRound = resolveRequestedRound(state, effectiveRoundKey)
+  const legacyEntry = readFreshLegacyGroupPredictions<GroupPicksResponse>(queryClient, groupId)
+  const freshLegacy = legacyEntry?.data.round === undefined ? legacyEntry : undefined
+  const picksQuery = useQuery({
+    ...groupPredictionsQueryOptions<GroupPicksResponse>(groupId, requestedRound),
+    initialData: freshLegacy?.data,
+    initialDataUpdatedAt: freshLegacy?.updatedAt,
+    queryFn: ({ signal }) => loadGroupPicksRound(queryClient, groupId, requestedRound, signal),
+  })
+
+  const rawPicks = picksQuery.data ?? null
+  if (rawPicks) {
+    recordPicksResponse(rawPicks)
+  }
+
+  const roundMismatch = hasRoundMismatch(rawPicks, rounds.selectedRound, matchesSettled)
+  const picks = roundMismatch ? null : rawPicks
+
+  const matchesError = matchesQueryErrorMessage(matchesQuery.error, matchesQuery.isError)
+  const picksError = !picks && picksQuery.isError ? picksQuery.error.message : null
+  const { loading, roundLoading, error } = deriveTabStatus({
+    matchesPending: matchesQuery.isPending,
+    matchesSettled,
+    matchesError,
+    picksPending: picksQuery.isPending,
+    picksError,
+    roundMismatch,
+    hasInitialized: state.initialized,
+    hasNavigated: state.hasNavigated,
+  })
+
   const now = useNow(
     TICK_MS,
-    roundMatches.map((m) => m.start_time),
+    rounds.roundMatches.map((m) => m.start_time),
   )
 
-  useRevealRetry(groupId, predictionsVisibility, roundMatches, picks, now)
+  useRevealRetry({
+    groupId,
+    requestedRound,
+    predictionsVisibility,
+    roundMatches: rounds.roundMatches,
+    picks,
+    now,
+  })
+
+  function retry() {
+    if (matchesQuery.isError) void matchesQuery.refetch()
+    if (picksQuery.isError) void picksQuery.refetch()
+  }
 
   return {
+    ...rounds,
     picks,
     loading,
+    roundLoading,
     error,
+    matchesError,
+    retry,
+    retrying: matchesQuery.isFetching || picksQuery.isFetching,
     matches,
     now,
-    roundKeys,
-    safeIndex,
-    selectedRound,
-    roundMatches,
-    labelFor,
-    knockoutRounds,
-    prev,
-    next,
     setRoundIndex,
   }
 }

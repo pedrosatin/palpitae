@@ -94,16 +94,18 @@ function SummarySkeleton({ shape }: { shape: ReturnType<typeof readVisitShape> }
 export default function GroupPicksSkeleton({
   groupId,
   label = 'Carregando palpites do grupo...',
+  showRoundNav = true,
 }: {
   groupId: string
   label?: string
+  showRoundNav?: boolean
 }) {
   const shape = useMemo(() => readVisitShape(groupPicksScope(groupId)), [groupId])
   const matches = skeletonCount(shape.matches, SKELETON_MATCHES, MAX_SKELETON_MATCHES)
   return (
     <SkeletonRegion scope={groupPicksScope(groupId)} label={label}>
       <div className={styles.root}>
-        <RoundNavSkeleton />
+        {showRoundNav && <RoundNavSkeleton />}
         <SummarySkeleton shape={shape} />
         <div className={styles.matchList}>
           <div className={styles.day}>
