@@ -1,8 +1,18 @@
 import { useState } from 'react'
-import type { QueryClient } from '@tanstack/react-query'
-import { DEFAULT_GROUP_PICKS_ROUND, groupPredictionsQueryKey } from '../../lib/groupPredictions'
+import { DEFAULT_GROUP_PICKS_ROUND } from '../../lib/groupPredictions'
 import type { Match } from '../MatchCard/types'
 import type { GroupPicksResponse } from './useGroupPicksTab'
+
+export type GroupPicksApiMode = 'unknown' | 'scoped' | 'legacy'
+
+export interface ScopedPicksState {
+  scope: string
+  initialParam: string
+  selectedRoundKey: string | null
+  resolvedDefaultRound: string | null
+  apiMode: GroupPicksApiMode
+  hasNavigated: boolean
+}
 
 export function resolveDefaultRoundFromMatches(
   matches: Match[],
@@ -14,28 +24,6 @@ export function resolveDefaultRoundFromMatches(
   return rounds[rounds.length - 1]
 }
 
-export function resolveDefaultRoundIndex(
-  matches: Match[],
-  defaultRound: string | null | undefined,
-): number {
-  const rounds = [...new Set(matches.map((m) => m.round))]
-  if (rounds.length === 0) return 0
-  if (defaultRound != null) {
-    const idx = rounds.indexOf(defaultRound)
-    return idx >= 0 ? idx : rounds.length - 1
-  }
-  return rounds.length - 1
-}
-
-export function initialRoundForMatches(
-  data: { matches: Match[]; default_round: string | null } | undefined,
-): string {
-  if (!data) return DEFAULT_GROUP_PICKS_ROUND
-  return (
-    resolveDefaultRoundFromMatches(data.matches, data.default_round) ?? DEFAULT_GROUP_PICKS_ROUND
-  )
-}
-
 export function hasRoundMismatch(
   data: GroupPicksResponse | null | undefined,
   selectedRound: string | undefined,
@@ -45,51 +33,86 @@ export function hasRoundMismatch(
   return data.round !== selectedRound
 }
 
-export function resolveRequestedRound(opts: {
-  queryClient: QueryClient
-  groupId: string
-  activeSelection: string | null
-  activeInitialRound: string
-  pinnedRound: string | undefined
-  selectedRound: string | undefined
-  matchesSettled: boolean
-}): string {
-  const {
-    queryClient,
-    groupId,
-    activeSelection,
-    activeInitialRound,
-    pinnedRound,
-    selectedRound,
-    matchesSettled,
-  } = opts
-  const initialCached = queryClient.getQueryData<GroupPicksResponse>(
-    groupPredictionsQueryKey(groupId, activeInitialRound),
-  )
-  // Em mixed-deploy (API antiga sem campo `round`), a primeira resposta já traz todas as rodadas.
-  if (initialCached !== undefined && initialCached.round === undefined) {
-    return activeInitialRound
+function createScopedState(
+  scope: string,
+  matchesData: { matches: Match[]; default_round: string | null } | undefined,
+  matchesSettled: boolean,
+): ScopedPicksState {
+  const settledRound =
+    matchesSettled && matchesData
+      ? (resolveDefaultRoundFromMatches(matchesData.matches, matchesData.default_round) ?? null)
+      : null
+  return {
+    scope,
+    initialParam: settledRound ?? DEFAULT_GROUP_PICKS_ROUND,
+    selectedRoundKey: settledRound,
+    resolvedDefaultRound: null,
+    apiMode: 'unknown',
+    hasNavigated: false,
   }
-  if (activeSelection !== null) return activeSelection
-  if (
-    activeInitialRound === DEFAULT_GROUP_PICKS_ROUND &&
-    initialCached &&
-    typeof initialCached.round === 'string'
-  ) {
-    const mismatch = selectedRound && hasRoundMismatch(initialCached, selectedRound, matchesSettled)
-    return mismatch ? selectedRound : (pinnedRound ?? initialCached.round)
-  }
-  return activeInitialRound
 }
 
-function buildPinnedEntry(
+export function resolveEffectiveRoundKey(opts: {
+  selectedRoundKey: string | null
+  roundKeys: string[]
+  matches: Match[]
+  defaultRound: string | null | undefined
+  matchesSettled: boolean
+}): string | undefined {
+  const { selectedRoundKey, roundKeys, matches, defaultRound, matchesSettled } = opts
+  if (selectedRoundKey !== null && roundKeys.includes(selectedRoundKey)) {
+    return selectedRoundKey
+  }
+  if (!matchesSettled) return selectedRoundKey ?? undefined
+  return resolveDefaultRoundFromMatches(matches, defaultRound)
+}
+
+export function resolveRequestedRound(
+  state: ScopedPicksState,
+  effectiveRoundKey: string | undefined,
+): string {
+  if (state.apiMode === 'legacy') return state.initialParam
+  if (state.apiMode === 'scoped') {
+    return (
+      effectiveRoundKey ??
+      state.selectedRoundKey ??
+      state.resolvedDefaultRound ??
+      state.initialParam
+    )
+  }
+  return state.hasNavigated && effectiveRoundKey ? effectiveRoundKey : state.initialParam
+}
+
+function syncRoundState(opts: {
+  state: ScopedPicksState
+  scope: string
+  matchesData: { matches: Match[]; default_round: string | null } | undefined
+  matchesSettled: boolean
+  roundKeys: string[]
+}): ScopedPicksState | null {
+  const { state, scope, matchesData, matchesSettled, roundKeys } = opts
+  if (state.scope !== scope) {
+    return createScopedState(scope, matchesData, matchesSettled)
+  }
+  if (!matchesSettled || roundKeys.length === 0) return null
+  const missing = state.selectedRoundKey !== null && !roundKeys.includes(state.selectedRoundKey)
+  if (state.selectedRoundKey !== null && !missing) return null
+  const nextRound =
+    resolveDefaultRoundFromMatches(matchesData?.matches ?? [], matchesData?.default_round) ?? null
+  return nextRound !== state.selectedRoundKey ? { ...state, selectedRoundKey: nextRound } : null
+}
+
+function applyPicksMode(
+  prev: ScopedPicksState,
   scope: string,
-  data: { matches: Match[]; default_round: string | null } | undefined,
-) {
-  if (!data || data.matches.length === 0) return null
-  const round = resolveDefaultRoundFromMatches(data.matches, data.default_round)
-  if (round === undefined) return null
-  return { scope, index: resolveDefaultRoundIndex(data.matches, data.default_round), round }
+  data: GroupPicksResponse,
+): ScopedPicksState {
+  if (prev.scope !== scope || prev.apiMode !== 'unknown') return prev
+  return {
+    ...prev,
+    apiMode: data.round === undefined ? 'legacy' : 'scoped',
+    resolvedDefaultRound: typeof data.round === 'string' ? data.round : null,
+  }
 }
 
 export function useScopedRoundState(
@@ -97,70 +120,75 @@ export function useScopedRoundState(
   matchesData: { matches: Match[]; default_round: string | null } | undefined,
   matchesSettled: boolean,
 ) {
-  const [initialRoundState] = useState<{ scope: string; round: string }>(() => ({
-    scope,
-    round: initialRoundForMatches(matchesData),
-  }))
-  const [pinnedDefault, setPinnedDefault] = useState<{
-    scope: string
-    index: number
-    round: string
-  } | null>(() => buildPinnedEntry(scope, matchesData))
-  const [roundSelection, setRoundSelection] = useState<{ scope: string; round: string | null }>({
-    scope,
-    round: null,
-  })
-  const [manualRoundIndex, setManualRoundIndex] = useState<{
-    scope: string
-    index: number | null
-  }>({ scope, index: null })
+  const [state, setState] = useState<ScopedPicksState>(() =>
+    createScopedState(scope, matchesData, matchesSettled),
+  )
 
-  if (matchesSettled && pinnedDefault?.scope !== scope) {
-    const nextPinned = buildPinnedEntry(scope, matchesData)
-    if (nextPinned) setPinnedDefault(nextPinned)
+  const matches = matchesData?.matches ?? []
+  const roundKeys = [...new Set(matches.map((m) => m.round))]
+  const synced = syncRoundState({ state, scope, matchesData, matchesSettled, roundKeys })
+  const current = synced ?? state
+  if (synced) setState(synced)
+
+  const effectiveRoundKey = resolveEffectiveRoundKey({
+    selectedRoundKey: current.selectedRoundKey,
+    roundKeys,
+    matches,
+    defaultRound: matchesData?.default_round,
+    matchesSettled,
+  })
+  const foundIndex = effectiveRoundKey ? roundKeys.indexOf(effectiveRoundKey) : -1
+  const roundIndex = foundIndex >= 0 ? foundIndex : 0
+
+  function setRoundIndex(next: number | ((currentIndex: number) => number)) {
+    const idx = typeof next === 'function' ? next(roundIndex) : next
+    const target = roundKeys[idx]
+    if (target === undefined) return
+    setState((prev) => ({
+      ...(prev.scope === scope ? prev : createScopedState(scope, matchesData, matchesSettled)),
+      selectedRoundKey: target,
+      hasNavigated: true,
+    }))
   }
 
-  const activePinned = pinnedDefault?.scope === scope ? pinnedDefault : null
-  const defaultRoundIndex =
-    activePinned?.index ??
-    (matchesData ? resolveDefaultRoundIndex(matchesData.matches, matchesData.default_round) : 0)
-  const roundIndex =
-    manualRoundIndex.scope === scope && manualRoundIndex.index !== null
-      ? manualRoundIndex.index
-      : defaultRoundIndex
-
-  const setRoundIndex = (next: number | ((current: number) => number)) => {
-    setManualRoundIndex((prev) => {
-      const base = prev.scope === scope && prev.index !== null ? prev.index : defaultRoundIndex
-      return { scope, index: typeof next === 'function' ? next(base) : next }
-    })
+  function recordPicksResponse(data: GroupPicksResponse) {
+    if (current.apiMode === 'unknown') {
+      setState((prev) => applyPicksMode(prev, scope, data))
+    }
   }
 
   return {
+    state: current,
     roundIndex,
+    effectiveRoundKey,
     setRoundIndex,
-    activePinned,
-    activeInitialRound:
-      initialRoundState.scope === scope
-        ? initialRoundState.round
-        : initialRoundForMatches(matchesData),
-    activeSelection: roundSelection.scope === scope ? roundSelection.round : null,
-    selectRound: (round: string) => setRoundSelection({ scope, round }),
+    recordPicksResponse,
   }
 }
 
 export function deriveTabStatus(opts: {
   matchesPending: boolean
+  matchesSettled: boolean
   matchesError: string | null
   picksPending: boolean
   picksError: string | null
   roundMismatch: boolean
-  hasSelection: boolean
+  hasPinnedRound: boolean
+  hasNavigated: boolean
 }) {
-  const { matchesPending, matchesError, picksPending, picksError, roundMismatch, hasSelection } =
-    opts
+  const {
+    matchesPending,
+    matchesSettled,
+    matchesError,
+    picksPending,
+    picksError,
+    roundMismatch,
+    hasPinnedRound,
+    hasNavigated,
+  } = opts
+  const waitingInitialRound = !matchesSettled && !hasPinnedRound && !matchesError
   const picksLoading = (picksPending || roundMismatch) && !picksError
-  const loading = matchesPending || (!hasSelection && picksLoading)
+  const loading = matchesPending || waitingInitialRound || (!hasNavigated && picksLoading)
   return {
     loading,
     roundLoading: !loading && picksLoading,

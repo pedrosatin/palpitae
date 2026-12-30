@@ -159,33 +159,17 @@ export function useGroupPicksTab(
   const matches = matchesQuery.data?.matches ?? []
   const matchesSettled = Boolean(matchesQuery.data && !matchesQuery.isFetching)
 
-  const {
-    roundIndex,
-    setRoundIndex,
-    activePinned,
-    activeInitialRound,
-    activeSelection,
-    selectRound,
-  } = useScopedRoundState(scope, matchesQuery.data, matchesSettled)
+  const { state, roundIndex, effectiveRoundKey, setRoundIndex, recordPicksResponse } =
+    useScopedRoundState(scope, matchesQuery.data, matchesSettled)
 
   const rounds = useMatchRounds(matches, roundIndex, setRoundIndex, {
     prev: 'click_group_picks_rodada_anterior',
     next: 'click_group_picks_proxima_rodada',
   })
 
-  const requestedRound = resolveRequestedRound({
-    queryClient,
-    groupId,
-    activeSelection,
-    activeInitialRound,
-    pinnedRound: activePinned?.round,
-    selectedRound: rounds.selectedRound,
-    matchesSettled,
-  })
-
-  const baseOptions = groupPredictionsQueryOptions<GroupPicksResponse>(groupId, requestedRound)
+  const requestedRound = resolveRequestedRound(state, effectiveRoundKey)
   const picksQuery = useQuery({
-    ...baseOptions,
+    ...groupPredictionsQueryOptions<GroupPicksResponse>(groupId, requestedRound),
     queryFn: async ({ signal }) => {
       const data = await fetchGroupPredictions<GroupPicksResponse>(groupId, requestedRound, signal)
       if (requestedRound === DEFAULT_GROUP_PICKS_ROUND && typeof data.round === 'string') {
@@ -196,6 +180,10 @@ export function useGroupPicksTab(
   })
 
   const rawPicks = picksQuery.data ?? null
+  if (rawPicks && state.apiMode === 'unknown') {
+    recordPicksResponse(rawPicks)
+  }
+
   const roundMismatch = hasRoundMismatch(rawPicks, rounds.selectedRound, matchesSettled)
   const picks = roundMismatch ? null : rawPicks
 
@@ -203,11 +191,13 @@ export function useGroupPicksTab(
   const picksError = !picks && picksQuery.isError ? picksQuery.error.message : null
   const { loading, roundLoading, error } = deriveTabStatus({
     matchesPending: matchesQuery.isPending,
+    matchesSettled,
     matchesError,
     picksPending: picksQuery.isPending,
     picksError,
     roundMismatch,
-    hasSelection: activeSelection !== null,
+    hasPinnedRound: state.selectedRoundKey !== null,
+    hasNavigated: state.hasNavigated,
   })
 
   const now = useNow(
@@ -223,13 +213,6 @@ export function useGroupPicksTab(
     picks,
     now,
   })
-
-  function chooseRound(index: number, runNav?: () => void) {
-    if (runNav) runNav()
-    else setRoundIndex(index)
-    const targetRound = rounds.roundKeys[index]
-    if (targetRound !== undefined) selectRound(targetRound)
-  }
 
   function retry() {
     if (matchesQuery.isError) void matchesQuery.refetch()
@@ -247,8 +230,6 @@ export function useGroupPicksTab(
     retrying: matchesQuery.isFetching || picksQuery.isFetching,
     matches,
     now,
-    prev: () => chooseRound(Math.max(0, rounds.safeIndex - 1), rounds.prev),
-    next: () => chooseRound(Math.min(rounds.roundKeys.length - 1, rounds.safeIndex + 1), rounds.next),
-    setRoundIndex: (index: number) => chooseRound(index),
+    setRoundIndex,
   }
 }

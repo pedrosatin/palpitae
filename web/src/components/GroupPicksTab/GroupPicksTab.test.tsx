@@ -5,7 +5,7 @@ import * as ga from '../../analytics/ga'
 import GroupPicksTab from './GroupPicksTab'
 import { makeMatch } from '../matchFixtures'
 import { type Match } from '../MatchCard/types'
-import { renderWithQuery as render } from '../../test-utils'
+import { createTestQueryClient, renderWithQuery as render } from '../../test-utils'
 
 vi.mock('../../analytics/ga', () => ({ trackEvent: vi.fn() }))
 const mockTrackEvent = vi.mocked(ga.trackEvent)
@@ -1200,6 +1200,221 @@ describe('GroupPicksTab – busca por rodada, compatibilidade e retry', () => {
       expect(requestedRounds).toEqual(['default'])
 
       await act(() => vi.advanceTimersByTimeAsync(10_000))
+      expect(await screen.findByText(/0\s*×\s*3/)).toBeInTheDocument()
+      expect(screen.getByRole('combobox')).toHaveValue('1')
+      expect(requestedRounds).toEqual(['default', '1'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('mantém os palpites exibidos após GC de 16 min ocioso e queda de rede, com 1 busca', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const requestedRounds: Array<string | null> = []
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+        const parsed = parseFetchUrl(url)
+        if (parsed.pathname.endsWith('/matches')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ matches: twoRoundsMatches, default_round: '2' }),
+          } as Response)
+        }
+        const round = parsed.searchParams.get('round')
+        requestedRounds.push(round)
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            self_user_id: 'user-1',
+            round: '2',
+            members: roster,
+            predictions: [round2Pick],
+            open_pickers: { 'm-r2': ['user-1'] },
+          }),
+        } as Response)
+      })
+
+      render(<GroupPicksTab groupId="g1" competitionId="c1" predictionsVisibility="public" />)
+      expect(await screen.findByText(/4\s*×\s*3/)).toBeInTheDocument()
+      expect(screen.getByRole('combobox')).toHaveValue('2')
+
+      fetchSpy.mockRejectedValue(new Error('Failed to fetch'))
+      for (let i = 0; i < 16; i++) {
+        await act(() => vi.advanceTimersByTimeAsync(60_000))
+      }
+
+      expect(requestedRounds).toEqual(['default'])
+      expect(screen.getByRole('combobox')).toHaveValue('2')
+      expect(screen.getByText(/4\s*×\s*3/)).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('preserva a rodada selecionada se outra entrar antes e cai na padrão se ela sumir', async () => {
+    let currentMatches = [
+      makeMatch({ id: 'm-r2', round: '2', round_label: 'Rodada 2', start_time: '2099-05-08T18:00:00Z' }),
+      makeMatch({ id: 'm-r3', round: '3', round_label: 'Rodada 3', start_time: '2099-05-15T18:00:00Z' }),
+    ]
+    let currentDefault = '3'
+    const round3Pick = { ...round2Pick, match_id: 'm-r3', predicted_home_score: 6, predicted_away_score: 1 }
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+      const parsed = parseFetchUrl(url)
+      if (parsed.pathname.endsWith('/matches')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ matches: currentMatches, default_round: currentDefault }),
+        } as Response)
+      }
+      const round = parsed.searchParams.get('round')
+      const resolved = round === 'default' ? currentDefault : round
+      const pred = resolved === '2' ? round2Pick : resolved === '3' ? round3Pick : round1Pick
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({
+          self_user_id: 'user-1',
+          round: resolved,
+          members: roster,
+          predictions: [pred],
+          open_pickers: {},
+        }),
+      } as Response)
+    })
+
+    const { queryClient } = render(
+      <GroupPicksTab groupId="g1" competitionId="c1" predictionsVisibility="public" />,
+    )
+    expect(await screen.findByText(/6\s*×\s*1/)).toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByRole('combobox'), 'Rodada 2')
+    expect(await screen.findByText(/4\s*×\s*3/)).toBeInTheDocument()
+
+    currentMatches = [
+      makeMatch({ id: 'm-r1', round: '1', round_label: 'Rodada 1', start_time: '2099-05-01T18:00:00Z' }),
+      ...currentMatches,
+    ]
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: ['matches', 'c1'] })
+    })
+    await waitFor(() => expect(screen.getByRole('combobox')).toHaveValue('2'))
+    expect(screen.getByText(/4\s*×\s*3/)).toBeInTheDocument()
+
+    currentMatches = [
+      makeMatch({ id: 'm-r1', round: '1', round_label: 'Rodada 1', start_time: '2099-05-01T18:00:00Z' }),
+      makeMatch({ id: 'm-r3', round: '3', round_label: 'Rodada 3', start_time: '2099-05-15T18:00:00Z' }),
+    ]
+    currentDefault = '3'
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: ['matches', 'c1'] })
+    })
+    await waitFor(() => expect(screen.getByRole('combobox')).toHaveValue('3'))
+    expect(await screen.findByText(/6\s*×\s*1/)).toBeInTheDocument()
+  })
+
+  it('não fixa rodada a partir de matches vencidos em cache antes do refetch concluir', async () => {
+    const requestedRounds: Array<string | null> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+      const parsed = parseFetchUrl(url)
+      if (parsed.pathname.endsWith('/matches')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ matches: twoRoundsMatches, default_round: '2' }),
+        } as Response)
+      }
+      const round = parsed.searchParams.get('round')
+      requestedRounds.push(round)
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({
+          self_user_id: 'user-1',
+          round: round === 'default' ? '2' : round,
+          members: roster,
+          predictions: [round === '1' ? round1Pick : round2Pick],
+          open_pickers: {},
+        }),
+      } as Response)
+    })
+
+    const queryClient = createTestQueryClient()
+    queryClient.setQueryData(
+      ['matches', 'c1'],
+      { matches: twoRoundsMatches, default_round: '1' },
+      { updatedAt: Date.now() - 120_000 },
+    )
+
+    render(<GroupPicksTab groupId="g1" competitionId="c1" predictionsVisibility="public" />, {
+      queryClient,
+    })
+    expect(await screen.findByText(/4\s*×\s*3/)).toBeInTheDocument()
+    expect(screen.getByRole('combobox')).toHaveValue('2')
+    expect(requestedRounds).toEqual(['default'])
+  })
+
+  it('não troca de rodada no reveal pós-kickoff mesmo se default_round avançar no servidor', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const kickoff = '2026-11-14T21:30:00.000Z'
+      vi.setSystemTime(new Date('2026-11-14T21:29:50.000Z'))
+      const matches = [
+        makeMatch({ id: 'm-r1', round: '1', round_label: 'Rodada 1', start_time: kickoff }),
+        makeMatch({
+          id: 'm-r2',
+          round: '2',
+          round_label: 'Rodada 2',
+          start_time: '2026-11-21T21:30:00.000Z',
+        }),
+      ]
+      const requestedRounds: Array<string | null> = []
+      vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+        const parsed = parseFetchUrl(url)
+        const afterKickoff = Date.now() >= Date.parse(kickoff)
+        if (parsed.pathname.endsWith('/matches')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ matches, default_round: afterKickoff ? '2' : '1' }),
+          } as Response)
+        }
+        const round = parsed.searchParams.get('round')
+        requestedRounds.push(round)
+        const resolved = round === 'default' ? (afterKickoff ? '2' : '1') : round
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            self_user_id: 'user-1',
+            round: resolved,
+            members: roster,
+            predictions:
+              resolved === '2'
+                ? [round2Pick]
+                : afterKickoff
+                  ? [
+                      { ...round1Pick, locked: 1 },
+                      {
+                        ...round1Pick,
+                        user_id: 'user-2',
+                        user_display: 'Ana',
+                        predicted_home_score: 0,
+                        predicted_away_score: 3,
+                        locked: 1,
+                      },
+                    ]
+                  : [{ ...round1Pick, locked: 0 }],
+            open_pickers: afterKickoff ? {} : { 'm-r1': ['user-1', 'user-2'] },
+          }),
+        } as Response)
+      })
+
+      const { queryClient } = render(
+        <GroupPicksTab groupId="g1" competitionId="c1" predictionsVisibility="hidden" />,
+      )
+      expect(await screen.findByText(/5\s*×\s*0/)).toBeInTheDocument()
+
+      await act(() => vi.advanceTimersByTimeAsync(10_000))
+      await act(async () => {
+        await queryClient.invalidateQueries({ queryKey: ['matches', 'c1'] })
+      })
+
       expect(await screen.findByText(/0\s*×\s*3/)).toBeInTheDocument()
       expect(screen.getByRole('combobox')).toHaveValue('1')
       expect(requestedRounds).toEqual(['default', '1'])
