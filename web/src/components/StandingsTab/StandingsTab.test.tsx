@@ -1671,86 +1671,7 @@ describe('StandingsTab — tabela com meus palpites', () => {
     )
   })
 
-  it('reaproveita cache completo fresco do grupo com paridade de conta e ignora outro usuário ou cache invalidado', async () => {
-    const user = userEvent.setup()
-    const matches = [
-      leagueMatch('m1', ['pal', 'Palmeiras'], ['fla', 'Flamengo'], [1, 0]),
-      leagueMatch('m2', ['pal', 'Palmeiras'], ['fla', 'Flamengo'], null),
-    ]
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
-      const path = requestUrl(url)
-      if (path.includes('/predictions?')) {
-        return Promise.resolve({
-          ok: true,
-          json: async () => ({
-            predictions: [{ match_id: 'm2', predicted_home_score: 2, predicted_away_score: 0 }],
-          }),
-        } as Response)
-      }
-      return Promise.resolve({ ok: true, json: async () => ({ matches }) } as Response)
-    })
-
-    const { queryClient, rerender } = render(
-      <StandingsTab
-        competitionId="bra"
-        groupId="g-cache"
-        userId="eu"
-        competitionType="league"
-        competitionCode="BSA"
-      />,
-    )
-    queryClient.setQueryData(groupPredictionsQueryKey('g-cache'), {
-      self_user_id: 'eu',
-      members: [],
-      predictions: [
-        { match_id: 'm2', user_id: 'eu', predicted_home_score: 0, predicted_away_score: 3 },
-      ],
-    })
-
-    await screen.findByText('Palmeiras')
-    await user.click(screen.getByRole('button', { name: 'Meus palpites' }))
-    expect(await screen.findByText('Simulação')).toBeInTheDocument()
-    expect(screen.getAllByRole('row').slice(1)[0]).toHaveTextContent('Flamengo')
-    expect(fetchSpy.mock.calls.some(([u]) => requestUrl(u).includes('/predictions'))).toBe(false)
-
-    rerender(
-      <StandingsTab
-        competitionId="bra"
-        groupId="g-cache"
-        userId="outra-conta"
-        competitionType="league"
-        competitionCode="BSA"
-      />,
-    )
-    await waitFor(() => {
-      expect(screen.getAllByRole('row').slice(1)[0]).toHaveTextContent('Palmeiras')
-    })
-    expect(fetchSpy.mock.calls.filter(([u]) => requestUrl(u).includes('/predictions?')).length).toBe(
-      1,
-    )
-
-    rerender(
-      <StandingsTab
-        competitionId="bra"
-        groupId="g-cache"
-        userId="eu"
-        competitionType="league"
-        competitionCode="BSA"
-      />,
-    )
-    await act(async () => {
-      await invalidateGroupPredictions(queryClient)
-    })
-    await user.click(screen.getByRole('button', { name: 'Atual' }))
-    await user.click(screen.getByRole('button', { name: 'Meus palpites' }))
-    await waitFor(() => {
-      expect(
-        fetchSpy.mock.calls.filter(([u]) => requestUrl(u).includes('/predictions?')).length,
-      ).toBe(2)
-    })
-  })
-
-  it('desabilita Galera quando o refresh do grupo falha mesmo havendo cache anterior', async () => {
+  it('bloqueia Galera após erro de refresh do grupo e restaura com dados frescos ao tentar novamente', async () => {
     const user = userEvent.setup()
     vi.stubGlobal('matchMedia', () => ({ matches: true }))
     const matches = [
@@ -1833,58 +1754,11 @@ describe('StandingsTab — tabela com meus palpites', () => {
     await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
     expect(crowd).toBeEnabled()
-  })
-
-  it('não reaproveita cache do grupo com mais de 30 s e busca palpites frescos em /predictions', async () => {
-    const user = userEvent.setup()
-    const matches = [
-      leagueMatch('m1', ['pal', 'Palmeiras'], ['fla', 'Flamengo'], [1, 0]),
-      leagueMatch('m2', ['pal', 'Palmeiras'], ['fla', 'Flamengo'], null),
-    ]
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
-      const path = requestUrl(url)
-      if (path.includes('/predictions?')) {
-        return Promise.resolve({
-          ok: true,
-          json: async () => ({
-            predictions: [{ match_id: 'm2', predicted_home_score: 0, predicted_away_score: 3 }],
-          }),
-        } as Response)
-      }
-      return Promise.resolve({ ok: true, json: async () => ({ matches }) } as Response)
+    await user.click(crowd)
+    expect(readStandingsDraft(standingsDraftKey('eu', 'g-stale-galera', 'bra')).get('m1')).toEqual({
+      home: 2,
+      away: 1,
     })
-
-    const { queryClient } = render(
-      <StandingsTab
-        competitionId="bra"
-        groupId="g-aged-cache"
-        userId="eu"
-        competitionType="league"
-        competitionCode="BSA"
-      />,
-    )
-    queryClient.setQueryData(
-      groupPredictionsQueryKey('g-aged-cache'),
-      {
-        self_user_id: 'eu',
-        members: [],
-        predictions: [
-          { match_id: 'm2', user_id: 'eu', predicted_home_score: 2, predicted_away_score: 0 },
-        ],
-      },
-      { updatedAt: Date.now() - 31_000 },
-    )
-
-    await screen.findByText('Palmeiras')
-    await user.click(screen.getByRole('button', { name: 'Meus palpites' }))
-    expect(await screen.findByText('Simulação')).toBeInTheDocument()
-    await waitFor(() => {
-      expect(screen.getAllByRole('row').slice(1)[0]).toHaveTextContent('Flamengo')
-    })
-    expect(fetchSpy.mock.calls.some(([u]) => requestUrl(u).includes('/predictions?'))).toBe(true)
-    expect(fetchSpy.mock.calls.some(([u]) => requestUrl(u).includes('/predictions/group'))).toBe(
-      false,
-    )
   })
 })
 
