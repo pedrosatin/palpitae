@@ -1525,7 +1525,7 @@ describe('StandingsTab — tabela com meus palpites', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Não deu para carregar os palpites do grupo.',
     )
-    expect(crowd).toHaveProperty('disabled', !oldGroupData)
+    expect(crowd).toBeDisabled()
     expect(panel.getByRole('button', { name: 'Mais um gol do Palmeiras' })).toBeEnabled()
     await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
@@ -1669,6 +1669,170 @@ describe('StandingsTab — tabela com meus palpites', () => {
     expect(fetchSpy.mock.calls.some(([u]) => requestUrl(u).includes('/predictions/group'))).toBe(
       false,
     )
+  })
+
+  it('reaproveita cache completo fresco do grupo com paridade de conta e ignora outro usuário ou cache invalidado', async () => {
+    const user = userEvent.setup()
+    const matches = [
+      leagueMatch('m1', ['pal', 'Palmeiras'], ['fla', 'Flamengo'], [1, 0]),
+      leagueMatch('m2', ['pal', 'Palmeiras'], ['fla', 'Flamengo'], null),
+    ]
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+      const path = requestUrl(url)
+      if (path.includes('/predictions?')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            predictions: [{ match_id: 'm2', predicted_home_score: 2, predicted_away_score: 0 }],
+          }),
+        } as Response)
+      }
+      return Promise.resolve({ ok: true, json: async () => ({ matches }) } as Response)
+    })
+
+    const { queryClient, rerender } = render(
+      <StandingsTab
+        competitionId="bra"
+        groupId="g-cache"
+        userId="eu"
+        competitionType="league"
+        competitionCode="BSA"
+      />,
+    )
+    queryClient.setQueryData(groupPredictionsQueryKey('g-cache'), {
+      self_user_id: 'eu',
+      members: [],
+      predictions: [
+        { match_id: 'm2', user_id: 'eu', predicted_home_score: 0, predicted_away_score: 3 },
+      ],
+    })
+
+    await screen.findByText('Palmeiras')
+    await user.click(screen.getByRole('button', { name: 'Meus palpites' }))
+    expect(await screen.findByText('Simulação')).toBeInTheDocument()
+    expect(screen.getAllByRole('row').slice(1)[0]).toHaveTextContent('Flamengo')
+    expect(fetchSpy.mock.calls.some(([u]) => requestUrl(u).includes('/predictions'))).toBe(false)
+
+    rerender(
+      <StandingsTab
+        competitionId="bra"
+        groupId="g-cache"
+        userId="outra-conta"
+        competitionType="league"
+        competitionCode="BSA"
+      />,
+    )
+    await waitFor(() => {
+      expect(screen.getAllByRole('row').slice(1)[0]).toHaveTextContent('Palmeiras')
+    })
+    expect(fetchSpy.mock.calls.filter(([u]) => requestUrl(u).includes('/predictions?')).length).toBe(
+      1,
+    )
+
+    rerender(
+      <StandingsTab
+        competitionId="bra"
+        groupId="g-cache"
+        userId="eu"
+        competitionType="league"
+        competitionCode="BSA"
+      />,
+    )
+    await act(async () => {
+      await invalidateGroupPredictions(queryClient)
+    })
+    await user.click(screen.getByRole('button', { name: 'Atual' }))
+    await user.click(screen.getByRole('button', { name: 'Meus palpites' }))
+    await waitFor(() => {
+      expect(
+        fetchSpy.mock.calls.filter(([u]) => requestUrl(u).includes('/predictions?')).length,
+      ).toBe(2)
+    })
+  })
+
+  it('desabilita Galera quando o refresh do grupo falha mesmo havendo cache anterior', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    const matches = [
+      leagueMatch('m1', ['pal', 'Palmeiras'], ['fla', 'Flamengo'], [1, 0], 'live'),
+      leagueMatch('m2', ['pal', 'Palmeiras'], ['fla', 'Flamengo'], null),
+    ]
+    let failGroupRefresh = true
+    vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+      const path = requestUrl(url)
+      if (path.includes('/predictions/group')) {
+        if (failGroupRefresh) {
+          failGroupRefresh = false
+          return Promise.resolve({ ok: false, status: 500 } as Response)
+        }
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            self_user_id: 'eu',
+            members: [],
+            predictions: [
+              {
+                match_id: 'm1',
+                user_id: 'outro',
+                predicted_home_score: 2,
+                predicted_away_score: 1,
+                locked: 1,
+              },
+            ],
+          }),
+        } as Response)
+      }
+      if (path.includes('/predictions?')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            predictions: [{ match_id: 'm2', predicted_home_score: 0, predicted_away_score: 2 }],
+          }),
+        } as Response)
+      }
+      return Promise.resolve({ ok: true, json: async () => ({ matches }) } as Response)
+    })
+
+    const { queryClient } = render(
+      <StandingsTab
+        competitionId="bra"
+        groupId="g-stale-galera"
+        userId="eu"
+        competitionType="league"
+        competitionCode="BSA"
+      />,
+    )
+    queryClient.setQueryData(groupPredictionsQueryKey('g-stale-galera'), {
+      self_user_id: 'eu',
+      members: [],
+      predictions: [
+        {
+          match_id: 'm1',
+          user_id: 'outro',
+          predicted_home_score: 5,
+          predicted_away_score: 0,
+          locked: 1,
+        },
+      ],
+    })
+    await act(async () => {
+      await invalidateGroupPredictions(queryClient)
+    })
+
+    await user.click(await screen.findByRole('button', { name: 'Meus palpites' }))
+    await screen.findByText('Simulação')
+
+    await user.click(screen.getByRole('button', { name: 'Simular' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não deu para carregar os palpites do grupo.',
+    )
+    const panel = within(screen.getByRole('region', { name: 'Placares da rodada' }))
+    const crowd = panel.getByRole('button', { name: 'Galera' })
+    expect(crowd).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    expect(crowd).toBeEnabled()
   })
 })
 

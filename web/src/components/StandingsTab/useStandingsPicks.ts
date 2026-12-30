@@ -25,6 +25,91 @@ function ownPicks(predictions: PredictionMap | undefined): Map<string, PickScore
   return picks
 }
 
+type CacheFreshness = {
+  data: GroupPicksResponse | undefined
+  isStale: boolean
+  isError: boolean
+  isInvalidated: boolean
+  dataUpdatedAt: number
+}
+
+type OwnCacheState = {
+  hasData: boolean
+  isInvalidated: boolean
+  dataUpdatedAt: number
+}
+
+function canReuseFreshGroupCache(
+  activeMode: TableMode,
+  groupId: string | undefined,
+  userId: string | undefined,
+  group: CacheFreshness,
+  own: OwnCacheState,
+): boolean {
+  if (activeMode !== 'meus_palpites' || !groupId || !userId) return false
+  if (!group.data || group.data.self_user_id !== userId) return false
+  if (group.isStale || group.isError || group.isInvalidated) return false
+  return !own.hasData || own.isInvalidated || group.dataUpdatedAt >= own.dataUpdatedAt
+}
+
+function myPicksResult(
+  reuseGroupCache: boolean,
+  groupData: GroupPicksResponse | undefined,
+  ownQuery: {
+    data: { predictions: PredictionMap } | undefined
+    isPending: boolean
+    isError: boolean
+    refetch: () => Promise<unknown>
+  },
+) {
+  if (reuseGroupCache) {
+    return {
+      picks: selfPicks(groupData),
+      groupPredictions: undefined,
+      hasOwnData: true,
+      isPending: false,
+      isError: false,
+      errorMessage: null,
+      refetch: () => void ownQuery.refetch(),
+    }
+  }
+  return {
+    picks: ownPicks(ownQuery.data?.predictions),
+    groupPredictions: undefined,
+    hasOwnData: ownQuery.data !== undefined,
+    isPending: ownQuery.isPending,
+    isError: ownQuery.isError,
+    errorMessage: ownQuery.isError ? 'Não deu para carregar seus palpites.' : null,
+    refetch: () => void ownQuery.refetch(),
+  }
+}
+
+function draftPicksResult(
+  ownQuery: { data: { predictions: PredictionMap } | undefined; dataUpdatedAt: number },
+  ownInvalidated: boolean,
+  groupQuery: {
+    data: GroupPicksResponse | undefined
+    dataUpdatedAt: number
+    isPending: boolean
+    isError: boolean
+    refetch: () => Promise<unknown>
+  },
+) {
+  const useOwnPicks =
+    ownQuery.data !== undefined &&
+    ownQuery.dataUpdatedAt >= groupQuery.dataUpdatedAt &&
+    !ownInvalidated
+  return {
+    picks: useOwnPicks ? ownPicks(ownQuery.data?.predictions) : selfPicks(groupQuery.data),
+    groupPredictions: groupQuery.isError ? undefined : groupQuery.data?.predictions,
+    hasOwnData: useOwnPicks,
+    isPending: groupQuery.isPending,
+    isError: groupQuery.isError,
+    errorMessage: groupQuery.isError ? 'Não deu para carregar os palpites do grupo.' : null,
+    refetch: () => void groupQuery.refetch(),
+  }
+}
+
 export function useStandingsPicks(
   activeMode: TableMode,
   groupId: string | undefined,
@@ -32,41 +117,41 @@ export function useStandingsPicks(
 ) {
   const queryClient = useQueryClient()
   const ownOptions = ownPredictionsQueryOptions(groupId ?? '', userId)
+  const groupOptions = groupPredictionsQueryOptions<GroupPicksResponse>(groupId ?? '')
+  const groupQuery = useQuery({
+    ...groupOptions,
+    enabled: activeMode === 'simular' && groupId !== undefined,
+  })
+  const groupState = queryClient.getQueryState(groupOptions.queryKey)
+  const ownState = queryClient.getQueryState(ownOptions.queryKey)
+  const reuseGroupCache = canReuseFreshGroupCache(
+    activeMode,
+    groupId,
+    userId,
+    {
+      data: groupQuery.data,
+      isStale: groupQuery.isStale,
+      isError: groupQuery.isError,
+      isInvalidated: groupState?.isInvalidated ?? false,
+      dataUpdatedAt: groupQuery.dataUpdatedAt,
+    },
+    {
+      hasData: ownState?.data !== undefined,
+      isInvalidated: ownState?.isInvalidated ?? false,
+      dataUpdatedAt: ownState?.dataUpdatedAt ?? 0,
+    },
+  )
   const ownQuery = useQuery({
     ...ownOptions,
-    enabled: activeMode === 'meus_palpites' && groupId !== undefined,
-  })
-  const groupQuery = useQuery({
-    ...groupPredictionsQueryOptions<GroupPicksResponse>(groupId ?? ''),
-    enabled: activeMode === 'simular' && groupId !== undefined,
+    enabled: activeMode === 'meus_palpites' && groupId !== undefined && !reuseGroupCache,
   })
 
   if (activeMode === 'meus_palpites') {
-    return {
-      picks: ownPicks(ownQuery.data?.predictions),
-      groupPredictions: undefined,
-      hasOwnData: ownQuery.data !== undefined,
-      isPending: ownQuery.isPending,
-      isError: ownQuery.isError,
-      errorMessage: ownQuery.isError ? 'Não deu para carregar seus palpites.' : null,
-      refetch: () => void ownQuery.refetch(),
-    }
+    return myPicksResult(reuseGroupCache, groupQuery.data, ownQuery)
   }
 
   if (activeMode === 'simular') {
-    const useOwnPicks =
-      ownQuery.data !== undefined &&
-      ownQuery.dataUpdatedAt >= groupQuery.dataUpdatedAt &&
-      !queryClient.getQueryState(ownOptions.queryKey)?.isInvalidated
-    return {
-      picks: useOwnPicks ? ownPicks(ownQuery.data.predictions) : selfPicks(groupQuery.data),
-      groupPredictions: groupQuery.data?.predictions,
-      hasOwnData: useOwnPicks,
-      isPending: groupQuery.isPending,
-      isError: groupQuery.isError,
-      errorMessage: groupQuery.isError ? 'Não deu para carregar os palpites do grupo.' : null,
-      refetch: () => void groupQuery.refetch(),
-    }
+    return draftPicksResult(ownQuery, ownState?.isInvalidated ?? false, groupQuery)
   }
 
   return {
