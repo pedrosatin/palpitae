@@ -92,6 +92,7 @@ function usePredictionsFetch(
   const [roundIndex, setRoundIndex] = useState(0)
   const requested = useRef(request)
   const appliedDefaultRoundKey = useRef<string | null>(null)
+  const [appliedRoundKey, setAppliedRoundKey] = useState<string | null>(null)
   useEffect(() => {
     requested.current = request
   })
@@ -128,6 +129,7 @@ function usePredictionsFetch(
     const key = `${groupId}:${competitionId}`
     if (appliedDefaultRoundKey.current === key) return
     appliedDefaultRoundKey.current = key
+    setAppliedRoundKey(key)
     const { round, onApplied } = requested.current
     applyDefaultRoundFromMatches(
       matchesQuery.data.matches,
@@ -148,6 +150,7 @@ function usePredictionsFetch(
     error: matchesError ?? predictionsError,
     roundIndex,
     setRoundIndex,
+    roundReady: appliedRoundKey === `${groupId}:${competitionId}`,
     defaultRound: matchesQuery.data?.default_round ?? null,
     importCompleted,
     setImportCompleted,
@@ -347,6 +350,15 @@ function usePredictionsImport({
   }
 }
 
+function useConfirmedPredictions(groupId: string) {
+  const confirmedRef = useRef<PredictionMap>(new Map())
+
+  useEffect(() => {
+    confirmedRef.current = new Map()
+  }, [groupId])
+  return confirmedRef
+}
+
 /**
  * `userId` liga a guarda dos rascunhos no navegador; sem ele, ficam só na memória.
  * `requestedRound` vem do `?rodada=` do painel e abre a aba nessa rodada em vez da
@@ -360,11 +372,7 @@ export function usePredictionsTab(
   onRequestedRoundApplied?: () => void,
   pointsExact = 3,
 ) {
-  const confirmedRef = useRef<PredictionMap>(new Map())
-
-  useEffect(() => {
-    confirmedRef.current = new Map()
-  }, [groupId])
+  const confirmedRef = useConfirmedPredictions(groupId)
 
   const {
     matches,
@@ -374,6 +382,7 @@ export function usePredictionsTab(
     error,
     roundIndex,
     setRoundIndex,
+    roundReady,
     defaultRound,
     importCompleted,
     setImportCompleted,
@@ -536,6 +545,7 @@ export function usePredictionsTab(
     roundKeys,
     safeIndex,
     selectedRound,
+    roundReady,
     roundMatches,
     labelFor,
     knockoutRounds,

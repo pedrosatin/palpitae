@@ -45,6 +45,7 @@ interface RoundSummaryProps {
   groupName?: string
   roundLabel: string
   selectedRound?: string | null
+  groupDataEnabled?: boolean
   roundMatches: Match[]
   predictions: Map<string, Prediction>
   pointsExact: number
@@ -60,17 +61,31 @@ function asExactMilestones(values: number[] | undefined): ExactMilestone[] {
   return values.filter((v): v is ExactMilestone => allowed.has(v))
 }
 
-function useGroupRoundData(groupId: string, enabled: boolean, finishedKey: string) {
+function resolveScopedRound(roundMatches: Match[]): string | undefined {
+  const first = roundMatches[0]?.round
+  if (!first) return undefined
+  return roundMatches.every((m) => m.round === first) ? first : undefined
+}
+
+function useGroupRoundData(
+  groupId: string,
+  scope: ReturnType<typeof roundScope>,
+  groupDataEnabled: boolean,
+  roundMatches: Match[],
+) {
+  const enabled = scope !== null && groupDataEnabled
+  const finishedKey = scope ? scope.finished.map((m) => m.id).join(',') : ''
+  const round = resolveScopedRound(roundMatches)
   const query = useQuery({
     ...groupPredictionsQueryOptions<{
       self_user_id?: string
       members?: GroupMember[]
       predictions?: GroupRoundPick[]
-    }>(groupId),
+    }>(groupId, round),
     enabled,
   })
   const body = query.data
-  const pending = enabled && query.isPending
+  const pending = scope !== null && (!groupDataEnabled || query.isPending)
   if (
     !enabled ||
     !body?.self_user_id ||
@@ -136,6 +151,7 @@ export default function RoundSummary({
   groupName,
   roundLabel,
   selectedRound,
+  groupDataEnabled = true,
   roundMatches,
   predictions,
   pointsExact,
@@ -145,11 +161,9 @@ export default function RoundSummary({
   doubleMatchEnabled = true,
 }: RoundSummaryProps) {
   const scope = roundScope(roundMatches)
-  const finishedKey = scope ? scope.finished.map((m) => m.id).join(',') : ''
+  const matchesRound = roundMatches[0]?.round ?? ''
   const { data: groupData, pending: groupPending } = useGroupRoundData(
-    groupId,
-    scope !== null,
-    finishedKey,
+    groupId, scope, groupDataEnabled, roundMatches,
   )
   const {
     round: referenceRound,
@@ -157,7 +171,6 @@ export default function RoundSummary({
     loading: standingsPending,
   } = useRoundStandings(groupId, scope !== null)
 
-  const matchesRound = roundMatches[0]?.round ?? ''
   const roundShare = useRoundShare(matchesRound)
   if (roundMatches.length === 0) return null
   if (!scope) {
