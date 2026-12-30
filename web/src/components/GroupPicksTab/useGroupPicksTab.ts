@@ -9,8 +9,10 @@ import {
 import {
   DEFAULT_GROUP_PICKS_ROUND,
   fetchGroupPredictions,
+  groupPredictionsLegacyKey,
   groupPredictionsQueryKey,
   groupPredictionsQueryOptions,
+  readFreshLegacyGroupPredictions,
 } from '../../lib/groupPredictions'
 import type { GroupMember, OpenPickers } from '../../lib/groupReminder'
 import { isMatchLocked } from '../../lib/predictionDrafts'
@@ -148,6 +150,26 @@ function useRevealRetry(opts: {
   }, [unrevealed, now, groupId, requestedRound, queryClient])
 }
 
+async function loadGroupPicksRound(
+  queryClient: ReturnType<typeof useQueryClient>,
+  groupId: string,
+  requestedRound: string,
+  signal?: AbortSignal,
+): Promise<GroupPicksResponse> {
+  const ownState = queryClient.getQueryState(groupPredictionsQueryKey(groupId, requestedRound))
+  if (!ownState?.data && !ownState?.isInvalidated) {
+    const cachedLegacy = readFreshLegacyGroupPredictions<GroupPicksResponse>(queryClient, groupId)
+    if (cachedLegacy && cachedLegacy.round === undefined) return cachedLegacy
+  }
+  const data = await fetchGroupPredictions<GroupPicksResponse>(groupId, requestedRound, signal)
+  if (requestedRound === DEFAULT_GROUP_PICKS_ROUND && typeof data.round === 'string') {
+    queryClient.setQueryData(groupPredictionsQueryKey(groupId, data.round), data)
+  } else if (data.round === undefined) {
+    queryClient.setQueryData(groupPredictionsLegacyKey(groupId), data)
+  }
+  return data
+}
+
 export function useGroupPicksTab(
   groupId: string,
   competitionId: string,
@@ -170,13 +192,7 @@ export function useGroupPicksTab(
   const requestedRound = resolveRequestedRound(state, effectiveRoundKey)
   const picksQuery = useQuery({
     ...groupPredictionsQueryOptions<GroupPicksResponse>(groupId, requestedRound),
-    queryFn: async ({ signal }) => {
-      const data = await fetchGroupPredictions<GroupPicksResponse>(groupId, requestedRound, signal)
-      if (requestedRound === DEFAULT_GROUP_PICKS_ROUND && typeof data.round === 'string') {
-        queryClient.setQueryData(groupPredictionsQueryKey(groupId, data.round), data)
-      }
-      return data
-    },
+    queryFn: ({ signal }) => loadGroupPicksRound(queryClient, groupId, requestedRound, signal),
   })
 
   const rawPicks = picksQuery.data ?? null

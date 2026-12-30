@@ -1643,4 +1643,81 @@ describe('GroupPicksTab – busca por rodada, compatibilidade e retry', () => {
       json: async () => ({ matches: [], default_round: null }),
     } as Response)
   })
+
+  it('reaproveita resposta legada canônica em rollback sem baixar a temporada a cada rodada', async () => {
+    const threeRoundsMatches = [
+      ...twoRoundsMatches,
+      makeMatch({
+        id: 'm-r3',
+        round: '3',
+        round_label: 'Rodada 3',
+        status: 'scheduled',
+        start_time: '2099-05-15T18:00:00Z',
+      }),
+    ]
+    const round3Pick = {
+      ...round2Pick,
+      match_id: 'm-r3',
+      predicted_home_score: 7,
+      predicted_away_score: 2,
+    }
+    let scopedBackend = true
+    const requestedRounds: Array<string | null> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+      const parsed = parseFetchUrl(url)
+      if (parsed.pathname.endsWith('/matches')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ matches: threeRoundsMatches, default_round: '3' }),
+        } as Response)
+      }
+      const round = parsed.searchParams.get('round')
+      requestedRounds.push(round)
+      if (!scopedBackend) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            self_user_id: 'user-1',
+            members: roster,
+            predictions: [round1Pick, round2Pick, round3Pick],
+            open_pickers: {},
+          }),
+        } as Response)
+      }
+      const resolved = round === 'default' ? '3' : round
+      const pred = resolved === '1' ? round1Pick : resolved === '2' ? round2Pick : round3Pick
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({
+          self_user_id: 'user-1',
+          round: resolved,
+          members: roster,
+          predictions: [pred],
+          open_pickers: {},
+        }),
+      } as Response)
+    })
+
+    const { queryClient } = render(
+      <GroupPicksTab groupId="g1" competitionId="c1" predictionsVisibility="public" />,
+    )
+    expect(await screen.findByText(/7\s*×\s*2/)).toBeInTheDocument()
+    expect(requestedRounds).toEqual(['default'])
+
+    scopedBackend = false
+    await userEvent.selectOptions(screen.getByRole('combobox'), 'Rodada 1')
+    expect(await screen.findByText(/5\s*×\s*0/)).toBeInTheDocument()
+    expect(requestedRounds).toEqual(['default', '1'])
+
+    await userEvent.selectOptions(screen.getByRole('combobox'), 'Rodada 2')
+    expect(await screen.findByText(/4\s*×\s*3/)).toBeInTheDocument()
+    expect(requestedRounds).toEqual(['default', '1'])
+
+    scopedBackend = true
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: ['groups', 'predictions', 'g1'] })
+    })
+    await waitFor(() => expect(requestedRounds).toEqual(['default', '1', '2']))
+    expect(await screen.findByText(/4\s*×\s*3/)).toBeInTheDocument()
+  })
 })

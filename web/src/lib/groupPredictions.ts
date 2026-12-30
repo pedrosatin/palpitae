@@ -15,6 +15,20 @@ export function groupPredictionsQueryKey(groupId: string, round?: string) {
     : (['groups', 'predictions', groupId] as const)
 }
 
+export function groupPredictionsLegacyKey(groupId: string) {
+  return ['groups', 'predictions', groupId, 'legacy'] as const
+}
+
+export function readFreshLegacyGroupPredictions<T>(
+  queryClient: QueryClient,
+  groupId: string,
+): T | undefined {
+  const state = queryClient.getQueryState<T>(groupPredictionsLegacyKey(groupId))
+  if (state?.status !== 'success' || state.isInvalidated || !state.data) return undefined
+  if (Date.now() - state.dataUpdatedAt >= GROUP_PREDICTIONS_STALE_TIME_MS) return undefined
+  return state.data
+}
+
 export function fetchGroupPredictions<T>(
   groupId: string,
   round?: string,
