@@ -1,4 +1,4 @@
-import { useNow } from './useNow'
+import { useCallback, useSyncExternalStore } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { buildApiUrl } from '../config'
 import { apiFetch } from '../lib/api'
@@ -60,12 +60,52 @@ export function useLivePartial(groupId: string) {
   }
 }
 
+const LIVE_PARTIAL_TTL_MS = 15 * 60_000
+const MAX_TIMEOUT_MS = 2 ** 31 - 1
+
+function partialExpiresAt(partial: LivePartial): number | null {
+  if (partial.status !== 'live') return null
+  const updatedAt = Date.parse(partial.updated_at)
+  const nextStart = Date.parse(partial.next_start ?? '')
+  const latest = Math.max(
+    Number.isFinite(updatedAt) ? updatedAt : -Infinity,
+    Number.isFinite(nextStart) ? nextStart : -Infinity,
+  )
+  return Number.isFinite(latest) ? latest + LIVE_PARTIAL_TTL_MS : null
+}
+
+function subscribeToExpiry(expiresAt: number | null, onStoreChange: () => void) {
+  if (expiresAt === null) return () => {}
+  let id: ReturnType<typeof setTimeout> | undefined
+  const schedule = () => {
+    const delay = expiresAt - Date.now()
+    if (delay <= 0) return
+    id = setTimeout(() => {
+      if (expiresAt - Date.now() > 0) {
+        schedule()
+        return
+      }
+      onStoreChange()
+    }, Math.min(delay, MAX_TIMEOUT_MS))
+  }
+  schedule()
+  return () => {
+    if (id !== undefined) clearTimeout(id)
+  }
+}
+
 export function useCurrentPartial(groupId: string) {
   const { partial, loading } = useLivePartial(groupId)
-  const now = useNow(15_000)
-  const cutoff = now - 15 * 60_000
-  const live =
-    partial.status === 'live' &&
-    (Date.parse(partial.updated_at) > cutoff || Date.parse(partial.next_start ?? '') > cutoff)
+  const expiresAt = partialExpiresAt(partial)
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => subscribeToExpiry(expiresAt, onStoreChange),
+    [expiresAt],
+  )
+  const getSnapshot = useCallback(
+    () => expiresAt !== null && expiresAt > Date.now(),
+    [expiresAt],
+  )
+  const live = useSyncExternalStore(subscribe, getSnapshot, () => false)
+
   return { partial: live ? partial : NONE, loading }
 }
