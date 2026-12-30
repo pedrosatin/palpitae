@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { useMatchRounds } from '../../hooks/useMatchRounds'
 import { useNow } from '../../hooks/useNow'
 import {
@@ -8,12 +8,19 @@ import {
 } from '../../lib/competitionMatches'
 import {
   DEFAULT_GROUP_PICKS_ROUND,
+  fetchGroupPredictions,
   groupPredictionsQueryKey,
   groupPredictionsQueryOptions,
 } from '../../lib/groupPredictions'
 import type { GroupMember, OpenPickers } from '../../lib/groupReminder'
 import { isMatchLocked } from '../../lib/predictionDrafts'
 import type { Match } from '../MatchCard/types'
+import {
+  deriveTabStatus,
+  hasRoundMismatch,
+  resolveRequestedRound,
+  useScopedRoundState,
+} from './groupPicksRoundState'
 
 const TICK_MS = 30_000
 
@@ -113,37 +120,15 @@ export function pickersOfMatch(
   return members.filter((m) => picked.has(m.user_id))
 }
 
-function resolveDefaultRoundFromMatches(
-  matches: Match[],
-  defaultRound: string | null | undefined,
-): string | undefined {
-  const rounds = [...new Set(matches.map((m) => m.round))]
-  if (rounds.length === 0) return undefined
-  if (defaultRound != null && rounds.includes(defaultRound)) return defaultRound
-  return rounds[rounds.length - 1]
-}
-
-function resolveDefaultRoundIndex(
-  matches: Match[],
-  defaultRound: string | null | undefined,
-): number {
-  const rounds = [...new Set(matches.map((m) => m.round))]
-  if (rounds.length === 0) return 0
-  if (defaultRound != null) {
-    const idx = rounds.indexOf(defaultRound)
-    return idx >= 0 ? idx : rounds.length - 1
-  }
-  return rounds.length - 1
-}
-
-function useRevealRetry(
-  groupId: string,
-  requestedRound: string,
-  predictionsVisibility: string,
-  roundMatches: Match[],
-  picks: GroupPicksResponse | null,
-  now: number,
-) {
+function useRevealRetry(opts: {
+  groupId: string
+  requestedRound: string
+  predictionsVisibility: string
+  roundMatches: Match[]
+  picks: GroupPicksResponse | null
+  now: number
+}) {
+  const { groupId, requestedRound, predictionsVisibility, roundMatches, picks, now } = opts
   const queryClient = useQueryClient()
   const firstRevealFetch = useRef(new Map<string, number>())
   const unrevealed =
@@ -157,17 +142,10 @@ function useRevealRetry(
       .filter((key) => now - (firstFetch.get(key) ?? now) < REVEAL_RETRY_MS)
     if (due.length === 0) return
     for (const key of due) if (!firstFetch.has(key)) firstFetch.set(key, now)
-    queryClient.invalidateQueries({ queryKey: groupPredictionsQueryKey(groupId, requestedRound) })
+    void queryClient.invalidateQueries({
+      queryKey: groupPredictionsQueryKey(groupId, requestedRound),
+    })
   }, [unrevealed, now, groupId, requestedRound, queryClient])
-}
-
-function initialRoundForMatches(
-  data: { matches: Match[]; default_round: string | null } | undefined,
-): string {
-  return data
-    ? (resolveDefaultRoundFromMatches(data.matches, data.default_round) ??
-        DEFAULT_GROUP_PICKS_ROUND)
-    : DEFAULT_GROUP_PICKS_ROUND
 }
 
 export function useGroupPicksTab(
@@ -178,144 +156,79 @@ export function useGroupPicksTab(
   const queryClient = useQueryClient()
   const scope = `${groupId}:${competitionId}`
   const matchesQuery = useQuery(competitionMatchesQueryOptions(competitionId))
-
-  const [initialRoundState, setInitialRoundState] = useState<{ scope: string; round: string }>(
-    () => ({ scope, round: initialRoundForMatches(matchesQuery.data) }),
-  )
-  const [roundSelection, setRoundSelection] = useState<{ scope: string; round: string | null }>({
-    scope,
-    round: null,
-  })
-  const [hasLoadedPicks, setHasLoadedPicks] = useState<{ scope: string; loaded: boolean }>({
-    scope,
-    loaded: false,
-  })
-  const [manualRoundIndex, setManualRoundIndex] = useState<{
-    scope: string
-    index: number | null
-  }>({ scope, index: null })
-
-  const activeInitialRound =
-    initialRoundState.scope === scope
-      ? initialRoundState.round
-      : initialRoundForMatches(matchesQuery.data)
-  const activeSelection = roundSelection.scope === scope ? roundSelection.round : null
-  const requestedRound = activeSelection ?? activeInitialRound
-  const loadedInScope = hasLoadedPicks.scope === scope && hasLoadedPicks.loaded
-
-  const picksQuery = useQuery(
-    groupPredictionsQueryOptions<GroupPicksResponse>(groupId, requestedRound),
-  )
-
-  useEffect(() => {
-    if (initialRoundState.scope !== scope) {
-      setInitialRoundState({ scope, round: initialRoundForMatches(matchesQuery.data) })
-      setRoundSelection({ scope, round: null })
-      setHasLoadedPicks({ scope, loaded: false })
-      setManualRoundIndex({ scope, index: null })
-    }
-  }, [scope, matchesQuery.data, initialRoundState.scope])
-
   const matches = matchesQuery.data?.matches ?? []
-  const defaultRoundIndex = matchesQuery.data
-    ? resolveDefaultRoundIndex(matchesQuery.data.matches, matchesQuery.data.default_round)
-    : 0
-  const roundIndex =
-    manualRoundIndex.scope === scope && manualRoundIndex.index !== null
-      ? manualRoundIndex.index
-      : defaultRoundIndex
-
-  const setRoundIndex = (next: number | ((current: number) => number)) => {
-    setManualRoundIndex((prev) => {
-      const base = prev.scope === scope && prev.index !== null ? prev.index : defaultRoundIndex
-      const resolved = typeof next === 'function' ? next(base) : next
-      return { scope, index: resolved }
-    })
-  }
+  const matchesSettled = Boolean(matchesQuery.data && !matchesQuery.isFetching)
 
   const {
-    roundKeys,
-    safeIndex,
-    selectedRound,
-    roundMatches,
-    labelFor,
-    knockoutRounds,
-    prev: navPrev,
-    next: navNext,
-  } = useMatchRounds(matches, roundIndex, setRoundIndex, {
+    roundIndex,
+    setRoundIndex,
+    activePinned,
+    activeInitialRound,
+    activeSelection,
+    selectRound,
+  } = useScopedRoundState(scope, matchesQuery.data, matchesSettled)
+
+  const rounds = useMatchRounds(matches, roundIndex, setRoundIndex, {
     prev: 'click_group_picks_rodada_anterior',
     next: 'click_group_picks_proxima_rodada',
   })
 
+  const requestedRound = resolveRequestedRound({
+    queryClient,
+    groupId,
+    activeSelection,
+    activeInitialRound,
+    pinnedRound: activePinned?.round,
+    selectedRound: rounds.selectedRound,
+    matchesSettled,
+  })
+
+  const baseOptions = groupPredictionsQueryOptions<GroupPicksResponse>(groupId, requestedRound)
+  const picksQuery = useQuery({
+    ...baseOptions,
+    queryFn: async ({ signal }) => {
+      const data = await fetchGroupPredictions<GroupPicksResponse>(groupId, requestedRound, signal)
+      if (requestedRound === DEFAULT_GROUP_PICKS_ROUND && typeof data.round === 'string') {
+        queryClient.setQueryData(groupPredictionsQueryKey(groupId, data.round), data)
+      }
+      return data
+    },
+  })
+
   const rawPicks = picksQuery.data ?? null
-  const roundMismatch = Boolean(
-    matchesQuery.data &&
-    !matchesQuery.isFetching &&
-    selectedRound &&
-    rawPicks &&
-    typeof rawPicks.round === 'string' &&
-    rawPicks.round !== selectedRound,
-  )
+  const roundMismatch = hasRoundMismatch(rawPicks, rounds.selectedRound, matchesSettled)
   const picks = roundMismatch ? null : rawPicks
-
-  useEffect(() => {
-    if (
-      requestedRound === DEFAULT_GROUP_PICKS_ROUND &&
-      rawPicks &&
-      typeof rawPicks.round === 'string'
-    ) {
-      queryClient.setQueryData(groupPredictionsQueryKey(groupId, rawPicks.round), rawPicks)
-    }
-  }, [groupId, requestedRound, rawPicks, queryClient])
-
-  useEffect(() => {
-    if (roundMismatch && selectedRound && activeSelection !== selectedRound) {
-      setRoundSelection({ scope, round: selectedRound })
-    }
-  }, [roundMismatch, selectedRound, activeSelection, scope])
-
-  useEffect(() => {
-    if (picks && !loadedInScope) {
-      setHasLoadedPicks({ scope, loaded: true })
-    }
-  }, [picks, loadedInScope, scope])
 
   const matchesError = matchesQueryErrorMessage(matchesQuery.error, matchesQuery.isError)
   const picksError = !picks && picksQuery.isError ? picksQuery.error.message : null
-  const picksLoading = (picksQuery.isPending || roundMismatch) && !picksError
-  const loading = matchesQuery.isPending || (!loadedInScope && picksLoading)
-  const roundLoading = !loading && picksLoading
-  const error = matchesError ?? picksError
+  const { loading, roundLoading, error } = deriveTabStatus({
+    matchesPending: matchesQuery.isPending,
+    matchesError,
+    picksPending: picksQuery.isPending,
+    picksError,
+    roundMismatch,
+    hasSelection: activeSelection !== null,
+  })
 
   const now = useNow(
     TICK_MS,
-    roundMatches.map((m) => m.start_time),
+    rounds.roundMatches.map((m) => m.start_time),
   )
 
-  useRevealRetry(groupId, requestedRound, predictionsVisibility, roundMatches, picks, now)
+  useRevealRetry({
+    groupId,
+    requestedRound,
+    predictionsVisibility,
+    roundMatches: rounds.roundMatches,
+    picks,
+    now,
+  })
 
-  function prev() {
-    navPrev()
-    const targetRound = roundKeys[Math.max(0, safeIndex - 1)]
-    if (targetRound !== undefined) {
-      setRoundSelection({ scope, round: targetRound })
-    }
-  }
-
-  function next() {
-    navNext()
-    const targetRound = roundKeys[Math.min(roundKeys.length - 1, safeIndex + 1)]
-    if (targetRound !== undefined) {
-      setRoundSelection({ scope, round: targetRound })
-    }
-  }
-
-  function selectRoundIndex(index: number) {
-    setRoundIndex(index)
-    const targetRound = roundKeys[index]
-    if (targetRound !== undefined) {
-      setRoundSelection({ scope, round: targetRound })
-    }
+  function chooseRound(index: number, runNav?: () => void) {
+    if (runNav) runNav()
+    else setRoundIndex(index)
+    const targetRound = rounds.roundKeys[index]
+    if (targetRound !== undefined) selectRound(targetRound)
   }
 
   function retry() {
@@ -324,6 +237,7 @@ export function useGroupPicksTab(
   }
 
   return {
+    ...rounds,
     picks,
     loading,
     roundLoading,
@@ -333,14 +247,8 @@ export function useGroupPicksTab(
     retrying: matchesQuery.isFetching || picksQuery.isFetching,
     matches,
     now,
-    roundKeys,
-    safeIndex,
-    selectedRound,
-    roundMatches,
-    labelFor,
-    knockoutRounds,
-    prev,
-    next,
-    setRoundIndex: selectRoundIndex,
+    prev: () => chooseRound(Math.max(0, rounds.safeIndex - 1), rounds.prev),
+    next: () => chooseRound(Math.min(rounds.roundKeys.length - 1, rounds.safeIndex + 1), rounds.next),
+    setRoundIndex: (index: number) => chooseRound(index),
   }
 }

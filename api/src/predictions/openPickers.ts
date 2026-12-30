@@ -33,10 +33,9 @@ export const OPEN_PICKERS_SQL = `SELECT pr.match_id, pr.user_id
 
 export const OPEN_PICKERS_ROUND_SQL = `SELECT pr.match_id, pr.user_id
   FROM matches m
+  CROSS JOIN group_members gm ON gm.group_id = ?
   CROSS JOIN predictions pr
-    ON pr.group_id = ? AND pr.match_id = m.id
-  CROSS JOIN group_members gm
-    ON gm.group_id = pr.group_id AND gm.user_id = pr.user_id
+    ON pr.user_id = gm.user_id AND pr.group_id = gm.group_id AND pr.match_id = m.id
   WHERE m.competition_id = ? AND m.round = ? AND NOT ${lockedSql()}
     AND NOT EXISTS (SELECT 1 FROM group_bans b WHERE b.group_id = gm.group_id AND b.user_id = gm.user_id)`
 

@@ -4,6 +4,10 @@ import { signJwt } from '../auth/jwt'
 import { lockedSql } from '../matches/locking'
 import { createSqliteD1 } from '../testing/sqliteD1'
 import type { AppContext } from '../types'
+import {
+  buildGroupLeg1PredictionsSql,
+  buildGroupPredictionsRoundSql,
+} from './groupPicks'
 import { OPEN_PICKERS_ROUND_SQL } from './openPickers'
 import { predictionsRouter } from './router'
 
@@ -108,12 +112,13 @@ describe('GET /predictions/group com recorte opcional por rodada', () => {
         expect(round1.predictions).toEqual(legacy.predictions.filter((p) => p.match_id === 'm-r1'))
         expect(round1.open_pickers).toEqual({})
 
-        if (visibility === 'hidden') {
-          expect(def.predictions.map((p) => p.user_id)).toEqual(['u1'])
-          expect(def.open_pickers['m-r2']?.sort()).toEqual(['u1', 'u2'])
-        } else {
-          expect(def.predictions.map((p) => p.user_id)).toEqual(['u1', 'u2'])
-        }
+        expect(def.predictions.map((p) => p.user_id)).toEqual(
+          visibility === 'hidden' ? ['u1'] : ['u1', 'u2'],
+        )
+        expect([...(def.open_pickers['m-r2'] ?? [])].sort((a, b) => a.localeCompare(b))).toEqual([
+          'u1',
+          'u2',
+        ])
 
         for (const payload of [def, round1]) {
           expect(payload.predictions.some((p) => p.user_id === 'u3' || p.user_id === 'u4')).toBe(
@@ -203,33 +208,57 @@ describe('GET /predictions/group com recorte opcional por rodada', () => {
     }
   })
 
-  it('usa índices de jogo e grupo+jogo no plano de consulta por rodada, sem varrer o grupo inteiro', () => {
+  it('usa índices existentes de jogo, membros e chave única no SQL real sem ANALYZE', () => {
     const { sqlite } = seedLeagueFixture('public')
     try {
-      sqlite.exec('ANALYZE;')
       const now = '2026-12-29T18:00:00Z'
-      const predPlan = sqlite
-        .prepare(
-          `EXPLAIN QUERY PLAN
-           SELECT pr.match_id, pr.user_id
-           FROM matches m
-           CROSS JOIN predictions pr ON pr.group_id = ? AND pr.match_id = m.id
-           JOIN group_members gm ON gm.group_id = pr.group_id AND gm.user_id = pr.user_id
-           WHERE m.competition_id = ? AND m.round = ?`,
-        )
-        .all('g1', 'comp-1', '2') as Array<{ detail: string }>
-      const predDetails = predPlan.map((r) => r.detail).join('\n')
-      expect(predDetails).toContain('idx_matches_comp_round_start')
-      expect(predDetails).toContain('idx_predictions_group_match')
+      const tieCols =
+        'm.competition_id AS tie_competition_id, m.start_time AS tie_start_time, m.phase AS tie_phase, m.leg AS tie_leg, m.home_team_id AS tie_home_team_id, m.away_team_id AS tie_away_team_id'
 
-      const pickersPlan = sqlite
-        .prepare(`EXPLAIN QUERY PLAN ${OPEN_PICKERS_ROUND_SQL}`)
-        .all('g1', 'comp-1', '2', now) as Array<{ detail: string }>
-      const pickersDetails = pickersPlan.map((r) => r.detail).join('\n')
-      expect(pickersDetails).toContain('idx_matches_comp_round_start')
-      expect(pickersDetails).toContain('COVERING INDEX idx_predictions_group_match')
+      const publicPlan = (
+        sqlite
+          .prepare(`EXPLAIN QUERY PLAN ${buildGroupPredictionsRoundSql(true, tieCols)}`)
+          .all(now, 'g1', 'comp-1', '2') as Array<{ detail: string }>
+      )
+        .map((r) => r.detail)
+        .join('\n')
+      expect(publicPlan).toContain('idx_matches_comp_round_start')
+      expect(publicPlan).toContain('sqlite_autoindex_group_members_2')
+      expect(publicPlan).toContain('sqlite_autoindex_predictions_2')
+
+      const hiddenPlan = (
+        sqlite
+          .prepare(`EXPLAIN QUERY PLAN ${buildGroupPredictionsRoundSql(false, tieCols)}`)
+          .all(now, 'g1', 'comp-1', '2', now, 'u1') as Array<{ detail: string }>
+      )
+        .map((r) => r.detail)
+        .join('\n')
+      expect(hiddenPlan).toContain('idx_matches_comp_round_start')
+      expect(hiddenPlan).toContain('sqlite_autoindex_group_members_2')
+      expect(hiddenPlan).toContain('sqlite_autoindex_predictions_2')
+
+      const pickersPlan = (
+        sqlite
+          .prepare(`EXPLAIN QUERY PLAN ${OPEN_PICKERS_ROUND_SQL}`)
+          .all('g1', 'comp-1', '2', now) as Array<{ detail: string }>
+      )
+        .map((r) => r.detail)
+        .join('\n')
+      expect(pickersPlan).toContain('idx_matches_comp_round_start')
+      expect(pickersPlan).toContain('sqlite_autoindex_group_members_2')
+      expect(pickersPlan).toContain('COVERING INDEX sqlite_autoindex_predictions_2')
       expect(OPEN_PICKERS_ROUND_SQL).not.toMatch(/score|points|penalty|classified/i)
       expect(OPEN_PICKERS_ROUND_SQL).toContain(lockedSql())
+
+      const leg1Plan = (
+        sqlite
+          .prepare(`EXPLAIN QUERY PLAN ${buildGroupLeg1PredictionsSql(false)}`)
+          .all(JSON.stringify(['m-r1']), 'g1', now, 'u1') as Array<{ detail: string }>
+      )
+        .map((r) => r.detail)
+        .join('\n')
+      expect(leg1Plan).toContain('sqlite_autoindex_group_members_2')
+      expect(leg1Plan).toContain('sqlite_autoindex_predictions_2')
     } finally {
       sqlite.close()
     }

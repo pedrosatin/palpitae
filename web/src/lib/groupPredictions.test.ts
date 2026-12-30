@@ -13,6 +13,13 @@ function respond(body: unknown) {
   } as Response)
 }
 
+function firstFetchUrl(spy: ReturnType<typeof respond>): string {
+  const input = spy.mock.calls[0]?.[0]
+  if (typeof input === 'string') return input
+  if (input instanceof URL) return input.href
+  return input?.url ?? ''
+}
+
 describe('fetchGroupPredictions', () => {
   afterEach(() => vi.restoreAllMocks())
 
@@ -20,8 +27,8 @@ describe('fetchGroupPredictions', () => {
     const body = { self_user_id: 'u1', members: [], predictions: [], open_pickers: {} }
     const spy = respond(body)
     await expect(fetchGroupPredictions('g1')).resolves.toEqual(body)
-    expect(String(spy.mock.calls[0]?.[0])).toContain('group_id=g1')
-    expect(String(spy.mock.calls[0]?.[0])).not.toContain('round=')
+    expect(firstFetchUrl(spy)).toContain('group_id=g1')
+    expect(firstFetchUrl(spy)).not.toContain('round=')
   })
 
   it('envia round opcional e mantém chave por rodada sob o prefixo do grupo', async () => {
@@ -34,7 +41,7 @@ describe('fetchGroupPredictions', () => {
     }
     const spy = respond(body)
     await expect(fetchGroupPredictions('g1', DEFAULT_GROUP_PICKS_ROUND)).resolves.toEqual(body)
-    expect(String(spy.mock.calls[0]?.[0])).toContain('group_id=g1&round=default')
+    expect(firstFetchUrl(spy)).toContain('group_id=g1&round=default')
     expect(groupPredictionsQueryKey('g1', '9').slice(0, 3)).toEqual(groupPredictionsQueryKey('g1'))
   })
 

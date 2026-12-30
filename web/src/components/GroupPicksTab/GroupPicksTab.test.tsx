@@ -974,6 +974,11 @@ describe('GroupPicksTab – busca por rodada, compatibilidade e retry', () => {
     vi.restoreAllMocks()
   })
 
+  function parseFetchUrl(input: RequestInfo | URL): URL {
+    const raw = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    return new URL(raw, 'http://localhost')
+  }
+
   const twoRoundsMatches = [
     makeMatch({
       id: 'm-r1',
@@ -1021,7 +1026,7 @@ describe('GroupPicksTab – busca por rodada, compatibilidade e retry', () => {
   it('busca round=default em paralelo no carregamento frio e reaproveita cache ao voltar', async () => {
     const requestedRounds: Array<string | null> = []
     vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
-      const parsed = new URL(url.toString(), 'http://localhost')
+      const parsed = parseFetchUrl(url)
       if (parsed.pathname.endsWith('/matches')) {
         return Promise.resolve({
           ok: true,
@@ -1062,7 +1067,7 @@ describe('GroupPicksTab – busca por rodada, compatibilidade e retry', () => {
   it('corrige divergência se round=default voltar rodada diferente de default_round', async () => {
     const requestedRounds: Array<string | null> = []
     vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
-      const parsed = new URL(url.toString(), 'http://localhost')
+      const parsed = parseFetchUrl(url)
       if (parsed.pathname.endsWith('/matches')) {
         return Promise.resolve({
           ok: true,
@@ -1103,10 +1108,10 @@ describe('GroupPicksTab – busca por rodada, compatibilidade e retry', () => {
     expect(requestedRounds).toEqual(['default', '2'])
   })
 
-  it('funciona em mixed-deploy contra API antiga que ignora ?round e omite campo round', async () => {
+  it('funciona em mixed-deploy contra API antiga sem refazer busca ao trocar de rodada', async () => {
     const requestedRounds: Array<string | null> = []
     vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
-      const parsed = new URL(url.toString(), 'http://localhost')
+      const parsed = parseFetchUrl(url)
       if (parsed.pathname.endsWith('/matches')) {
         return Promise.resolve({
           ok: true,
@@ -1134,13 +1139,79 @@ describe('GroupPicksTab – busca por rodada, compatibilidade e retry', () => {
 
     await userEvent.selectOptions(screen.getByRole('combobox'), 'Rodada 1')
     expect(await screen.findByText(/5\s*×\s*0/)).toBeInTheDocument()
-    expect(requestedRounds).toEqual(['default', '1'])
+    expect(requestedRounds).toEqual(['default'])
+  })
+
+  it('fixa a rodada inicial após a primeira carga e pede a rodada fixa no reveal pós-kickoff', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const kickoff = '2026-11-14T21:30:00.000Z'
+      vi.setSystemTime(new Date('2026-11-14T21:29:50.000Z'))
+      const matches = [
+        makeMatch({ id: 'm-r1', round: '1', round_label: 'Rodada 1', start_time: kickoff }),
+        makeMatch({
+          id: 'm-r2',
+          round: '2',
+          round_label: 'Rodada 2',
+          start_time: '2026-11-21T21:30:00.000Z',
+        }),
+      ]
+      const requestedRounds: Array<string | null> = []
+      vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+        const parsed = parseFetchUrl(url)
+        if (parsed.pathname.endsWith('/matches')) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ matches, default_round: '1' }),
+          } as Response)
+        }
+        if (parsed.pathname.endsWith('/predictions/group')) {
+          const round = parsed.searchParams.get('round')
+          requestedRounds.push(round)
+          const locked = Date.now() >= Date.parse(kickoff)
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              self_user_id: 'user-1',
+              round: round === 'default' ? '1' : round,
+              members: roster,
+              predictions: locked
+                ? [
+                    { ...round1Pick, locked: 1 },
+                    {
+                      ...round1Pick,
+                      user_id: 'user-2',
+                      user_display: 'Ana',
+                      predicted_home_score: 0,
+                      predicted_away_score: 3,
+                      locked: 1,
+                    },
+                  ]
+                : [{ ...round1Pick, locked: 0 }],
+              open_pickers: locked ? {} : { 'm-r1': ['user-1', 'user-2'] },
+            }),
+          } as Response)
+        }
+        return Promise.reject(new Error(`Unexpected fetch: ${parsed}`))
+      })
+
+      render(<GroupPicksTab groupId="g1" competitionId="c1" predictionsVisibility="hidden" />)
+      expect(await screen.findByText(/5\s*×\s*0/)).toBeInTheDocument()
+      expect(requestedRounds).toEqual(['default'])
+
+      await act(() => vi.advanceTimersByTimeAsync(10_000))
+      expect(await screen.findByText(/0\s*×\s*3/)).toBeInTheDocument()
+      expect(screen.getByRole('combobox')).toHaveValue('1')
+      expect(requestedRounds).toEqual(['default', '1'])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('mantém seletor de rodada e oferece retry explícito quando a troca de rodada cai', async () => {
     let round1Attempts = 0
     vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
-      const parsed = new URL(url.toString(), 'http://localhost')
+      const parsed = parseFetchUrl(url)
       if (parsed.pathname.endsWith('/matches')) {
         return Promise.resolve({
           ok: true,
