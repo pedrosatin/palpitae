@@ -1,6 +1,10 @@
-import type { QueryClient } from '@tanstack/react-query'
+import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import { buildApiUrl } from '../../config'
 import { apiFetch } from '../../lib/api'
+import {
+  GROUP_PREDICTIONS_STALE_TIME_MS,
+  ownPredictionsQueryKey,
+} from '../../lib/groupPredictions'
 import type { PredictionMap } from '../../lib/predictionOptimistic'
 import { isListOf, isRecord, UNEXPECTED_RESPONSE } from '../../lib/responseShape'
 import type { Prediction } from '../MatchCard/types'
@@ -32,6 +36,14 @@ export async function fetchOwnPredictions(groupId: string): Promise<{
     importCompleted: import_completed === true,
     importSources: isRecord(import_sources) ? import_sources : null,
   }
+}
+
+export function ownPredictionsQueryOptions(groupId: string, userId: string | undefined) {
+  return queryOptions({
+    queryKey: ownPredictionsQueryKey(groupId, userId),
+    staleTime: GROUP_PREDICTIONS_STALE_TIME_MS,
+    queryFn: () => fetchOwnPredictions(groupId),
+  })
 }
 
 const PREFETCH_TTL_MS = 10_000

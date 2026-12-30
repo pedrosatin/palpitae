@@ -14,6 +14,7 @@ import StandingsTab, {
 } from './StandingsTab'
 import { type Match } from '../MatchCard/types'
 import { readStandingsDraftShare } from '../../lib/standingsDraftShare'
+import { invalidateGroupPredictions } from '../../lib/groupPredictions'
 import { renderWithQuery as render } from '../../test-utils'
 
 vi.mock('../../analytics/ga', () => ({ trackEvent: vi.fn() }))
@@ -1087,6 +1088,11 @@ describe('StandingsTab — tabela com meus palpites', () => {
     })
   }
 
+  function requestUrl(input: string | URL | Request): string {
+    if (typeof input === 'string') return input
+    return input instanceof URL ? input.toString() : input.url
+  }
+
   function mockFetchWithPicks(
     matches: Match[],
     predictions: Array<{
@@ -1097,7 +1103,7 @@ describe('StandingsTab — tabela com meus palpites', () => {
     }>,
   ) {
     return vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
-      const u = url.toString()
+      const u = requestUrl(url)
       if (u.includes('/predictions/group')) {
         return Promise.resolve({
           ok: true,
@@ -1105,6 +1111,16 @@ describe('StandingsTab — tabela com meus palpites', () => {
             self_user_id: 'eu',
             members: [],
             predictions,
+          }),
+        } as Response)
+      }
+      if (u.includes('/predictions?')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            predictions: predictions
+              .filter((p) => p.user_id === 'eu')
+              .map(({ user_id: _u, ...p }) => p),
           }),
         } as Response)
       }
@@ -1141,7 +1157,7 @@ describe('StandingsTab — tabela com meus palpites', () => {
     )
 
     await screen.findByText('Palmeiras')
-    expect(fetchSpy.mock.calls.some(([url]) => url.toString().includes('/predictions/group'))).toBe(
+    expect(fetchSpy.mock.calls.some(([url]) => requestUrl(url).includes('/predictions'))).toBe(
       false,
     )
 
@@ -1160,6 +1176,12 @@ describe('StandingsTab — tabela com meus palpites', () => {
       mode: 'meus_palpites',
     })
     expect(await screen.findByText('Simulação')).toBeInTheDocument()
+    expect(fetchSpy.mock.calls.some(([url]) => requestUrl(url).includes('/predictions?'))).toBe(
+      true,
+    )
+    expect(
+      fetchSpy.mock.calls.some(([url]) => requestUrl(url).includes('/predictions/group')),
+    ).toBe(false)
     expect(
       screen.getByText(
         'Tabela se 1 jogo terminar como você palpitou. 1 jogo sem palpite fica de fora.',
@@ -1274,7 +1296,7 @@ describe('StandingsTab — tabela com meus palpites', () => {
       leagueMatch('m2', ['pal', 'Palmeiras'], ['fla', 'Flamengo'], null),
     ]
     vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
-      if (url.toString().includes('/predictions/group')) return new Promise(() => {})
+      if (requestUrl(url).includes('/predictions?')) return new Promise(() => {})
       return Promise.resolve({ ok: true, json: async () => ({ matches }) } as Response)
     })
 
@@ -1378,7 +1400,7 @@ describe('StandingsTab — tabela com meus palpites', () => {
         away_team_name: 'Brasil',
       }),
     ]
-    mockFetchWithPicks(openGroupMatches, [
+    const fetchSpy = mockFetchWithPicks(openGroupMatches, [
       { match_id: 'g2', user_id: 'eu', predicted_home_score: 3, predicted_away_score: 0 },
     ])
 
@@ -1394,6 +1416,12 @@ describe('StandingsTab — tabela com meus palpites', () => {
     await screen.findByText('Grupo A')
     await user.click(screen.getByRole('button', { name: 'Meus palpites' }))
     expect(await screen.findByText('Simulação')).toBeInTheDocument()
+    expect(fetchSpy.mock.calls.some(([url]) => requestUrl(url).includes('/predictions?'))).toBe(
+      true,
+    )
+    expect(
+      fetchSpy.mock.calls.some(([url]) => requestUrl(url).includes('/predictions/group')),
+    ).toBe(false)
     const rows = screen.getAllByRole('row').slice(1)
     expect(rows[0]).toHaveTextContent('Argentina')
     unmount()
@@ -1427,6 +1455,108 @@ describe('StandingsTab — tabela com meus palpites', () => {
     )
     await screen.findByText('Grupo A')
     expect(screen.queryByRole('button', { name: 'Meus palpites' })).not.toBeInTheDocument()
+  })
+
+  it('isola cache por usuário, invalida após salvar e refaz busca em erro/troca de grupo', async () => {
+    const user = userEvent.setup()
+    const matches = [
+      leagueMatch('m1', ['pal', 'Palmeiras'], ['fla', 'Flamengo'], [1, 0]),
+      leagueMatch('m2', ['pal', 'Palmeiras'], ['fla', 'Flamengo'], null),
+    ]
+    let remainingFailures = 2
+    let awayGoals = 3
+    let activeGroup = 'g1'
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+      const u = requestUrl(url)
+      if (u.includes('/predictions?')) {
+        if (remainingFailures > 0) {
+          remainingFailures -= 1
+          return Promise.resolve({ ok: false, status: 500, json: async () => ({}) } as Response)
+        }
+        const group = new URL(u, 'http://localhost').searchParams.get('group_id')
+        const score = group === 'g2' ? [4, 0] : [0, awayGoals]
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            predictions: [
+              { match_id: 'm2', predicted_home_score: score[0], predicted_away_score: score[1] },
+            ],
+          }),
+        } as Response)
+      }
+      return Promise.resolve({ ok: true, json: async () => ({ matches }) } as Response)
+    })
+
+    const { queryClient, rerender } = render(
+      <StandingsTab
+        competitionId="bra"
+        groupId={activeGroup}
+        userId="u1"
+        competitionType="league"
+        competitionCode="BSA"
+      />,
+    )
+
+    await screen.findByText('Palmeiras')
+    await user.click(screen.getByRole('button', { name: 'Meus palpites' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não deu para carregar seus palpites.',
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Atual' }))
+    expect(screen.getByRole('table')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Meus palpites' }))
+    await user.click(await screen.findByRole('button', { name: 'Tentar novamente' }))
+    expect(await screen.findByText('Simulação')).toBeInTheDocument()
+    expect(screen.getAllByRole('row').slice(1)[0]).toHaveTextContent('Flamengo')
+
+    awayGoals = 0
+    await act(async () => {
+      await invalidateGroupPredictions(queryClient)
+    })
+    await user.click(screen.getByRole('button', { name: 'Atual' }))
+    await user.click(screen.getByRole('button', { name: 'Meus palpites' }))
+    await waitFor(() => {
+      expect(screen.getAllByRole('row').slice(1)[0]).toHaveTextContent('Palmeiras')
+    })
+
+    const ownCallsBeforeUserSwitch = fetchSpy.mock.calls.filter(([u]) =>
+      requestUrl(u).includes('/predictions?'),
+    ).length
+    rerender(
+      <StandingsTab
+        competitionId="bra"
+        groupId="g1"
+        userId="u2"
+        competitionType="league"
+        competitionCode="BSA"
+      />,
+    )
+    await waitFor(() => {
+      expect(
+        fetchSpy.mock.calls.filter(([u]) => requestUrl(u).includes('/predictions?')).length,
+      ).toBe(ownCallsBeforeUserSwitch + 1)
+    })
+
+    activeGroup = 'g2'
+    rerender(
+      <StandingsTab
+        competitionId="bra"
+        groupId={activeGroup}
+        userId="u2"
+        competitionType="league"
+        competitionCode="BSA"
+      />,
+    )
+    await waitFor(() => {
+      expect(
+        fetchSpy.mock.calls.some(([u]) => requestUrl(u).includes('/predictions?group_id=g2')),
+      ).toBe(true)
+    })
+    expect(fetchSpy.mock.calls.some(([u]) => requestUrl(u).includes('/predictions/group'))).toBe(
+      false,
+    )
   })
 })
 
