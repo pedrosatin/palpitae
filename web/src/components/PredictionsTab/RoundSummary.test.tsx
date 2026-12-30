@@ -336,7 +336,7 @@ describe('RoundSummary', () => {
     expect(create).toHaveBeenCalled()
   })
 
-  it('trocar entre rodadas encerradas reaproveita a resposta do grupo', async () => {
+  it('trocar jogos encerrados na mesma rodada reaproveita a resposta do grupo', async () => {
     const fetchSpy = mockGroupApi([groupPick('me', 'a', 2, 1, 3)])
     const mine = new Map([['a', own('a', 2, 1, 3)]])
     const props = {
