@@ -1596,7 +1596,9 @@ describe('StandingsTab — tabela com meus palpites', () => {
         if (!path.includes('/predictions'))
           return Promise.resolve({ ok: true, json: async () => ({ matches }) } as Response)
         const pending = path.includes('/predictions/group') ? requests.group : requests.own
-        return new Promise<Response>((resolve) => pending.push(resolve))
+        return new Promise<Response>((resolve) => {
+          pending.push(resolve)
+        })
       })
       const view = render(
         <StandingsTab
@@ -1615,7 +1617,9 @@ describe('StandingsTab — tabela com meus palpites', () => {
     const settle = (resolve: (r: Response) => void, response: Response) =>
       act(async () => {
         resolve(response)
-        await new Promise((done) => setTimeout(done, 5))
+        await new Promise((done) => {
+          setTimeout(done, 5)
+        })
       })
 
     it('só libera a edição com os palpites próprios e mantém o ajuste quando o grupo chega', async () => {

@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
+import { useQuery, useQueryClient, type QueryKey, type UseQueryResult } from '@tanstack/react-query'
 import { groupPredictionsQueryOptions } from '../../lib/groupPredictions'
 import type { PredictionMap } from '../../lib/predictionOptimistic'
 import type { PickScore } from '../../lib/standingsSimulation'
@@ -23,6 +23,35 @@ function ownPicks(predictions: PredictionMap | undefined): Map<string, PickScore
     picks.set(matchId, { home: p.predicted_home_score, away: p.predicted_away_score })
   }
   return picks
+}
+
+function simulationPicks(
+  ownQuery: UseQueryResult<{ predictions: PredictionMap }>,
+  groupQuery: UseQueryResult<GroupPicksResponse>,
+  ownIsCurrent: boolean,
+  groupIsCurrent: boolean,
+) {
+  const useOwnPicks =
+    ownQuery.data !== undefined &&
+    ownQuery.dataUpdatedAt >= groupQuery.dataUpdatedAt &&
+    ownIsCurrent
+  const isPending =
+    !useOwnPicks &&
+    !groupIsCurrent &&
+    (ownQuery.isFetching || groupQuery.isFetching)
+  const isError = !isPending && groupQuery.isError
+  return {
+    picks: useOwnPicks ? ownPicks(ownQuery.data.predictions) : selfPicks(groupQuery.data),
+    groupPredictions: groupQuery.isError ? undefined : groupQuery.data?.predictions,
+    hasOwnData: useOwnPicks,
+    isPending,
+    isError,
+    errorMessage: isError ? 'Não deu para carregar os palpites do grupo.' : null,
+    refetch: () => {
+      if (!useOwnPicks) void ownQuery.refetch()
+      void groupQuery.refetch()
+    },
+  }
 }
 
 export function useStandingsPicks(
@@ -59,27 +88,12 @@ export function useStandingsPicks(
   }
 
   if (activeMode === 'simular') {
-    const useOwnPicks =
-      ownQuery.data !== undefined &&
-      ownQuery.dataUpdatedAt >= groupQuery.dataUpdatedAt &&
-      isCurrent(ownOptions.queryKey)
-    const isPending =
-      !useOwnPicks &&
-      !isCurrent(groupOptions.queryKey) &&
-      (ownQuery.isFetching || groupQuery.isFetching)
-    const isError = !isPending && groupQuery.isError
-    return {
-      picks: useOwnPicks ? ownPicks(ownQuery.data.predictions) : selfPicks(groupQuery.data),
-      groupPredictions: groupQuery.isError ? undefined : groupQuery.data?.predictions,
-      hasOwnData: useOwnPicks,
-      isPending,
-      isError,
-      errorMessage: isError ? 'Não deu para carregar os palpites do grupo.' : null,
-      refetch: () => {
-        if (!useOwnPicks) void ownQuery.refetch()
-        void groupQuery.refetch()
-      },
-    }
+    return simulationPicks(
+      ownQuery,
+      groupQuery,
+      isCurrent(ownOptions.queryKey),
+      isCurrent(groupOptions.queryKey),
+    )
   }
 
   return {
