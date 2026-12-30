@@ -12,6 +12,7 @@ export interface ScopedPicksState {
   resolvedDefaultRound: string | null
   apiMode: GroupPicksApiMode
   hasNavigated: boolean
+  initialized: boolean
 }
 
 export function resolveDefaultRoundFromMatches(
@@ -49,6 +50,7 @@ function createScopedState(
     resolvedDefaultRound: null,
     apiMode: 'unknown',
     hasNavigated: false,
+    initialized: matchesSettled,
   }
 }
 
@@ -94,12 +96,18 @@ function syncRoundState(opts: {
   if (state.scope !== scope) {
     return createScopedState(scope, matchesData, matchesSettled)
   }
-  if (!matchesSettled || roundKeys.length === 0) return null
+  if (!matchesSettled) return null
+  if (roundKeys.length === 0) {
+    return state.initialized ? null : { ...state, initialized: true }
+  }
   const missing = state.selectedRoundKey !== null && !roundKeys.includes(state.selectedRoundKey)
-  if (state.selectedRoundKey !== null && !missing) return null
-  const nextRound =
-    resolveDefaultRoundFromMatches(matchesData?.matches ?? [], matchesData?.default_round) ?? null
-  return nextRound !== state.selectedRoundKey ? { ...state, selectedRoundKey: nextRound } : null
+  const needsRound = state.selectedRoundKey === null || missing
+  const nextRound = needsRound
+    ? (resolveDefaultRoundFromMatches(matchesData?.matches ?? [], matchesData?.default_round) ??
+      null)
+    : state.selectedRoundKey
+  if (state.initialized && nextRound === state.selectedRoundKey) return null
+  return { ...state, selectedRoundKey: nextRound, initialized: true }
 }
 
 function applyPicksMode(
@@ -107,7 +115,8 @@ function applyPicksMode(
   scope: string,
   data: GroupPicksResponse,
 ): ScopedPicksState {
-  if (prev.scope !== scope || prev.apiMode !== 'unknown') return prev
+  if (prev.scope !== scope || prev.apiMode === 'scoped') return prev
+  if (prev.apiMode === 'legacy' && data.round === undefined) return prev
   return {
     ...prev,
     apiMode: data.round === undefined ? 'legacy' : 'scoped',
@@ -152,7 +161,7 @@ export function useScopedRoundState(
   }
 
   function recordPicksResponse(data: GroupPicksResponse) {
-    if (current.apiMode === 'unknown') {
+    if (current.apiMode === 'unknown' || (current.apiMode === 'legacy' && data.round !== undefined)) {
       setState((prev) => applyPicksMode(prev, scope, data))
     }
   }
@@ -173,7 +182,7 @@ export function deriveTabStatus(opts: {
   picksPending: boolean
   picksError: string | null
   roundMismatch: boolean
-  hasPinnedRound: boolean
+  hasInitialized: boolean
   hasNavigated: boolean
 }) {
   const {
@@ -183,10 +192,10 @@ export function deriveTabStatus(opts: {
     picksPending,
     picksError,
     roundMismatch,
-    hasPinnedRound,
+    hasInitialized,
     hasNavigated,
   } = opts
-  const waitingInitialRound = !matchesSettled && !hasPinnedRound && !matchesError
+  const waitingInitialRound = !matchesSettled && !hasInitialized && !matchesError
   const picksLoading = (picksPending || roundMismatch) && !picksError
   const loading = matchesPending || waitingInitialRound || (!hasNavigated && picksLoading)
   return {

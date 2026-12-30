@@ -180,7 +180,7 @@ export function useGroupPicksTab(
   })
 
   const rawPicks = picksQuery.data ?? null
-  if (rawPicks && state.apiMode === 'unknown') {
+  if (rawPicks) {
     recordPicksResponse(rawPicks)
   }
 
@@ -196,7 +196,7 @@ export function useGroupPicksTab(
     picksPending: picksQuery.isPending,
     picksError,
     roundMismatch,
-    hasPinnedRound: state.selectedRoundKey !== null,
+    hasInitialized: state.initialized,
     hasNavigated: state.hasNavigated,
   })
 
