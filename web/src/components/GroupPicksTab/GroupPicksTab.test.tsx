@@ -1859,4 +1859,59 @@ describe('GroupPicksTab – busca por rodada, compatibilidade e retry', () => {
       vi.useRealTimers()
     }
   })
+
+  it('lê o cache legado uma única vez na fronteira de 30s sem resetar dataUpdatedAt', async () => {
+    const legacyUpdatedAt = 100_000
+    let nowMs = legacyUpdatedAt + 29_999
+    vi.spyOn(Date, 'now').mockImplementation(() => {
+      const current = nowMs
+      if (nowMs === legacyUpdatedAt + 29_999) nowMs = legacyUpdatedAt + 30_000
+      return current
+    })
+
+    const queryClient = createTestQueryClient()
+    queryClient.setQueryData(
+      ['matches', 'c1'],
+      { matches: twoRoundsMatches, default_round: '2' },
+      { updatedAt: legacyUpdatedAt + 29_000 },
+    )
+    queryClient.setQueryData(
+      ['groups', 'predictions', 'g1', 'legacy'],
+      {
+        self_user_id: 'user-1',
+        members: roster,
+        predictions: [round1Pick, round2Pick],
+        open_pickers: {},
+      },
+      { updatedAt: legacyUpdatedAt },
+    )
+
+    let picksCalls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+      const parsed = parseFetchUrl(url)
+      if (parsed.pathname.endsWith('/matches')) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ matches: twoRoundsMatches, default_round: '2' }),
+        } as Response)
+      }
+      picksCalls += 1
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({
+          self_user_id: 'user-1',
+          round: '2',
+          members: roster,
+          predictions: [{ ...round2Pick, predicted_home_score: 9, predicted_away_score: 8 }],
+          open_pickers: {},
+        }),
+      } as Response)
+    })
+
+    render(<GroupPicksTab groupId="g1" competitionId="c1" predictionsVisibility="public" />, {
+      queryClient,
+    })
+    expect(await screen.findByText(/9\s*×\s*8/)).toBeInTheDocument()
+    expect(picksCalls).toBe(1)
+  })
 })

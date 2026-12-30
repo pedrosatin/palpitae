@@ -188,14 +188,12 @@ export function useGroupPicksTab(
   })
 
   const requestedRound = resolveRequestedRound(state, effectiveRoundKey)
-  const readLegacy = () => {
-    const entry = readFreshLegacyGroupPredictions<GroupPicksResponse>(queryClient, groupId)
-    return entry && entry.data.round === undefined ? entry : undefined
-  }
+  const legacyEntry = readFreshLegacyGroupPredictions<GroupPicksResponse>(queryClient, groupId)
+  const freshLegacy = legacyEntry?.data.round === undefined ? legacyEntry : undefined
   const picksQuery = useQuery({
     ...groupPredictionsQueryOptions<GroupPicksResponse>(groupId, requestedRound),
-    initialData: () => readLegacy()?.data,
-    initialDataUpdatedAt: () => readLegacy()?.updatedAt,
+    initialData: freshLegacy?.data,
+    initialDataUpdatedAt: freshLegacy?.updatedAt,
     queryFn: ({ signal }) => loadGroupPicksRound(queryClient, groupId, requestedRound, signal),
   })
 
