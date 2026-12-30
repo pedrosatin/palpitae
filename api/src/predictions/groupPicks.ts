@@ -11,7 +11,7 @@ import type { Leg1ScorePair } from './penaltyPick'
 
 const DEFAULT_GROUP_ROUND_SENTINEL = 'default'
 
-export type GroupPredictionRow = Record<string, unknown>
+type GroupPredictionRow = Record<string, unknown>
 
 export interface GroupPicksHelpers {
   tieRowColumns: string

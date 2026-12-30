@@ -3,7 +3,7 @@ import { DEFAULT_GROUP_PICKS_ROUND } from '../../lib/groupPredictions'
 import type { Match } from '../MatchCard/types'
 import type { GroupPicksResponse } from './useGroupPicksTab'
 
-export type GroupPicksApiMode = 'unknown' | 'scoped' | 'legacy'
+type GroupPicksApiMode = 'unknown' | 'scoped' | 'legacy'
 
 export interface ScopedPicksState {
   scope: string
@@ -15,7 +15,7 @@ export interface ScopedPicksState {
   initialized: boolean
 }
 
-export function resolveDefaultRoundFromMatches(
+function resolveDefaultRoundFromMatches(
   matches: Match[],
   defaultRound: string | null | undefined,
 ): string | undefined {
@@ -54,7 +54,7 @@ function createScopedState(
   }
 }
 
-export function resolveEffectiveRoundKey(opts: {
+function resolveEffectiveRoundKey(opts: {
   selectedRoundKey: string | null
   roundKeys: string[]
   matches: Match[]
