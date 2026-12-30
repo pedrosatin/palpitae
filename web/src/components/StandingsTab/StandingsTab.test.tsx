@@ -1538,9 +1538,10 @@ describe('StandingsTab — tabela com meus palpites', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true }))
     const matches = [leagueMatch('m1', ['pal', 'Palmeiras'], ['fla', 'Flamengo'], null)]
     const prediction = { match_id: 'm1', predicted_home_score: 1, predicted_away_score: 2 }
+    let ownFails = false
     vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
       const path = requestUrl(url)
-      if (path.includes('/predictions/group')) {
+      if (path.includes('/predictions/group') || (ownFails && path.includes('/predictions?'))) {
         return Promise.resolve({ ok: false, status: 500 } as Response)
       }
       const data = path.includes('/predictions?') ? { predictions: [prediction] } : { matches }
@@ -1562,11 +1563,223 @@ describe('StandingsTab — tabela com meus palpites', () => {
     await act(async () => {
       await invalidateGroupPredictions(queryClient)
     })
+    ownFails = true
     await user.click(screen.getByRole('button', { name: 'Simular' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Não deu para carregar os palpites do grupo.',
     )
     expect(screen.queryByRole('region', { name: 'Placares da rodada' })).not.toBeInTheDocument()
+  })
+
+  describe('Simular aberto direto', () => {
+    const matches = [leagueMatch('m1', ['pal', 'Palmeiras'], ['fla', 'Flamengo'], null)]
+    const pick = (home: number) => ({
+      user_id: 'u1',
+      match_id: 'm1',
+      predicted_home_score: home,
+      predicted_away_score: 2,
+    })
+    const failure = { ok: false, status: 500 } as Response
+    const ownResponse = (home: number) =>
+      ({ ok: true, json: async () => ({ predictions: [pick(home)] }) }) as Response
+    const groupResponse = (home: number) =>
+      ({
+        ok: true,
+        json: async () => ({ self_user_id: 'u1', members: [], predictions: [pick(home)] }),
+      }) as Response
+
+    function openStandings(groupId: string, games = matches) {
+      vi.stubGlobal('matchMedia', () => ({ matches: true }))
+      const requests = { own: [] as ((r: Response) => void)[], group: [] as ((r: Response) => void)[] }
+      vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+        const path = requestUrl(url)
+        if (!path.includes('/predictions'))
+          return Promise.resolve({ ok: true, json: async () => ({ matches: games }) } as Response)
+        const pending = path.includes('/predictions/group') ? requests.group : requests.own
+        return new Promise<Response>((resolve) => {
+          pending.push(resolve)
+        })
+      })
+      const view = render(
+        <StandingsTab
+          competitionId="bra"
+          groupId={groupId}
+          userId="u1"
+          competitionType="league"
+          competitionCode="BSA"
+        />,
+      )
+      return { ...view, requests }
+    }
+    const simulate = async (user: ReturnType<typeof userEvent.setup>) =>
+      user.click(await screen.findByRole('button', { name: 'Simular' }))
+    const editor = () => screen.queryByRole('region', { name: 'Placares da rodada' })
+    const settle = (resolve: (r: Response) => void, response: Response) =>
+      act(async () => {
+        resolve(response)
+        await new Promise((done) => {
+          setTimeout(done, 5)
+        })
+      })
+
+    it('só libera a edição com os palpites próprios e mantém o ajuste quando o grupo chega', async () => {
+      const user = userEvent.setup()
+      const { requests } = openStandings('g-cold')
+      await simulate(user)
+      expect(editor()).not.toBeInTheDocument()
+      expect(screen.getByText('Carregando seus palpites...')).toBeInTheDocument()
+
+      await settle(requests.own[0], ownResponse(3))
+      const game = screen.getByRole('listitem', { name: 'Palmeiras × Flamengo' })
+      expect(game).toHaveTextContent('seu palpite 3x2')
+      const crowd = screen.getByRole('button', { name: 'Galera' })
+      expect(crowd).toBeDisabled()
+      await user.click(screen.getByRole('button', { name: 'Mais um gol do Palmeiras' }))
+
+      await settle(requests.group[0], groupResponse(3))
+      expect(crowd).toBeEnabled()
+      expect(game).toHaveTextContent('ajustado')
+      expect(readStandingsDraft(standingsDraftKey('u1', 'g-cold', 'bra')).get('m1')).toEqual({
+        home: 4,
+        away: 2,
+      })
+      expect([requests.own.length, requests.group.length]).toEqual([1, 1])
+    })
+
+    it('usa a resposta do grupo quando a busca dos palpites próprios falha', async () => {
+      const user = userEvent.setup()
+      const { requests } = openStandings('g-own-failed')
+      await simulate(user)
+      await settle(requests.own[0], failure)
+      expect(editor()).not.toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      await settle(requests.group[0], groupResponse(3))
+      expect(editor()).toHaveTextContent('seu palpite 3x2')
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    describe.each([
+      { cache: 'vazio', oldGroupData: false },
+      { cache: 'invalidado', oldGroupData: true },
+    ])('repetição com cache do grupo $cache', ({ cache, oldGroupData }) => {
+      async function openWithGroupFailure(own: Response) {
+        const user = userEvent.setup()
+        const groupId = `g-retry-${cache}-${own.ok}`
+        const { requests, queryClient } = openStandings(groupId)
+        if (oldGroupData) {
+          queryClient.setQueryData(groupPredictionsQueryKey(groupId), {
+            self_user_id: 'u1',
+            members: [],
+            predictions: [pick(1)],
+          })
+          await invalidateGroupPredictions(queryClient)
+        }
+        await simulate(user)
+        await settle(requests.group[0], failure)
+        await settle(requests.own[0], own)
+        expect(screen.getByRole('alert')).toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+        return requests
+      }
+
+      it('refaz as duas buscas e não repete o alerta enquanto o grupo está em voo', async () => {
+        const requests = await openWithGroupFailure(failure)
+        expect(editor()).not.toBeInTheDocument()
+        await settle(requests.own[1], ownResponse(3))
+        expect(editor()).toHaveTextContent('seu palpite 3x2')
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+        await settle(requests.group[1], groupResponse(3))
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Galera' })).toBeEnabled()
+      })
+
+      it('refaz só a busca do grupo e volta a alertar se ela falhar de novo', async () => {
+        const requests = await openWithGroupFailure(ownResponse(3))
+        expect(editor()).toHaveTextContent('seu palpite 3x2')
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+        await settle(requests.group[1], failure)
+        expect(screen.getByRole('alert')).toBeInTheDocument()
+        expect(editor()).toHaveTextContent('seu palpite 3x2')
+        expect([requests.own.length, requests.group.length]).toEqual([1, 2])
+      })
+    })
+
+    it.each([
+      { cache: 'anterior ao início do jogo', locked: 0, available: false },
+      { cache: 'com palpites travados', locked: 1, available: true },
+    ])('Galera durante a atualização de um cache $cache', async ({ locked, available }) => {
+      const user = userEvent.setup()
+      const groupId = `g-crowd-${locked}`
+      const live = leagueMatch('m1', ['pal', 'Palmeiras'], ['fla', 'Flamengo'], [1, 0], 'live')
+      const { requests, queryClient } = openStandings(groupId, [live])
+      const group = (value: number) => ({
+        self_user_id: 'u1',
+        members: [],
+        predictions: [{ ...pick(3), locked: value }],
+      })
+      queryClient.setQueryData(groupPredictionsQueryKey(groupId), group(locked), {
+        updatedAt: Date.now() - 31_000,
+      })
+      await simulate(user)
+      const crowd = screen.getByRole('button', { name: 'Galera' })
+      expect(crowd).toHaveProperty('disabled', !available)
+
+      await settle(requests.group[0], { ok: true, json: async () => group(1) } as Response)
+      expect(crowd).toBeEnabled()
+      await user.click(crowd)
+      expect(screen.getByRole('region', { name: 'Placares da rodada' })).toHaveTextContent(
+        '1 jogo com o placar mais palpitado do grupo.',
+      )
+    })
+
+    it('ignora o cache do grupo que pertence a outra conta', async () => {
+      const user = userEvent.setup()
+      const { requests, queryClient } = openStandings('g-other-account')
+      queryClient.setQueryData(groupPredictionsQueryKey('g-other-account'), {
+        self_user_id: 'u2',
+        members: [],
+        predictions: [{ ...pick(1), user_id: 'u2' }],
+      })
+      await simulate(user)
+      expect(editor()).not.toBeInTheDocument()
+      await settle(requests.own[0], ownResponse(3))
+      expect(editor()).toHaveTextContent('seu palpite 3x2')
+      expect(screen.getByRole('button', { name: 'Galera' })).toBeDisabled()
+
+      await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+      await settle(requests.group[0], groupResponse(3))
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Galera' })).toBeEnabled()
+    })
+
+    it('não busca os palpites próprios quando o grupo já está em cache', async () => {
+      const user = userEvent.setup()
+      const { requests, queryClient } = openStandings('g-warm')
+      queryClient.setQueryData(groupPredictionsQueryKey('g-warm'), {
+        self_user_id: 'u1',
+        members: [],
+        predictions: [pick(3)],
+      })
+      await simulate(user)
+      expect(editor()).toHaveTextContent('seu palpite 3x2')
+      expect(screen.getByRole('button', { name: 'Galera' })).toBeEnabled()
+      expect([requests.own.length, requests.group.length]).toEqual([0, 0])
+    })
+
+    it('não mostra palpites invalidados enquanto busca os novos', async () => {
+      const user = userEvent.setup()
+      const { requests, queryClient } = openStandings('g-invalidated')
+      queryClient.setQueryData(groupPredictionsQueryKey('g-invalidated'), {
+        self_user_id: 'u1',
+        members: [],
+        predictions: [pick(1)],
+      })
+      await invalidateGroupPredictions(queryClient)
+      await simulate(user)
+      expect(editor()).not.toBeInTheDocument()
+      await settle(requests.own[0], ownResponse(3))
+      expect(editor()).toHaveTextContent('seu palpite 3x2')
+    })
   })
 
   it('isola cache por usuário, invalida após salvar e refaz busca em erro/troca de grupo', async () => {

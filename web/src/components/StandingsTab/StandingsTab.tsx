@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { type MouseEvent, type ReactNode, useState } from 'react'
+import { type ComponentProps, type MouseEvent, type ReactNode, useState } from 'react'
 import { trackEvent } from '../../analytics/ga'
 import {
   competitionMatchesQueryOptions,
@@ -464,6 +464,25 @@ type RenderGroups = (
   movedRows?: ReadonlySet<string>,
 ) => ReactNode
 
+function GroupDraft({
+  picksState,
+  ...draft
+}: Omit<ComponentProps<typeof StandingsDraft>, 'picks' | 'groupPredictions' | 'groupRefreshing'> & {
+  picksState: ReturnType<typeof useStandingsPicks>
+}) {
+  if (picksState.isPending) return <SharedDraftSkeleton own />
+  if (draft.storageKey === null || (picksState.isError && !picksState.hasOwnData)) return null
+  return (
+    <StandingsDraft
+      {...draft}
+      key={draft.storageKey}
+      picks={picksState.picks}
+      groupPredictions={picksState.groupPredictions}
+      groupRefreshing={picksState.groupRefreshing}
+    />
+  )
+}
+
 function GroupStandings({
   competitionId,
   competitionType,
@@ -501,10 +520,6 @@ function GroupStandings({
   const simulatedStandings = hasSimulationData
     ? computeStandings(simulation.matches, competitionCode)
     : null
-  const showDraft =
-    activeMode === 'simular' &&
-    storageKey !== null &&
-    (!picksState.isError || picksState.hasOwnData)
   const showProjected =
     activeMode === 'meus_palpites' && !picksState.isPending && !picksState.isError && simulatedStandings !== null
   const showCurrentTable =
@@ -527,14 +542,12 @@ function GroupStandings({
         onOpenPredictions={onOpenPredictions}
         onRetry={picksState.refetch}
       />
-      {showDraft ? (
-        <StandingsDraft
-          key={storageKey}
+      {activeMode === 'simular' ? (
+        <GroupDraft
+          picksState={picksState}
           storageKey={storageKey}
           matches={tableMatches}
           competitionMatches={matches}
-          picks={picksState.picks}
-          groupPredictions={picksState.groupPredictions}
           defaultRound={defaultRound}
           competitionType={competitionType}
           competitionCode={competitionCode}

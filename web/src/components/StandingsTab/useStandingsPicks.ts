@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient, type QueryKey, type UseQueryResult } from '@tanstack/react-query'
 import { groupPredictionsQueryOptions } from '../../lib/groupPredictions'
 import type { PredictionMap } from '../../lib/predictionOptimistic'
 import type { PickScore } from '../../lib/standingsSimulation'
@@ -25,26 +25,68 @@ function ownPicks(predictions: PredictionMap | undefined): Map<string, PickScore
   return picks
 }
 
+function simulationPicks(
+  ownQuery: UseQueryResult<{ predictions: PredictionMap }>,
+  groupQuery: UseQueryResult<GroupPicksResponse>,
+  ownIsCurrent: boolean,
+  groupIsCurrent: boolean,
+  userId: string | undefined,
+) {
+  const groupData = groupQuery.data?.self_user_id === userId ? groupQuery.data : undefined
+  const useOwnPicks =
+    ownQuery.data !== undefined &&
+    (groupData === undefined || ownQuery.dataUpdatedAt >= groupQuery.dataUpdatedAt) &&
+    ownIsCurrent
+  const isPending =
+    !useOwnPicks &&
+    !groupIsCurrent &&
+    (ownQuery.isFetching || groupQuery.isFetching)
+  const isError =
+    !isPending && !groupQuery.isFetching && (groupQuery.isError || groupData === undefined)
+  return {
+    picks: useOwnPicks ? ownPicks(ownQuery.data.predictions) : selfPicks(groupData),
+    groupPredictions: groupQuery.isError ? undefined : groupData?.predictions,
+    groupRefreshing: groupQuery.isFetching,
+    hasOwnData: useOwnPicks,
+    isPending,
+    isError,
+    errorMessage: isError ? 'Não deu para carregar os palpites do grupo.' : null,
+    refetch: () => {
+      if (!useOwnPicks) void ownQuery.refetch()
+      void groupQuery.refetch()
+    },
+  }
+}
+
 export function useStandingsPicks(
   activeMode: TableMode,
   groupId: string | undefined,
   userId: string | undefined,
 ) {
   const queryClient = useQueryClient()
+  const isCurrent = (queryKey: QueryKey) => {
+    const state = queryClient.getQueryState(queryKey)
+    return state?.data !== undefined && !state.isInvalidated
+  }
   const ownOptions = ownPredictionsQueryOptions(groupId ?? '', userId)
+  const groupOptions = groupPredictionsQueryOptions<GroupPicksResponse>(groupId ?? '')
+  const groupIsCurrent =
+    isCurrent(groupOptions.queryKey) &&
+    queryClient.getQueryData(groupOptions.queryKey)?.self_user_id === userId
+  const simulating = activeMode === 'simular' && groupId !== undefined
   const ownQuery = useQuery({
     ...ownOptions,
-    enabled: activeMode === 'meus_palpites' && groupId !== undefined,
+    enabled:
+      (activeMode === 'meus_palpites' && groupId !== undefined) ||
+      (simulating && !groupIsCurrent),
   })
-  const groupQuery = useQuery({
-    ...groupPredictionsQueryOptions<GroupPicksResponse>(groupId ?? ''),
-    enabled: activeMode === 'simular' && groupId !== undefined,
-  })
+  const groupQuery = useQuery({ ...groupOptions, enabled: simulating })
 
   if (activeMode === 'meus_palpites') {
     return {
       picks: ownPicks(ownQuery.data?.predictions),
       groupPredictions: undefined,
+      groupRefreshing: false,
       hasOwnData: ownQuery.data !== undefined,
       isPending: ownQuery.isPending,
       isError: ownQuery.isError,
@@ -54,24 +96,19 @@ export function useStandingsPicks(
   }
 
   if (activeMode === 'simular') {
-    const useOwnPicks =
-      ownQuery.data !== undefined &&
-      ownQuery.dataUpdatedAt >= groupQuery.dataUpdatedAt &&
-      !queryClient.getQueryState(ownOptions.queryKey)?.isInvalidated
-    return {
-      picks: useOwnPicks ? ownPicks(ownQuery.data.predictions) : selfPicks(groupQuery.data),
-      groupPredictions: groupQuery.isError ? undefined : groupQuery.data?.predictions,
-      hasOwnData: useOwnPicks,
-      isPending: groupQuery.isPending,
-      isError: groupQuery.isError,
-      errorMessage: groupQuery.isError ? 'Não deu para carregar os palpites do grupo.' : null,
-      refetch: () => void groupQuery.refetch(),
-    }
+    return simulationPicks(
+      ownQuery,
+      groupQuery,
+      isCurrent(ownOptions.queryKey),
+      groupIsCurrent,
+      userId,
+    )
   }
 
   return {
     picks: new Map<string, PickScore>(),
     groupPredictions: undefined,
+    groupRefreshing: false,
     hasOwnData: false,
     isPending: false,
     isError: false,

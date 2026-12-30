@@ -39,6 +39,17 @@ export function draftMatches(
 
 export type DraftMatch = ReturnType<typeof draftMatches>[number]
 
+export function missesLivePicks(
+  games: DraftMatch[],
+  predictions: { match_id: string; locked?: number }[],
+): boolean {
+  return games.some(
+    ({ match }) =>
+      match.status === 'live' &&
+      !predictions.some((pick) => pick.match_id === match.id && pick.locked === 1),
+  )
+}
+
 function sameScore(a: PickScore | null, b: PickScore | null): boolean {
   return a?.home === b?.home && a?.away === b?.away
 }

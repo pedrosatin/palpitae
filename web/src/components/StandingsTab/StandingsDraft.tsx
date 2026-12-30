@@ -7,6 +7,7 @@ import {
   canStepScore,
   draftMatches,
   matchScore,
+  missesLivePicks,
   setDraftScore,
   stepDraftRound,
   stepDraftScore,
@@ -404,6 +405,7 @@ export default function StandingsDraft({
   competitionMatches,
   picks,
   groupPredictions,
+  groupRefreshing = false,
   defaultRound,
   storageKey,
   competitionType,
@@ -420,6 +422,7 @@ export default function StandingsDraft({
   competitionMatches: Match[]
   picks: ReadonlyMap<string, PickScore>
   groupPredictions: MemberPrediction[] | undefined
+  groupRefreshing?: boolean
   defaultRound: string | null
   storageKey: string | null
   competitionType?: CompetitionType | null
@@ -512,7 +515,10 @@ export default function StandingsDraft({
           next={next !== round ? () => selectRound(next) : undefined}
           onDraftChange={updateScore}
           onRoundAction={updateRound}
-          crowdAvailable={groupPredictions !== undefined}
+          crowdAvailable={
+            groupPredictions !== undefined &&
+            !(groupRefreshing && missesLivePicks(roundGames, groupPredictions))
+          }
           message={message}
           announceMoves={announceMoves}
           shared={sharedDraft !== undefined}
