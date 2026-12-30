@@ -30,19 +30,22 @@ function simulationPicks(
   groupQuery: UseQueryResult<GroupPicksResponse>,
   ownIsCurrent: boolean,
   groupIsCurrent: boolean,
+  userId: string | undefined,
 ) {
+  const groupData = groupQuery.data?.self_user_id === userId ? groupQuery.data : undefined
   const useOwnPicks =
     ownQuery.data !== undefined &&
-    ownQuery.dataUpdatedAt >= groupQuery.dataUpdatedAt &&
+    (groupData === undefined || ownQuery.dataUpdatedAt >= groupQuery.dataUpdatedAt) &&
     ownIsCurrent
   const isPending =
     !useOwnPicks &&
     !groupIsCurrent &&
     (ownQuery.isFetching || groupQuery.isFetching)
-  const isError = !isPending && !groupQuery.isFetching && groupQuery.isError
+  const isError =
+    !isPending && !groupQuery.isFetching && (groupQuery.isError || groupData === undefined)
   return {
-    picks: useOwnPicks ? ownPicks(ownQuery.data.predictions) : selfPicks(groupQuery.data),
-    groupPredictions: groupQuery.isError ? undefined : groupQuery.data?.predictions,
+    picks: useOwnPicks ? ownPicks(ownQuery.data.predictions) : selfPicks(groupData),
+    groupPredictions: groupQuery.isError ? undefined : groupData?.predictions,
     hasOwnData: useOwnPicks,
     isPending,
     isError,
@@ -66,12 +69,15 @@ export function useStandingsPicks(
   }
   const ownOptions = ownPredictionsQueryOptions(groupId ?? '', userId)
   const groupOptions = groupPredictionsQueryOptions<GroupPicksResponse>(groupId ?? '')
+  const groupIsCurrent =
+    isCurrent(groupOptions.queryKey) &&
+    queryClient.getQueryData(groupOptions.queryKey)?.self_user_id === userId
   const simulating = activeMode === 'simular' && groupId !== undefined
   const ownQuery = useQuery({
     ...ownOptions,
     enabled:
       (activeMode === 'meus_palpites' && groupId !== undefined) ||
-      (simulating && !isCurrent(groupOptions.queryKey)),
+      (simulating && !groupIsCurrent),
   })
   const groupQuery = useQuery({ ...groupOptions, enabled: simulating })
 
@@ -92,7 +98,8 @@ export function useStandingsPicks(
       ownQuery,
       groupQuery,
       isCurrent(ownOptions.queryKey),
-      isCurrent(groupOptions.queryKey),
+      groupIsCurrent,
+      userId,
     )
   }
 

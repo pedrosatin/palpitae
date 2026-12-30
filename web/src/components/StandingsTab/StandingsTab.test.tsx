@@ -1704,6 +1704,26 @@ describe('StandingsTab — tabela com meus palpites', () => {
       })
     })
 
+    it('ignora o cache do grupo que pertence a outra conta', async () => {
+      const user = userEvent.setup()
+      const { requests, queryClient } = openStandings('g-other-account')
+      queryClient.setQueryData(groupPredictionsQueryKey('g-other-account'), {
+        self_user_id: 'u2',
+        members: [],
+        predictions: [{ ...pick(1), user_id: 'u2' }],
+      })
+      await simulate(user)
+      expect(editor()).not.toBeInTheDocument()
+      await settle(requests.own[0], ownResponse(3))
+      expect(editor()).toHaveTextContent('seu palpite 3x2')
+      expect(screen.getByRole('button', { name: 'Galera' })).toBeDisabled()
+
+      await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+      await settle(requests.group[0], groupResponse(3))
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Galera' })).toBeEnabled()
+    })
+
     it('não busca os palpites próprios quando o grupo já está em cache', async () => {
       const user = userEvent.setup()
       const { requests, queryClient } = openStandings('g-warm')
