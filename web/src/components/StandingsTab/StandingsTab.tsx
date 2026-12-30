@@ -504,7 +504,7 @@ function GroupStandings({
   const showDraft =
     activeMode === 'simular' &&
     storageKey !== null &&
-    (!picksState.isError || picksState.hasOwnData || picksState.groupPredictions !== undefined)
+    (!picksState.isError || picksState.hasOwnData)
   const showProjected =
     activeMode === 'meus_palpites' && !picksState.isPending && !picksState.isError && simulatedStandings !== null
   const showCurrentTable =

@@ -15,7 +15,7 @@ import StandingsTab, {
 import { type Match } from '../MatchCard/types'
 import { readStandingsDraftShare } from '../../lib/standingsDraftShare'
 import { readStandingsDraft, standingsDraftKey } from '../../lib/standingsDraftStorage'
-import { invalidateGroupPredictions } from '../../lib/groupPredictions'
+import { groupPredictionsQueryKey, invalidateGroupPredictions } from '../../lib/groupPredictions'
 import { renderWithQuery as render } from '../../test-utils'
 
 vi.mock('../../analytics/ga', () => ({ trackEvent: vi.fn() }))
@@ -1458,7 +1458,11 @@ describe('StandingsTab — tabela com meus palpites', () => {
     expect(screen.queryByRole('button', { name: 'Meus palpites' })).not.toBeInTheDocument()
   })
 
-  it('edita a partir dos meus palpites enquanto os palpites do grupo carregam ou falham', async () => {
+  it.each([
+    { cache: 'vazio', oldGroupData: false },
+    { cache: 'invalidado', oldGroupData: true },
+  ])('edita a partir dos meus palpites com cache do grupo $cache durante a busca e após falha', async ({ oldGroupData }) => {
+    const groupId = oldGroupData ? 'g-draft-invalidated' : 'g-draft-recovery'
     const user = userEvent.setup()
     vi.stubGlobal('matchMedia', () => ({ matches: true }))
     const matches = [leagueMatch('m1', ['pal', 'Palmeiras'], ['fla', 'Flamengo'], null)]
@@ -1485,24 +1489,34 @@ describe('StandingsTab — tabela com meus palpites', () => {
       return Promise.resolve({ ok: true, json: async () => data } as Response)
     })
 
-    render(
+    const { queryClient } = render(
       <StandingsTab
         competitionId="bra"
-        groupId="g-draft-recovery"
+        groupId={groupId}
         userId="u1"
         competitionType="league"
         competitionCode="BSA"
       />,
     )
 
+    if (oldGroupData) {
+      await act(async () => {
+        queryClient.setQueryData(groupPredictionsQueryKey(groupId), {
+          self_user_id: 'u1',
+          members: [],
+          predictions: [{ ...prediction, predicted_home_score: 1 }],
+        }, { updatedAt: Date.now() - 1000 })
+        await invalidateGroupPredictions(queryClient)
+      })
+    }
     await user.click(await screen.findByRole('button', { name: 'Meus palpites' }))
     await screen.findByText('Simulação')
     await user.click(screen.getByRole('button', { name: 'Simular' }))
     const panel = within(screen.getByRole('region', { name: 'Placares da rodada' }))
     const crowd = panel.getByRole('button', { name: 'Galera' })
-    expect(crowd).toBeDisabled()
+    expect(crowd).toHaveProperty('disabled', !oldGroupData)
     await user.click(panel.getByRole('button', { name: 'Mais um gol do Palmeiras' }))
-    expect(readStandingsDraft(standingsDraftKey('u1', 'g-draft-recovery', 'bra')).get('m1')).toEqual({
+    expect(readStandingsDraft(standingsDraftKey('u1', groupId, 'bra')).get('m1')).toEqual({
       home: 4,
       away: 2,
     })
@@ -1511,11 +1525,48 @@ describe('StandingsTab — tabela com meus palpites', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Não deu para carregar os palpites do grupo.',
     )
-    expect(crowd).toBeDisabled()
+    expect(crowd).toHaveProperty('disabled', !oldGroupData)
     expect(panel.getByRole('button', { name: 'Mais um gol do Palmeiras' })).toBeEnabled()
     await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
-    await waitFor(() => expect(crowd).toBeEnabled())
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    expect(crowd).toBeEnabled()
     expect(groupFetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('não mantém o editor aberto após uma falha usando palpites próprios invalidados', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    const matches = [leagueMatch('m1', ['pal', 'Palmeiras'], ['fla', 'Flamengo'], null)]
+    const prediction = { match_id: 'm1', predicted_home_score: 1, predicted_away_score: 2 }
+    vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+      const path = requestUrl(url)
+      if (path.includes('/predictions/group')) {
+        return Promise.resolve({ ok: false, status: 500 } as Response)
+      }
+      const data = path.includes('/predictions?') ? { predictions: [prediction] } : { matches }
+      return Promise.resolve({ ok: true, json: async () => data } as Response)
+    })
+    const { queryClient } = render(
+      <StandingsTab
+        competitionId="bra"
+        groupId="g-invalidated-own"
+        userId="u1"
+        competitionType="league"
+        competitionCode="BSA"
+      />,
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'Meus palpites' }))
+    await screen.findByText('Simulação')
+    await user.click(screen.getByRole('button', { name: 'Atual' }))
+    await act(async () => {
+      await invalidateGroupPredictions(queryClient)
+    })
+    await user.click(screen.getByRole('button', { name: 'Simular' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não deu para carregar os palpites do grupo.',
+    )
+    expect(screen.queryByRole('region', { name: 'Placares da rodada' })).not.toBeInTheDocument()
   })
 
   it('isola cache por usuário, invalida após salvar e refaz busca em erro/troca de grupo', async () => {

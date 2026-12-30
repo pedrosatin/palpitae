@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { groupPredictionsQueryOptions } from '../../lib/groupPredictions'
 import type { PredictionMap } from '../../lib/predictionOptimistic'
 import type { PickScore } from '../../lib/standingsSimulation'
@@ -30,8 +30,10 @@ export function useStandingsPicks(
   groupId: string | undefined,
   userId: string | undefined,
 ) {
+  const queryClient = useQueryClient()
+  const ownOptions = ownPredictionsQueryOptions(groupId ?? '', userId)
   const ownQuery = useQuery({
-    ...ownPredictionsQueryOptions(groupId ?? '', userId),
+    ...ownOptions,
     enabled: activeMode === 'meus_palpites' && groupId !== undefined,
   })
   const groupQuery = useQuery({
@@ -52,10 +54,14 @@ export function useStandingsPicks(
   }
 
   if (activeMode === 'simular') {
+    const useOwnPicks =
+      ownQuery.data !== undefined &&
+      ownQuery.dataUpdatedAt >= groupQuery.dataUpdatedAt &&
+      !queryClient.getQueryState(ownOptions.queryKey)?.isInvalidated
     return {
-      picks: groupQuery.data ? selfPicks(groupQuery.data) : ownPicks(ownQuery.data?.predictions),
+      picks: useOwnPicks ? ownPicks(ownQuery.data.predictions) : selfPicks(groupQuery.data),
       groupPredictions: groupQuery.data?.predictions,
-      hasOwnData: ownQuery.data !== undefined,
+      hasOwnData: useOwnPicks,
       isPending: groupQuery.isPending,
       isError: groupQuery.isError,
       errorMessage: groupQuery.isError ? 'Não deu para carregar os palpites do grupo.' : null,
