@@ -1260,7 +1260,7 @@ export function renderPrivacy(gaId = ''): string {
   const sections = p.sections
     .map(
       (s) =>
-        `<h2>${escapeHtml(s.heading)}</h2>\n${s.body.map((b) => `<p>${escapeHtml(b)}</p>`).join('\n')}`,
+        `<h2>${escapeHtml(s.heading)}</h2>\n${s.body.map((b) => `<p>${escapeHtml(b).replaceAll(CONTACT_EMAIL, `<!--email_off-->${CONTACT_EMAIL}<!--/email_off-->`)}</p>`).join('\n')}`,
     )
     .join('\n')
   return `<!doctype html>
