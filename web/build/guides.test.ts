@@ -1038,3 +1038,101 @@ describe('campeonatos disponíveis nos textos públicos', () => {
     }
   })
 })
+
+describe('guia bolão online grátis e links internos', () => {
+  const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html')
+
+  it('mantém title e description antigos e troca só o H1 de bolao-online-gratis', () => {
+    const guide = guides.find((g) => g.slug === 'bolao-online-gratis')!
+    const doc = parse(renderGuide(guide))
+    expect(doc.title).toBe('Criar bolão online grátis: como funciona — Palpitae')
+    expect(doc.querySelector('meta[name="description"]')!.getAttribute('content')).toBe(
+      'Criar bolão online grátis em 3 passos: entre com o Google, crie o grupo e mande o link. Palpites pelo celular e pontuação calculada a cada jogo.',
+    )
+    expect(doc.querySelector('h1')!.textContent).toBe(
+      'Como escolher e testar um app de bolão online grátis',
+    )
+    const table = doc.querySelector('article table')!
+    expect(table).not.toBeNull()
+    expect(table.querySelectorAll('tbody tr')).toHaveLength(7)
+    expect(table.textContent).toContain('Até 50 participantes por grupo')
+    const figures = [...doc.querySelectorAll('figure.shot img')].map((img) =>
+      img.getAttribute('src'),
+    )
+    expect(figures).toEqual([
+      '/screenshots/guias/criar-grupo-pontuacao.png',
+      '/screenshots/palpites.png',
+    ])
+    expect(doc.body.textContent).not.toContain('O que muda em relação ao bolão no papel')
+    expect(doc.body.textContent).not.toContain('Regras de pontuação mais usadas')
+  })
+
+  it('renderiza todos os inlineLinks declarados sem deixar link morto', () => {
+    for (const g of guides) {
+      const doc = parse(renderGuide(g))
+      for (const s of g.sections) {
+        for (const link of s.inlineLinks ?? []) {
+          const matched = [...doc.querySelectorAll('article p a')].find(
+            (a) => a.getAttribute('href') === link.href && a.textContent === link.text,
+          )
+          assert.isDefined(matched, `${g.slug}: ${link.text} -> ${link.href}`)
+        }
+      }
+    }
+  })
+
+  it('inclui links contextuais para /guias/bolao-online-gratis/ nos 4 guias previstos', () => {
+    const expected: [string, string][] = [
+      ['o-que-e-bolao-de-futebol', 'bolão online grátis'],
+      ['como-organizar-um-bolao', 'bolão online'],
+      ['planilha-de-bolao', 'app de bolão online grátis'],
+      ['bolao-de-empresa', 'como conferir se o bolão online é grátis de verdade'],
+    ]
+    for (const [slug, anchor] of expected) {
+      const guide = guides.find((g) => g.slug === slug)!
+      const doc = parse(renderGuide(guide))
+      const links = [...doc.querySelectorAll('article p a[href="/guias/bolao-online-gratis/"]')]
+      expect(links.map((a) => a.textContent)).toContain(anchor)
+    }
+  })
+
+  it('limita Continue lendo a 3 ou 4 guias relacionados sem autorreferência', () => {
+    const slugs = new Set(guides.map((g) => g.slug))
+    for (const g of guides) {
+      const doc = parse(renderGuide(g))
+      const hrefs = [...doc.querySelectorAll('nav.related a')].map((a) => a.getAttribute('href')!)
+      expect(hrefs.length).toBeGreaterThanOrEqual(3)
+      expect(hrefs.length).toBeLessThanOrEqual(4)
+      expect(new Set(hrefs).size).toBe(hrefs.length)
+      for (const href of hrefs) {
+        const target = href.replace(/^\/guias\/|\/$/g, '')
+        assert.notStrictEqual(target, g.slug)
+        assert.isTrue(slugs.has(target), `${g.slug} -> ${href}`)
+      }
+    }
+  })
+
+  it('escapa texto em tabela e inlineLinks', () => {
+    const html = renderGuide({
+      ...guides[0],
+      sections: [
+        {
+          heading: 'Teste',
+          body: ['Veja <b>link</b> & mais.'],
+          inlineLinks: [{ text: '<b>link</b>', href: '/guias/bolao-online-gratis/' }],
+          table: {
+            caption: 'Cap & <i>x</i>',
+            headers: ['Col <1>'],
+            rows: [['Val "a" & <b>b</b>']],
+          },
+        },
+      ],
+    })
+    expect(html).toContain(
+      '<p>Veja <a href="/guias/bolao-online-gratis/">&lt;b&gt;link&lt;/b&gt;</a> &amp; mais.</p>',
+    )
+    expect(html).toContain('<caption>Cap &amp; &lt;i&gt;x&lt;/i&gt;</caption>')
+    expect(html).toContain('<th scope="col">Col &lt;1&gt;</th>')
+    expect(html).toContain('<td data-label="Col &lt;1&gt;">Val &quot;a&quot; &amp; &lt;b&gt;b&lt;/b&gt;</td>')
+  })
+})

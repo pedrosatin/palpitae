@@ -44,10 +44,23 @@ interface GuideFigure {
   height: number
 }
 
+interface GuideInlineLink {
+  text: string
+  href: string
+}
+
+interface GuideTable {
+  caption: string
+  headers: string[]
+  rows: string[][]
+}
+
 interface GuideSection {
   heading: string
   body: string[]
+  inlineLinks?: GuideInlineLink[]
   items?: string[]
+  table?: GuideTable
   figure?: GuideFigure
   link?: { href: string; label: string }
 }
@@ -78,11 +91,13 @@ const DEFAULT_CTA: GuideCta = {
 interface Guide {
   slug: string
   title: string
+  h1?: string
   teaser: string
   description: string
   intro: string
   sections: GuideSection[]
   faq?: GuideFaq[]
+  related?: string[]
   cta?: GuideCta
   competitionSlug?: string
   published: string
@@ -124,8 +139,9 @@ export const guides: Guide[] = [
         heading: 'Bolão online ou no papel?',
         body: [
           'Por muito tempo os bolões eram feitos em planilhas ou cadernos, com alguém somando os pontos na mão. Funciona, mas dá trabalho: é fácil errar a conta, perder um palpite e gerar discussão sobre quem pontuou o quê.',
-          'Um bolão online resolve isso. Os palpites ficam registrados, a pontuação é calculada automaticamente a cada resultado e a classificação atualiza sozinha. Todo mundo acompanha pelo celular, sem planilha e sem dor de cabeça.',
+          'Um bolão online grátis resolve isso. Os palpites ficam registrados, a pontuação é calculada automaticamente a cada resultado e a classificação atualiza sozinha. Todo mundo acompanha pelo celular, sem planilha e sem dor de cabeça.',
         ],
+        inlineLinks: [{ text: 'bolão online grátis', href: '/guias/bolao-online-gratis/' }],
       },
       {
         heading: 'Como começar o seu bolão',
@@ -134,6 +150,12 @@ export const guides: Guide[] = [
           'No Palpitae é gratuito. Você cria um grupo privado, convida a galera por um link e cada um dá seus palpites rodada a rodada. A pontuação e a classificação são automáticas.',
         ],
       },
+    ],
+    related: [
+      'como-organizar-um-bolao',
+      'regras-e-pontuacao-de-bolao',
+      'bolao-online-gratis',
+      'bolao-do-brasileirao',
     ],
     published: '2026-06-20',
     updated: '2026-06-20',
@@ -175,6 +197,7 @@ export const guides: Guide[] = [
           'Durante o campeonato, a graça é acompanhar a tabela a cada rodada e provocar quem está atrás. Se a soma de pontos for manual, reserve um tempo após cada rodada para atualizar tudo.',
           'Com um bolão online isso é automático. A cada resultado a pontuação e a classificação se atualizam sozinhas, e todo mundo vê quem está na frente em tempo real.',
         ],
+        inlineLinks: [{ text: 'bolão online', href: '/guias/bolao-online-gratis/' }],
       },
     ],
     faq: [
@@ -188,6 +211,12 @@ export const guides: Guide[] = [
         answer:
           'Não. A disputa pode ser só de pontos e classificação. O Palpitae não recebe depósito nem Pix, não usa odds e não paga prêmio em dinheiro.',
       },
+    ],
+    related: [
+      'o-que-e-bolao-de-futebol',
+      'regras-e-pontuacao-de-bolao',
+      'bolao-online-gratis',
+      'bolao-de-empresa',
     ],
     published: '2026-06-20',
     updated: '2026-12-17',
@@ -246,6 +275,12 @@ export const guides: Guide[] = [
           'Se quiser pular essa parte, uma plataforma de bolão já vem com um sistema de pontuação pronto e calcula tudo automaticamente. É só palpitar.',
         ],
       },
+    ],
+    related: [
+      'como-organizar-um-bolao',
+      'o-que-e-bolao-de-futebol',
+      'dicas-para-acertar-palpites',
+      'bolao-do-brasileirao',
     ],
     published: '2026-06-20',
     updated: '2026-12-15',
@@ -389,6 +424,12 @@ export const guides: Guide[] = [
           'No Palpitae, jogo adiado não trava o palpite. Ele continua aberto para edição até a nova data e só pontua quando a partida acontece.',
       },
     ],
+    related: [
+      'leve-sua-liga',
+      'regras-e-pontuacao-de-bolao',
+      'bolao-online-gratis',
+      'dicas-para-acertar-palpites',
+    ],
     published: '2026-07-12',
     updated: '2026-12-24',
   },
@@ -516,6 +557,12 @@ export const guides: Guide[] = [
           'Não. O app registra palpites e calcula pontos. Não há depósito, Pix nem prêmio em dinheiro pago pela plataforma.',
       },
     ],
+    related: [
+      'bolao-do-brasileirao',
+      'bolao-online-gratis',
+      'como-organizar-um-bolao',
+      'regras-e-pontuacao-de-bolao',
+    ],
     published: '2026-12-09',
     updated: '2026-12-24',
   },
@@ -559,6 +606,11 @@ export const guides: Guide[] = [
         ],
       },
     ],
+    related: [
+      'regras-e-pontuacao-de-bolao',
+      'como-organizar-um-bolao',
+      'o-que-e-bolao-de-futebol',
+    ],
     published: '2026-08-02',
     updated: '2026-12-19',
   },
@@ -598,7 +650,13 @@ export const guides: Guide[] = [
         heading: 'Cuidado com prêmio em dinheiro',
         body: [
           'Bolão de empresa funciona bem sem dinheiro. Um prêmio simbólico basta, como escolher o restaurante do próximo almoço da equipe. Quando entra dinheiro, alguém precisa cobrar e guardar o valor, e o bolão pode esbarrar nas regras internas.',
-          'Se a empresa tiver política sobre jogos, rifas ou sorteios entre funcionários, consulte o RH antes de anunciar o bolão.',
+          'Se a empresa tiver política sobre jogos, rifas ou sorteios entre funcionários, consulte o RH antes de anunciar o bolão. Antes de escolher a plataforma para a equipe, veja como conferir se o bolão online é grátis de verdade e não pede depósito nem cadastro em casa de apostas.',
+        ],
+        inlineLinks: [
+          {
+            text: 'como conferir se o bolão online é grátis de verdade',
+            href: '/guias/bolao-online-gratis/',
+          },
         ],
       },
       {
@@ -649,61 +707,123 @@ export const guides: Guide[] = [
           'Não. O Palpitae não importa planilha. Cada participante registra os próprios palpites depois de entrar. A importação disponível é só entre grupos do próprio Palpitae, quando alguém já joga o mesmo campeonato em outro grupo.',
       },
     ],
+    related: [
+      'bolao-online-gratis',
+      'planilha-de-bolao',
+      'como-organizar-um-bolao',
+      'regras-e-pontuacao-de-bolao',
+    ],
     published: '2026-10-05',
     updated: '2026-11-29',
   },
   {
     slug: 'bolao-online-gratis',
     title: 'Criar bolão online grátis: como funciona',
+    h1: 'Como escolher e testar um app de bolão online grátis',
     teaser:
-      'Como funciona um bolão online grátis: convite por link, palpites pelo celular e pontuação automática, sem planilha e sem conta de cabeça.',
+      'O que checar antes de convidar o grupo para um app de bolão grátis, como diferenciar bolão de casa de apostas e como testar o Palpitae.',
     description:
       'Criar bolão online grátis em 3 passos: entre com o Google, crie o grupo e mande o link. Palpites pelo celular e pontuação calculada a cada jogo.',
     intro:
-      'Para criar um bolão online grátis no Palpitae são 3 passos: entrar com a conta Google, criar o grupo e mandar o link para os amigos. Criar o grupo, convidar, palpitar e ver a classificação não custa nada.',
+      'Nem todo site que promete bolão online grátis permite disputar a temporada inteira sem cobrança nem pedido de depósito. Este guia lista o que conferir antes de convidar os amigos e mostra como testar cada item no Palpitae, direto no navegador.',
     sections: [
       {
-        heading: 'Como criar o bolão em 3 passos',
-        body: ['Não precisa instalar nada. Tudo é feito no navegador do celular ou do computador.'],
-        items: [
-          '1. Entre com a conta Google.',
-          '2. Abra Criar grupo, dê um nome e escolha o campeonato. A regra Clássico já vem marcada, e você pode trocar.',
-          '3. Mande o link ou o código do convite para os amigos.',
+        heading: 'Como saber se o site é um bolão ou uma casa de apostas',
+        body: [
+          'Um bolão entre amigos registra palpites de placar, soma pontos conforme a regra do grupo e mostra a classificação de quem participa. Uma casa de apostas recebe dinheiro, aplica odds e paga prêmios financeiros conforme o resultado.',
+          'O sinal mais rápido aparece no cadastro e na tela do palpite. Se o site pede depósito, Pix ou cartão de crédito para liberar os jogos, ele opera como aposta com dinheiro.',
+          'No Palpitae não existe fluxo de pagamento, carteira, Pix, odds nem prêmio em dinheiro. A plataforma guarda os palpites, calcula os pontos e exibe a classificação do grupo.',
         ],
       },
       {
-        heading: 'O que muda em relação ao bolão no papel',
+        heading: 'Tabela de conferência para escolher um app grátis',
         body: [
-          'No bolão tradicional, alguém recolhe os palpites por mensagem, copia tudo para uma planilha e, depois da rodada, confere placar por placar. Cada etapa depende dessa pessoa, e uma semana de férias dela deixa a rodada sem pontuação. Também fica difícil provar que um palpite chegou antes do início do jogo.',
-          'Num bolão online, cada participante registra os próprios palpites. O sistema guarda o horário, bloqueia alterações quando a partida começa e calcula os pontos com a regra combinada. O organizador só cria o grupo e convida as pessoas.',
+          'Antes de compartilhar o link no grupo de mensagens, crie um grupo de teste e confira sete pontos.',
         ],
+        table: {
+          caption: 'O que conferir num app de bolão online grátis e como o Palpitae responde em cada item',
+          headers: ['Critério', 'O que conferir', 'Como funciona no Palpitae'],
+          rows: [
+            [
+              'Custo para o grupo',
+              'Se criar o grupo, convidar e ver a classificação têm cobrança depois de algumas rodadas.',
+              'Grátis para criar grupos, convidar participantes, palpitar e acompanhar o ranking.',
+            ],
+            [
+              'Depósito, Pix ou cartão',
+              'Se a página pede dados financeiros ou saldo antes de liberar os palpites.',
+              'Não pede depósito, Pix, cartão nem pagamento. Não usa odds e não paga prêmio em dinheiro.',
+            ],
+            [
+              'Limite de participantes',
+              'Se o teto do plano gratuito comporta todo mundo que vai jogar.',
+              'Até 50 participantes por grupo, e cada conta pode entrar em até 50 grupos.',
+            ],
+            [
+              'Trava do palpite',
+              'Se o sistema bloqueia edição quando a partida começa, e o que acontece com jogo adiado.',
+              'Cada palpite trava no horário de início ou quando o jogo entra em andamento. Jogo adiado segue aberto até a nova data.',
+            ],
+            [
+              'Instalação',
+              'Se os convidados precisam baixar app na loja ou se tudo roda no navegador.',
+              'Roda no navegador do celular ou do computador, sem instalar aplicativo.',
+            ],
+            [
+              'Login e dados pedidos',
+              'Quais dados a conta exige no cadastro e quem enxerga os palpites.',
+              'Login com a conta Google, que envia nome, e-mail, foto de perfil e identificador da conta. Nada é publicado no Google, e os palpites só aparecem dentro do grupo.',
+            ],
+            [
+              'Regras e visibilidade',
+              'Se a pontuação e a exibição dos palpites alheios ficam travadas depois da criação.',
+              'Quatro modos de pontuação escolhidos ao criar o grupo, com opção de ocultar palpites até o jogo começar. Pontuação base e visibilidade não mudam depois da criação.',
+            ],
+          ],
+        },
       },
       {
-        heading: 'Depois que o grupo existe',
+        heading: 'Como testar um app antes de convidar a turma',
         body: [
-          'Cada participante vê a lista de jogos e preenche os placares antes de cada partida. Quando o jogo termina, o placar oficial entra no sistema, os pontos são calculados e a classificação do grupo é refeita.',
+          'Um teste de cinco minutos evita trocar de plataforma no meio do campeonato. Abra a tela de criação de grupo no navegador do celular e confira se as opções de pontuação e visibilidade aparecem claras antes de confirmar. No Palpitae, a tela de criação reúne o nome do grupo, o campeonato, o modo de pontuação, a visibilidade dos palpites e a chave do jogo em dobro no mesmo formulário.',
         ],
+        figure: {
+          src: '/screenshots/guias/criar-grupo-pontuacao.png',
+          webp: '/screenshots/guias/criar-grupo-pontuacao.webp',
+          alt: 'Formulário Criar grupo do Palpitae com nome, campeonato, modos de pontuação, visibilidade dos palpites e jogo em dobro',
+          caption:
+            'Na criação do grupo você escolhe pontuação, visibilidade dos palpites e jogo em dobro antes de convidar alguém.',
+          width: 328,
+          height: 1034,
+        },
       },
       {
-        heading: 'O que conferir num bolão grátis',
+        heading: 'Conferir a trava e o estado dos palpites',
         body: [
-          'Alguns sites anunciam bolão grátis e cobram por recursos como mais participantes. Antes de convidar o grupo, confira se o limite de pessoas atende, se a pontuação é calculada sem custo e se o cadastro pede dados além do necessário.',
-          'Confira também se o site é mesmo um bolão. Um bolão entre amigos é uma disputa de palpites em que cada acerto vale pontos. Uma casa de apostas recebe dinheiro e paga conforme as odds de cada jogo. Se a página pede depósito, cartão ou Pix para você palpitar, você está numa casa de apostas.',
+          'Em seguida, abra a tela de palpites para conferir como cada partida marca o horário de fechamento e indica se o palpite foi salvo. No Palpitae, o topo da rodada mostra quantos jogos faltam e quanto tempo resta para o próximo fechar, e cada partida exibe se o palpite já foi salvo ou ainda está pendente.',
+          'Depois de salvar um palpite de teste, mande o link de convite para uma segunda pessoa ou abra no computador para confirmar que a entrada funciona sem baixar aplicativo. No Palpitae, o convite vai por link ou código, e o app ainda envia um lembrete por e-mail na manhã de dias com jogo para quem tem palpite pendente, com opção de desligar o aviso em Configurações.',
         ],
+        figure: {
+          src: '/screenshots/palpites.png',
+          webp: '/screenshots/palpites.webp',
+          alt: 'Aba Palpitar do Palpitae no celular com placares de jogos, contagem de tempo até o próximo fechamento, indicação de palpite salvo ou não salvo e botão Salvar 1 palpite',
+          caption:
+            'A aba Palpitar mostra a contagem para o próximo jogo travar e distingue o que já foi salvo do que está pendente.',
+          width: 315,
+          height: 459,
+        },
       },
       {
-        heading: 'Regras de pontuação mais usadas',
+        heading: 'Quando vale usar outro formato',
         body: [
-          'A regra clássica dá 3 pontos para quem acerta o placar exato e 1 ponto para quem acerta só o resultado (vitória, empate ou derrota). Ela premia quem arrisca o placar e ainda recompensa quem acertou o vencedor.',
-          'Há variações. Alguns grupos contam só o vencedor, o que deixa o palpite mais rápido. Outros contam só o placar exato, o que deixa a disputa mais difícil. Num bolão online a regra fica registrada no grupo e vale igual para todos, sem conta manual.',
+          'Se a turma tiver mais de 50 pessoas num único ranking geral, um grupo do Palpitae não comporta todo mundo junto. Nesse caso, é possível dividir os participantes em grupos menores, como por setor ou por turma, ou usar uma planilha própria.',
+          'Quem precisa pontuar critérios fora do placar dos jogos, como artilheiro ou campeão antes do torneio, também vai encontrar mais liberdade em uma planilha. Para saber quando cada modelo compensa, consulte o guia sobre quando trocar a planilha por um app.',
+          'Se a dúvida for sobre sistemas de pontuação ou sobre como estruturar o grupo do zero, os guias de regras e pontuação de bolão e de como organizar um bolão cobrem esses pontos.',
         ],
-      },
-      {
-        heading: 'Como o Palpitae funciona',
-        body: [
-          'O Palpitae é um app de bolão gratuito que roda no navegador do celular ou do computador, sem instalar nada. O login usa a conta Google. Você cria um grupo privado, escolhe a regra de pontuação e convida os amigos por link ou código. Cada grupo aceita até 50 pessoas.',
-          'Os jogos e resultados são sincronizados automaticamente a partir de um provedor de dados de futebol. Cada palpite trava no horário de início do próprio jogo, e os pontos entram assim que a partida termina. A classificação do grupo fica ao lado da tabela do campeonato. O app manda um lembrete por e-mail na manhã da rodada para quem ainda não palpitou.',
-          'O Palpitae registra palpites e calcula pontos, sem depósito, odds ou prêmio em dinheiro.',
+        inlineLinks: [
+          { text: 'quando trocar a planilha por um app', href: '/guias/planilha-de-bolao/' },
+          { text: 'regras e pontuação de bolão', href: '/guias/regras-e-pontuacao-de-bolao/' },
+          { text: 'como organizar um bolão', href: '/guias/como-organizar-um-bolao/' },
         ],
       },
     ],
@@ -711,7 +831,7 @@ export const guides: Guide[] = [
       {
         question: 'O Palpitae é uma casa de apostas?',
         answer:
-          'Não. O Palpitae é um bolão de palpites entre amigos, gratuito e sem depósito. Ninguém aposta dinheiro no app, e o site não paga prêmios.',
+          'Não. O Palpitae é um app de bolão entre amigos, gratuito e sem depósito. Não há Pix, cartão, odds nem prêmio em dinheiro.',
       },
       {
         question: 'Preciso baixar aplicativo para participar?',
@@ -719,18 +839,24 @@ export const guides: Guide[] = [
           'Não. O Palpitae funciona no navegador do celular ou do computador. Basta abrir o link de convite e entrar com a conta Google.',
       },
       {
-        question: 'Quais campeonatos estão disponíveis?',
+        question: 'Quantas pessoas cabem em cada grupo grátis?',
         answer:
-          `${catalogFaqAnswer()} A Copa do Mundo 2026 terminou, e os grupos dela mostram a classificação final.`,
+          'Até 50 participantes por grupo. Para turmas maiores, dá para dividir em mais de um grupo, já que cada conta pode participar de até 50 grupos.',
       },
       {
         question: 'Dá para mudar o palpite depois de enviado?',
         answer:
-          'Sim, até o horário de início do jogo. Depois disso o palpite trava e não pode mais ser alterado.',
+          'Sim, até o horário de início da partida ou antes de o jogo entrar em andamento. Se o jogo for adiado, o palpite permanece aberto até a nova data.',
       },
     ],
+    related: [
+      'como-organizar-um-bolao',
+      'planilha-de-bolao',
+      'bolao-de-empresa',
+      'bolao-do-brasileirao',
+    ],
     published: '2026-10-05',
-    updated: '2026-12-24',
+    updated: '2026-12-31',
   },
   {
     slug: 'planilha-de-bolao',
@@ -762,9 +888,10 @@ export const guides: Guide[] = [
       {
         heading: 'O que um app de bolão faz no lugar da planilha',
         body: [
-          'Num app de bolão, cada participante preenche os próprios palpites. O sistema guarda o horário, trava o palpite quando o jogo começa e busca o placar oficial sozinho. A pontuação segue a regra definida na criação do grupo e é aplicada igual para todos.',
+          'Num app de bolão online grátis, cada participante preenche os próprios palpites. O sistema guarda o horário, trava o palpite quando o jogo começa e busca o placar oficial sozinho. A pontuação segue a regra definida na criação do grupo e é aplicada igual para todos.',
           'O organizador deixa de ser digitador. Ele cria o grupo, manda o convite e palpita como os outros. A classificação fica disponível a qualquer hora, sem esperar ninguém atualizar o arquivo.',
         ],
+        inlineLinks: [{ text: 'app de bolão online grátis', href: '/guias/bolao-online-gratis/' }],
       },
       {
         heading: 'Quando a planilha ainda faz sentido',
@@ -797,6 +924,12 @@ export const guides: Guide[] = [
         answer:
           'Depende do app. No Palpitae, criar grupos, convidar participantes e acompanhar a classificação é gratuito.',
       },
+    ],
+    related: [
+      'bolao-online-gratis',
+      'bolao-de-empresa',
+      'como-organizar-um-bolao',
+      'regras-e-pontuacao-de-bolao',
     ],
     published: '2026-10-05',
     updated: '2026-10-05',
@@ -872,6 +1005,11 @@ export const guides: Guide[] = [
           'Depende da configuração do grupo. No Palpitae, quem cria o grupo escolhe se os palpites aparecem em tempo real ou ficam ocultos. Nos grupos com palpites ocultos, os palpites dos outros aparecem quando o jogo começa.',
       },
     ],
+    related: [
+      'regras-e-pontuacao-de-bolao',
+      'bolao-do-brasileirao',
+      'o-que-e-bolao-de-futebol',
+    ],
     published: '2026-10-05',
     updated: '2026-10-05',
   },
@@ -887,6 +1025,45 @@ function escapeHtml(s: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
+}
+
+function renderParagraph(text: string, inlineLinks?: GuideInlineLink[]): string {
+  if (!inlineLinks?.length) return `<p>${escapeHtml(text)}</p>`
+  const matches: { start: number; end: number; link: GuideInlineLink }[] = []
+  for (const link of inlineLinks) {
+    const start = text.indexOf(link.text)
+    if (start === -1) continue
+    const end = start + link.text.length
+    if (matches.some((m) => start < m.end && end > m.start)) continue
+    matches.push({ start, end, link })
+  }
+  if (!matches.length) return `<p>${escapeHtml(text)}</p>`
+  matches.sort((a, b) => a.start - b.start)
+  let out = ''
+  let cursor = 0
+  for (const { start, end, link } of matches) {
+    out += escapeHtml(text.slice(cursor, start))
+    out += `<a href="${escapeHtml(link.href)}">${escapeHtml(link.text)}</a>`
+    cursor = end
+  }
+  out += escapeHtml(text.slice(cursor))
+  return `<p>${out}</p>`
+}
+
+function renderTable(table: GuideTable): string {
+  const headers = table.headers.map((h) => `<th scope="col">${escapeHtml(h)}</th>`).join('')
+  const rows = table.rows
+    .map(
+      (row) =>
+        `<tr>${row
+          .map(
+            (cell, i) =>
+              `<td data-label="${escapeHtml(table.headers[i] ?? '')}">${escapeHtml(cell)}</td>`,
+          )
+          .join('')}</tr>`,
+    )
+    .join('\n')
+  return `<div class="table-wrap">\n<table>\n<caption>${escapeHtml(table.caption)}</caption>\n<thead><tr>${headers}</tr></thead>\n<tbody>\n${rows}\n</tbody>\n</table>\n</div>`
 }
 
 function renderFigure(figure: GuideFigure): string {
@@ -972,6 +1149,14 @@ h2{font-size:1.25rem;line-height:1.3;margin:36px 0 12px}
 p{margin:0 0 16px}
 article ul{margin:0 0 16px;padding-left:20px}
 article li+li{margin-top:8px}
+article p a{text-decoration:underline;text-underline-offset:3px}
+.table-wrap{overflow-x:auto;margin:16px 0 24px}
+article table{width:100%;border-collapse:collapse;background:var(--color-surface);border-radius:.75rem;overflow:hidden;font-size:.9375rem;line-height:1.45}
+article caption{caption-side:top;text-align:left;color:var(--color-text-secondary);font-size:.875rem;margin-bottom:8px}
+article th,article td{padding:10px 12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--color-border)}
+article th{font-weight:600;color:var(--color-text-primary);background:var(--color-surface-elevated)}
+article tr:last-child td{border-bottom:0}
+@media (max-width:520px){article table,article tbody,article tr,article td{display:block;width:100%}article thead{display:none}article caption{display:block}article tr{padding:12px;border-bottom:1px solid var(--color-border)}article tr:last-child{border-bottom:0}article td{padding:2px 0;border:0}article td:first-child{font-weight:600;color:var(--color-text-primary);padding-bottom:4px}article td[data-label]:not(:first-child)::before{content:attr(data-label) ": ";font-weight:600;color:var(--color-text-secondary)}}
 .intro{color:var(--color-text-secondary);font-size:1.125rem}
 .cta{margin:32px 0 8px;padding:20px;background:var(--color-surface);border-radius:1rem}
 .cta strong{display:block;font-size:1.125rem;line-height:1.35}
@@ -1108,15 +1293,16 @@ export function renderGuide(g: Guide, gaId = ''): string {
   }
   const sections = g.sections
     .map((s) => {
-      const paragraphs = s.body.map((p) => `<p>${escapeHtml(p)}</p>`).join('\n')
+      const paragraphs = s.body.map((p) => renderParagraph(p, s.inlineLinks)).join('\n')
       const list = s.items?.length
         ? `<ul>\n${s.items.map((item) => `<li>${escapeHtml(item)}</li>`).join('\n')}\n</ul>`
         : ''
+      const table = s.table ? renderTable(s.table) : ''
       const figure = s.figure ? renderFigure(s.figure) : ''
       const link = s.link
         ? `<p><a href="${escapeHtml(s.link.href)}">${escapeHtml(s.link.label)}</a></p>`
         : ''
-      return [`<h2>${escapeHtml(s.heading)}</h2>`, paragraphs, list, link, figure]
+      return [`<h2>${escapeHtml(s.heading)}</h2>`, paragraphs, list, table, link, figure]
         .filter(Boolean)
         .join('\n')
     })
@@ -1128,7 +1314,11 @@ export function renderGuide(g: Guide, gaId = ''): string {
     : ''
   const jsonLd: object[] = [breadcrumb(path, g.title), article]
   if (g.faq?.length) jsonLd.push(faqJsonLd(g.faq))
-  const related = guides.filter((o) => o.slug !== g.slug)
+  const related = g.related?.length
+    ? g.related
+        .map((slug) => guides.find((o) => o.slug === slug))
+        .filter((o): o is Guide => Boolean(o && o.slug !== g.slug))
+    : guides.filter((o) => o.slug !== g.slug)
   const relatedHtml = related.length
     ? `<nav class="related" aria-label="Guias relacionados"><h2>Continue lendo</h2><ul class="rows">${related
         .map((o) => `<li><a href="${guidePath(o.slug)}"><span class="row-title">${escapeHtml(o.title)}</span></a></li>`)
@@ -1160,7 +1350,7 @@ ${head(path, g.title, g.description, jsonLd, gaId, 'article', `${SITE_URL}${guid
       ${crumbs([['Início', '/'], ['Guias', '/guias/']], g.title)}
       <main>
         <article>
-          <h1>${escapeHtml(g.title)}</h1>
+          <h1>${escapeHtml(g.h1 ?? g.title)}</h1>
           <p class="intro">${escapeHtml(g.intro)}</p>${g.cta ? `\n          ${ctaHtml}` : ''}
           ${sections}
           ${faqHtml}
