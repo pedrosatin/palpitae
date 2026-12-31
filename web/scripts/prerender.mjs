@@ -66,7 +66,10 @@ export async function main() {
     throw new Error(`Marcador ${marker} não encontrado em dist/index.html.`)
   }
 
-  const body = render()
+  const body = render().replace(
+    /<a\b[^>]*href="mailto:[^"]*"[^>]*>[\s\S]*?<\/a>/g,
+    '<!--email_off-->$&<!--/email_off-->',
+  )
 
   if (body.length < 1000) {
     throw new Error(`HTML pré-renderizado suspeito de vazio (${body.length} caracteres).`)

@@ -1054,7 +1054,7 @@ function crumbs(parents: [name: string, href: string][], current: string): strin
 function siteHeader(from: string, competitionSlug?: string): string {
   return `<header class="site"><div class="inner"><a class="brand" href="/" aria-label="Ir para a página inicial"><img src="/logo-text.svg" alt="Palpitae" width="102" height="26" /></a><a class="navcta" href="${escapeHtml(loginHref(from, competitionSlug))}">Entrar</a></div></header>`
 }
-const SITE_FOOTER = `<footer class="site">Palpitae — bolões de futebol online e gratuitos. <a href="/">Voltar ao início</a> · <a href="${PRIVACY_PATH}">Política de privacidade</a><br><a href="https://pedrosatin.com" target="_blank" rel="noreferrer">Feito por Pedro Satin</a> · Contato: <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a></footer>`
+const SITE_FOOTER = `<footer class="site">Palpitae — bolões de futebol online e gratuitos. <a href="/">Voltar ao início</a> · <a href="${PRIVACY_PATH}">Política de privacidade</a><br><a href="https://pedrosatin.com" target="_blank" rel="noreferrer">Feito por Pedro Satin</a> · Contato: <!--email_off--><a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a><!--/email_off--></footer>`
 
 const breadcrumb = (path: string, name: string) => ({
   '@context': 'https://schema.org',
