@@ -1052,6 +1052,9 @@ describe('guia bolão online grátis e links internos', () => {
     expect(doc.querySelector('h1')!.textContent).toBe(
       'Como escolher e testar um app de bolão online grátis',
     )
+    expect(doc.querySelectorAll('article ul:first-of-type > li')).toHaveLength(3)
+    const article = jsonLdBlocks(renderGuide(guide)).find((o) => o['@type'] === 'Article')
+    expect(article?.headline).toBe(doc.querySelector('h1')!.textContent)
     const table = doc.querySelector('article table')!
     expect(table).not.toBeNull()
     expect(table.querySelectorAll('tbody tr')).toHaveLength(7)
@@ -1098,6 +1101,7 @@ describe('guia bolão online grátis e links internos', () => {
 
   it('limita Continue lendo a 3 ou 4 guias relacionados sem autorreferência', () => {
     const slugs = new Set(guides.map((g) => g.slug))
+    const incoming = new Set<string>()
     for (const g of guides) {
       const doc = parse(renderGuide(g))
       const hrefs = [...doc.querySelectorAll('nav.related a')].map((a) => a.getAttribute('href')!)
@@ -1108,8 +1112,10 @@ describe('guia bolão online grátis e links internos', () => {
         const target = href.replace(/^\/guias\/|\/$/g, '')
         assert.notStrictEqual(target, g.slug)
         assert.isTrue(slugs.has(target), `${g.slug} -> ${href}`)
+        incoming.add(target)
       }
     }
+    expect(incoming).toEqual(slugs)
   })
 
   it('escapa texto em tabela e inlineLinks', () => {

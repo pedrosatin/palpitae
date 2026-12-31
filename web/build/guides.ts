@@ -610,6 +610,7 @@ export const guides: Guide[] = [
       'regras-e-pontuacao-de-bolao',
       'como-organizar-um-bolao',
       'o-que-e-bolao-de-futebol',
+      'leve-sua-liga',
     ],
     published: '2026-08-02',
     updated: '2026-12-19',
@@ -728,10 +729,19 @@ export const guides: Guide[] = [
       'Nem todo site que promete bolão online grátis permite disputar a temporada inteira sem cobrança nem pedido de depósito. Este guia lista o que conferir antes de convidar os amigos e mostra como testar cada item no Palpitae, direto no navegador.',
     sections: [
       {
+        heading: 'Como criar um bolão grátis em 3 passos',
+        body: [],
+        items: [
+          'Entre no Palpitae com sua conta Google.',
+          'Crie o grupo com um nome e um campeonato. Antes de confirmar, toque em Regras do grupo para conferir a pontuação e a visibilidade dos palpites.',
+          'Mande o link de convite para os amigos.',
+        ],
+      },
+      {
         heading: 'Como saber se o site é um bolão ou uma casa de apostas',
         body: [
           'Um bolão entre amigos registra palpites de placar, soma pontos conforme a regra do grupo e mostra a classificação de quem participa. Uma casa de apostas recebe dinheiro, aplica odds e paga prêmios financeiros conforme o resultado.',
-          'O sinal mais rápido aparece no cadastro e na tela do palpite. Se o site pede depósito, Pix ou cartão de crédito para liberar os jogos, ele opera como aposta com dinheiro.',
+          'Se o site pede depósito para palpitar e paga conforme as odds, é casa de apostas. Se cobra só pelo uso do app, é um bolão pago.',
           'No Palpitae não existe fluxo de pagamento, carteira, Pix, odds nem prêmio em dinheiro. A plataforma guarda os palpites, calcula os pontos e exibe a classificação do grupo.',
         ],
       },
@@ -785,7 +795,7 @@ export const guides: Guide[] = [
       {
         heading: 'Como testar um app antes de convidar a turma',
         body: [
-          'Um teste de cinco minutos evita trocar de plataforma no meio do campeonato. Abra a tela de criação de grupo no navegador do celular e confira se as opções de pontuação e visibilidade aparecem claras antes de confirmar. No Palpitae, a tela de criação reúne o nome do grupo, o campeonato, o modo de pontuação, a visibilidade dos palpites e a chave do jogo em dobro no mesmo formulário.',
+          'Para fazer o teste de cinco minutos, escolha um campeonato com jogos abertos para palpites. Dê preferência aos da seção “Em andamento”. Se ainda não houver jogos abertos, deixe o teste do palpite para quando a rodada estiver disponível.',
         ],
         figure: {
           src: '/screenshots/guias/criar-grupo-pontuacao.png',
@@ -839,6 +849,10 @@ export const guides: Guide[] = [
           'Não. O Palpitae funciona no navegador do celular ou do computador. Basta abrir o link de convite e entrar com a conta Google.',
       },
       {
+        question: 'Quais campeonatos estão disponíveis?',
+        answer: `${catalogFaqAnswer()} Na pré-temporada, dá para criar o grupo mesmo que ainda não haja jogos para palpitar.`,
+      },
+      {
         question: 'Quantas pessoas cabem em cada grupo grátis?',
         answer:
           'Até 50 participantes por grupo. Para turmas maiores, dá para dividir em mais de um grupo, já que cada conta pode participar de até 50 grupos.',
@@ -846,7 +860,7 @@ export const guides: Guide[] = [
       {
         question: 'Dá para mudar o palpite depois de enviado?',
         answer:
-          'Sim, até o horário de início da partida ou antes de o jogo entrar em andamento. Se o jogo for adiado, o palpite permanece aberto até a nova data.',
+          'Sim, até o jogo começar.',
       },
     ],
     related: [
@@ -1009,6 +1023,7 @@ export const guides: Guide[] = [
       'regras-e-pontuacao-de-bolao',
       'bolao-do-brasileirao',
       'o-que-e-bolao-de-futebol',
+      'bolao-copa-do-mundo',
     ],
     published: '2026-10-05',
     updated: '2026-10-05',
@@ -1277,7 +1292,7 @@ export function renderGuide(g: Guide, gaId = ''): string {
   const article = {
     '@context': 'https://schema.org',
     '@type': 'Article',
-    headline: g.title,
+    headline: g.h1 ?? g.title,
     description: g.description,
     inLanguage: 'pt-BR',
     datePublished: g.published,
