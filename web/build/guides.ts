@@ -1052,7 +1052,6 @@ function renderParagraph(text: string, inlineLinks?: GuideInlineLink[]): string 
     if (matches.some((m) => start < m.end && end > m.start)) continue
     matches.push({ start, end, link })
   }
-  if (!matches.length) return `<p>${escapeHtml(text)}</p>`
   matches.sort((a, b) => a.start - b.start)
   let out = ''
   let cursor = 0
@@ -1322,13 +1321,14 @@ export function renderGuide(g: Guide, gaId = ''): string {
         .join('\n')
     })
     .join('\n')
-  const faqHtml = g.faq?.length
-    ? `<section class="faq"><h2>Perguntas frequentes</h2>\n${g.faq
-        .map((f) => `<h3>${escapeHtml(f.question)}</h3>\n<p>${escapeHtml(f.answer)}</p>`)
-        .join('\n')}</section>`
-    : ''
   const jsonLd: object[] = [breadcrumb(path, g.title), article]
-  if (g.faq?.length) jsonLd.push(faqJsonLd(g.faq))
+  let faqHtml = ''
+  if (g.faq?.length) {
+    jsonLd.push(faqJsonLd(g.faq))
+    faqHtml = `<section class="faq"><h2>Perguntas frequentes</h2>\n${g.faq
+      .map((f) => `<h3>${escapeHtml(f.question)}</h3>\n<p>${escapeHtml(f.answer)}</p>`)
+      .join('\n')}</section>`
+  }
   const related = g.related?.length
     ? g.related
         .map((slug) => guides.find((o) => o.slug === slug))
