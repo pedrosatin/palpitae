@@ -49,7 +49,6 @@ const PREFETCH_TTL_MS = 10_000
 
 type OwnPredictions = ReturnType<typeof fetchOwnPredictions>
 
-/** Por cliente e por conta, para um pedido nunca chegar a outra sessão. Cada um é usado uma vez. */
 const prefetched = new WeakMap<QueryClient, Map<string, { data: OwnPredictions; at: number }>>()
 
 export function prefetchOwnPredictions(queryClient: QueryClient, userId: string, groupId: string) {

@@ -68,12 +68,6 @@ export function serverConfirmsLock(match: Match, memberPicks: MemberPrediction[]
   )
 }
 
-/**
- * Jogos da rodada que já começaram pelo relógio local e que a última resposta da API
- * ainda trata como abertos, com palpite de `locked` 0 ou com a lista de quem palpitou
- * neles. Os palpites dos outros membros só chegam numa nova busca. Cada jogo vem como
- * `id@start_time`, e um jogo remarcado conta de novo no horário novo.
- */
 function unrevealedStarts(
   roundMatches: Match[],
   picks: GroupPicksResponse | null,
@@ -157,6 +151,7 @@ async function loadGroupPicksRound(
   signal?: AbortSignal,
 ): Promise<GroupPicksResponse> {
   const data = await fetchGroupPredictions<GroupPicksResponse>(groupId, requestedRound, signal)
+  signal?.throwIfAborted()
   if (data.round === undefined) {
     queryClient.setQueryData(groupPredictionsLegacyKey(groupId), data)
   } else {

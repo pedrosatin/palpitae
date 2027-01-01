@@ -24,13 +24,6 @@ function fileName(data: ShareCardData): string {
   return `palpitae-${slug}.png`
 }
 
-/**
- * Preview do cartão de resultado antes de postar. Renderiza o PNG no cliente e
- * oferece três saídas: compartilhar (share sheet nativo no mobile → WhatsApp,
- * Stories...), baixar a imagem, ou copiar o link do Palpitae. O link aponta pra
- * landing — o objetivo é divulgar e atrair gente nova, não convidar pro grupo
- * (que já encerrou).
- */
 function useShareCardPreview(isOpen: boolean, group: RankedGroup) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [renderError, setRenderError] = useState(false)

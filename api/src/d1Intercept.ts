@@ -1,6 +1,5 @@
 import type { D1Database, D1PreparedStatement } from '@cloudflare/workers-types'
 
-/** Métodos de `D1PreparedStatement` que mandam a consulta ao D1. */
 type D1StatementMethod = 'first' | 'run' | 'all' | 'raw'
 
 const STATEMENT_METHODS = new Set<PropertyKey>(['first', 'run', 'all', 'raw'])

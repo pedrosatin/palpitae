@@ -7,7 +7,6 @@ export const appQueryDefaults = {
   networkMode: 'always' as const,
 }
 
-/** Cliente da árvore do browser. O `App` limpa o cache na troca de sessão para não mostrar dados de outra conta. */
 function createAppQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {

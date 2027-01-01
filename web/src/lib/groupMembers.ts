@@ -13,7 +13,6 @@ export interface GroupMember {
   exact_hits: number
 }
 
-/** Lê `{ members }`. Lista ausente ou membro sem id, nome ou pontos devolve null. */
 function parseGroupMembers(body: unknown): GroupMember[] | null {
   const members = isRecord(body) ? body.members : null
   const ok = isListOf(members, {

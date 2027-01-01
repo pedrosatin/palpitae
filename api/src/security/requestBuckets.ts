@@ -90,7 +90,6 @@ function admissionBudget(budget: DailyBudget, reservation: Reservation): DailyBu
   }
 }
 
-// Com o orçamento esgotado o balde por minuto não é gravado: a recusa por orçamento só lê.
 export async function consumeWithinBudget(
   db: D1Database,
   daily: (DailyBudget & { reservation?: Reservation }) | null,

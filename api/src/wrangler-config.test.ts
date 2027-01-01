@@ -152,8 +152,6 @@ describe('wrangler api config', () => {
       expect(deployHomologWorkflow).not.toMatch(/--project-name=palpitae-web\s/)
     })
 
-    // Os dois ambientes têm um deploy só em andamento: duas branches publicando
-    // na homologação se sobrescreveriam, e a dev nunca pode publicar na produção.
     it('a homologação publica só o push na dev, e a produção só o push na main', () => {
       const pushBranches = (workflow: string) =>
         workflow.match(/^ {2}push:\n {4}branches:\n((?: {6}- .+\n)+)/m)?.[1]

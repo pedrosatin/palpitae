@@ -216,6 +216,7 @@ test.describe('pré-temporada a 390 px', () => {
     await page.goto(GROUP)
     await expect(page.getByRole('heading', { name: 'Pré-temporada' })).toBeVisible()
     await gate(page, GROUP_API)
+    await gate(page, LIST_API)
     await page.reload()
     await expectMembersSkeleton(page)
   })

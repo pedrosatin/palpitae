@@ -20,12 +20,15 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20260819.1",
+    "@levischuck/tiny-cbor": "0.2.13",
     "@stryker-mutator/core": "10.1.1",
     "@stryker-mutator/vitest-runner": "10.1.1",
     "@types/node": "^24.13.3",
     "@vitest/coverage-v8": "4.1.12",
+    "miniflare": "5.20260921.0-alpha",
     "tsx": "^4.23.12",
     "typescript": "^7.0.2",
+    "vite": "8.4.5",
     "vitest": "^4.1.12",
     "wrangler": "^4.124.0"
   },

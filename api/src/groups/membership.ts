@@ -74,7 +74,6 @@ export async function isPilotGroupBlocked(
   return isPilotBlocked(c, row?.visibility)
 }
 
-// Quem não é membro não tem linha de membresia com a visibilidade: só esse caso precisa da segunda consulta.
 export async function isPilotBlockedForCaller(
   c: Context<AppContext>,
   db: D1Database,

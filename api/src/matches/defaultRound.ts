@@ -1,32 +1,3 @@
-/**
- * Regra única da rodada padrão (`default_round`), usada por `GET /matches`,
- * `GET /predictions/user` e pela contagem de palpites pendentes da home.
- *
- * Candidata = rodada com algum jogo no futuro (`MAX(start_time) > now`). Entre as
- * candidatas vence a de menor `MAX(start_time)`, exceto as rodadas que ficaram
- * para trás: aquelas em que a maioria dos jogos começou há mais de
- * `LEFTOVER_ROUND_AGE_DAYS` dias. Elas vão para o fim da fila. Se todas as
- * candidatas ficaram para trás (fim de temporada com um jogo remarcado), a
- * ordem volta a ser só o `MAX(start_time)`.
- *
- * Um jogo remarcado para semanas depois mantém a rodada antiga aberta.
- * No Brasileirão 2026 a rodada 21 tinha 9 jogos encerrados entre julho e outubro
- * e Chapecoense × Vasco remarcado para 14/11, antes do último jogo da rodada 35.
- * Pela regra antiga o grupo abria na 21. O jogo remarcado continua visível pela
- * dica da aba Palpitar e entra na contagem de pendentes.
- *
- * Rodada em andamento tem jogos recentes ou futuros, então não fica para trás.
- * Mata-mata de ida e volta numa mesma rodada tem metade dos jogos na ida.
- * Metade não é maioria, então a rodada segue padrão até a volta.
- *
- * O "começou" é só pelo horário (`start_time <= now - 7 dias`), sem olhar
- * `status` nem `postponed`. Adiado guarda o horário original (ADR-013), e esse
- * horário passado conta como jogo antigo da rodada.
- *
- * O front repete só o "ficou para trás" em `web/src/lib/rounds.ts`
- * (`rescheduledOpenByRound`) para a dica de jogo remarcado. A rodada padrão
- * chega pronta no `default_round`.
- */
 const LEFTOVER_ROUND_AGE_DAYS = 7
 
 const DAY_MS = 24 * 60 * 60 * 1000

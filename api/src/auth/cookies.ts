@@ -12,11 +12,6 @@ export function cookieName(env: Pick<Env, 'COOKIE_PREFIX'>, name: string): strin
   return `${env.COOKIE_PREFIX ?? ''}${name}`
 }
 
-/**
- * Domínio dos cookies. Sem `COOKIE_DOMAIN`, é o host do BASE_URL sem o primeiro
- * rótulo: `api.palpitae.com.br` vira `.palpitae.com.br`, que o site também lê.
- * Sem HTTPS (dev local) o cookie fica preso ao host.
- */
 function cookieDomain(env: CookieEnv): string | undefined {
   if (!env.BASE_URL.startsWith('https')) return undefined
   const configured = env.COOKIE_DOMAIN?.trim()

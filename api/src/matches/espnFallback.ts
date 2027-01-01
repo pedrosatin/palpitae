@@ -20,7 +20,6 @@ import type { DrainBudget, ItemBudget } from './drainBudget'
 import { createEspnGate, ESPN_REQUEST_CALLS, isEspnRefusal } from './espnAccess'
 import { espnDatesAround, resultWindowBounds, type ResultWindowBounds } from './matchPollingWindow'
 
-
 /**
  * Código football-data.org → slug ESPN, cobrindo os códigos plausíveis do free
  * tier (TIER_ONE na nomenclatura deles). Conferido ao vivo em
@@ -130,11 +129,6 @@ function espnCompetitors(ev: EspnEvent): {
   }
 }
 
-/**
- * Um evento ESPN casa com um jogo interno quando o kickoff está dentro da
- * tolerância E os nomes normalizados de ambos os times se contêm. Falta de
- * qualquer lado (data inválida, competitor ausente) → não casa (fail-closed).
- */
 function matchesEvent(m: WindowMatch, ev: EspnEvent): boolean {
   if (typeof ev.date !== 'string') return false
   const kickoff = Date.parse(ev.date)

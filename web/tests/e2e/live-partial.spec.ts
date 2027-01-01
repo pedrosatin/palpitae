@@ -98,6 +98,7 @@ async function mockLivePartial(page: Page, live: boolean) {
 test.use({ viewport: { width: 320, height: 720 } })
 
 test('parcial ao vivo aparece a 320 px e some quando a API devolve none', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-03-01T15:31:00Z'))
   await mockLivePartial(page, true)
   await page.goto(`/grupos/${GROUP_ID}?tab=leaderboard`)
 

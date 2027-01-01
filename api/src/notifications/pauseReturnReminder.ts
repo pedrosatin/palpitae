@@ -153,11 +153,6 @@ export function pauseReturnWeek(nowMs: number): PauseReturnWeek {
   }
 }
 
-/**
- * Competições com gap ≥ `PAUSE_GAP_DAYS` dias e primeiro jogo pós-gap na semana
- * BRT corrente. Só entram jogos com times definidos e sem adiamento: o calendário
- * confirmado no D1 define a semana; sem esse retorno, a consulta devolve vazio.
- */
 const PAUSE_RETURN_CANDIDATES_SQL = `WITH ordered AS (
   SELECT
     m.competition_id,
