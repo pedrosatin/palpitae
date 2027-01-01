@@ -1,4 +1,3 @@
-
 export function isGroupStageRound(round: string): boolean {
   return /^\d+$/.test(round)
 }
@@ -22,12 +21,6 @@ export function applyDefaultRound(
   }
 }
 
-/**
- * Espelha `LEFTOVER_ROUND_AGE_DAYS` de `api/src/matches/defaultRound.ts`: rodada
- * que ficou para trás é aquela em que a maioria dos jogos começou há mais de 7
- * dias. A API tira essa rodada do `default_round` mesmo com jogo futuro; o front
- * usa a mesma regra para avisar do jogo remarcado que ficou nela.
- */
 const LEFTOVER_ROUND_AGE_DAYS = 7
 
 const DAY_MS = 24 * 60 * 60 * 1000

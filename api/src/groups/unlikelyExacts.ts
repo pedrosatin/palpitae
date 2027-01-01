@@ -13,7 +13,6 @@ export const UNLIKELY_EXACT_MIN_TIPSTERS = 10
  */
 export const UNLIKELY_EXACT_MIN_OUTSIDE_TIPSTERS = 10
 
-/** TTL da reserva `computing` em `match_score_rarity` (segundos). */
 const RARITY_RESERVE_TTL_SECONDS = 60
 
 /** Candidato a gravar: membro do grupo com placar exato raro na rodada. */
@@ -353,10 +352,6 @@ export interface UnlikelySnapshot {
   inGroup: { match_id: string; in_group_tipsters: number }[]
 }
 
-/**
- * Descobre candidatos a partir das leituras do lote da rodada. Só volta ao banco
- * quando algum agregado precisa ser calculado.
- */
 async function findUnlikelyCandidates(
   db: D1Database,
   groupId: string,

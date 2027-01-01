@@ -1,4 +1,3 @@
-
 import { notifyHttpAttempt, type ProviderHttpObserver } from '../observability/providerHttp'
 
 const SCOREBOARD_URL = 'https://site.api.espn.com/apis/site/v2/sports/soccer'
@@ -318,8 +317,6 @@ export async function fetchEspnScoreboard(
       const block = gate ? await gate.note(res.status, res.headers) : null
       if (res.ok) return (await res.json()) as EspnScoreboard
 
-      // Corpo junto: a mensagem de um 429/5xx é o que diferencia rate limit de
-      // outage na hora de olhar o log do Actions.
       const body = (await res.text().catch(() => '')).slice(0, 200)
       const message = `ESPN respondeu ${res.status} em ${slug}: ${body}`
       if (block) throw new EspnUnavailableError(block.reason, block.retryAt, message)

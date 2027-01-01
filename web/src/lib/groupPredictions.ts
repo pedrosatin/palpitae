@@ -57,9 +57,8 @@ export function groupPredictionsQueryOptions<T>(groupId: string, round?: string)
   })
 }
 
-export function invalidateGroupPredictions(queryClient: QueryClient) {
-  return queryClient.invalidateQueries({
-    queryKey: groupPredictionsQueryPrefix,
-    refetchType: 'none',
-  })
+export async function invalidateGroupPredictions(queryClient: QueryClient) {
+  const filters = { queryKey: groupPredictionsQueryPrefix }
+  await queryClient.cancelQueries(filters)
+  return queryClient.invalidateQueries(filters)
 }

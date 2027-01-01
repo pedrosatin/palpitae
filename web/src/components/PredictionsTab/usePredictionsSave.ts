@@ -44,12 +44,6 @@ type PutResult = { kind: 'ok'; body: unknown } | { kind: 'refused' | 'failed'; m
 
 type Tokens = Map<string, number>
 
-/**
- * Recusa é a resposta 4xx ao envio de um jogo só, e o jogo volta ao salvo. No
- * envio em lote, qualquer resposta não-ok mantém o valor digitado. Sessão
- * vencida, tempo esgotado e limite de envios deixam o mesmo palpite valer numa
- * nova tentativa, como falha de rede e 5xx.
- */
 function isRefusal(status: number): boolean {
   return status >= 400 && status < 500 && !RETRYABLE_STATUS.has(status)
 }

@@ -1,8 +1,10 @@
+import { QueryClient, QueryObserver } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_GROUP_PICKS_ROUND,
   fetchGroupPredictions,
   groupPredictionsQueryKey,
+  invalidateGroupPredictions,
 } from './groupPredictions'
 
 function respond(body: unknown) {
@@ -55,4 +57,42 @@ describe('fetchGroupPredictions', () => {
       'Resposta inesperada do servidor. Tente novamente.',
     )
   })
+})
+
+it('atualiza a primeira leitura ativa mesmo quando a resposta anterior chega depois', async () => {
+  const client = new QueryClient()
+  const queryKey = groupPredictionsQueryKey('g1', 'default')
+  let finish!: (value: string) => void
+  const previous = new Promise<string>((resolve) => {
+    finish = resolve
+  })
+  const queryFn = vi.fn(async () => 'novo').mockReturnValueOnce(previous)
+  const observer = new QueryObserver(client, { queryKey, queryFn })
+  const unsubscribe = observer.subscribe(() => {})
+  try {
+    await invalidateGroupPredictions(client)
+    finish('antigo')
+    await previous
+    expect(queryFn).toHaveBeenCalledTimes(2)
+    expect(client.getQueryData(queryKey)).toBe('novo')
+  } finally {
+    unsubscribe()
+  }
+})
+
+it('mantém uma rodada inativa inválida sem repetir a leitura em curso', async () => {
+  const client = new QueryClient()
+  const queryKey = groupPredictionsQueryKey('g1', '2')
+  client.setQueryData(queryKey, 'anterior')
+  let finish!: (value: string) => void
+  const queryFn = vi.fn(() => new Promise<string>((resolve) => {
+    finish = resolve
+  }))
+  const pending = client.prefetchQuery({ queryKey, queryFn })
+  await invalidateGroupPredictions(client)
+  finish('antigo')
+  await pending
+  expect(queryFn).toHaveBeenCalledTimes(1)
+  expect(client.getQueryData(queryKey)).toBe('anterior')
+  expect(client.getQueryState(queryKey)?.isInvalidated).toBe(true)
 })

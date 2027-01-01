@@ -1,23 +1,5 @@
 import { logEvent } from './events'
 
-/**
- * Telemetria por tentativa HTTP aos provedores de partidas (ESPN e
- * football-data.org). Cada `fetch` vira no máximo um `provider_http_attempt`,
- * inclusive o retry de 429/5xx. Layout posicional em `docs/observability.md`.
- *
- * Volume: toda falha (4xx/5xx e erro de rede/timeout, status `0`) é emitida;
- * sucessos entram numa amostra de `HTTP_SUCCESS_SAMPLE_RATE`. Cada evento leva
- * o próprio peso (`double2`) para o painel estimar o total sem fixar a taxa:
- * 1 para falha, `1 / taxa` para sucesso amostrado.
- *
- * Cota: na football-data, `double3` e `double4` levam as requests restantes e
- * os segundos até o reset que a resposta informou (`-1` sem cabeçalho válido).
- * Resposta com cota zerada sai sempre, como uma falha.
- *
- * Privacidade: só provedor, status, contexto, duração, cota e `competition_id`
- * (UUID interno). Nunca URL, query, slug, chave de API nem corpo da resposta.
- */
-
 type ProviderName = 'espn' | 'football-data'
 
 /** Quem disparou a tentativa. */

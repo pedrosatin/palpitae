@@ -1,16 +1,5 @@
 import { CONTACT_EMAIL } from '../src/lib/contact.ts'
 
-/**
- * Texto da página pública /privacidade, gerada no build como os guias
- * (renderPrivacy em build/guides.ts).
- *
- * Cada afirmação aponta para um campo, evento ou serviço do código. Ao mudar o
- * que o Palpitae coleta, revise esta página e o campo `updated`.
- *
- * Dado que dependa do operador entra como marcador "A CONFIRMAR", que o teste em
- * guides.test.ts barra antes da publicação.
- */
-
 interface PrivacySection {
   heading: string
   body: string[]

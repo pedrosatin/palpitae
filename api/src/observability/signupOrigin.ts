@@ -1,8 +1,3 @@
-/**
- * Origem do cadastro: regras compartilhadas entre o callback do OAuth e o painel
- * de métricas. Ver "Origem do cadastro" em docs/observability.md.
- */
-
 const SIGNUP_ORIGINS = ['convite', 'guia', 'busca', 'direto', 'desconhecida'] as const
 type SignupOriginCategory = (typeof SIGNUP_ORIGINS)[number]
 

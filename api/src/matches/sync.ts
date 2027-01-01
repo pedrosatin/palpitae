@@ -218,8 +218,6 @@ export function resolveCanonicalScore(score: ApiMatch['score']): {
 
   const home = fullHome - (score.penalties?.home ?? 0)
   const away = fullAway - (score.penalties?.away ?? 0)
-  // Disputa de pênaltis implica empate. Se a subtração der placar desigual ou
-  // negativo, usa o empate não negativo mais plausível.
   if (home < 0 || away < 0 || home !== away) {
     const drawScore = Math.max(0, Math.min(home, away))
     return { canonicalHome: drawScore, canonicalAway: drawScore }

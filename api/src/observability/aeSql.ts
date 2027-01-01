@@ -1,6 +1,5 @@
 import type { Env } from '../types'
 
-/** Tempo máximo de uma consulta à SQL API antes de abortar. */
 const AE_SQL_TIMEOUT_MS = 30_000
 
 type AeSqlPayload = { data?: unknown }

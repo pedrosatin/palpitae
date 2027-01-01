@@ -1,9 +1,3 @@
-/**
- * Limite de parâmetros por instrução no D1 da Cloudflare, que o SQLite em
- * memória de `sqliteD1.ts` não impõe. O D1 real recusa consultas com mais de
- * 100 binds com "too many SQL variables". Este wrapper rejeita a execução da
- * instrução que passar do teto. Só para testes.
- */
 const D1_BINDS_PER_STATEMENT = 100
 
 const STATEMENT_CALLS = new Set<PropertyKey>(['first', 'run', 'all', 'raw'])

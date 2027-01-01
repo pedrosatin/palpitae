@@ -184,11 +184,6 @@ function isTransientEmailError(err: unknown): boolean {
   return !emailError?.quotaExceeded && (status === 429 || status >= 500 || status === 0)
 }
 
-/**
- * Erro do Resend depois de ao menos uma falha passageira na mesma chamada.
- * A tentativa anterior pode ter sido aceita (timeout/5xx/rede); o status final
- * não autoriza fallback nem reenvio às cegas.
- */
 class UncertainResendError extends Error {
   readonly cause: unknown
 

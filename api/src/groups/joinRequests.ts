@@ -20,7 +20,6 @@ export const JOIN_REQUEST_REJECT_COOLDOWN_DAYS = 7
  */
 export const JOIN_REQUESTS_LIST_LIMIT = 100
 
-/** Formato do identificador público: 32 hex minúsculos (UUID sem hífens). */
 const PUBLIC_ID_RE = /^[a-f0-9]{32}$/
 
 export function normalizePublicId(raw: string | null | undefined): string | null {

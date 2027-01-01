@@ -1,4 +1,3 @@
-
 /**
  * Gênero e número do rótulo da rodada, que a API manda junto do rótulo:
  * feminino ou masculino, singular ou plural. O adjetivo do resumo concorda com
@@ -57,16 +56,11 @@ export function lastPassedBoundary(boundaries: readonly string[], nowMs: number)
   return last
 }
 
-/** Rótulo da rodada com a concordância que a API manda junto. */
 interface RoundName {
   label: string
   agreement: RoundAgreement
 }
 
-/**
- * Rótulo e concordância, só quando os dois vêm da API. Rótulo sem concordância
- * (rodada desconhecida ou API antiga) fica fora do resumo.
- */
 function roundName(
   label: string | null | undefined,
   agreement: RoundAgreement | null | undefined,

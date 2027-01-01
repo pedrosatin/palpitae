@@ -27,7 +27,6 @@ export const LIVE_MATCHES_SQL = `
     AND status != 'finished'
   GROUP BY +competition_id`
 
-/** Binds na ordem exigida por `LIVE_MATCHES_SQL`. */
 function liveMatchesBinds(nowIso: string): [string, string] {
   const windowStart = new Date(Date.parse(nowIso) - ACTIVE_RESULT_WINDOW_MS).toISOString()
   return [windowStart, nowIso]

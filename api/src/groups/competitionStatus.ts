@@ -1,26 +1,7 @@
-/**
- * Fases que decidem o título de uma copa. `FINAL` vale para as copas da
- * football-data e da ESPN, para o Paulista e para o Gaúcho. O Mineiro decide o
- * título em `PLAYOFFS_FINAL`. O Carioca 2026 decide na final da Taça Guanabara.
- * As finais paralelas da Taça Rio, do Troféu Inconfidência e do Farroupilha
- * ficam de fora. Os formatos estão nos spikes em `docs/architecture/spike-espn-*.md`.
- *
- * Revise esta lista antes de cadastrar um estadual ou outra copa: a descoberta
- * grava 'finished' na coluna com base nela, e a competição encerrada por engano
- * não volta sozinha (sai da descoberta e não recebe mais jogos novos).
- */
 const TITLE_FINAL_PHASES = ['FINAL', 'PLAYOFFS_FINAL', 'TACA_GUANABARA_FINAL'] as const
 
-/**
- * Liga de provedor sem calendário completo (a descoberta da ESPN só enxerga de
- * ontem até hoje + 7 dias) só acaba depois deste tempo sem jogo novo. Data FIFA
- * ou pausa de Copa do Mundo deixam a liga dias sem jogo gravado pendente, e uma
- * pausa de Copa pode passar de 50 dias. 60 dias sem jogo, mais os 7 dias que a
- * descoberta enxerga adiante, ainda separam a pausa do fim da temporada.
- */
 const PARTIAL_CALENDAR_LEAGUE_IDLE_DAYS = 60
 
-/** Expressão SQL do instante atual no formato de `matches.start_time`. */
 const SQL_NOW = `strftime('%Y-%m-%dT%H:%M:%SZ', 'now')`
 
 /** Instante `days` dias antes de `nowExpr`, no formato de `matches.start_time`. */

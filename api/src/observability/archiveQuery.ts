@@ -1,9 +1,3 @@
-
-/**
- * Orçamento de bytes do R2 por consulta. A leitura confere os bytes a cada
- * pedaço recebido e cancela o corpo no pedaço que passa do orçamento; aí o
- * resultado sai parcial.
- */
 const ARCHIVE_QUERY_MAX_BYTES = 64 * 1024 * 1024
 
 /** Maior intervalo aceito pela consulta, em dias. */

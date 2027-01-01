@@ -386,11 +386,6 @@ function completeStatement(
     .bind(provider, item.kind, item.competitionCode, item.season, item.round, now, item.leaseOwner)
 }
 
-/**
- * Devolve o item à fila com o prazo e as tentativas dados, ou o marca falhado
- * quando as tentativas chegam ao teto. Solta o lease, desde que ainda seja de
- * quem executou o item.
- */
 function requeueStatement(
   db: D1Database,
   provider: string,
@@ -420,11 +415,6 @@ function requeueStatement(
     )
 }
 
-/**
- * Devolve à fila um item reclamado que o saldo não deixou começar: volta a
- * `pending` e solta o lease, sem mexer em tentativas, prazo nem último erro. O
- * provedor não foi chamado, então o item não falhou; o próximo dreno o reclama.
- */
 function releaseStatement(
   db: D1Database,
   provider: string,
